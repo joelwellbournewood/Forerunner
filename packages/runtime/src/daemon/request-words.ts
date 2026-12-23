@@ -14,6 +14,7 @@ import {
   preparedExplain,
 } from "../session/prepared-work.ts";
 import { plannedQuestionsBody, type RecordPlace } from "../session/record-words.ts";
+import { AUTOMATIC_MERGING_NOTICE_KEY } from "../setup/automatic-merging.ts";
 import {
   ANSWER_CARD_KEYS,
   blockedFindingsAnswer,
@@ -26,7 +27,6 @@ import {
 } from "../wiring/request-answers.ts";
 import { DOLLARS_NOTICE_KEY } from "./dollars-notice.ts";
 import { balancedCut } from "./quoted-title.ts";
-import { TAKE_OUT_NOTICE_PREFIX, takeOutConflictBody } from "./take-out-words.ts";
 import {
   proposalOutcome,
   TASK_PROPOSAL_KEY,
@@ -164,6 +164,8 @@ export interface RequestWordsContext {
    * request): the plan card's line while Approve and start works says so (L-20).
    */
   projectRepository?: boolean;
+  /** ADR 0130: that repository takes accepted work by itself; the plan card says so before the yes. */
+  mergesItself?: boolean;
   /**
    * W1 (ADR 0127): the project works in the person's own folder: the plan card says that the
    * plan's documents go in it, and that a rejected plan leaves nothing there.
@@ -741,6 +743,9 @@ function intakeCard(
         )
       : 0);
   const n = tasks === 1 ? "this task" : `these ${tasks} tasks`;
+  const joins = ctx.mergesItself
+    ? " Finished work joins the repository by itself after its review; if a website is published from it, that work goes live."
+    : "";
   const choices: RequestChoiceWords[] = [];
   for (const option of r.options.map(optionLabel)) {
     const w = normalAnswer(option);
@@ -748,12 +753,12 @@ function intakeCard(
       choices.push({
         label: option === "approve" ? "Approve and start" : option,
         explain: workWaitsOnPerson(card)
-          ? `Writes ${n}; the work starts once you answer its questions in the Inbox.`
+          ? `Writes ${n}; the work starts once you answer its questions in the Inbox.${joins}`
           : `Writes ${n} and starts working on ${tasks === 1 ? "it" : "them"} now.${
               ctx.ownFolder && card.plan_only !== true
                 ? " The plan's documents go in your folder, under docs."
                 : ""
-            }`,
+            }${joins}`,
         tone: "primary",
         confirm: null,
         input: null,
@@ -1798,46 +1803,6 @@ function taskProposalCard(
 }
 
 /**
- * A "Take this work out" that conflicted with later work (merged-actions, `TaskTakeOut.notice`,
- * key `take_out:conflict:<task>`): a notice titled by its task, the files and what to do as
- * the body, closed with Got it. Before (review of merged-actions), the title was the text's
- * first sentence, cut at the first ": " inside the quoted title: '"Write the README' with the
- * rest of the title in the body.
- */
-function takeOutNoticeCard(
-  r: Pick<HumanRequestRow, "why" | "steps">,
-  card: JsonObject,
-): RequestWords {
-  const task = str(card.task_title) ?? str(card.title);
-  const files = Array.isArray(card.files)
-    ? card.files.filter((f): f is string => typeof f === "string")
-    : [];
-  return {
-    title: task ? `${q(task)} could not be taken out` : firstSentence(r.why),
-    body: files.length ? takeOutConflictBody(files) : task ? null : afterFirstSentence(r.why),
-    choices: [
-      {
-        label: "Got it",
-        explain: "Closes this card; its work stays in main.",
-        tone: "secondary",
-        confirm: null,
-        input: null,
-      },
-    ],
-    links: [],
-    reply: "none",
-    details: r.steps,
-    outcome: null,
-  };
-}
-
-/** What a closed take-out notice says: nothing changed, the work stays. */
-function takeOutNoticeOutcome(card: JsonObject): string {
-  const task = str(card.task_title) ?? str(card.title);
-  return `Nothing changed: ${task ? q(task) : "its work"} stays in main.`;
-}
-
-/**
  * The one notice that limits set in francs are dollars now (ADR 0128,
  * `setup/francs-to-dollars.ts`): what each limit was and is, whole, under two sentences that say
  * how it was worked out and where to change it.
@@ -1861,6 +1826,38 @@ function dollarsNoticeCard(card: JsonObject): RequestWords {
       },
     ],
     links: [],
+    reply: "none",
+    details: [],
+    outcome: null,
+  };
+}
+
+/**
+ * The one notice that accepted work joins by itself now (ADR 0130, `setup/automatic-merging.ts`):
+ * what changed, what it means for a website, and how to keep pressing Merge.
+ */
+function automaticMergingCard(card: JsonObject): RequestWords {
+  const names = Array.isArray(card.projects)
+    ? card.projects.filter((p): p is string => typeof p === "string")
+    : [];
+  return {
+    title: "Accepted work now joins your project by itself",
+    body: "Before, each finished task waited for you to press Merge. Now Forerunner merges it into the project on GitHub as soon as its review accepts it, and the next task starts from there. If GitHub puts a project's website online by itself, that work goes online with it. To keep pressing Merge yourself, choose \"You press Merge\" in the project's settings.",
+    ...(names.length
+      ? { lists: [{ label: names.length === 1 ? "Project" : "Projects", items: names }] }
+      : {}),
+    choices: [
+      {
+        label: "Got it",
+        explain: "Closes this card.",
+        tone: "secondary",
+        confirm: null,
+        input: null,
+      },
+    ],
+    links: [
+      { label: "Open Settings", to: "/settings", explain: 'Under "Who merges accepted work".' },
+    ],
     reply: "none",
     details: [],
     outcome: null,
@@ -2150,12 +2147,12 @@ export function requestWords(
       words.outcome = outcome;
       return words;
     }
-  } else if (key?.startsWith(TAKE_OUT_NOTICE_PREFIX)) {
-    words = takeOutNoticeCard(r, card);
-    outcome = takeOutNoticeOutcome(card);
   } else if (key === DOLLARS_NOTICE_KEY) {
     words = dollarsNoticeCard(card);
     outcome = "Your limits are in dollars.";
+  } else if (key === AUTOMATIC_MERGING_NOTICE_KEY) {
+    words = automaticMergingCard(card);
+    outcome = "Accepted work joins the project by itself.";
   } else if (key === REBASE_CONFLICT_CARD_KEY) {
     words = rebaseConflictCard(r, card, ctx);
     outcome = rebaseConflictOutcome(card, ctx);

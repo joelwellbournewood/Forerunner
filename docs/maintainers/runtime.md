@@ -3586,6 +3586,21 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   "<script>"`, required, under its own name) and the changed one beside it as "<name> (as this
   task changed it)" (`CHANGED_SCRIPT_SUFFIX`, not required); the notes ("this task changed the
   project's test script from `…` to `…`") go to the critic with the artifacts.
+- **The same check before the task** (ADR 0130 item 7, F74, F87; `loop/before-task.ts`). A check that
+  the review would hold against the task (a required one that failed, or a test run that wrote into the
+  project) runs once more on a copy of the project as it was at the commit the task started from
+  (`BeforeTask`). The copy stands in a folder of its own under the computer's temporary folder, with a
+  sandbox lease of its own (`RunSandboxPort.open` on the copy), and is removed when the review ends.
+  Inside the project it would find the task's files: a workspace's package through `node_modules`, the
+  folder git names, the configuration above it. It holds: the commit's files and links (a link into the
+  project leads into the copy), written anew for each check; a git repository of its own when the project
+  has one; the files git ignores that are older than the task (at most 200 of 1 MB each; a newer one was
+  made or changed since, and leaving it out makes a test that needs it say something else); and the
+  installed packages, copied. Nothing is compared, and the check counts as it always did, with a submodule,
+  past 5,000 files or 100 MB (80,000 for the packages), when the task changed a dependency or a version
+  its lock file held, or when the task is there to repair the check (`isRepairOf`: its title or outcome says
+  so, or it names the failing test or its file). `r.before` holds the comparison (critic.md); the check's
+  output ends with what the run before the task showed. Test: `test/failed-before-task.test.ts`.
 - **Other languages' tests** (C-3, ADR 0110). `markerChecks` finds Python test files (`test_*.py`,
   `*_test.py`: `python3 -m pytest -q -p no:cacheprovider`, else `python3 -m unittest discover`
   for unittest tests), `Cargo.toml` (`cargo test --offline`, `CARGO_TARGET_DIR` under
@@ -4159,7 +4174,8 @@ approves (`authority.kind: "person"`), and so does a record their click approved
 merged, `look.openDependencies()`; until then the gate answers `wait`, which keeps the record as it
 is with no audit row, and when one of those went to the person it refuses with "#5 builds on #4,
 which is not merged: merge it first."); unattended, only "Merge automatically after review"
-(`after_review`) merges, and "You press Merge" (`you`, every project's default) refuses with
+(`after_review`, the default since ADR 0130: a project with no choice of its own) merges, and "You press
+Merge" (`you`, only where it was chosen) refuses with
 `autonomy_insufficient: the project's merge mode is "You press Merge"` and the sentence "#4 waits
 for you to merge it: press Merge on the Overview." (no card). No autonomy level frees a merge:
 `merge_pr` is free at no level (`autonomy.ts` `FREE_AT.merge_pr = null`), and `call()` adds the
@@ -4172,8 +4188,19 @@ against the reviewed head's own tree, so a base that moved only by work the revi
 dependency merged with a merge commit, counts as unmoved) the gate asks for `update` when the
 repository has checks (`look.hasChecks()`: runs or statuses on the reviewed head or the base, or a
 rule's required checks; main is merged into the branch and every check must pass again on that
-head) and otherwise refuses: "#4 waits for you: main changed since the review, and this repository
-has no automatic checks to test the two together. Press Merge if it should go in." A conflict is
+head) and otherwise reads which files both changed (`look.bothChanged()`, ADR 0130): none, and it
+merges; else it refuses: "#4 waits for you: main also changed swap/index.html since the review, and
+this repository has no automatic checks to test the two together. Press Merge if it should go in."
+("main changed" when the files cannot be read). **Every merge looks at the branch first** (W4, the code
+review of 2026-12-23): `ReviewedPrMerge.run` calls `checkBranchNow` before the gate, whoever asks (a
+session's merge step, the retry pass, a press, the merge after the person's accept), so work under this
+one that was closed, redone or cancelled since the review is rebuilt out of the branch or lets the merge
+wait, and a look that throws lets it wait too. `look.takenOut()` names the dependencies whose merge was
+taken out of main again: unattended, the merge is left to the person ("#4 waits for you: it builds on #2,
+which was taken out of the project since. Press Merge if it should go in without it."). A merge that waits
+for the work under it answers `waits`, never `checks_pending`, and the Overview's row and the task's row
+("Accepted · waits for the work it builds on") show the record's sentence instead of "Merging…". A
+conflict is
 left to the tool, which names the files on a card. A look that cannot reach the host says "cannot
 tell" (moved, has checks), so the tool then waits on the silent host as on a running check. A
 refusal is one audit row on the hooks' audit port, the record `left_to_you` with the sentence, the
@@ -4309,14 +4336,13 @@ out: merge it to remove the work and check "Y", which built on it, or close it t
 work." P7-25: naming the way back; one sentence since w8j-plain-words, W8i-rv8-takeoutdone, so the
 Inbox's Done line reads at a glance: before, a task built on it added a second sentence, '"Y"
 built on it: check it still works once #9 is merged.'),
-`conflict` with `takeOutConflictSentence` and one Inbox notice per task (`kind: "info"`, key
-`TAKE_OUT_NOTICE_PREFIX` + task, no task id: `holdsTask` leaves it out with `isTakeOutNotice`, so
-the project's line does not wait on it), or `refused`. The notice's card keeps `task_title` and
-`files`; `request-words.ts`'s `takeOutNoticeCard` titles it `"<title>" could not be taken out`
-and says `takeOutConflictBody(files)` below it, with Got it ("Closes this card; its work stays in
-main.") and, once closed, "Nothing changed: "<title>" stays in main." (review of merged-actions:
-the generic card's first-sentence title was cut at the ": " inside a quoted task title, in the
-Inbox, on Home and in the notification). The words are in `daemon/take-out-words.ts`, which the
+`conflict` with `takeOutConflictSentence`, or `refused`. "Later tasks" are the ones that wait for it
+and, since ADR 0130, each done task whose merge changed the same files after it (`PrExecutor.takeOut`
+returns those commits as `later`, from `GitOps.commitsChanging`; `tasksOf` finds the task by its
+merge record's `merge_sha`). On a conflict `askForTask` (compose.ts) files one `task.create` change
+card in the Inbox, "Take "X" out by hand", whose outcome names the files and the later tasks to keep
+(`takeOutTask`); a yes makes the task. It asks once: with a card open the sentence says the Inbox
+asks, and with the task there it says that task will do it. The words are in `daemon/take-out-words.ts`, which the
 UI's fake daemon imports. A pull request of one commit squash-merged or rebase-merged leaves the
 same shape: `takeOutPlan` returns `sure: false` and the body says "(#4, merged)". `taskDisplay()`'s merged case (`mergedDisplay`) reads the
 record: "Merged" with `takeOut: { state: "offered" }`, "Taken out in #9 (waiting for you to
@@ -4446,7 +4472,9 @@ redo the task.") as its detail; Home's done line does not count it among the pul
 cannot merge it; tests: `real-daemon-core.test.ts` "a pull request that conflicts reads 'Accepted ·
 conflicts with <base>'", `polish-words.test.tsx` the same row and drawer). The session result's builder "merges by itself
 later" (`RESULT_LINE_BUILDERS`, `MERGE_WAITS`) says "1 reviewed pull request merges by itself once
-its checks pass." for `checks_pending` and "1 reviewed pull request merges once GitHub answers;
+its checks pass." for `checks_pending`, "1 reviewed pull request merges by itself once the work it builds on is merged."
+for `waits` (W4, ADR 0130: the pull request under it still waits, or its branch must follow it first;
+`ResultFacts.behindPrs`) and "1 reviewed pull request merges once GitHub answers;
 Forerunner tries again." for `unreachable` (W15-70: `ResultFacts.checksPendingPrs` and
 `unansweredPrs`, filled apart by the runner; P7-5 named both in one line) and "Left N reviewed pull
 requests for you to merge." counts only what waits for the person (`openPrs`). A session whose
@@ -5220,7 +5248,7 @@ and its line reads "Changed index.html, in pull request #2." (`prNumberWords`); 
 is worded from the merge step's `status` (`leftOpenLine`, merge-in-app): "Pull request #3
 waits for you to merge it: press Merge on the Overview." (`not_allowed`), "Pull request #3 merges
 when its checks pass." (`checks_pending`), "GitHub did not answer about pull request #3: Forerunner
-tries the merge again." (`unreachable`), "... so it waits for you (Inbox)." where a card asks the
+tries the merge again." (`unreachable`), the record's own sentence, "#3 merges after #2." (`waits`), "... so it waits for you (Inbox)." where a card asks the
 person, never the step's own message with commit ids; an older event without a status keeps
 `leftOpenWords` (its "autonomy level 2 does not merge" now reads "press Merge on the Overview");
 `pr.merged` reads "Merged pull request #5."; before, both carried the URL and "autonomy level 2
@@ -8412,6 +8440,12 @@ cannot be written. A write of a limit in dollars clears the franc figure beside 
 `limitsInDollars`), for an older version on the same store. The franc columns stay
 in the tables, unread (migrations.md). Tests: `francs-to-dollars.test.ts`, and
 `apps/ui/test/real-daemon-dollars.test.ts` on a store release 1.0.4 wrote.
+
+**Accepted work joins by itself now (ADR 0130, point 1).** `setup/automatic-merging.ts` files one
+Inbox notice (`merge:automatic_now`) as the daemon starts, when a project on GitHub that is still worked
+on is older than migration 0019 on this store and its person never chose who merges: it names those
+projects, says that a website GitHub publishes goes online with the work, and where "You press Merge"
+is. It is filed once; a new project's plan card says it instead. Test: `automatic-merging-notice.test.ts`.
 
 ### Person-level lines and Details (design §3.7, §5)
 

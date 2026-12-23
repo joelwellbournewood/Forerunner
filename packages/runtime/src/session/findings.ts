@@ -15,6 +15,7 @@ import type {
   TaskStatus,
 } from "@forerunner/state";
 import { plainReason } from "../daemon/task-words.ts";
+import type { PinnedVersion } from "../loop/merge.ts";
 import { answerNote, blockedFindingsAnswer, signoffAnswer } from "../wiring/request-answers.ts";
 import type { PreparePort } from "./prepared-work.ts";
 import { answeredTaskIds, noteAboutTask, prepareAnswer, recordStart } from "./resume-work.ts";
@@ -113,6 +114,14 @@ export interface BlockedSyncResult {
  */
 export { blockedFindingsAnswer, signoffAnswer };
 
+/**
+ * W4 (ADR 0130, F107): the version of a task's pull request the person accepts with their answer,
+ * read before the task closes and pinned in its merge record in the same step
+ * (`ReviewedPrMerge.acceptedVersion`). Then it merges as work the review accepted does: by itself,
+ * or with the person's Merge, as the project has it. Absent (a one-shot): nothing is pinned.
+ */
+export type AcceptedVersionPort = (task: TaskRow) => Promise<PinnedVersion | null>;
+
 /** Who applies the answers of the in-review cards (the blocked findings, the failed review). */
 interface InReviewSyncDeps {
   store: StateStore;
@@ -126,6 +135,7 @@ interface InReviewSyncDeps {
    * Start; the daemon's `prepareWork`, absent in a one-shot.
    */
   prepare?: PreparePort;
+  acceptedVersion?: AcceptedVersionPort;
 }
 
 /** The reasons an in-review card's answer records on the task (spec B.5). */
@@ -184,9 +194,13 @@ async function syncInReviewCards(
     try {
       if (answer === "accept") {
         const runId = typeof card.run_id === "string" ? card.run_id : null;
-        for (const f of await store.finding.openFor(task.id))
-          await store.finding.resolve(f.id, f.version, runId);
-        await store.task.transition(task.id, task.version, "done", reasons.accept(row.id), actor);
+        const version = (await deps.acceptedVersion?.(task)) ?? null;
+        await store.transaction(async (tx) => {
+          for (const f of await tx.finding.openFor(task.id))
+            await tx.finding.resolve(f.id, f.version, runId);
+          await tx.task.transition(task.id, task.version, "done", reasons.accept(row.id), actor);
+          if (version) await tx.mergeRecord.pin(version);
+        });
         out.accepted++;
       } else if (answer === "rework") {
         const failed = await store.task.transition(
@@ -561,6 +575,7 @@ export async function syncSignoffAnswers(deps: {
    * Start; the daemon's `prepareWork`, absent in a one-shot.
    */
   prepare?: PreparePort;
+  acceptedVersion?: AcceptedVersionPort;
 }): Promise<SignoffSyncResult> {
   const logger = log("findings");
   const { store, clock } = deps;
@@ -607,6 +622,7 @@ export async function syncSignoffAnswers(deps: {
     // next brief as a note naming the task (design §3.8 "add a note if you know what to change").
     const note = answerNote(row.answer);
     try {
+      const version = answer === "accept" ? ((await deps.acceptedVersion?.(task)) ?? null) : null;
       await store.transaction(async (tx) => {
         let final: TaskRow;
         let resolvedFindings = 0;
@@ -627,6 +643,7 @@ export async function syncSignoffAnswers(deps: {
             card.reason === "verdict" ? ACCEPTED_AT_SIGNOFF : ACCEPTED_WITHOUT_REVIEW,
             actor,
           );
+          if (version) await tx.mergeRecord.pin(version);
         } else if (answer === "revise") {
           let current = task;
           if (current.status === "needs_human") {

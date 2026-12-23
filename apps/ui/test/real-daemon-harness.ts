@@ -302,6 +302,19 @@ export async function pairBeforeTheRule(
   return client.project(made.id);
 }
 
+/**
+ * A project where the person presses Merge (ADR 0130: a new one merges after the review), for the
+ * cases about what waits for them.
+ */
+export async function youPressMerge<T extends { id: string }>(
+  rt: Pick<RuntimeApp, "store">,
+  project: T,
+): Promise<T> {
+  const { settings } = await rt.store.project.mustGet(project.id);
+  await rt.store.project.patch(project.id, { settings: { ...settings, merge_mode: "you" } });
+  return project;
+}
+
 export async function eventually(
   cond: () => Promise<boolean>,
   what: string,

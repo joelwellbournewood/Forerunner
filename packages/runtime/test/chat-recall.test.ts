@@ -591,6 +591,9 @@ describe("d1109-chat-recall, run C: CR-2 sessions and tasks", () => {
 
   it("a renamed task is found by its earlier name, with 'Earlier called', and its merge; task_get finds it by the earlier title and a typo; two of one title are listed apart (D3-2)", async () => {
     const w = await setup();
+    // The FAQ's pull request waits for the person's press (ADR 0130: by itself without the choice).
+    const page = await w.store.project.mustGet(w.quote);
+    await w.store.project.patch(page.id, { settings: { ...page.settings, merge_mode: "you" } });
     const [readme, faq] = await lookups(w, [
       { tool: "recall", input: { words: "README task", kinds: ["tasks"] } },
       { tool: "recall", input: { words: "FAQ", kinds: ["tasks"] } },

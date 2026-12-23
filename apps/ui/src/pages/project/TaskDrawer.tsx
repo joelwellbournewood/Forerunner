@@ -663,7 +663,12 @@ function ReviewEvidence({ taskId, evidence }: { taskId: string; evidence: TaskRe
           {evidence.checks.map((c) => (
             <div key={c.name}>
               <p>
-                {c.name}: {c.passed ? "passed" : "failed"}
+                {c.name}:{" "}
+                {c.passed
+                  ? "passed"
+                  : c.failedBefore
+                    ? "failed, as it did before this task began"
+                    : "failed"}
               </p>
               {c.output ? (
                 <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded bg-neutral-100 p-1 text-xs dark:bg-neutral-800">

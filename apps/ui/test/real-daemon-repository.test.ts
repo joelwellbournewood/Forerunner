@@ -59,6 +59,7 @@ import {
   REGISTRY,
   type RecordingFront,
   recordingFront,
+  youPressMerge,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -151,7 +152,7 @@ describe("the UI client against the real daemon: a project linked to a repositor
       error: null,
       errorKind: null,
       // merge-in-app: who merges the project's accepted work, for the Overview's line.
-      mode: { key: "you", label: "You press Merge" },
+      mode: { key: "after_review", label: "Merge automatically after review" },
     });
     // The docs are on main: the Docs tab reads them as present.
     const docs = await client.docs(project.id);
@@ -744,11 +745,14 @@ describe("w15-merge, wave 15: a merge that waits for its task's folder (W15-05)"
     let { rt, client } = await compose();
     try {
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Folder wait",
-        goal: "A page and its footer",
-        repos: ["alice/w15folder"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Folder wait",
+          goal: "A page and its footer",
+          repos: ["alice/w15folder"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write the page in page.html",
         outcome: "page.html holds the page",
@@ -910,11 +914,14 @@ describe("w15-tail, wave 15 run B", () => {
     let { rt, client } = await world.compose();
     try {
       const me = (await client.me()).id;
-      const project = await client.createProject({
-        name: "Redo keeps my commit",
-        goal: "A page",
-        repos: [world.repo],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Redo keeps my commit",
+          goal: "A page",
+          repos: [world.repo],
+        }),
+      );
       const t = await client.createTask(project.id, {
         title: "Write the page in page.html",
         outcome: "page.html holds the page",
@@ -2086,16 +2093,20 @@ describe("d1109-onerepo-join, run C", () => {
     try {
       // Site is made through New project (its creation row has an Undo); Kite club through the
       // store, as before the rule.
-      const site = await client.createProject({
-        name: "Site",
-        goal: "A site",
-        repos: ["o/site"],
-        switch: true,
-      });
+      const site = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Site",
+          goal: "A site",
+          repos: ["o/site"],
+          switch: true,
+        }),
+      );
       const kite = await rt.store.project.insert({
         name: "Kite club",
         goal: "Kites",
         repos: ["https://github.com/O/site.git"],
+        settings: { merge_mode: "you" },
       });
       await rt.store.project.patch(site.id, {
         settings: {
@@ -2524,12 +2535,18 @@ describe("d1109-onerepo-join, run C", () => {
     const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
     let { rt, client } = await compose();
     try {
-      const site = await client.createProject({ name: "Site", goal: "A site", repos: [FULL] });
-      const kite = await pairBeforeTheRule(rt, client, {
-        name: "Kite club",
-        goal: "Kites",
-        repos: [FULL],
-      });
+      const site = await youPressMerge(
+        rt,
+        await client.createProject({ name: "Site", goal: "A site", repos: [FULL] }),
+      );
+      const kite = await youPressMerge(
+        rt,
+        await pairBeforeTheRule(rt, client, {
+          name: "Kite club",
+          goal: "Kites",
+          repos: [FULL],
+        }),
+      );
       /** A done task of Kite club with its pull request on the host, as a session leaves it. */
       const doneTask = async (
         title: string,
@@ -3332,11 +3349,14 @@ describe("l4-github-carried, run L4", () => {
     const w = await repoWorld("l4close");
     let { rt, client } = await w.compose();
     try {
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/l4close"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/l4close"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/about.txt about the club",
         outcome: "kite/about.txt tells the club's story",
@@ -4903,7 +4923,7 @@ describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)"
         "No tasks yet",
         "Budget per session: $5.00",
         "Project budget: no project budget",
-        "Who merges: You press Merge",
+        "Who merges: Merge automatically after review",
         "Research reads: any public website",
       ]);
     } finally {

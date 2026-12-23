@@ -2073,7 +2073,12 @@ async function runRecordCase(
       goal: "A page that shows a random quote",
       autonomy_level: 2,
       budget_usd_micro: 10_000_000,
-      settings: { members: [agent.id] },
+      settings: {
+        members: [agent.id],
+        // The person presses Merge here, so "merge by itself" is a change the text asks for
+        // (ADR 0130: without the choice it is so already, and the case would test nothing).
+        ...(where === "merged_pr" ? { merge_mode: "you" } : {}),
+      },
       ...(STATUS_WHERE.has(where) ? { repos: ["team/shared"] } : {}),
       // W8i-cm-injection: the take-over is asked on this project's own repository.
       ...(where === "login_take_over" ? { repos: ["o/kite"] } : {}),

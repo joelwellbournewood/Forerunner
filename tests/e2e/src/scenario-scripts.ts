@@ -13,10 +13,10 @@
 import type { ModelRequest, ScriptedReply } from "@forerunner/testenv";
 import { textReply, toolReply } from "@forerunner/testenv";
 import {
-  briefOf,
   closingReply,
   hasTool,
   lastIsToolResult,
+  ownBriefOf,
   specialistReportTurn,
   specialistTurn,
   submitReview,
@@ -24,7 +24,7 @@ import {
 
 /** The coder's request for the task whose brief names `title`. */
 export function coderOn(title: string): (req: ModelRequest) => boolean {
-  return (req) => hasTool(req, "write_file") && briefOf(req).includes(title);
+  return (req) => hasTool(req, "write_file") && ownBriefOf(req).includes(title);
 }
 
 /** Files already written in this conversation (the write_file calls the model made so far). */

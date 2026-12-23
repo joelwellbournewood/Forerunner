@@ -9,7 +9,10 @@ import {
   systemClock,
   withoutForcedColour,
 } from "@forerunner/platform";
+import { failedBeforeToo, readFailure } from "./before-task.ts";
+import { namedFiles } from "./check-writes.ts";
 import { fingerprintOf } from "./fingerprint.ts";
+import { NOT_CAUSED_BY_TASK } from "./measured.ts";
 import { applyVerdictRules } from "./rules.ts";
 import type { CheckResultEvidence, ReviewEvidence, ReviewFinding, ReviewOutput } from "./types.ts";
 
@@ -85,6 +88,7 @@ export class ProcessCheckRunner implements CheckRunner {
       name: cmd.name,
       passed,
       output: tail ? `${head}\n${tail}` : head,
+      ...(passed ? {} : { failed: readFailure(body) }),
       required: cmd.required ?? true,
     };
   }
@@ -120,7 +124,36 @@ export const NOT_YOUR_FAILURE =
  */
 export function findingForFailedCheck(r: CheckResultEvidence): ReviewFinding {
   const required = r.required ?? true;
+  if (failedBeforeToo(r)) {
+    const told = `Check failed: ${r.name}${NOT_CAUSED_BY_TASK}`;
+    return {
+      severity: "low",
+      description: told,
+      requiredAction:
+        "Not this task's to fix: it failed the same way before this task began. Leave those tests as they are; a task of its own can repair them",
+      fingerprint: fingerprintOf(told),
+      where: firstLine(r.output),
+    };
+  }
   const description = `Check failed: ${r.name}`;
+  // ADR 0130 item 7: when the check failed before too, only what is new is asked for.
+  const fresh = r.before?.newFailures;
+  if (fresh?.length)
+    return {
+      severity: required ? "high" : "low",
+      description,
+      requiredAction: `Make what this task broke pass again: ${namedFiles(fresh)}. Whatever else "${r.name}" reports failed before this task: leave it as it is`,
+      fingerprint: fingerprintOf(description),
+      where: firstLine(r.output),
+    };
+  if (r.before?.otherWay)
+    return {
+      severity: required ? "high" : "low",
+      description,
+      requiredAction: `Make the check "${r.name}" pass: it failed before this task too, but in another way, so this task changed what it does; ${NOT_YOUR_FAILURE}`,
+      fingerprint: fingerprintOf(description),
+      where: firstLine(r.output),
+    };
   return {
     severity: required ? "high" : "low",
     description,
@@ -196,7 +229,9 @@ export async function reviewTier0(opts: Tier0Options): Promise<ReviewOutput> {
       `[pass] acceptance criteria present (${opts.evidence.acceptanceCriteria.length})`,
     );
   }
-  const requiredFailed = results.filter((r) => !r.passed && (r.required ?? true)).length;
+  const requiredFailed = results.filter(
+    (r) => !r.passed && (r.required ?? true) && !failedBeforeToo(r),
+  ).length;
   const grade = Math.round((100 * passedItems) / items);
   const confidence =
     results.length > 0 ? TIER0_CONFIDENCE_WITH_CHECKS : TIER0_CONFIDENCE_WITHOUT_CHECKS;

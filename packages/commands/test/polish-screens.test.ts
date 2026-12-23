@@ -20,6 +20,13 @@ function pending(r: ExecuteResult): Extract<ExecuteResult, { status: "pending" }
 describe("Settings' change cards (P7-10, P7-31, later #30)", () => {
   it("the merge mode's card value is its label; what it means is the read-back's second sentence", async () => {
     const w = await world();
+    // The project's own choice (ADR 0130: without one, accepted work merges by itself).
+    const project = await w.store.project.mustGet(
+      (await w.store.project.list({} as never)).find((p) => p.name === "Game")?.id ?? "",
+    );
+    await w.store.project.patch(project.id, {
+      settings: { ...(project.settings as object), merge_mode: "you" },
+    });
     const params = { key: "merge_mode", value: "after_review", project: "game" };
     const card = await w.executor.plan({ name: "settings.set", params }, w.ctx());
     // Before: "Merge automatically after review (Forerunner merges each task's … goes live)".
@@ -114,7 +121,13 @@ describe("money fields and 0 (later #43; design §6)", () => {
     expect(d.sentence).toBe(
       "Set the project budget for Game from $12.00 to no budget: only the monthly cap limits its spending. Undo.",
     );
-    expect((await w.store.project.mustGet(w.game.id)).budget_usd_micro).toBe(0);
+    expect(
+      (
+        await w.store.project.mustGet(
+          (await w.store.project.list({} as never)).find((p) => p.name === "Game")?.id ?? "",
+        )
+      ).budget_usd_micro,
+    ).toBe(0);
   });
 
   it("the monthly cap's 0 is refused in words saying why; a session's too", async () => {

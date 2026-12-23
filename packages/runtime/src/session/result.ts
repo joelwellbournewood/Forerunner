@@ -238,6 +238,8 @@ export interface ResultFacts {
    * (`unreachable`, tried again). One line named both before.
    */
   checksPendingPrs?: number;
+  /** W4 (ADR 0130): those that merge once what they build on is merged (`waits`). */
+  behindPrs?: number;
   unansweredPrs?: number;
   /**
    * live-early fixup 2 (W8j-stf-sourcewords): those GitHub's rate limit held (`rate_limited`,
@@ -345,6 +347,7 @@ export function taskCheckLeftOutLine(
 /** Merge outcomes that merge by themselves later (merge-in-app): not left for the person. */
 export const MERGE_WAITS: ReadonlySet<string> = new Set([
   "checks_pending",
+  "waits",
   "unreachable",
   // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held it; tried again too.
   "rate_limited",
@@ -871,6 +874,13 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
             f.checksPendingPrs === 1
               ? "1 reviewed pull request merges by itself once its checks pass."
               : `${f.checksPendingPrs} reviewed pull requests merge by themselves once their checks pass.`,
+          ]
+        : []),
+      ...(f.behindPrs
+        ? [
+            f.behindPrs === 1
+              ? "1 reviewed pull request merges by itself once the work it builds on is merged."
+              : `${f.behindPrs} reviewed pull requests merge by themselves once the work they build on is merged.`,
           ]
         : []),
       ...(f.unansweredPrs

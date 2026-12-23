@@ -107,7 +107,8 @@ describe("w8-shared-repo, wave 8: a docs pull request says what it does (W8a-lef
   it("a guide refresh: 'docs: update AGENTS.md, the repository guide', with the lines of Forerunner's part that changed, never the scaffold's words", () => {
     const before = renderGuidePart(
       guideFactsOf(
-        { name: "Team site", goal: "A site", settings: {} },
+        // The person's own choice; without it accepted work joins by itself (ADR 0130).
+        { name: "Team site", goal: "A site", settings: { merge_mode: "you" } },
         { dir: null, defaultBranch: "main" },
       ),
     );

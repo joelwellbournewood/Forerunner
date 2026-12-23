@@ -256,6 +256,11 @@ export function briefOf(req: ModelRequest): string {
   return typeof first.content === "string" ? first.content : lastUserText(req);
 }
 
+/** The brief without the lists of other tasks' finished work (ADR 0130): whose task it is. */
+export function ownBriefOf(req: ModelRequest): string {
+  return briefOf(req).replace(/^## Other finished work [\s\S]*?(?=^#|(?![\s\S]))/gm, "");
+}
+
 /** The lessons part of a brief: from the memory block's header to the end (empty without one). */
 export function lessonsSection(text: string): string {
   const starts = ["# Standing notes", "# Lessons from memory"]

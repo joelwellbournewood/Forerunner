@@ -14,7 +14,11 @@ import {
 import type { QueueNote } from "../src/session/next-session.ts";
 import { stepLine, type TaskStep } from "../src/session/runner.ts";
 import { applyTaskChanges, type TaskChangePort } from "../src/session/task-check.ts";
-import { taskContextBlock } from "../src/session/task-context.ts";
+import {
+  EARLIER_WORK_HEADING,
+  EARLIER_WORK_RULE,
+  taskContextBlock,
+} from "../src/session/task-context.ts";
 import { flatPricing, harness, issue, registry, ScriptedProvider } from "./helpers.ts";
 
 /**
@@ -230,6 +234,70 @@ describe("what a specialist is told (design §4.6)", () => {
       '- "Create the page skeleton in index.html": done, and then the person took its work out of the folder.',
     );
     expect(after).not.toContain("Files: index.html");
+  });
+
+  it("other accepted work that is in the files is named with what it changed, and kept unless the task asks otherwise (F109)", async () => {
+    // The owner's page: "Book swap shelf, house 12" replaced the heading "Stairwell book swap"
+    // that the task before it had set, and nobody was told.
+    w = await world();
+    const earlier = await w.store.session.insert({
+      agent_id: w.agent,
+      project_id: w.project,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 1,
+      step_cap: 1,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "completed",
+      summary: "",
+      handoff: {},
+      runner: "pc",
+    });
+    const finished = async (title: string, file: string, patch: Record<string, unknown>) => {
+      const t = await add(w, title, { status: "done", ...patch });
+      await w.store.run.insert({
+        task_id: t.id,
+        session_id: earlier.id,
+        specialist: "coder",
+        model: "fake-sonnet",
+        provider: "fake",
+        effort: "low",
+        prompt_version: "v1",
+        billing_source_id: null,
+        outcome: "completed",
+        artifacts: [],
+      });
+      await w.store.event.append(earlier.id, "task.files", {
+        taskId: t.id,
+        files: [file],
+      } as never);
+      return t;
+    };
+    const heading = await finished("Set the heading to 'Stairwell book swap'", "index.html", {});
+    await w.store.task.setFolderWork(heading.id, "in");
+    const footer = await finished("Add a footer", "footer.html", {});
+    await w.store.task.setFolderWork(footer.id, "out");
+    await finished("Add an opening times page", "times.html", {
+      pr_url: "https://github.com/alice/app/pull/4",
+    });
+    const held = await finished("Add a map", "map.html", {
+      pr_url: "https://github.com/alice/app/pull/5",
+    });
+    const task = await add(w, "Set the heading to 'Book swap shelf, house 12'");
+    await w.store.task.setBuildsOn(task.id, [held.id]);
+    const provider = new ScriptedProvider([{ text: "Done." }], w.h.clock);
+    await run(w, task, provider);
+    const brief = provider.calls[0]?.messages[0]?.content as string;
+    const at = brief.indexOf(EARLIER_WORK_HEADING);
+    expect(at).toBeGreaterThan(-1);
+    const section = brief.slice(at, brief.indexOf("\n## ", at + 5) >>> 0);
+    expect(section).toContain(EARLIER_WORK_RULE);
+    expect(section).toContain("- \"Set the heading to 'Stairwell book swap'\": index.html");
+    expect(section).toContain('- "Add a map": map.html');
+    // Taken out of the folder, or in a pull request this work does not start from: not there.
+    expect(section).not.toContain("Add a footer");
+    expect(section).not.toContain("opening times");
   });
 
   it("a brief never asks for a commit: it says Forerunner records the changes after the run (live check of 2026-11-01)", async () => {

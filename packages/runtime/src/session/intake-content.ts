@@ -284,3 +284,36 @@ export function withOwnersContent(
     if (!t.dependsOn.includes(key)) t.dependsOn.push(key);
   return { ...proposal, plan };
 }
+
+/** An amount of money in a person's words: "$0.50", "USD 2", "30 cents", "2 dollars". */
+const AMOUNT =
+  /(?:\$|\busd\b)\s*(?<a>\d+(?:[.,]\d+)?)|(?<b>\d+(?:[.,]\d+)?)\s*(?<unit>[$¢]|usd|dollars?|cents?)(?![a-z])/gi;
+
+/** The amounts a text names, in micro-units. */
+function amountsIn(text: string): Set<number> {
+  const out = new Set<number>();
+  for (const m of text.matchAll(AMOUNT)) {
+    const n = Number((m.groups?.a ?? m.groups?.b ?? "").replace(",", "."));
+    const small = /^(?:¢|cents?)$/i.test(m.groups?.unit ?? "");
+    if (Number.isFinite(n)) out.add(Math.round(n * (small ? 10_000 : 1_000_000)));
+  }
+  return out;
+}
+
+/**
+ * A task's limit is one only when the person wrote that amount (live, 2026-12-23): the planner
+ * put "budgetUsdMicro": 300000 on a task nobody had limited. The app keeps part of a limit for
+ * the review and part to finish, so the task was told to wrap up after $0.02, paused, asked the
+ * person for more, and paused again. Without one, Forerunner limits the task itself.
+ */
+export function withAskedBudgets(
+  proposal: IntakeProposal,
+  brief: string,
+  changes: readonly string[] = [],
+): IntakeProposal {
+  const asked = amountsIn([brief, ...changes].join("\n"));
+  const plan = structuredClone(proposal.plan);
+  for (const t of [...plan.milestones.flatMap((m) => m.tasks), ...plan.tasks])
+    if (!asked.has(t.budgetUsdMicro)) t.budgetUsdMicro = 0;
+  return { ...proposal, plan };
+}

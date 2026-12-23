@@ -368,7 +368,13 @@ export async function monthStopOf(
 
 /** The `verification` record a review keeps in its evidence (ADR 0104), or null. */
 export function verificationIn(evidence: readonly JsonValue[] | null | undefined): {
-  checks: { name: string; passed: boolean; output: string; wrote?: FolderWrites }[];
+  checks: {
+    name: string;
+    passed: boolean;
+    output: string;
+    failedBefore?: true;
+    wrote?: FolderWrites;
+  }[];
   tried: {
     kind: "page" | "command" | "server";
     what: string;
@@ -395,6 +401,7 @@ export function verificationIn(evidence: readonly JsonValue[] | null | undefined
           name: str(c.name),
           passed: c.passed === true,
           output: str(c.output),
+          ...(c.failedBefore === true ? { failedBefore: true as const } : {}),
           ...(wrote ? { wrote } : {}),
         };
       }),

@@ -19,7 +19,12 @@ import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import type { DaemonClient } from "../src/api/client.ts";
-import { composeWithRolePlayer, eventually, pairBeforeTheRule } from "./real-daemon-harness.ts";
+import {
+  composeWithRolePlayer,
+  eventually,
+  pairBeforeTheRule,
+  youPressMerge,
+} from "./real-daemon-harness.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -147,7 +152,10 @@ describe("the UI client against the real daemon: Open this version and Take this
     (await run(["git", "--git-dir", host.repo(FULL)?.dir ?? "", ...args])).stdout.trim();
 
   it("Open this version on a waiting PR: its version in a folder on this computer, as merging would give it, under the copy's lock; the row says so; the folder goes once the PR is merged", async () => {
-    const project = await client.createProject({ name: "Shop", goal: "A shop", repos: [FULL] });
+    const project = await youPressMerge(
+      rt,
+      await client.createProject({ name: "Shop", goal: "A shop", repos: [FULL] }),
+    );
     const a = await doneTask(project.id, "Add the cart", "cart.ts");
     // main moves after the pull request left it: the preview holds both, as a merge would.
     await host.seedCommit(REPO, { "news.md": "# News\n" }, "Add the news", "main");
@@ -234,11 +242,14 @@ describe("the UI client against the real daemon: Open this version and Take this
     expect(existsSync(second.folder ?? "")).toBe(false);
   }, 120_000);
   it("Take this work out on a merged task of a chain: a pull request that reverts its merge, naming the task that built on it; main untouched; the row and the Overview say so; Merge in the app takes it out", async () => {
-    const project = await pairBeforeTheRule(rt, client, {
-      name: "Till",
-      goal: "A till",
-      repos: [FULL],
-    });
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, {
+        name: "Till",
+        goal: "A till",
+        repos: [FULL],
+      }),
+    );
     const a = await doneTask(project.id, "Add the basket", "basket.ts");
     const b = await doneTask(project.id, "Add the receipt", "receipt.ts", {
       from: a.branch,
@@ -310,11 +321,14 @@ describe("the UI client against the real daemon: Open this version and Take this
   }, 120_000);
 
   it("a pull request squash-merged on GitHub: Take this work out reverts the squash (main's tree after its merge equals main's before the squash); an unknown shape and a conflict are said in words", async () => {
-    const project = await pairBeforeTheRule(rt, client, {
-      name: "Kiosk",
-      goal: "A kiosk",
-      repos: [FULL],
-    });
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, {
+        name: "Kiosk",
+        goal: "A kiosk",
+        repos: [FULL],
+      }),
+    );
     // Two commits: a squash of one commit looks like a rebase in git, and is then said to be
     // "merged" (capabilities take-out.test.ts).
     const c = await doneTask(project.id, "Add the menu", "menu.ts", { second: "prices.ts" });
@@ -355,9 +369,9 @@ describe("the UI client against the real daemon: Open this version and Take this
       builtOn: [],
     });
 
-    // Later work changed the same lines: nothing is pushed, one Inbox notice says so. Its task's
-    // title holds a colon, as planners' titles often do (review of merged-actions: the card was
-    // titled '"Set the price' with the rest of the title in its body).
+    // Later work changed the same lines: nothing is pushed, and one question in the Inbox asks
+    // for a task that takes it out by hand (F111, ADR 0130). The title holds a colon, as
+    // planners' titles often do.
     const e = await doneTask(project.id, "Set the price: one dollar", "price.ts", {
       content: "export const price = 1;\n",
     });
@@ -372,24 +386,34 @@ describe("the UI client against the real daemon: Open this version and Take this
     const branches = (await github.listBranches(REPO)).map((x) => x.name).sort();
     const conflict = await client.takeOutTask(e.task.id);
     const sentence =
-      '"Set the price: one dollar" could not be taken out by itself. Later work changed the same lines in price.ts: undo it on GitHub by hand, or ask in Chat for a task that does it.';
+      '"Set the price: one dollar" cannot simply be undone: later work changed the same lines in price.ts after it. Your Inbox asks if an agent should take it out by hand.';
     expect(conflict).toEqual({ state: "conflict", sentence, number: null, url: null, builtOn: [] });
     expect((await github.listBranches(REPO)).map((x) => x.name).sort()).toEqual(branches);
-    await client.takeOutTask(e.task.id);
-    const inbox = await client.inbox(rt.human.id);
-    const notices = inbox.requests.filter((r) => r.why === sentence && r.status === "open");
-    expect(notices).toHaveLength(1);
-    // The Inbox and Home read its title and body (Home: "Kiosk: <title>").
-    expect(notices[0]).toMatchObject({
-      projectName: "Kiosk",
-      title: '"Set the price: one dollar" could not be taken out',
-      body: "Later work changed the same lines in price.ts: undo it on GitHub by hand, or ask in Chat for a task that does it.",
-      reply: "none",
+    // A second press asks nothing twice.
+    expect((await client.takeOutTask(e.task.id)).sentence).toBe(sentence);
+    const asked = (await client.inbox(rt.human.id)).requests.filter(
+      (r) => r.status === "open" && r.title?.includes("Take out"),
+    );
+    expect(asked.map((r) => [r.projectName, r.title])).toEqual([
+      ["Kiosk", 'Add "Take out: Set the price: one dollar" to Kiosk?'],
+    ]);
+    const card = asked[0];
+    if (!card) throw new Error("no question");
+    expect(JSON.stringify([card.body, card.details, card.lists])).toContain("What #");
+    await client.answerRequest(card.id, { version: card.version, answer: "yes" });
+    await rt.syncApprovals();
+    const made = (await client.tasks(project.id)).find((t) => t.title.startsWith("Take out: "));
+    expect(made).toMatchObject({
+      title: "Take out: Set the price: one dollar",
+      status: "ready",
+      acceptanceCriteria: [
+        `What #${e.pr.number} added or changed in price.ts is gone.`,
+        "Kept as it is, and it works: later changes.",
+      ],
     });
-    expect((notices[0]?.choices ?? []).map((c) => c.label)).toEqual(["Got it"]);
-    // The notice asks nothing of a task: the project's line does not wait on it.
-    expect((await client.project(project.id)).statusLine?.text ?? "").not.toMatch(
-      /^Waiting for you/,
+    // Pressed again while that task is there: said, not asked.
+    expect((await client.takeOutTask(e.task.id)).sentence).toBe(
+      '"Set the price: one dollar" cannot simply be undone: later work changed the same lines in price.ts after it. The task "Take out: Set the price: one dollar" takes it out by hand.',
     );
   }, 120_000);
 });
@@ -514,11 +538,14 @@ describe("the UI client against the real daemon: a take-out and a preview surviv
     try {
       // Before the restart: two merged tasks taken out (both wait), and one pull request waiting
       // with its version on this computer.
-      const project = await first.client.createProject({
-        name: "Stall",
-        goal: "A market stall's page",
-        repos: [FULL],
-      });
+      const project = await youPressMerge(
+        first.rt,
+        await first.client.createProject({
+          name: "Stall",
+          goal: "A market stall's page",
+          repos: [FULL],
+        }),
+      );
       const a = await doneTask(first.rt, project.id, "Add the stall", "stall.ts");
       const b = await doneTask(first.rt, project.id, "Add the till", "till.ts");
       await mergeInApp(first.rt, first.client, project.id, a);
@@ -693,11 +720,14 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
     let { rt, client } = await w.compose();
     try {
       const me = await client.me();
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/w8iout"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/w8iout"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/club.txt with one line",
         outcome: "kite/club.txt holds one line",
@@ -809,11 +839,14 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
     let { rt, client } = await w.compose();
     try {
       const me = await client.me();
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/w8i122"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/w8i122"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/club.txt with one line",
         outcome: "kite/club.txt holds one line",
@@ -890,11 +923,14 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
     const w = await repoWorld("w8ijoin");
     let { rt, client } = await w.compose();
     try {
-      const kite = await client.createProject({
-        name: "Kite club",
-        goal: "Kites",
-        repos: ["alice/w8ijoin"],
-      });
+      const kite = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "Kites",
+          repos: ["alice/w8ijoin"],
+        }),
+      );
       const moved = await client.createTask(kite.id, {
         title: "Write kite/rules.txt with the rules",
         outcome: "kite/rules.txt lists the rules",
@@ -908,11 +944,14 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
       );
       expect(before).toMatchObject({ runs: 1, accepted: 1, tries: 1 });
       const kiteTotals = (await client.costs({ projectId: kite.id })).totals;
-      const site = await pairBeforeTheRule(rt, client, {
-        name: "Site",
-        goal: "A site",
-        repos: ["alice/w8ijoin"],
-      });
+      const site = await youPressMerge(
+        rt,
+        await pairBeforeTheRule(rt, client, {
+          name: "Site",
+          goal: "A site",
+          repos: ["alice/w8ijoin"],
+        }),
+      );
       const joined = await client.executeCommands({
         commands: [{ name: "project.join", params: { keep: site.id, close: [kite.id] } }],
         wordsUsed: "Make one project (Overview)",
@@ -964,11 +1003,14 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
     try {
       const me = await client.me();
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Trips",
-        goal: "The trips pages",
-        repos: ["alice/w8icanc"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Trips",
+          goal: "The trips pages",
+          repos: ["alice/w8icanc"],
+        }),
+      );
       const t = await client.createTask(project.id, {
         title: "Write trips/old.txt with the old trips",
         outcome: "trips/old.txt lists the old trips",

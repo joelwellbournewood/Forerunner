@@ -486,8 +486,14 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
     // (GitHub did not answer; Forerunner tries the merge again). W15-70: each is said as what it
     // is (P7-5 said both in one line: "once its checks pass or GitHub answers").
     // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is a third, said as its limit.
-    expect([...MERGE_WAITS].sort()).toEqual(["checks_pending", "rate_limited", "unreachable"]);
-    const lines = (checksPendingPrs: number, unansweredPrs = 0) =>
+    // W4 (ADR 0130): one that waits for the work it builds on is a fourth, said as that.
+    expect([...MERGE_WAITS].sort()).toEqual([
+      "checks_pending",
+      "rate_limited",
+      "unreachable",
+      "waits",
+    ]);
+    const lines = (checksPendingPrs: number, unansweredPrs = 0, behindPrs = 0) =>
       sessionResultLines({
         outcome: {
           done: [{ id: "t", title: "Write the page" }],
@@ -505,7 +511,12 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
         openTasks: 0,
         checksPendingPrs,
         unansweredPrs,
+        behindPrs,
       }).join(" ");
+    expect(lines(0, 0, 1)).toContain(
+      "1 reviewed pull request merges by itself once the work it builds on is merged.",
+    );
+    expect(lines(0, 0, 2)).not.toMatch(/checks pass|GitHub answers/);
     expect(lines(1)).toContain("1 reviewed pull request merges by itself once its checks pass.");
     expect(lines(2)).toContain(
       "2 reviewed pull requests merge by themselves once their checks pass.",

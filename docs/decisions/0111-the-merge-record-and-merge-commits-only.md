@@ -1,7 +1,7 @@
 # 0111 — The merge record, one gated merge entry, merge commits only and the branch's rules
 
 Date: 2026-11-02
-Status: accepted (amends ADR 0062 and ADR 0106 point 6); amended by dependent-branches (2026-11-03): dependent branches kept true; amended by merge-in-app (2026-11-03): who merges is the project's merge mode, and Merge in the app
+Status: accepted (amends ADR 0062 and ADR 0106 point 6); amended by dependent-branches (2026-11-03): dependent branches kept true; amended by merge-in-app (2026-11-03): who merges is the project's merge mode, and Merge in the app; amended by 0130: merging after the review is the default, and a redo no longer rewrites what builds on it
 
 ## Context
 
@@ -293,9 +293,8 @@ This closes the known gaps of the two amendments above ('dependent-branches' and
    GitHub merges only the head the call names, so a rebuild pushed after the last look makes it
    refuse. What remains: a merge GitHub completes before the watcher has even read the
    dependency's close is a merge that happened first, as if the close came after it.
-3. **A chain whose middle could not be rebuilt is rebuilt whole.** A dependency kept in the base
-   whose branch was itself rebuilt since (`rebuiltTo`) is followed onto its new head
-   (`HeldDependency.rebuilt`), and a pass hands each task it rebuilt to the tasks after it.
+3. **A chain whose middle could not be rebuilt is rebuilt whole.** A dependency kept in the base whose branch was itself rebuilt since is followed onto its new head
+   (`HeldDependency.rebuilt`; since ADR 0130 also one that was done again and accepted), and a pass hands each task it rebuilt to the tasks after it.
    Before, the third task of a chain kept the first task's pre-squash commits until the middle
    merged.
 4. **The conflict notice** (point 6 of 'merge-in-app''s scope). An open task pull request that

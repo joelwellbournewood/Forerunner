@@ -69,6 +69,13 @@ export function filesWritten(w: FolderWrites): string[] {
   return [...new Set([...w.changed, ...w.sameContent, ...w.created])].sort();
 }
 
+/** The files a check's run wrote are ones its run wrote before this task too. */
+export function wroteBeforeToo(r: CheckResultEvidence): boolean {
+  if (!wroteAny(r.wrote) || !r.before?.wrote) return false;
+  const then = new Set(r.before.wrote);
+  return filesWritten(r.wrote).every((f) => then.has(f));
+}
+
 /** Who did the writing, in the note's words: "the test run", or `running "build"`. */
 export function writerOf(checkName: string): string {
   return reportOnlyCheck(checkName) ? `running "${checkName}"` : "the test run";
@@ -220,7 +227,9 @@ function checkWritesFinding(
   const buildStep = reportOnlyCheck(r.name);
   const touchedWritten = changedFiles.some((f) => writtenSet.has(f));
   const touchedTest = changedFiles.some((f) => isTestFile(f));
-  const ours = buildStep ? touchedWritten : touchedWritten || touchedTest;
+  // ADR 0130 item 7: a run that wrote the same files before the task is not this task's test.
+  const before = wroteBeforeToo(r);
+  const ours = !before && (buildStep ? touchedWritten : touchedWritten || touchedTest);
   const files = countedFiles(written);
   const where =
     written.length > 20
@@ -238,9 +247,11 @@ function checkWritesFinding(
     return {
       severity: "low",
       description: `${base}${NOT_CAUSED_BY_TASK}`,
-      requiredAction: buildStep
-        ? `Not this task's to fix: it changed none of the files "${r.name}" wrote (${files})`
-        : `Not this task's to fix: it changed no test and none of the files the run wrote (${files}). A test should write to a temporary folder and compare with the committed file`,
+      requiredAction: before
+        ? `Not this task's to fix: the check wrote the same files before this task (${files}). A test should write to a temporary folder and compare with the committed file`
+        : buildStep
+          ? `Not this task's to fix: it changed none of the files "${r.name}" wrote (${files})`
+          : `Not this task's to fix: it changed no test and none of the files the run wrote (${files}). A test should write to a temporary folder and compare with the committed file`,
       where,
     };
   return {

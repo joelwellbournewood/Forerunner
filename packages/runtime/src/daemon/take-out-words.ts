@@ -180,20 +180,47 @@ export function takeOutOpenedSentence(
   return `Opened #${number} to take ${quoted(title)} out: merge it to remove the work${check} or close it to keep the work.`;
 }
 
-/**
- * The Inbox notice of a take-out that conflicted with later work: one per task while it is open
- * (`TaskTakeOut.notice`, `isTakeOutNotice`). Its change card keeps the task's title and the
- * files, and `request-words.ts` words it from them (`takeOutNoticeCard`), so a title that holds
- * ": " or ". " is never cut into a title and a body (review of merged-actions).
- */
-export const TAKE_OUT_NOTICE_PREFIX = "take_out:conflict:";
-
-/** What went wrong and what to do, after the task's name (the notice's body). */
-export function takeOutConflictBody(files: readonly string[]): string {
-  return `Later work changed the same lines in ${namesList(files)}: undo it on GitHub by hand, or ask in Chat for a task that does it.`;
+/** What the task does that takes a work out by hand, when git cannot (ADR 0130 item 6, F111). */
+export interface TakeOutTask {
+  title: string;
+  outcome: string;
+  criteria: string[];
 }
 
-/** The answer of a take-out that conflicted with later work (the notice's `why` too). */
-export function takeOutConflictSentence(title: string, files: readonly string[]): string {
-  return `${quoted(title)} could not be taken out by itself. ${takeOutConflictBody(files)}`;
+/** "Take out: X", as the pull request that takes a work out is titled. */
+export const takeOutTitle = (title: string): string =>
+  `Take out: ${title.replace(/\s+/g, " ").trim()}`;
+
+/** The task an agent gets when a plain undo of `title`'s work (#`number`) does not fit any more. */
+export function takeOutTask(
+  title: string,
+  number: number,
+  files: readonly string[],
+  later: readonly string[],
+): TakeOutTask {
+  const after = later.length ? `what ${andList(later.map(quoted))} changed there` : "later changes";
+  return {
+    title: takeOutTitle(title),
+    outcome: `Nothing of ${quoted(title)} (#${number}) is left in ${andList(files)}. A plain undo does not fit, because the same lines changed after it: take its changes out by hand.`,
+    criteria: [
+      `What #${number} added or changed in ${andList(files)} is gone.`,
+      `Kept as it is, and it works: ${after}.`,
+    ],
+  };
+}
+
+/** The answer of a take-out that does not fit any more: what stands in the way, what comes next. */
+export function takeOutConflictSentence(
+  title: string,
+  files: readonly string[],
+  later: readonly string[],
+  /** Whether the Inbox asks for the task that does it (`takeOutTask`), or one is there already. */
+  next: "asked" | "there" | null,
+): string {
+  const by = later.length ? namesList(later.map(quoted)) : "Later work";
+  const what = `${quoted(title)} cannot simply be undone: ${by.charAt(0).toLowerCase()}${by.slice(1)} changed the same lines in ${namesList(files)} after it.`;
+  if (next === "asked") return `${what} Your Inbox asks if an agent should take it out by hand.`;
+  if (next === "there")
+    return `${what} The task ${quoted(takeOutTitle(title))} takes it out by hand.`;
+  return `${what} Ask in Chat for a task that takes it out by hand.`;
 }

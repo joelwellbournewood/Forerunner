@@ -661,8 +661,9 @@ status pull request is open, the other project never adds to it, comments on it 
 and keeps its own status under **Docs** in the app (Docs shows it there, as with the setting
 off); once that pull request is merged or closed, its next session opens its own.
 The same goes for the pull request of the standard docs.
-A task that waits for another whose pull request you have not merged yet starts from that work:
-its branch includes it, so a check finds the page it checks. Its own pull request still goes to
+A task starts from everything the project has finished: when accepted work still waits in a pull
+request, the next task's branch includes it, whether or not the task needed it, so a check finds the
+page it checks and two tasks never write the same new file apart. Its own pull request still goes to
 the default branch and says so in its first lines ("Builds on #4 (not merged yet): this pull
 request includes its changes. Merge #4 first, or use Merge in Forerunner, which merges them in
 order."). Merge them in that order: GitHub's **Squash and merge** on either one first would make
@@ -683,7 +684,10 @@ never repeats work that is already in the default branch:
   is the one the critic accepted, so nothing else changes: it still waits for you, or merges by
   itself where Forerunner merges. A **Merge** you press on #8 a moment after merging #4 there,
   before Forerunner's next look, does the rebuild first and answers "Merging #8." as usual.
-- **#4 closed without merging, or its task redone or cancelled**: #8 is rebuilt without #4. It was
+- **#4's task is being done again**: #8 stays as it is and does not merge until the new work is
+  accepted; then it is brought onto it. The question before the Redo names #8's task. A change of
+  #8's that clashes with the new work is asked about in one card.
+- **#4 closed without merging, or its task cancelled**: #8 is rebuilt without #4. It was
   reviewed with #4's changes, so it no longer merges by itself: one Inbox card says so ("#8 was
   rebuilt without #4, which was closed. It was reviewed with #4's changes, so it waits for you:
   look at it, then merge it or redo the task."). Look at it on GitHub, then merge it
@@ -777,9 +781,15 @@ rework whose change the default branch already has by the time it is pushed (som
 same change there): "Failed: #8 no longer changes anything on main, so it was closed."; press
 **Mark done anyway** if that is what you wanted.
 
-**Merging: you press Merge, or Forerunner merges after review.** Each repository project has a
-setting **Who merges accepted work** (Settings, Other settings; the Overview's line "Merging: you
-press Merge · Change" links there). By default, **You press Merge**: each task's pull request waits
+**Merging: Forerunner merges after review, or you press Merge.** Each repository project has a
+setting **Who merges accepted work** (Settings, Other settings; the Overview's line "Merging:
+automatically after review · Change" links there). By default, accepted work joins the project by
+itself and the next task starts from it. A project where you chose **You press Merge** keeps that. For
+a project made before this was so, one Inbox card says it once ("Accepted work now joins your project by
+itself"). Work that builds on work still waiting says "#5 merges after #4." and follows it; if something
+it builds on was taken out of the project since, it waits for your **Merge**.
+
+With **You press Merge**, each task's pull request waits
 on the Overview under **Waiting for you to merge**, and the task's row on the Tasks tab says
 "Accepted · waiting for you to merge". Press **Merge** on a row: the answer comes at once
 ("Merging #2, #3 and #4 in order."), the rows say "Merging…", and a moment later "Merged #2, #3 and
@@ -807,9 +817,11 @@ instead of offering Merge. With **Merge automatically after review**, Forerunner
 accepted task's pull request by itself and its row says **Merged**; Settings asks you to confirm
 it first and says what it means: the merges show under your own GitHub name, a comment on a
 merged pull request starts nothing, and if the repository's main goes online by itself (website
-hosting, for example) every accepted task goes live. When main changed after the review and the
-repository has no automatic checks, nothing tests the two together, so that pull request waits
-for your Merge with one sentence. The autonomy level no longer decides merging (Trusted does not
+hosting, for example) every accepted task goes live. When main changed after the review, the two are put together first: the repository's checks must
+pass on the result. In a repository with no automatic checks the work goes in when what changed on
+main touches none of the task's files; when both changed the same file, that pull request waits for
+your Merge with one sentence that names the files. Work you accept yourself (**Mark done anyway**,
+**Accept the work**) joins the same way. The autonomy level no longer decides merging (Trusted does not
 merge by itself). Forerunner's own docs pull requests merge only when you press Merge, as they
 are on GitHub now. When one of them clashes with main (one of its docs was put on main since),
 its row says "#3 clashes with main: Merge rebuilds Forerunner's docs on the current main and
@@ -845,9 +857,9 @@ which built on it, or close it to keep the work." The task's row then says "Take
 out**, where **Merge** merges it; the row then says "Taken out in #9". While #9 is open the row
 offers no **Redo**, and asking for one in Chat says to merge or close #9 first; once #9 is merged
 or closed, **Redo** is offered again. If later work changed the
-same lines, nothing is opened: the answer and one Inbox notice ("<task>" could not be taken out,
-with the files and what to do; **Got it** closes it) say which files, and you undo it on GitHub by
-hand or ask in Chat for a task that does it. A merge made in a way Forerunner cannot undo safely is
+same lines, nothing is opened and nothing changes: the answer names the later work and the files, and
+one question in the Inbox asks if an agent should take it out by hand ('Add "Take out: Add the
+basket" to Shop?'). With **Yes** that task is added; it removes the work and keeps what came after. A merge made in a way Forerunner cannot undo safely is
 refused with one sentence ("#4 was merged in a way Forerunner cannot undo safely; undo it on
 GitHub."). A pull request of one commit looks the same squash-merged or rebase-merged, so the
 take-out says only that it was merged. Merging or closing the take-out pull request on GitHub is
@@ -3082,6 +3094,21 @@ is ready)."
 - "switch to Site" in another project's Chat tab keeps the tab and shows "Open Site" under the
   reply. Without Claude, "fix the tasks" answers "Fixing the tasks needs Claude: connect it in
   Settings, Basics." with "Open Settings", which opens Settings at Accounts and keys.
+
+### Finished work joins by itself (2026-12-23)
+
+- Work that passes its review joins the project at once and the next task starts from it. You no longer
+  press Merge for each task. If you want to look first, choose **You press Merge** in Settings, Other
+  settings, **Who merges accepted work**; a project where you had chosen that keeps it.
+- Each task sees everything finished before it, not only what it was told to wait for. Before, seven
+  finished tasks could sit in seven separate pull requests that each wrote the same file.
+- **Redo** on a finished task leaves the work built on it alone until the new work is accepted, and
+  names it before you say yes.
+- A test that failed before a task began is no longer held against that task. "See what was checked"
+  says "failed, as it did before this task began"; the task is done, and the old failure stays
+  visible until a task of its own repairs it. A test the task breaks still sends it back.
+- **Take this work out**, when later work changed the same lines, asks in the Inbox if an agent should
+  do it by hand.
 
 ### US dollars everywhere (2026-12-22)
 

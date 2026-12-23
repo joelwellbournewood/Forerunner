@@ -1538,8 +1538,9 @@ describe("l4-money-pause, run L4", () => {
         // review's fix adds step 5's "A minor test point is never alone a send-back.", 10 tokens
         // more in each review call (1460% before).
         // ADR 0129: the coder is offered answer_person, one tool more in each coder call (1461%
-        // before).
-        "Session review: planned tasks cost $0.47, over their estimate of $0.03 by 1464%, with one task tried twice (grade 85, 1 finding).",
+        // before). ADR 0130: the critic reads what failed before the task, a line more in each
+        // review call (1464% before).
+        "Session review: planned tasks cost $0.47, over their estimate of $0.03 by 1465%, with one task tried twice (grade 85, 1 finding).",
       );
       // The project's reviews: the session check is a review with no task, and its verdict is
       // the UI's to word ("noted"); the daemon's own summary never says "sent back".
@@ -1555,7 +1556,7 @@ describe("l4-money-pause, run L4", () => {
       // 1460% before U-117's review fix).
       expect(check?.findings.map((f) => [f.description, f.requiredAction])).toEqual([
         [
-          "Planned tasks cost $0.47, over their estimate of $0.03 by 1464%, with one task tried twice",
+          "Planned tasks cost $0.47, over their estimate of $0.03 by 1465%, with one task tried twice",
           "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
         ],
       ]);

@@ -165,6 +165,12 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
         intake: true,
         switch: true,
       });
+      // Her work waits for her Merge, so Bob finds it announced and not on main (W4: accepted
+      // work joins by itself unless "You press Merge" is chosen).
+      const hers = await ada.rt.store.project.mustGet(made.id);
+      await ada.rt.store.project.update(hers.id, hers.version, {
+        settings: { ...hers.settings, merge_mode: "you" },
+      });
       const adaCard = await planCard(ada, made.id);
       // The harness composes each home without its background services (as every composed
       // two-home case does), so the card says "press Start on the project to work on them" and the

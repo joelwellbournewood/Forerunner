@@ -279,7 +279,6 @@ import {
   folderPutBackSentence,
   folderTakenOutSentence,
   quoted,
-  TAKE_OUT_NOTICE_PREFIX,
   takeOutConflictSentence,
   takeOutOpenedSentence,
 } from "@forerunner/runtime/daemon/take-out-words";
@@ -293,6 +292,7 @@ import { helperEventLine } from "@forerunner/runtime/helpers/event-line";
 import {
   MERGE_MODE_WORDS,
   mergeModeEffect,
+  mergeModeOf,
   mergesAfterSentence,
 } from "@forerunner/runtime/loop/merge-mode";
 import { fastModeDescription, fastModeEffect } from "@forerunner/runtime/models/fast-mode";
@@ -2641,6 +2641,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     desktop: { revoked: false, revokedReason: null, control: { ...DESKTOP_OFF } },
     speedQuality: {},
     settingValues: {
+      // The person chose to press Merge on Atlas: its pull requests wait on the Overview.
+      "merge_mode:proj_atlas": "you",
       ...(options.credentialPolicy?.stored
         ? { credential_policy: options.credentialPolicy.stored }
         : {}),
@@ -4505,6 +4507,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       claimedBy: null,
       claimExpires: null,
       dependsOn: deps.ids,
+      buildsOn: [],
       budget: money(parsed.data.budgetUsdMicro ?? 0),
       estimate: money(0),
       actual: money(0),
@@ -4740,7 +4743,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     );
     if (busy) return reply("refused", folderBusySentence(task.title, busy, to === "in"));
     const later = state.tasks
-      .filter((t) => t.status === "done" && t.dependsOn.includes(task.id))
+      .filter((t) => t.status === "done" && [...t.dependsOn, ...t.buildsOn].includes(task.id))
       .map((t) => t.title);
     const move = {
       files: ["index.html", "style.css"],
@@ -4800,7 +4803,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     while (frontier.length) {
       const next: string[] = [];
       for (const t of state.tasks)
-        if (!seen.has(t.id) && t.dependsOn.some((d) => frontier.includes(d))) {
+        if (!seen.has(t.id) && [...t.dependsOn, ...t.buildsOn].some((d) => frontier.includes(d))) {
           seen.add(t.id);
           next.push(t.id);
           if (t.status === "done") builtOn.push(t.title);
@@ -4808,35 +4811,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       frontier = next;
     }
     if (state.takeOutConflict) {
-      const files = [...state.takeOutConflict];
-      const sentence = takeOutConflictSentence(task.title, files);
-      const key = `${TAKE_OUT_NOTICE_PREFIX}${task.id}`;
-      const open = state.requests.some(
-        (r) => r.status === "open" && (r.changeCard as { key?: unknown } | null)?.key === key,
-      );
-      if (!open) {
-        const project = state.projects.find((p) => p.id === task.projectId);
-        state.requests.push({
-          id: nextId("req"),
-          projectId: task.projectId,
-          projectName: project?.name ?? null,
-          taskId: null,
-          taskTitle: null,
-          sessionId: null,
-          kind: "info",
-          why: sentence,
-          steps: [],
-          options: [],
-          blocking: false,
-          risk: "low",
-          changeCard: { key, task_id: task.id, task_title: task.title, files },
-          status: "open",
-          answer: null,
-          createdAt: new Date().toISOString(),
-          version: 1,
-        });
-        emit("inbox.changed", { blockingCount: blockingCount() });
-      }
+      // The Inbox's question for a task that does it by hand is the daemon's own (a change card).
+      const sentence = takeOutConflictSentence(task.title, state.takeOutConflict, [], "asked");
       return c.json({ state: "conflict", sentence, number: null, url: null, builtOn });
     }
     const prs = state.pullRequests[task.projectId] ?? { waiting: [], error: null };
@@ -6223,6 +6199,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         claimedBy: null,
         claimExpires: null,
         dependsOn: from.dependsOn ?? [],
+        buildsOn: [],
         budget: money(0),
         estimate: money(0),
         actual: money(0),
@@ -6315,6 +6292,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
               acceptanceCriteria: (p.acceptance_criteria as string[] | undefined) ?? [],
               specialist: typeof p.specialist === "string" ? p.specialist : null,
               dependsOn: (p.depends_on as string[] | undefined) ?? [],
+              buildsOn: [],
             },
             "Added by the agent",
           );
@@ -6653,6 +6631,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     claimedBy: null,
     claimExpires: null,
     dependsOn: [],
+    buildsOn: [],
     budget: money(0),
     estimate: money(0),
     actual: money(0),
@@ -7088,6 +7067,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           claimedBy: null,
           claimExpires: null,
           dependsOn: [],
+          buildsOn: [],
           budget: money(0),
           estimate: money(0),
           actual: money(0),
@@ -9519,11 +9499,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   /** Where `settings.set` keeps a key's value: `key`, or `key:projectId` for a project key. */
   const settingSlot = (key: string, projectId: string | null) =>
     projectId ? `${key}:${projectId}` : key;
-  /** A project's merge mode as the daemon reads it (`mergeModeOf`, merge-in-app): "you" unless set. */
+  /** A project's merge mode, read by the daemon's own `mergeModeOf` (ADR 0130). */
   const mergeModeOfFake = (projectId: string): "you" | "after_review" =>
-    state.settingValues[settingSlot("merge_mode", projectId)] === "after_review"
-      ? "after_review"
-      : "you";
+    mergeModeOf({ merge_mode: state.settingValues[settingSlot("merge_mode", projectId)] });
   const MERGE_MODE_LABELS = MERGE_MODE_WORDS;
   const MERGE_MODE_EFFECTS = {
     you: mergeModeEffect("you"),

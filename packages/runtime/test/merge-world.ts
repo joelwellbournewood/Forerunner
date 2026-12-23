@@ -91,7 +91,7 @@ export interface RecordWorld {
 
 export async function recordWorld(opts: {
   level: 2 | 3 | 4;
-  /** The project's merge mode (merge-in-app); unset: the default, "you". */
+  /** The project's merge mode (merge-in-app); unset here: "you". */
   mode?: MergeMode;
   checksWaitMs?: number;
   /** live-early fixup 2: the person's time zone the merge step words a GitHub limit in. */
@@ -118,7 +118,7 @@ export async function recordWorld(opts: {
   await w.store.project.patch(w.project, {
     repos: [FULL],
     autonomy_level: opts.level,
-    ...(opts.mode ? { settings: { merge_mode: opts.mode } } : {}),
+    settings: { merge_mode: opts.mode ?? "you" },
   });
   const worktreeRoot = join(root, "worktrees");
   await mkdir(worktreeRoot, { recursive: true });

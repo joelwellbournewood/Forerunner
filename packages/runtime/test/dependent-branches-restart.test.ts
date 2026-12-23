@@ -95,7 +95,7 @@ async function restartWorld() {
     autonomy_level: 2,
     summary_cache: {},
     data_assets: [],
-    settings: { members: [rt.agent.id] },
+    settings: { members: [rt.agent.id], merge_mode: "you" },
     small_project_mode: false,
     active: true,
   });
@@ -190,7 +190,7 @@ async function restartWorld() {
     task = await rt.store.task.transition(task.id, task.version, "done", "critic accepted", {
       agentId: rt.agent.id,
     });
-    // The merge step pins the reviewed commit; level 2 leaves it to the person.
+    // The merge step pins the reviewed commit; "You press Merge" leaves it to the person.
     const outcome = await rt.merge.mergeReviewed({
       task,
       session: session as SessionRow,
@@ -308,17 +308,12 @@ describe("dependent branches across a restart (ADR 0111)", { timeout: 240_000 },
   });
 
   it("a pull request that conflicts with main after another merge is said once: one card after a poll, none more at the next poll or after a restart (R-conflict)", async () => {
-    const { github, host, compose, rt, a, accepted } = await restartWorld();
-    // Another task writes the same file differently; the person merges A in the app.
+    const { github, host, compose, rt, accepted } = await restartWorld();
+    // A task writes a file, and somebody else merges another version of it on GitHub.
     const c = await accepted("Other page", "page.html", [], "<h1>other</h1>\n");
     const prC = Number(/\/pull\/(\d+)/.exec(c.pr_url ?? "")?.[1]);
     await rt.githostWatcher?.pollOnce();
-    const recordA = await rt.store.mergeRecord.forTask(a.id);
-    if (!recordA) throw new Error("no record for A");
-    expect(
-      (await rt.merge.mergeRecorded(recordA, { kind: "person", humanId: rt.human.id })).status,
-    ).toBe("merged");
-    await host.settle();
+    await host.seedCommit(FULL, { "page.html": "<h1>theirs</h1>\n" }, "Their page", "main");
     expect((await github.getPullRequest(REPO, prC)).mergeable).toBe(false);
     const cards = async (store: RuntimeApp["store"]) =>
       (await store.humanRequest.list({ task_id: c.id, status: "open" } as never)).length;

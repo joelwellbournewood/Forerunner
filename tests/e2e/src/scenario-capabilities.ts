@@ -57,7 +57,7 @@ import type { TaskRow } from "@forerunner/state";
 import type { EmailWatch } from "../../../services/cloud-runner/src/email-watch.ts";
 import { type ScenarioNotifier, scenarioNotifier } from "./scenario-notify.ts";
 import type { Install, ScenarioEvent, ScenarioWorld } from "./scenario-world.ts";
-import { briefOf, flatPricing, hasTool } from "./world.ts";
+import { flatPricing, hasTool, ownBriefOf } from "./world.ts";
 
 // ---------------------------------------------------------------------------------------
 // Chromium
@@ -478,5 +478,5 @@ export async function fetchThroughPolicy(
 export function researcherOn(
   title: string,
 ): (req: import("@forerunner/testenv").ModelRequest) => boolean {
-  return (req) => hasTool(req, "browser_navigate") && briefOf(req).includes(title);
+  return (req) => hasTool(req, "browser_navigate") && ownBriefOf(req).includes(title);
 }

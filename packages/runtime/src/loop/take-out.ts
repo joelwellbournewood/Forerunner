@@ -6,7 +6,13 @@ import {
   taskBranchName,
 } from "@forerunner/capabilities";
 import { errorMessage, log, redact } from "@forerunner/platform";
-import type { MergeMethod, MergeRecordRow, StateStore, TaskRow } from "@forerunner/state";
+import {
+  buildsOn,
+  type MergeMethod,
+  type MergeRecordRow,
+  type StateStore,
+  type TaskRow,
+} from "@forerunner/state";
 import type { TaskTakeOutAnswer } from "../daemon/api-types.ts";
 import {
   andList,
@@ -18,9 +24,11 @@ import {
   folderTakenOutSentence,
   noMergeCommitSentence,
   quoted,
-  TAKE_OUT_NOTICE_PREFIX,
+  type TakeOutTask,
   takeOutConflictSentence,
   takeOutOpenedSentence,
+  takeOutTask,
+  takeOutTitle,
   unknownShapeSentence,
 } from "../daemon/take-out-words.ts";
 import { githubLimitSentence, githubLimitWords } from "../github-limit-words.ts";
@@ -44,11 +52,10 @@ import { MERGED_THROUGH, throughNumberOf } from "./merge-mode.ts";
  * (`take_out_pr_number`, `take_out_pr_url`, `take_out_state: "open"`), so its row reads "Taken
  * out in #9 (waiting for you to merge)" and the Overview lists it under Waiting for you to merge
  * with Merge (it has no record of its own, so it merges as it is, on the click). A revert that
- * conflicts with later work pushes nothing and files one Inbox notice (`TAKE_OUT_NOTICE_PREFIX`).
+ * conflicts with later work pushes nothing and asks in the Inbox for a task that does it by hand.
  */
 
 /** The notice of a take-out that conflicted: one per task while it is open. */
-export { TAKE_OUT_NOTICE_PREFIX };
 
 /** What `PrTaskExecutor` does in git for it. */
 export interface TakeOutGitPort {
@@ -88,6 +95,11 @@ export interface TaskTakeOutDeps {
    * rate limit lifts in a refusal.
    */
   timeZone?: () => Promise<string | undefined>;
+  /**
+   * ADR 0130 item 6 (F111): asks the person, in the Inbox, for the task that takes a work out by
+   * hand; "there" when that task or that question is there already, null when it cannot be asked.
+   */
+  askForTask?: (task: TaskRow, work: TakeOutTask) => Promise<"asked" | "there" | null>;
 }
 
 /**
@@ -153,12 +165,27 @@ export class TaskTakeOut {
     while (frontier.length) {
       const next: string[] = [];
       for (const t of all)
-        if (!seen.has(t.id) && t.depends_on.some((d) => frontier.includes(d))) {
+        if (!seen.has(t.id) && buildsOn(t).some((d) => frontier.includes(d))) {
           seen.add(t.id);
           next.push(t.id);
           if (t.status === "done") out.push(t);
         }
       frontier = next;
+    }
+    return out;
+  }
+
+  /** The titles of the project's done tasks whose merges are among `commits`, oldest first. */
+  private async tasksOf(task: TaskRow, commits: readonly string[]): Promise<string[]> {
+    const records = await this.deps.store.mergeRecord.list(
+      { project_id: task.project_id } as never,
+      { limit: 2000 },
+    );
+    const out: string[] = [];
+    for (const sha of commits) {
+      const by = records.find((r) => r.merge_sha === sha && r.task_id !== task.id);
+      const t = by ? await this.deps.store.task.get(by.task_id) : undefined;
+      if (t?.status === "done") out.push(t.title);
     }
     return out;
   }
@@ -337,7 +364,8 @@ export class TaskTakeOut {
       record?.merge_sha ||
       null;
     if (!mergeSha && !through) return refused(unknownShapeSentence(ref.number));
-    const later = (await this.builtOn(task)).map((t) => t.title);
+    const builtOnIt = (await this.builtOn(task)).map((t) => t.title);
+    let later = builtOnIt;
     // Never the id's time part alone (R-branch): two tasks of one minute shared it.
     const branch = `${task.branch?.trim() || taskBranchName(task)}-take-out`;
     let done: TakeOutGitResult;
@@ -362,6 +390,9 @@ export class TaskTakeOut {
         later,
       );
     }
+    // What changed the same files after it built on it too, whether or not it waited for it.
+    const after = "later" in done && done.later ? await this.tasksOf(task, done.later) : [];
+    later = [...new Set([...builtOnIt, ...after])];
     switch (done.kind) {
       case "no_repository":
         return refused(`The project of ${quoted(task.title)} has no repository.`);
@@ -374,8 +405,17 @@ export class TaskTakeOut {
       case "no_merge_commit":
         return refused(noMergeCommitSentence(ref.number), later);
       case "conflict": {
-        const sentence = takeOutConflictSentence(task.title, done.files);
-        await this.notice(task, sentence, done.files);
+        const next =
+          (await this.deps
+            .askForTask?.(task, takeOutTask(task.title, ref.number, done.files, after))
+            .catch((e: unknown) => {
+              this.logger.warn("the task that takes a work out was not asked for", {
+                taskId,
+                error: errorMessage(e),
+              });
+              return null;
+            })) ?? null;
+        const sentence = takeOutConflictSentence(task.title, done.files, after, next);
         return { state: "conflict", sentence, number: null, url: null, builtOn: later };
       }
       case "pushed":
@@ -401,7 +441,7 @@ export class TaskTakeOut {
         // An earlier take-out of the same task that was closed left its pull request closed: a
         // new one is opened for the new branch.
         opened = await host.createPullRequest(done.repo, {
-          title: `Take out: ${task.title.replace(/\s+/g, " ").trim()}`,
+          title: takeOutTitle(task.title),
           body: takeOutBody(
             task,
             ref.number,
@@ -555,35 +595,6 @@ export class TaskTakeOut {
       ...takeOut,
       author_agent: this.deps.agentId,
       author_human: this.deps.humanId,
-    });
-  }
-
-  /**
-   * One Inbox notice for a take-out that conflicted (kept once per task while it is open). Its
-   * card keeps the task's title and the files: `request-words.ts` titles it by the task and says
-   * the rest in one sentence (`takeOutNoticeCard`); the `why` is the whole sentence for readers
-   * that show one line.
-   */
-  private async notice(task: TaskRow, sentence: string, files: readonly string[]): Promise<void> {
-    const key = `${TAKE_OUT_NOTICE_PREFIX}${task.id}`;
-    const open = await this.deps.store.humanRequest.list(
-      { status: "open", project_id: task.project_id } as never,
-      { limit: 500 },
-    );
-    if (open.some((r) => (r.change_card as { key?: unknown } | null)?.key === key)) return;
-    await this.deps.store.humanRequest.insert({
-      human_id: this.deps.humanId,
-      project_id: task.project_id,
-      task_id: null,
-      session_id: null,
-      kind: "info",
-      why: sentence,
-      steps: [],
-      options: [],
-      blocking: false,
-      risk: "low",
-      change_card: { key, task_id: task.id, task_title: task.title, files: [...files] },
-      author_agent: this.deps.agentId,
     });
   }
 }

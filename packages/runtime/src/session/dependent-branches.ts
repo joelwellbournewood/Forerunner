@@ -7,7 +7,13 @@ import {
   type PullRequestInfo,
 } from "@forerunner/capabilities";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
-import type { JsonObject, MergeRecordRow, StateStore, TaskRow } from "@forerunner/state";
+import {
+  buildsOn,
+  type JsonObject,
+  type MergeRecordRow,
+  type StateStore,
+  type TaskRow,
+} from "@forerunner/state";
 import {
   type BranchCheckOptions,
   type BranchVerdict,
@@ -48,7 +54,7 @@ import type { WatchedPullRequest } from "./githost-watcher.ts";
  * - every merge (`onMerged`) and every close rebuilds the dependents that hold that work
  *   (`PrTaskExecutor.rebuildDependents`): one merged with a merge commit needs nothing; one
  *   merged by squash or rebase is dropped from the branch (main has its changes as other
- *   commits); one closed, redone or cancelled is dropped too, and that voids the review;
+ *   commits); one closed or cancelled is dropped too, and that voids the review;
  * - between the rebuild and its push the dependent's merge record is settled (`beforePush`):
  *   a rebuild that dropped work which is not in main moves the record to the person with one
  *   sentence and one card, so nothing merges it unattended in any mode; a rebuild that only
@@ -56,11 +62,12 @@ import type { WatchedPullRequest } from "./githost-watcher.ts";
  *   change (`ownChangeId`) is unchanged; a rebuild that conflicts leaves the branch as it was
  *   and the record and its card name the pull requests;
  * - the default branch's head, once per poll and project (`sweep`), retries a rebuild that
- *   could not run (the worktree was busy) and catches a dependency redone or cancelled; a
+ *   could not run (the worktree was busy) and catches a dependency cancelled or done again (W4:
+ *   what builds on it waits as it is, and is brought onto the new work once accepted); a
  *   rebuild owed is kept on the dependent's merge record (`rebuild_owed_for`, R-owed), so a
  *   restart keeps it, and it is set before the rebuild starts, so no merge of that pull request
  *   goes ahead while its branch may still hold work that went away (`ReviewedPrMerge`, R-lock);
- * - right before an accepted task's merge (`mergePort`), a branch that holds work which went
+ * - right before an accepted task's merge (`checkBeforeMerge`), a branch that holds work which went
  *   away while it was reviewed is rebuilt first, and its review is void when that work is gone.
  */
 export interface DependentBranchesDeps {
@@ -180,6 +187,10 @@ const LEFT_BY_CHECK: ReadonlySet<string> = new Set([
   "rebuild_conflict",
   "head_moved",
 ]);
+
+/** W4: a task that builds a pull request again, or waits to: not accepted, not dropped. */
+const beingRedone = (t: TaskRow | undefined): boolean =>
+  !!t && t.status !== "done" && t.status !== "cancelled";
 
 export class DependentBranches {
   private readonly logger = log("dependent-branches");
@@ -403,7 +414,7 @@ export class DependentBranches {
   private async dependenciesOf(task: TaskRow): Promise<TaskRow[]> {
     const out: TaskRow[] = [];
     const seen = new Set<string>([task.id]);
-    let frontier = [...(task.depends_on ?? [])];
+    let frontier = buildsOn(task);
     while (frontier.length) {
       const next: string[] = [];
       for (const id of frontier) {
@@ -412,7 +423,7 @@ export class DependentBranches {
         const dep = await this.deps.store.task.get(id);
         if (!dep) continue;
         out.push(dep);
-        next.push(...(dep.depends_on ?? []));
+        next.push(...buildsOn(dep));
       }
       frontier = next;
     }
@@ -434,7 +445,7 @@ export class DependentBranches {
     while (frontier.length) {
       const next: string[] = [];
       for (const t of tasks) {
-        if (seen.has(t.id) || !(t.depends_on ?? []).some((d) => frontier.includes(d))) continue;
+        if (seen.has(t.id) || !buildsOn(t).some((d) => frontier.includes(d))) continue;
         seen.add(t.id);
         next.push(t.id);
         const record = t.pr_url ? await store.mergeRecord.forTask(t.id) : undefined;
@@ -606,7 +617,7 @@ export class DependentBranches {
    * before a merge outside a session and at the person's press (compose wires it into the merge
    * step, `ReviewedPrMerge.checkBranchesWith`), as `mergePort` checks it before the session's
    * merge: `rebuildTask` reads each dependency the branch holds on GitHub and takes out work
-   * that went away (a pull request closed, a task redone or cancelled), and the record is
+   * that went away (a pull request closed, a task cancelled), and the record is
    * settled before the push (`settleRecord`: a review that read that work is void, with one
    * sentence and one card; one that only dropped what main has moves to the rebuilt head). A
    * check that could not run (the folder busy, GitHub silent) leaves the record owing the
@@ -619,7 +630,7 @@ export class DependentBranches {
   async checkBeforeMerge(task: TaskRow, o: BranchCheckOptions = {}): Promise<BranchVerdict> {
     const { store } = this.deps;
     const none: BranchVerdict = { left: null, owed: false };
-    if (!task.pr_url || !task.branch || !(task.depends_on ?? []).length) return none;
+    if (!task.pr_url || !task.branch || !buildsOn(task).length) return none;
     const before = await store.mergeRecord.forTask(task.id);
     if (!before || before.state === "merged" || before.pr_url !== task.pr_url) return none;
     const rebuilt = await this.deps.executor.rebuildTask(task, {
@@ -655,7 +666,7 @@ export class DependentBranches {
 
   /** The dependency a check that could not run owes the rebuild for: the first not merged. */
   private async owedFor(task: TaskRow): Promise<string> {
-    const ids = task.depends_on ?? [];
+    const ids = buildsOn(task);
     for (const id of ids)
       if ((await this.deps.store.mergeRecord.forTask(id))?.state !== "merged") return id;
     return ids[0] ?? task.id;
@@ -663,12 +674,13 @@ export class DependentBranches {
 
   /**
    * Once per poll and repository project (`onDefaultBranchHead`): the rebuilds that could not
-   * run are tried again, and a done task that waits for one that is no longer done (redone,
-   * cancelled) has that one taken out of its branch. True when a conflict notice was given or
+   * run are tried again, and a done task that builds on a cancelled one has that one taken out of
+   * its branch. True when a conflict notice was given or
    * taken back (R-conflict): the project's screens read the pull requests again.
    */
   async sweep(projectId: string): Promise<boolean> {
     const todo = new Map<string, string>();
+    const redone = new Set<string>();
     for (const [taskId, o] of this.owed)
       if (o.projectId === projectId) todo.set(o.dependencyId, taskId);
     const tasks = await this.deps.store.task.list({ project_id: projectId } as never, {
@@ -679,17 +691,21 @@ export class DependentBranches {
     // longer done (redone, cancelled) owes nothing: its next run builds its branch again.
     for (const r of await this.deps.store.mergeRecord.owedRebuilds(projectId)) {
       const t = byId.get(r.task_id);
-      if (t?.status === "done" && t.branch && r.rebuild_owed_for)
-        todo.set(r.rebuild_owed_for, t.id);
-      else await this.deps.store.mergeRecord.oweRebuild(r.task_id, null);
+      if (t?.status === "done" && t.branch && r.rebuild_owed_for) {
+        if (!beingRedone(byId.get(r.rebuild_owed_for))) todo.set(r.rebuild_owed_for, t.id);
+      } else await this.deps.store.mergeRecord.oweRebuild(r.task_id, null);
     }
     for (const t of tasks) {
       if (t.status !== "done" || !t.branch) continue;
-      for (const id of t.depends_on ?? []) {
+      for (const id of buildsOn(t)) {
         const dep = byId.get(id);
-        if (dep && dep.status !== "done") todo.set(dep.id, t.id);
+        if (dep?.status === "cancelled") todo.set(dep.id, t.id);
+        else if (beingRedone(dep)) redone.add(id);
       }
     }
+    // W4: what builds on a task that is done again stays as it is; it owes the rebuild, so
+    // nothing merges it, until that task is accepted (then it is brought onto the new work).
+    for (const id of redone) await this.markOwed(projectId, id);
     for (const dependencyId of todo.keys()) await this.rebuildFor(projectId, dependencyId);
     // L3-github-2: a merge card still open for a pull request whose record says merged.
     const closed = await this.closeMergedCards(projectId, tasks).catch((e: unknown) => {
@@ -1034,20 +1050,21 @@ export class DependentBranches {
     try {
       const tasks = await store.task.list({ project_id: projectId } as never, { limit: 2000 });
       const byId = new Map(tasks.map((t) => [t.id, t]));
-      const buildsOn = (t: TaskRow): boolean => {
+      const onIt = (t: TaskRow): boolean => {
         const seen = new Set<string>([t.id]);
-        const stack = [...(t.depends_on ?? [])];
+        const stack = buildsOn(t);
         while (stack.length) {
           const id = stack.pop() as string;
           if (id === dependencyId) return true;
           if (seen.has(id)) continue;
           seen.add(id);
-          stack.push(...(byId.get(id)?.depends_on ?? []));
+          const next = byId.get(id);
+          if (next) stack.push(...buildsOn(next));
         }
         return false;
       };
       for (const t of tasks) {
-        if (t.id === dependencyId || t.status !== "done" || !t.branch || !buildsOn(t)) continue;
+        if (t.id === dependencyId || t.status !== "done" || !t.branch || !onIt(t)) continue;
         const record = await store.mergeRecord.forTask(t.id);
         if (!record || record.state === "merged" || record.rebuild_owed_for) continue;
         await store.mergeRecord.oweRebuild(t.id, dependencyId);
@@ -1333,76 +1350,25 @@ export class DependentBranches {
   }
 
   /**
-   * The merge port the session runner uses (`ReviewedPrMerge` around it): an accepted task
-   * whose branch holds work that went away while it ran or was reviewed is rebuilt first. A
-   * rebuild that voids the review, changed the task's own change or conflicted pins the
-   * record at the reviewed commit and leaves it to the person with its sentence and card;
-   * otherwise the merge goes on as before, on the rebuilt head.
+   * The merge port the session runner uses (`ReviewedPrMerge` around it, which checks the branch
+   * itself before every merge: `checkBeforeMerge`): what builds on an accepted task is brought
+   * onto its new work.
    */
   mergePort(inner: MergePort): MergePort {
     return {
       mergeReviewed: async (req: MergeRequest): Promise<MergeOutcome | null> => {
-        if (!req.task.pr_url) return inner.mergeReviewed(req);
-        let left: MergeOutcome | null = null;
-        const o = await this.deps.executor.rebuildTask(req.task, {
-          beforePush: async (r, pr) => {
-            if (r.after && !r.voids && r.ownBefore && r.ownBefore === r.ownAfter) return true;
-            left = await this.leaveToPerson(req, r, pr);
-            return true;
-          },
-        });
-        if (o.result === "busy" || o.result === "failed")
-          this.logger.warn("accepted task's branch not checked before its merge", {
-            taskId: req.task.id,
-            result: o.result,
-          });
-        return left ?? inner.mergeReviewed(req);
+        const outcome = await inner.mergeReviewed(req);
+        // W4: done again and accepted: what builds on it is brought onto the new work (a merge
+        // tells it the same way, `onMerged`).
+        if (req.task.pr_url && outcome?.status !== "merged")
+          await this.rebuildFor(req.task.project_id, req.task.id).catch((e: unknown) =>
+            this.logger.warn("what builds on an accepted task was not brought onto it", {
+              taskId: req.task.id,
+              error: errorMessage(e),
+            }),
+          );
+        return outcome;
       },
-    };
-  }
-
-  /** The reviewed commit pinned in the record, then left to the person (`mergePort`). */
-  private async leaveToPerson(
-    req: MergeRequest,
-    r: DependentRebuild,
-    pr: { number: number; url: string },
-  ): Promise<MergeOutcome> {
-    const { store } = this.deps;
-    const sentence = !r.after
-      ? rebuildConflictSentence(pr.number, r.dropped, r.conflicts)
-      : r.voids
-        ? rebuiltWithoutSentence(pr.number, r.dropped)
-        : rebuiltChangedSentence(pr.number, r.dropped);
-    const pinned = await store.mergeRecord.pin({
-      task_id: req.task.id,
-      project_id: req.task.project_id,
-      agent_id: req.agentId,
-      pr_number: pr.number,
-      pr_url: req.task.pr_url ?? pr.url,
-      reviewed_head_sha: r.before,
-      own_change_id: r.ownBefore,
-      author_agent: req.agentId,
-    });
-    const rebuild = !r.after ? "conflict" : r.voids ? "rebuilt_without" : "rebuilt_changed";
-    const record = await store.mergeRecord.move(pinned.id, "left_to_you", {
-      sentence,
-      last_outcome: rebuild === "conflict" ? "rebuild_conflict" : rebuild,
-    });
-    await this.card(req.task, record, pr, sentence, rebuild, r.dropped);
-    const requests = await store.humanRequest.list(
-      { task_id: req.task.id, status: "open" } as never,
-      { limit: 50 },
-    );
-    const card = requests.find(
-      (row) => (row.change_card as JsonObject | null)?.key === MERGE_LEFT_OPEN_KEY,
-    );
-    return {
-      taskId: req.task.id,
-      prUrl: req.task.pr_url ?? pr.url,
-      status: rebuild === "conflict" ? "conflict" : "head_moved",
-      reason: `PR left open for you: ${sentence}`,
-      sentence,
-      ...(card ? { humanRequestId: card.id } : {}),
     };
   }
 }

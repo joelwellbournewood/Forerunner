@@ -12,10 +12,12 @@ import {
   type Clock,
   errorMessage,
   ForerunnerError,
+  gitRunEnv,
   isGitFolderRefusal,
   join,
   log,
   redact,
+  run as runCommand,
 } from "@forerunner/platform";
 import {
   type JsonObject,
@@ -1865,6 +1867,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       currentRunId: run.id,
       // w8-status-read (W8-read-4): what was merged and announced on GitHub, as data.
       ...(ctx.github ? { github: ctx.github } : {}),
+      ...(worktree ? { holds: (sha: string) => holdsCommit(worktree, sha) } : {}),
     });
     // What this run can reach on the web (ADR 0107), as constraints of the brief.
     const runBrief = webLines.length
@@ -3869,4 +3872,14 @@ async function readSaid(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Whether the files in `worktree` have the commit `sha` in their history. */
+async function holdsCommit(worktree: string, sha: string): Promise<boolean> {
+  const r = await runCommand(["git", "-C", worktree, "merge-base", "--is-ancestor", sha, "HEAD"], {
+    ...gitRunEnv(worktree),
+    allowFailure: true,
+    timeoutMs: 20_000,
+  });
+  return r.code === 0;
 }

@@ -20,6 +20,7 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
+import { mergeModeOf } from "../loop/merge-mode.ts";
 import {
   capEffort,
   DEFAULT_LADDER,
@@ -729,6 +730,7 @@ export function taskView(
     claimedBy: t.claimed_by,
     claimExpires: t.claim_expires,
     dependsOn: t.depends_on,
+    buildsOn: t.builds_on ?? [],
     budget: money(t.budget_usd_micro),
     estimate: money(t.est_cost_usd_micro),
     actual: money(t.actual_cost_usd_micro),
@@ -1376,6 +1378,7 @@ export async function requestContexts(
   // L-20: which projects work on a repository (the plan card's line while Approve and start
   // writes its docs pull request).
   const onRepository = new Map<string, boolean>();
+  const mergesItself = new Set<string>();
   const ownFolder = new Set<string>();
   // fixup-w8-l4-leftovers-chat (W8a-left-24): what each project is linked to, for the record a
   // person-questions card's body names (kept in the app, not in the repository or the folder).
@@ -1401,6 +1404,7 @@ export async function requestContexts(
       const first = p?.repos[0]?.trim() ?? "";
       onRepository.set(r.project_id, !!first && !isAbsolute(first));
       if (first && isAbsolute(first)) ownFolder.add(r.project_id);
+      else if (first && mergeModeOf(p?.settings) === "after_review") mergesItself.add(r.project_id);
       recordPlaces.set(r.project_id, recordPlaceOf(p));
     }
     let tasks: TaskRow[] = [];
@@ -1447,6 +1451,7 @@ export async function requestContexts(
       projectName: r.project_id ? (projects.get(r.project_id) ?? null) : null,
       taskTitle: null,
       ...(r.project_id && onRepository.get(r.project_id) ? { projectRepository: true } : {}),
+      ...(r.project_id && mergesItself.has(r.project_id) ? { mergesItself: true } : {}),
       ...(r.project_id && ownFolder.has(r.project_id) ? { ownFolder: true } : {}),
       ...(r.status === "open"
         ? { credentialRefused: await credentialRefusedFor(store, r).catch(() => null) }

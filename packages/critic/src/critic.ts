@@ -44,6 +44,7 @@ import type {
   RiskLevel,
   StateStore,
 } from "@forerunner/state";
+import { failedBeforeToo } from "./before-task.ts";
 import { checkWritesFindings, wroteAny } from "./check-writes.ts";
 import { cachesFinding, cachesInChange } from "./command-caches.ts";
 import { docDriftFor } from "./docs-drift.ts";
@@ -1752,6 +1753,7 @@ export function verificationOf(e: ReviewEvidence): VerificationRecord {
       output: stripAnsi(c.output).slice(0, 2000),
       // U-104: the files the run wrote, whole (the output above is cut).
       ...(wroteAny(c.wrote) ? { wrote: structuredClone(c.wrote) } : {}),
+      ...(failedBeforeToo(c) ? { failedBefore: true as const } : {}),
     })),
     tried: (e.tried ?? []).map((t) => ({ ...t, output: stripAnsi(t.output).slice(0, 2000) })),
     notChecked: [...(e.notChecked ?? [])],

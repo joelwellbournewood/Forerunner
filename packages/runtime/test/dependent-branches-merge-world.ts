@@ -52,12 +52,19 @@ export async function closeWorlds(): Promise<void> {
 
 export async function chainWorld(opts: {
   level: 2 | 3;
-  mode?: MergeMode;
+  /** Default "you" (You press Merge); null: the project has no choice of its own (ADR 0130). */
+  mode?: MergeMode | null;
   /** The merge step's poll (FORERUNNER_MERGE_CHECKS_POLL_MS); default 30 s. */
   checksPollMs?: number;
+  /** The first reviews' answers, in order (every later one accepts). */
+  reviews?: Parameters<typeof submitReply>[0][];
 }) {
   const w = await loopWorld({
-    replies: [submitReply({ grade: 91 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
+    replies: [
+      ...(opts.reviews ?? []).map((r) => submitReply(r, { times: 1 })),
+      submitReply({ grade: 91 }, { times: Number.POSITIVE_INFINITY }),
+      closingReply(),
+    ],
   });
   worlds.push(w);
   const root = mkdtempSync(join(tmpdir(), "fr-dep-merge-"));
@@ -77,7 +84,7 @@ export async function chainWorld(opts: {
   await w.store.project.patch(w.project, {
     repos: [FULL],
     autonomy_level: opts.level,
-    ...(opts.mode ? { settings: { merge_mode: opts.mode } } : {}),
+    ...(opts.mode === null ? {} : { settings: { merge_mode: opts.mode ?? "you" } }),
   });
   const worktreeRoot = join(root, "worktrees");
   await mkdir(worktreeRoot, { recursive: true });
@@ -95,11 +102,29 @@ export async function chainWorld(opts: {
   const done = doneExecutor(w);
   /** What each task's run writes, by title (default: its own file under src/). */
   const writes = new Map<string, Record<string, string>>();
+  /** Or what it does in its folder, by title (a line added to a file earlier work wrote). */
+  const works = new Map<string, (dir: string) => void>();
   const fileOf = (title: string) => `src/${title.toLowerCase().replace(/[^a-z]+/g, "-")}.ts`;
   /** Runs held open by title (`holdRun`): each resolves once the test releases it. */
   const runHolds = new Map<string, () => Promise<void>>();
+  /** Tasks a run that starts now reads as still in review (`runTask`'s `beside`). */
+  const notYetAccepted = new Set<string>();
+  const tasks = new Proxy(w.store.task, {
+    get(target, prop, receiver) {
+      if (prop !== "list") {
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return async (...args: Parameters<typeof target.list>) =>
+        (await target.list(...args)).map((t) =>
+          notYetAccepted.has(t.id) ? { ...t, status: "in_review" as const } : t,
+        );
+    },
+  });
   const executor = new PrTaskExecutor({
-    store: w.store,
+    store: new Proxy(w.store, {
+      get: (target, prop) => (prop === "task" ? tasks : Reflect.get(target, prop)),
+    }),
     clock: w.clock,
     host: github,
     inner: {
@@ -109,8 +134,14 @@ export async function chainWorld(opts: {
           // A run a test holds open (TM-5): its folder stays locked until the test releases it.
           await runHolds.get(ctx.task.title)?.();
           await mkdir(join(dir, "src"), { recursive: true });
+          const work = works.get(ctx.task.title);
+          work?.(dir);
           const files = writes.get(ctx.task.title) ?? {
-            [fileOf(ctx.task.title)]: `export const v = "${ctx.task.title}";\n`,
+            ...(work
+              ? {}
+              : {
+                  [fileOf(ctx.task.title)]: `export const v = "${ctx.task.title}";\n`,
+                }),
           };
           for (const [p, c] of Object.entries(files)) writeFileSync(join(dir, p), c);
           return done.execute(ctx);
@@ -216,6 +247,7 @@ export async function chainWorld(opts: {
     watcher,
     audit,
     writes,
+    works,
     worktreeRoot,
     /** F19: each wait of the merge step while GitHub still updated a pull request, in ms. */
     settleWaits,
@@ -238,10 +270,18 @@ export async function chainWorld(opts: {
         afterPr?: (pr: { number: number; headSha: string }) => Promise<void>;
         /** The session's wall-clock cap (F19 fixup: the waits on GitHub end inside it). */
         wallClockMs?: number;
+        /**
+         * Tasks done before that are accepted only after this one started (the person looked at
+         * them later): its branch starts from main without their work (ADR 0130), so both can
+         * change the same lines.
+         */
+        beside?: string[];
       } = {},
     ): Promise<TaskRow> {
       const task = await w.addTask(title, { depends_on: o.dependsOn ?? [] });
+      for (const id of o.beside ?? []) notYetAccepted.add(id);
       await m.session(o);
+      notYetAccepted.clear();
       return w.store.task.mustGet(task.id);
     },
     /** One session over the tasks that are ready (a redo runs this way). */

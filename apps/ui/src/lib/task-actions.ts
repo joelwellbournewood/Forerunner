@@ -401,18 +401,27 @@ export function elapsed(sinceIso: string | null, nowMs: number): string | null {
   return `${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
+/** Three titles and how many more: '"A", "B"', 'and 2 more'. */
+function titlesList(titles: readonly string[]): string {
+  const named = titles.slice(0, 3).map((t) => `"${t}"`);
+  if (named.length === 1) return named[0] ?? "";
+  if (titles.length > 3) return `${named.join(", ")} and ${titles.length - 3} more`;
+  return `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+}
+
 /** "2 tasks will be stuck: "A" and "B"." for Cancel (design §3.5). */
 export function stuckLine(titles: readonly string[]): string | null {
   if (titles.length === 0) return null;
-  const named = titles.slice(0, 3).map((t) => `"${t}"`);
-  const more = titles.length > 3 ? ` and ${titles.length - 3} more` : "";
-  const list =
-    named.length === 1
-      ? named[0]
-      : more
-        ? `${named.join(", ")}${more}`
-        : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+  const list = titlesList(titles);
   return titles.length === 1
     ? `${list} waits on it and will be stuck.`
     : `${titles.length} tasks will be stuck: ${list}.`;
+}
+
+/** What a Redo means for the finished tasks built on the work (ADR 0130), as Chat asks it. */
+export function builtOnLine(titles: readonly string[]): string | null {
+  if (titles.length === 0) return null;
+  return titles.length === 1
+    ? `${titlesList(titles)} builds on it and stays as it is until the new work is accepted.`
+    : `${titlesList(titles)} build on it and stay as they are until the new work is accepted.`;
 }

@@ -141,6 +141,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-118 | 2026-12-21, step 4's walk with the real model (F116 to F119, F162, F163) | A project linked to a folder on your computer did no work: every task ended "needs you" and asked you to widen allowed paths, which nothing in the app offers. "Never uploaded" under Local only sounded as if agents would keep what is in it to themselves. | Agents work right in your folder; what you change meanwhile stays yours; Take this work out and Put it back undo and redo a task's work there; a whole drive or your home folder is refused; the Local only line says what agents do with it (ADR 0127). | open |
 | U-119 | 2026-12-22, the owner | Amounts are in Swiss francs while Claude is charged in dollars, so no figure in the app can be compared with the bill, a limit moves with the exchange rate, and small costs are cut off instead of rounded. | US dollars for everything, to the nearest cent; limits set in francs are converted once, with an Inbox card that names each (ADR 0128). | open |
 | U-120 | 2026-12-22, step 4's walk with the real model (F76 to F81, F84, F99, F100, F105, F134 to F139, F148, F149, F159) and the owner | Chat gives wrong counts, says a decision does not exist, claims a note it did not keep, shows an answer and takes it back, talks about its own tools, and refuses a plain sentence because no title holds its words. | One capable model, given what the screens show, everything decided and what happened day by day; every tool in one go; only the app says what was changed; small changes at once with Undo; a message to a task's agent, with its answer brought back; true signs of what it does, and a notice when the answer is there (ADR 0129). | open |
+| U-121 | 2026-12-22, step 4's walk with the real model (F74, F82, F87, F90, F93, F106, F107, F109, F110, F111) and the owner | Seven finished tasks waited in seven pull requests that all clashed with each other; a reviewer task saw none of the pages it had to read; a redo rewrote other tasks' work without a word; Take this work out gave up. | Finished work joins the project by itself and each task starts from all of it; a redo asks and leaves the rest alone until it is accepted; an old failing check is told, not held against new work; a take-out names the later work and offers a task (ADR 0130). | open |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1871,6 +1872,44 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   `docs` folder with the plan's documents (the plan's card said so). In Tasks, click **Take this work out** on a done task: its changes leave the
   folder. Click **Put it back**: they return. New project with `C:\` as the link: it is refused, and
   says why.
+
+### U-121 Finished work joins by itself, and each task starts from all of it
+
+- **Status:** open.
+- **Found:** 2026-12-22, step 4's walk with the real model (F74, F82, F87, F90, F93, F106, F107,
+  F109, F110, F111), and the owner's decisions D7 and D8.
+- **Cause:** a task started from another's work only where the plan said it waits for it, and each
+  accepted task waited for a press on Merge. Seven tasks sat in seven pull requests that had each
+  written their own `swap/CHANGES.md`; after one merge the others conflicted. A redo rewrote what
+  was built on the work before the new work was accepted, a failing test from before a task sent the
+  task back, and a merge after the person's own accept was refused as "changed after the review".
+- **Fix ([ADR 0130](../decisions/0130-accepted-work-joins-and-each-task-starts-from-it.md)):** merging
+  after the review is the default; a task's branch starts from main with every accepted, unmerged
+  task in it; what builds on a redone task waits for the new work; a failed check is compared with
+  the same check before the task; the person's accept pins its commit; Take this work out names all
+  later work on the same files and asks for the task that does it by hand.
+- **Found by its code review (2026-12-23), 15 faults, all fixed:** closed or unreviewed work under a pull
+  request still merged with it after the person's accept or when a session ended; a test the task broke was
+  let through as "failed before" when the copy found the task's own files, or an old one of the same name
+  failed; a pull request that waited for another read "Merging…"; a renamed file was not seen as changed on
+  both sides; accepted work the branch could not take in was missing from the brief; nothing told a person
+  that merging had become automatic.
+- **Found by its trial with the real Claude:** five of six tasks joined by themselves without a
+  conflict. The sixth paused after $0.04 at a limit the planner had made up, and its review then sent it back three
+  times for output of the paused run that the app had on record. The planner's own limits are dropped, and
+  the reviewer and the next run get the commands that ran, with their answers.
+- **Tests:** `packages/capabilities/test/pr-executor.test.ts`, `take-out.test.ts`;
+  `packages/critic/test/before-task.test.ts`;
+  `packages/runtime/test/tasks-build-on-each-other-held.test.ts`, `ran-commands.test.ts`,
+  `automatic-merging-notice.test.ts`, `intake.test.ts`,
+  `packages/runtime/test/failed-before-task.test.ts`, `loop-merge.test.ts`, `take-out.test.ts`,
+  `executor-brief.test.ts`; `packages/commands/test/commands.test.ts` ("the question before a redo");
+  `apps/ui/test/real-daemon-takeout.test.ts`, `apps/ui/test/tasks.test.tsx`.
+- **Check in the app:** in a project linked to a repository, approve a plan of three small tasks and
+  press Start. Each task's row goes to **Merged** by itself, and the third task's page holds the work
+  of the first two. Press **Redo** on the first: the question names the tasks built on it. Press
+  **Take this work out** on a task whose lines a later task changed: the Inbox asks if an agent should
+  do it. Settings → Other settings → **Who merges accepted work** offers **You press Merge**.
 
 ### U-120 Chat says what is true, does what you ask, and shows what it is doing
 

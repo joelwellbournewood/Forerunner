@@ -161,7 +161,7 @@ describe("l3-merge, run L3", { timeout: 240_000 }, () => {
       afterPr: (pr) => m.check(pr.headSha, "in_progress"),
     });
     const [prA, prB] = [await m.prNumber(a.id), await m.prNumber(b.id)];
-    expect(await m.record(b.id)).toMatchObject({ state: "waiting_checks" });
+    expect(await m.record(b.id)).toMatchObject({ sentence: `#${prB} merges after #${prA}.` });
     // A is closed and B's checks pass; the retry runs before any poll read the close (the
     // watcher's read of #A was cut short, say).
     await m.close(a.id);
@@ -1199,7 +1199,7 @@ describe("l4-github-carried, run L4", { timeout: 240_000 }, () => {
     const m = await chainWorld({ level: 2 });
     const a = await m.runTask("Add page");
     const b = await m.runTask("Add footer", { dependsOn: [a.id] });
-    const c = await m.runTask("Add rules");
+    const c = await m.runTask("Add rules", { beside: [a.id, b.id] });
     const [prB, prC] = [await m.prNumber(b.id), await m.prNumber(c.id)];
     await m.close(a.id);
     await m.poll();
@@ -1402,7 +1402,7 @@ describe("f19: Merge on a chain right after main moved (GitHub's 'Base branch wa
     const m = await chainWorld({ level: 2 });
     const a = await m.runTask("Add page");
     const b = await m.runTask("Add footer", { dependsOn: [a.id] });
-    const c = await m.runTask("Add header", { dependsOn: [a.id] });
+    const c = await m.runTask("Add header", { dependsOn: [a.id], beside: [b.id] });
     const d = await m.runTask("Add layout", { dependsOn: [b.id, c.id] });
     const e = await m.runTask("Add theme", { dependsOn: [d.id] });
     const [prA, prB, prC, prD, prE] = [

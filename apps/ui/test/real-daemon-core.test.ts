@@ -92,6 +92,7 @@ import {
   setMonthlyCapUsd,
   untilAgentFree,
   WAITING_CALL,
+  youPressMerge,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -4569,7 +4570,10 @@ describe("polish-screens, wave 13", () => {
   });
 
   it("a settings.set merge_mode card: its value is the label, what it means is the Inbox card's body (P7-10)", async () => {
-    const p = await client.createProject({ name: "Merging", goal: "Merge words" });
+    const p = await youPressMerge(
+      rt,
+      await client.createProject({ name: "Merging", goal: "Merge words" }),
+    );
     const r = await client.executeCommands({
       commands: [
         {
@@ -4893,11 +4897,14 @@ describe("w15-words, wave 15 run B", () => {
     });
 
     it("W15B-12: the Done line counts a folder wait and a closed pull request as needing you, never as waiting to be merged", async () => {
-      const project = await client.createProject({
-        name: "Club page",
-        goal: "A page, its footer and its menu",
-        repos: ["alice/club"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Club page",
+          goal: "A page, its footer and its menu",
+          repos: ["alice/club"],
+        }),
+      );
       const done = async (title: string, pr: number) =>
         rt.store.task.insert({
           project_id: project.id,

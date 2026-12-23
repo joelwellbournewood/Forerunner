@@ -132,6 +132,7 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
     claimed_by: t.claimedBy,
     claim_expires: t.claimExpires,
     depends_on: t.dependsOn,
+    builds_on: t.buildsOn,
     budget_usd_micro: t.budget.usdMicro,
     est_cost_usd_micro: t.estimate.usdMicro,
     actual_cost_usd_micro: t.actual.usdMicro,

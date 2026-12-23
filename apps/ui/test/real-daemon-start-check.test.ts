@@ -55,6 +55,7 @@ import {
   setMonthlyCapUsd,
   untilAgentFree,
   WAITING_CALL,
+  youPressMerge,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -2018,11 +2019,14 @@ describe("w8i-tests-carried, wave 8: the estimates read live equal the estimates
         },
       });
       try {
-        const project = await w.client.createProject({
-          name: "Kite club",
-          goal: "The club's pages",
-          repos: ["alice/kites"],
-        });
+        const project = await youPressMerge(
+          w.rt,
+          await w.client.createProject({
+            name: "Kite club",
+            goal: "The club's pages",
+            repos: ["alice/kites"],
+          }),
+        );
         const k = await w.client.createTask(project.id, {
           title: "Write kite/club.txt with one line",
           outcome: "kite/club.txt holds one line",

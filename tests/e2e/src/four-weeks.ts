@@ -9,6 +9,7 @@ import {
   type GateWorld,
   gateWorld,
   lessonsSection,
+  ownBriefOf,
   specialistReportTurn,
   specialistTurn,
   submitReview,
@@ -573,7 +574,7 @@ export function familyScript(
           {
             when: (req) =>
               specialistTurn(req) &&
-              familyOf(briefOf(req), families) === f &&
+              familyOf(ownBriefOf(req), families) === f &&
               lessonPresent(briefOf(req), f),
             times: Number.POSITIVE_INFINITY,
           },
@@ -582,7 +583,7 @@ export function familyScript(
     }
     replies.push(
       toolReply("write_file", { path: f.file, content: f.defective }, "Implementing the brief.", {
-        when: (req) => specialistTurn(req) && familyOf(briefOf(req), families) === f,
+        when: (req) => specialistTurn(req) && familyOf(ownBriefOf(req), families) === f,
         times: Number.POSITIVE_INFINITY,
       }),
     );

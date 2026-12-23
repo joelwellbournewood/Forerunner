@@ -523,6 +523,21 @@ describe("Tasks tab (design §3.5)", () => {
     );
   });
 
+  it("Redo names the finished tasks built on the work, also those that only started from it (F82)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_faq", "Write the FAQ", { status: "done", dependsOn: ["task_1"] });
+    addTask(harness, "t_style", "Style the pages", { status: "done", buildsOn: ["task_1"] });
+    addTask(harness, "t_next", "Check the links", { dependsOn: ["task_1"] });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("task_1")).getByTestId("action-redo"));
+    expect(
+      within(await screen.findByTestId("action-dialog")).getByTestId("action-explain"),
+    ).toHaveTextContent(
+      'it runs at your next Start. "Style the pages" and "Write the FAQ" build on it and stay as they are until the new work is accepted.',
+    );
+  });
+
   it("a row changed meanwhile: the dialog says what the task is now, once, and offers what fits", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
@@ -1291,6 +1306,29 @@ describe("Tasks tab (design §3.5)", () => {
     expect(shot.getAttribute("alt")).toBe("The page, 1280 pixels wide (a computer)");
   });
 
+  it("a check that failed before the task too says so, one the task broke does not (ADR 0130)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.reviewEvidence.set("task_1", {
+      checks: [
+        { name: "node --test", passed: false, output: "season: 2027 != 2026", failedBefore: true },
+        { name: "build", passed: false, output: "no such file" },
+      ],
+      tried: [],
+      notChecked: [],
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("task_1")).getByTestId("task-title"));
+    const evidence = within(await screen.findByTestId("task-drawer")).getByTestId(
+      "review-evidence",
+    );
+    await user.click(within(evidence).getByText("See what was checked"));
+    expect(
+      within(evidence).getByText("node --test: failed, as it did before this task began"),
+    ).toBeInTheDocument();
+    expect(within(evidence).getByText("build: failed")).toBeInTheDocument();
+  });
+
   it("a check whose run wrote into the project's files: 'See what was checked' names every file it wrote and what became of each, none cut (U-104)", async () => {
     // F24, the owner's kite club project: the test run rewrote kite/events.js and nine calendar
     // files; the note in the check's output named five, events.js always the cut tenth.
@@ -1793,60 +1831,12 @@ describe("Take this work out (merged-actions, the owner's decision of 2026-11-02
       within(await screen.findByTestId("take-out-dialog")).getByTestId("confirm-take-out"),
     );
     expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
-      '"Index the documentation pages" could not be taken out by itself. Later work changed the same lines in site/index.html: undo it on GitHub by hand, or ask in Chat for a task that does it.',
+      '"Index the documentation pages" cannot simply be undone: later work changed the same lines in site/index.html after it. Your Inbox asks if an agent should take it out by hand.',
     );
     // Nothing of it is in Changes (it opened nothing): the line does not point there.
     expect(within(screen.getByTestId("task-moved")).queryByText("In Changes")).toBeNull();
     // task_2 is done, but nothing says its work is merged: no Take this work out.
     expect(actionsOf(await rowOf("task_2"))).toEqual(["Redo"]);
-  });
-
-  it("the conflict's Inbox card and Home's line name the whole task when its title holds a colon (review of merged-actions)", async () => {
-    // The review's bench walk: the card read '"Write the README' with the rest of the title in
-    // its body, and Home's line 'Corner Shop: "Write the README'.
-    const user = userEvent.setup();
-    const harness = merged();
-    const t1 = harness.daemon.state.tasks.find((t) => t.id === "task_1");
-    if (t1) t1.title = "Write the README: what the page does and how to open it";
-    harness.daemon.state.takeOutConflict = ["README.md"];
-    const app = renderApp("/projects/proj_atlas/tasks", harness);
-    await user.click(within(await rowOf("task_1")).getByTestId("action-take_out"));
-    await user.click(
-      within(await screen.findByTestId("take-out-dialog")).getByTestId("confirm-take-out"),
-    );
-    await screen.findByTestId("task-moved-sentence");
-    // A second press files no second card.
-    await user.click(within(await rowOf("task_1")).getByTestId("action-take_out"));
-    await user.click(
-      within(await screen.findByTestId("take-out-dialog")).getByTestId("confirm-take-out"),
-    );
-    await waitFor(() => expect(postedCalls(harness, "/tasks/task_1/take-out")).toHaveLength(2));
-    app.unmount();
-
-    const inbox = renderApp("/inbox", harness);
-    const titles = await screen.findAllByTestId("request-title");
-    const card = titles
-      .find((t) => t.textContent?.includes("could not be taken out"))
-      ?.closest("[data-testid='request']");
-    if (!(card instanceof HTMLElement)) throw new Error("no take-out notice in the Inbox");
-    expect(titles.filter((t) => t.textContent?.includes("could not be taken out"))).toHaveLength(1);
-    expect(within(card).getByTestId("request-title")).toHaveTextContent(
-      '"Write the README: what the page does and how to…" could not be taken out',
-    );
-    expect(within(card).getByTestId("request-body")).toHaveTextContent(
-      "Later work changed the same lines in README.md: undo it on GitHub by hand, or ask in Chat for a task that does it.",
-    );
-    expect(within(card).getByRole("button", { name: "Got it" })).toBeInTheDocument();
-    inbox.unmount();
-
-    renderApp("/", harness);
-    const home = await screen.findByTestId("home-needs-you");
-    const line = within(home)
-      .getAllByTestId("home-card")
-      .find((l) => l.textContent?.includes("could not be taken out"));
-    expect(line).toHaveTextContent(
-      'Atlas:"Write the README: what the page does and how to…" could not be taken outAnswer',
-    );
   });
 });
 

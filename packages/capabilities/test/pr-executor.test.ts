@@ -756,12 +756,15 @@ describe("a task that waits for unmerged work builds on it (C-49)", { timeout: 1
         ...(res.prUrl ? { pr_url: res.prUrl } : {}),
         ...(res.branch ? { branch: res.branch } : {}),
       });
-    if (opts.done !== false && res.outcome === "in_review") {
-      let t = await w.store.task.mustGet(taskId);
-      t = await w.store.task.transition(t.id, t.version, "in_review", "review", { agentId: "a" });
-      await w.store.task.transition(t.id, t.version, "done", "critic accepted", { agentId: "a" });
-    }
+    if (opts.done !== false && res.outcome === "in_review") await accept(w, taskId);
     return res;
+  }
+
+  /** The review accepted the task's work: its branch is what a later task starts from. */
+  async function accept(w: W, taskId: string) {
+    let t = await w.store.task.mustGet(taskId);
+    t = await w.store.task.transition(t.id, t.version, "in_review", "review", { agentId: "a" });
+    await w.store.task.transition(t.id, t.version, "done", "critic accepted", { agentId: "a" });
   }
 
   /** An inner executor that records the files its worktree has, then writes its own. */
@@ -850,7 +853,8 @@ describe("a task that waits for unmerged work builds on it (C-49)", { timeout: 1
     expect(rc.changedFiles).toEqual(["NOTES.md"]);
     expect(rb.changedFiles).toEqual(["styles.css"]);
 
-    // A's PR is merged on the host (the person merged it): a fourth task names only B's.
+    // A's PR is merged on the host (the person merged it): a fourth task names B's, which it
+    // waited for, and the third's, which was accepted before it started (ADR 0130), not A's.
     const merger = new GitOps({ cwd: join(w.root, "merger"), identity });
     await merger.clone(w.bare);
     const aBranch = (await w.store.task.mustGet(a.id)).branch ?? "";
@@ -861,7 +865,7 @@ describe("a task that waits for unmerged work builds on it (C-49)", { timeout: 1
     const rd = await runTask(w, d.id, seeing({ "footer.html": "<footer></footer>\n" }).inner);
     const prD = await prOf(w, rd.branch);
     expect(prD?.body).toContain(
-      "Builds on #2 (not merged yet): this pull request includes its changes. Merge #2 first, or use Merge in Forerunner, which merges them in order.",
+      "Builds on #2 and #3 (not merged yet): this pull request includes their changes. Merge #2 and #3 first, or use Merge in Forerunner, which merges them in order.",
     );
     expect(prD?.body).not.toContain("#1");
     expect(rd.changedFiles).toEqual(["footer.html"]);
@@ -905,10 +909,13 @@ describe("a task that waits for unmerged work builds on it (C-49)", { timeout: 1
 
   it("two dependencies whose work conflicts: the task waits for the person with the reason in words; nothing runs", async () => {
     const w = await world();
+    // The first is accepted only after the second was done, so the second started without it.
     const a = await taskOf(w, "Write the page");
-    await runTask(w, a.id, seeing({ "index.html": "<h1>one</h1>\n" }).inner);
+    const one = seeing({ "index.html": "<h1>one</h1>\n" });
+    await runTask(w, a.id, one.inner, { done: false });
     const b = await taskOf(w, "Write the other page");
     await runTask(w, b.id, seeing({ "index.html": "<h1>two</h1>\n" }).inner);
+    await accept(w, a.id);
     const c = await taskOf(w, "Check both pages", [a.id, b.id]);
     const sc = seeing({ "check.sh": "true\n" });
     const rc = await runTask(w, c.id, sc.inner, { done: false });

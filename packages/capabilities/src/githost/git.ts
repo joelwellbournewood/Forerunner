@@ -1660,9 +1660,31 @@ export class GitOps {
       .filter(Boolean);
   }
 
-  /** The files `head` (default HEAD) changes since it left `base`. */
-  async changedFiles(base: string, head = "HEAD"): Promise<string[]> {
-    return this.must(await this.git(["diff", "--name-only", `${base}...${head}`]), "diff")
+  /** The commits of `to`'s own line after `from` that changed any of `files`, oldest first. */
+  async commitsChanging(from: string, to: string, files: readonly string[]): Promise<string[]> {
+    if (!files.length) return [];
+    return this.must(
+      await this.git([
+        ...["log", "--first-parent", "--reverse", "--format=%H", `${from}..${to}`, "--"],
+        ...files.map((f) => `:(literal)${f}`),
+      ]),
+      "log",
+    )
+      .stdout.split(/\r?\n/)
+      .filter(Boolean);
+  }
+
+  /**
+   * The files `head` (default HEAD) changes since it left `base`; a renamed one by its new name,
+   * or, with `renames: false`, by both.
+   */
+  async changedFiles(
+    base: string,
+    head = "HEAD",
+    o: { renames?: boolean } = {},
+  ): Promise<string[]> {
+    const how = o.renames === false ? ["--no-renames"] : [];
+    return this.must(await this.git(["diff", "--name-only", ...how, `${base}...${head}`]), "diff")
       .stdout.split(/\r?\n/)
       .filter(Boolean);
   }

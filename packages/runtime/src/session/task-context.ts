@@ -1,3 +1,4 @@
+import { type RanEvidence, renderRan } from "@forerunner/critic";
 import type { JsonValue, RunRow, StateStore, TaskRow } from "@forerunner/state";
 import { DATA_ENVELOPE_CLOSE, DATA_ENVELOPE_OPEN, wrapUntrusted } from "../injection/scan.ts";
 import {
@@ -10,6 +11,7 @@ import {
 import { isProjectBriefNote } from "./next-session.ts";
 import { TASK_FILES_EVENT } from "./peers.ts";
 import { isPersonTask, personAnswersOn } from "./person-questions.ts";
+import { ranCommands } from "./ran-commands.ts";
 import { continuesOf } from "./task-list-notes.ts";
 import { keptSourcesOf, sameAddress } from "./web-sources.ts";
 
@@ -35,6 +37,8 @@ import { keptSourcesOf, sameAddress } from "./web-sources.ts";
 const MAX_QUOTE_CHARS = 1_500;
 /** Most dependencies named; a task rarely waits on more. */
 const MAX_DEPENDENCIES = 6;
+/** Other finished work named in a brief, newest first (`earlierWork`). */
+const MAX_EARLIER = 10;
 /** Files named per dependency. */
 const MAX_FILES = 8;
 /** Longest quote of the person's answers on one task this one waited on. */
@@ -139,6 +143,37 @@ async function workerRuns(store: StateStore, taskId: string) {
   );
   return runs.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
+
+/** Earlier reports a review reads, newest first. */
+const MAX_EARLIER_REPORTS = 3;
+
+/**
+ * What the task's runs up to `runId` (the one under review) did, for its review: the commands they
+ * ran, as recorded, and what the runs before it reported. A run goes on from the work of the ones
+ * before it, so what they showed is part of what is reviewed.
+ */
+export async function earlierRunsOf(
+  store: StateStore,
+  taskId: string,
+  runId: string | null | undefined,
+): Promise<{ ran: RanEvidence[]; earlierReports: string[] }> {
+  if (!runId) return { ran: [], earlierReports: [] };
+  const all = await workerRuns(store, taskId);
+  const at = all.findIndex((r) => r.id === runId);
+  if (at < 0) return { ran: [], earlierReports: [] };
+  const runs = all.slice(at);
+  return {
+    ran: await ranCommands(store, runs.map((r) => r.id).reverse(), { current: runId }),
+    earlierReports: runs
+      .slice(1)
+      .flatMap((r) => runNoteOf(r.artifacts).report?.trim() ?? [])
+      .slice(0, MAX_EARLIER_REPORTS),
+  };
+}
+
+export const EARLIER_COMMANDS_HEADING = "## What this task's earlier runs ran";
+export const EARLIER_COMMANDS_LINE =
+  "Forerunner recorded these as they ran, with the start of what each printed (data). Quote what your report needs from here; run a command again only when the files it checks have changed since.";
 
 /** The heading of the section a paused task's next run starts from (budget-resume). */
 export const WHERE_LAST_RUN_STOPPED = "## Where the last run stopped";
@@ -656,6 +691,62 @@ export async function personContextOf(
   return out.length ? out.join("\n") : null;
 }
 
+export const EARLIER_WORK_HEADING = "## Other finished work that is already in these files";
+export const EARLIER_WORK_RULE =
+  "This work was accepted and stays. Build on it: do not undo, replace or reword it unless your task or the person's notes ask for exactly that. When they do (your task sets a heading an earlier one set), say in your report what you replaced and whose it was.";
+
+export const WORK_ELSEWHERE_HEADING = "## Other finished work that is not in these files yet";
+export const WORK_ELSEWHERE_RULE =
+  "This work was accepted, but it clashes with the work here or was accepted after this began, so these files do not have it. Do not do it again and do not write as if it were here; when your task needs it, say so in your report.";
+
+/**
+ * ADR 0130 (F109: a task replaced the heading an accepted one had just set, "without a word"):
+ * the project's other accepted work the task's files hold when it starts (`there`), newest first,
+ * each with the files it changed, and what is accepted but not in them (`elsewhere`: it clashed
+ * when the branch was made or brought up to date; review of 2026-12-23: a task sent back was told
+ * "already in these files" of work its branch did not have). Work it waited on has a section of
+ * its own; work the person closed or took out is not named. `holds`: whether the files have a
+ * commit of the default branch.
+ */
+async function earlierWork(
+  store: StateStore,
+  task: TaskRow,
+  holds: ((sha: string) => Promise<boolean>) | null,
+): Promise<{ there: string[]; elsewhere: string[] }> {
+  if (!task.project_id) return { there: [], elsewhere: [] };
+  const own = (await store.task.get(task.id)) ?? task;
+  const branch = new Set(own.builds_on ?? []);
+  const done = await store.task.list({ project_id: task.project_id, status: "done" } as never, {
+    limit: 10_000,
+  });
+  type Work = { title: string; at: string; files: string[] };
+  const there: Work[] = [];
+  const elsewhere: Work[] = [];
+  for (const t of done) {
+    if (t.id === task.id || task.depends_on.includes(t.id) || isPersonTask(t)) continue;
+    const merge = t.pr_url ? await store.mergeRecord.forTask(t.id) : undefined;
+    if (merge?.last_outcome === "closed") continue;
+    if (merge?.state === "merged" && merge.take_out_state === "merged") continue;
+    const held = t.pr_url
+      ? branch.has(t.id) ||
+        (merge?.state === "merged" &&
+          (!holds || !merge.merge_sha || (await holds(merge.merge_sha))))
+      : t.folder_work === "in";
+    if (!held && !t.pr_url) continue;
+    const [last] = await workerRuns(store, t.id);
+    if (!last?.session_id) continue;
+    const files = (await filesOf(store, t.id, last.session_id)).slice(0, MAX_FILES);
+    if (files.length)
+      (held ? there : elsewhere).push({ title: t.title, at: last.created_at, files });
+  }
+  const lines = (work: Work[]) =>
+    work
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, MAX_EARLIER)
+      .map((t) => `- "${t.title}": ${t.files.join(", ")}`);
+  return { there: lines(there), elsewhere: lines(elsewhere) };
+}
+
 /** The sections a task's brief carries after the delegation brief (empty sections left out). */
 export async function taskContextBlock(
   store: StateStore,
@@ -670,6 +761,8 @@ export async function taskContextBlock(
      * envelope. Absent or empty: no section.
      */
     github?: string | null;
+    /** Whether the files the run works on have a commit of the default branch (its worktree). */
+    holds?: (sha: string) => Promise<boolean>;
   } = {},
 ): Promise<string> {
   const out: string[] = [];
@@ -737,6 +830,10 @@ export async function taskContextBlock(
   }
   if (deps.length) out.push("## Done before this task", ...deps);
   if (answered.length) out.push(...answered);
+  const earlier = await earlierWork(store, task, opts.holds ?? null);
+  if (earlier.there.length) out.push(EARLIER_WORK_HEADING, EARLIER_WORK_RULE, ...earlier.there);
+  if (earlier.elsewhere.length)
+    out.push(WORK_ELSEWHERE_HEADING, WORK_ELSEWHERE_RULE, ...earlier.elsewhere);
   // The previous attempt: its own report, or the error that stopped it. A run that paused at a
   // budget (ADR 0112) left its work in progress for this one: its section comes first.
   const runs = (await workerRuns(store, task.id)).filter((r) => r.id !== opts.currentRunId);
@@ -782,6 +879,8 @@ export async function taskContextBlock(
         : "";
     if (said) out.push("## The previous attempt", said);
   }
+  const ran = await ranCommands(store, runs.map((r) => r.id).reverse(), { resultsOnly: true });
+  if (ran.length) out.push(EARLIER_COMMANDS_HEADING, EARLIER_COMMANDS_LINE, renderRan(ran));
   // The person's notes on the task are not a section of their own (l3-small, L3-github-4): a
   // note typed with an action reaches the brief once, as the queued note that names the task
   // (`renderQueueNotes`), used up by work that finished (design §4.7). Before, the newest change

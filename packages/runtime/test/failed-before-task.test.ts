@@ -1,0 +1,486 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { DEPS_BASE_REF, firstSnapshotRef } from "@forerunner/capabilities";
+import { SUBMIT_REVIEW_TOOL } from "@forerunner/critic";
+import { join, run } from "@forerunner/platform";
+import { describe, expect, it } from "vitest";
+import { verificationIn } from "../src/daemon/task-display.ts";
+import { commitBeforeTask } from "../src/loop/project-checks.ts";
+import type { ModelRequest } from "../src/provider/types.ts";
+import { ProcessSandbox } from "../src/sandbox/process.ts";
+import { closingReply, doneExecutor, loopWorld, submitReply } from "./loop-helpers.ts";
+
+/**
+ * F74 and F87 (ADR 0130 item 7), the owner's repository: "Book swap shelf" was started in a
+ * repository that still held the kite club's tests, which failed. The review sent the first task
+ * back three times for them ("Check failed: node --test"), though its critic wrote that the work
+ * met every criterion; in the end the coder rewrote the kite club's tests to get past it.
+ *
+ * Here the review runs for real (its own path, the real process sandbox, the real
+ * `node --test`), on a git repository with the project before the task and the task's work on top.
+ */
+
+type Files = Record<string, string>;
+
+const gitIn =
+  (root: string) =>
+  async (...args: string[]) =>
+    (
+      await run(["git", "-c", "user.name=t", "-c", "user.email=t@example.test", ...args], {
+        cwd: root,
+      })
+    ).stdout.trim();
+
+function write(root: string, files: Files): void {
+  for (const [path, content] of Object.entries(files)) {
+    const abs = join(root, ...path.split("/"));
+    mkdirSync(join(abs, ".."), { recursive: true });
+    writeFileSync(abs, content);
+  }
+}
+
+/** The repository as it was on main, then each step of work as a commit on the task's branch. */
+async function repository(main: Files, ...work: Files[]): Promise<string> {
+  const root = mkdtempSync(join(tmpdir(), "fr failed before "));
+  const git = gitIn(root);
+  await git("init", "-q", "-b", "main");
+  write(root, main);
+  await git("add", "-A");
+  await git("commit", "-q", "-m", "the project");
+  await git("update-ref", "refs/remotes/origin/main", "HEAD");
+  await git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  await git("checkout", "-q", "-b", "fr/work");
+  for (const [i, files] of work.entries()) {
+    write(root, files);
+    await git("add", "-A");
+    await git("commit", "-q", "-m", `work ${i + 1}`);
+  }
+  return root;
+}
+
+const processSandbox = {
+  open: async (req: { worktree: string }) => ({
+    sandbox: await ProcessSandbox.create({
+      worktree: req.worktree,
+      limits: { timeoutMs: 120_000 },
+      network: { mode: "none" },
+    }),
+    engine: "process",
+    warnings: [],
+  }),
+};
+
+/** One review of the task "Add the swap list", whose work is in the folder. */
+async function review(root: string, changedFiles: string[], asks: Record<string, unknown> = {}) {
+  const w = await loopWorld({
+    diff: null,
+    replies: [submitReply({ grade: 90 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
+    critic: { sandbox: processSandbox, hasCommand: async () => true },
+  });
+  const task = await w.addTask("Add the swap list", {
+    outcome: "swap/list.mjs adds a book to the list",
+    acceptance_criteria: ["A book can be added to the list"],
+    specialist: "coder",
+    ...asks,
+  } as never);
+  const r = await w.start(w.runner(doneExecutor(w, { worktree: root, changedFiles })), {
+    budgetCapUsdMicro: 1_000_000,
+  });
+  const findings = await w.store.finding.list({ task_id: task.id } as never);
+  const row = (await w.store.review.forTask(task.id))[0];
+  const asked = w.provider.calls.filter((c: { request: ModelRequest }) =>
+    c.request.tools?.some((t) => t.name === SUBMIT_REVIEW_TOOL),
+  );
+  const out = {
+    verdict: r.reviews[0]?.verdict,
+    status: (await w.store.task.mustGet(task.id)).status,
+    findings: findings.map((f) => ({
+      severity: f.severity,
+      description: f.description,
+      action: f.required_action,
+    })),
+    // What the drawer's "See what was checked" reads.
+    checks: verificationIn(row?.evidence)?.checks ?? [],
+    shown: JSON.stringify(asked[0]?.request.messages),
+  };
+  await w.close();
+  return out;
+}
+
+const test = (name: string, body: string) =>
+  `import test from "node:test";\nimport assert from "node:assert/strict";\n${body.includes("add(") ? 'import { add } from "./list.mjs";\n' : ""}test(${JSON.stringify(name)}, () => {\n  ${body}\n});\n`;
+
+/** The kite club's folder, with a test that has failed since the season changed. */
+const KITE: Files = {
+  "kite/season.txt": "2027\n",
+  "kite/season.test.mjs": test("the season is this year's", 'assert.equal("2027", "2026");'),
+};
+const SWAP: Files = {
+  "swap/list.mjs": "export const add = (list, book) => [...list, book];\n",
+  "swap/list.test.mjs": test("a book is added", 'assert.deepEqual(add([], "a"), ["a"]);'),
+};
+const SWAP_FILES = Object.keys(SWAP);
+const NOT_OURS = " (not caused by this task)";
+
+describe("a check that failed before the task began (F74, F87, ADR 0130)", {
+  timeout: 180_000,
+}, () => {
+  it("the kite club's old failing test does not send the swap list back: the task is done, and the failure is told as one from before", async () => {
+    const copies = () => readdirSync(tmpdir()).filter((f) => f.startsWith("forerunner-before-"));
+    const there = copies();
+    const root = await repository(KITE, SWAP);
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("accept");
+    expect(r.status).toBe("done");
+    expect(r.findings).toEqual([
+      {
+        severity: "low",
+        description: `Check failed: node --test${NOT_OURS}`,
+        action:
+          "Not this task's to fix: it failed the same way before this task began. Leave those tests as they are; a task of its own can repair them",
+      },
+    ]);
+    // What the person reads of it, and the critic.
+    const check = r.checks.find((c) => c.name === "node --test");
+    expect(check).toMatchObject({ passed: false, failedBefore: true });
+    expect(check?.output).toContain("it failed the same way before this task began");
+    expect(r.shown).toContain("(failed the same way before this task)");
+    // The folder holds the work alone, and the copy the check ran in is gone.
+    expect(existsSync(join(root, ".forerunner-try"))).toBe(false);
+    expect(copies()).toEqual(there);
+    expect(await gitIn(root)("status", "--porcelain")).toBe("");
+  });
+
+  it("a test the task itself breaks still sends it back, and only that one is asked for", async () => {
+    const works: Files = {
+      ...KITE,
+      "kite/days.mjs": "export const days = 9;\n",
+      "kite/days.test.mjs":
+        'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { days } from "./days.mjs";\ntest("nine days", () => {\n  assert.equal(days, 9);\n});\n',
+    };
+    const root = await repository(works, { ...SWAP, "kite/days.mjs": "export const days = 8;\n" });
+    const r = await review(root, [...SWAP_FILES, "kite/days.mjs"]);
+    expect(r.verdict).toBe("revise");
+    expect(r.status).not.toBe("done");
+    const failed = r.findings.find((f) => f.description === "Check failed: node --test");
+    expect(failed?.severity).toBe("high");
+    expect(failed?.action).toContain("nine days");
+    expect(failed?.action).not.toContain("the season is this year's");
+    expect(failed?.action).toContain("failed before this task: leave it as it is");
+  });
+
+  it("a test of the task's own that fails is the task's, whatever failed before", async () => {
+    const root = await repository(KITE, {
+      ...SWAP,
+      "swap/list.mjs": "export const add = (list) => list;\n",
+    });
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict).toBe("revise");
+    expect(r.findings.find((f) => f.severity === "high")?.action).toContain("a book is added");
+  });
+
+  it("old tests that write into the project do not send back a task that adds a test of its own", async () => {
+    const root = await repository(
+      {
+        "kite/events.js": "export const events = [];\n",
+        "kite/events.test.mjs":
+          'import test from "node:test";\nimport { writeFileSync } from "node:fs";\ntest("writes the events", () => {\n  writeFileSync(new URL("./events.js", import.meta.url), "export const events = [1];\\n");\n});\n',
+      },
+      SWAP,
+    );
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("accept");
+    expect(r.status).toBe("done");
+    expect(r.findings).toMatchObject([
+      {
+        severity: "low",
+        description: `The check "node --test" writes into the project's files${NOT_OURS}`,
+      },
+    ]);
+    expect(r.findings[0]?.action).toContain("wrote the same files before this task");
+    expect(await gitIn(root)("status", "--porcelain")).toBe("");
+  });
+
+  it("a package.json test script is judged the same way", async () => {
+    const root = await repository(
+      { ...KITE, "package.json": '{ "name": "clubs", "scripts": { "test": "node --test" } }\n' },
+      SWAP,
+    );
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("accept");
+    expect(r.findings).toMatchObject([
+      { severity: "low", description: `Check failed: test${NOT_OURS}` },
+    ]);
+  });
+
+  it("what an earlier accepted task left failing is not the next task's: its work starts from both", async () => {
+    const root = await repository({ "README.md": "# Clubs\n" }, KITE, SWAP);
+    const git = gitIn(root);
+    // Without the marker of what the branch builds on, the failure would be new since main.
+    await git("update-ref", DEPS_BASE_REF, "HEAD~1");
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("accept");
+  });
+
+  it("the project before the task: the first snapshot in a project's own folder, what the branch builds on, else where it left main", async () => {
+    const root = await repository({ "a.txt": "1\n" }, { "a.txt": "2\n" }, { "a.txt": "3\n" });
+    const git = gitIn(root);
+    const at = (rev: string) => git("rev-parse", rev);
+    const before = () => commitBeforeTask(root, "task-1", run);
+    expect(await before()).toBe(await at("HEAD~2"));
+    await git("update-ref", DEPS_BASE_REF, "HEAD~1");
+    expect(await before()).toBe(await at("HEAD~1"));
+    await git("update-ref", firstSnapshotRef("task-1"), "HEAD");
+    expect(await before()).toBe(await at("HEAD"));
+    // A folder that is no repository: nobody can tell, and the check counts as it always did.
+    expect(await commitBeforeTask(mkdtempSync(join(tmpdir(), "fr plain ")), "task-1", run)).toBe(
+      null,
+    );
+  });
+});
+
+/** A test file that reads what the project's own code gives. */
+const testOf = (name: string, body: string, from: string) =>
+  `import test from "node:test";\nimport assert from "node:assert/strict";\n${from}\ntest(${JSON.stringify(name)}, () => {\n  ${body}\n});\n`;
+
+/**
+ * The code review of 2026-12-23: each of these is a test that passed before the task and that the
+ * task broke, and each was let through as one that "failed the same way before this task began".
+ */
+describe("a test the task broke is never one that failed before", { timeout: 180_000 }, () => {
+  /** The work's one file, committed on top of what `repository` made. */
+  const work = async (root: string, files: Files) => {
+    write(root, files);
+    await gitIn(root)("add", "-A");
+    await gitIn(root)("commit", "-q", "-m", "the work");
+  };
+  const passes = async (root: string) =>
+    (await run([process.execPath, "--test"], { cwd: root, allowFailure: true })).code === 0;
+  const held = (r: Awaited<ReturnType<typeof review>>) => {
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("revise");
+    expect(r.findings.map((f) => f.severity)).toContain("high");
+  };
+
+  it("in a workspace, whose packages are linked from node_modules", async () => {
+    const root = await repository({
+      ".gitignore": "node_modules/\n",
+      "package.json":
+        '{ "name": "shop", "private": true, "type": "module", "workspaces": ["packages/*"] }\n',
+      "packages/core/package.json":
+        '{ "name": "@shop/core", "type": "module", "main": "index.mjs" }\n',
+      "packages/core/index.mjs": "export const price = (n) => n * 2;\n",
+      "packages/app/price.test.mjs": testOf(
+        "the price is doubled",
+        "assert.equal(price(2), 4);",
+        'import { price } from "@shop/core";',
+      ),
+    });
+    mkdirSync(join(root, "node_modules", "@shop"), { recursive: true });
+    symlinkSync(
+      join(root, "packages", "core"),
+      join(root, "node_modules", "@shop", "core"),
+      "junction",
+    );
+    expect(await passes(root)).toBe(true);
+    await work(root, { "packages/core/index.mjs": "export const price = (n) => n * 3;\n" });
+    const r = await review(root, ["packages/core/index.mjs"]);
+    held(r);
+    // The copy had the package as it was: the check passed there.
+    expect(r.checks[0]?.output).not.toContain("failed before this task");
+  });
+
+  it("and reads a file git ignores", async () => {
+    const shop = (by: string) =>
+      `import { readFileSync } from "node:fs";\nexport const price = (n) => n * ${by}JSON.parse(readFileSync(new URL("./settings.local.json", import.meta.url), "utf8")).rate;\n`;
+    const root = await repository({
+      ".gitignore": "settings.local.json\n",
+      "shop.mjs": shop(""),
+      "shop.test.mjs": testOf(
+        "the price follows the rate",
+        "assert.equal(price(2), 4);",
+        'import { price } from "./shop.mjs";',
+      ),
+    });
+    write(root, { "settings.local.json": '{"rate":2}' });
+    expect(await passes(root)).toBe(true);
+    await work(root, { "shop.mjs": shop("3 * ") });
+    // Made since the project's commit: the copy leaves it out, so the test says something else.
+    held(await review(root, ["shop.mjs"]));
+    // Older than it: the copy has it, and the test passed there.
+    utimesSync(join(root, "settings.local.json"), new Date(1e12), new Date(1e12));
+    const r = await review(root, ["shop.mjs"]);
+    held(r);
+    expect(r.checks[0]?.output).not.toContain("failed before this task");
+  });
+
+  it("and asks git where the project is", async () => {
+    const root = await repository(
+      {
+        "package.json":
+          '{ "name": "clubs", "scripts": { "test": "cd \\"$(git rev-parse --show-toplevel)\\" && node --test" } }\n',
+        "a.mjs": "export const a = 1;\n",
+        "a.test.mjs": testOf("a is one", "assert.equal(a, 1);", 'import { a } from "./a.mjs";'),
+      },
+      { "a.mjs": "export const a = 2;\n" },
+    );
+    held(await review(root, ["a.mjs"]));
+  });
+
+  it("and has the name of an old failing one in another file", async () => {
+    const root = await repository(
+      {
+        "old.test.mjs": test("renders", "assert.equal(1, 2);"),
+        "a.mjs": "export const a = 1;\n",
+        "a.test.mjs": testOf("renders", "assert.equal(a, 1);", 'import { a } from "./a.mjs";'),
+      },
+      { "a.mjs": "export const a = 2;\n" },
+    );
+    const r = await review(root, ["a.mjs"]);
+    held(r);
+    const action = r.findings.find((f) => f.severity === "high")?.action;
+    expect(action).toContain("renders (a.test.mjs)");
+    expect(action).not.toContain("old.test.mjs");
+  });
+
+  it("and stands before a long middle of the output", async () => {
+    const root = await repository(
+      {
+        "a.mjs": "export const a = 1;\n",
+        "a.test.mjs": testOf("a is one", "assert.equal(a, 1);", 'import { a } from "./a.mjs";'),
+        "m.test.mjs":
+          'import test from "node:test";\nfor (let i = 0; i < 1500; i++) test("number " + i + " of the long middle file of this project, which passes as it always did", () => {});\n',
+        "z.test.mjs": test("the old season", "assert.equal(1, 2);"),
+      },
+      { "a.mjs": "export const a = 2;\n" },
+    );
+    held(await review(root, ["a.mjs"]));
+  });
+
+  it("and it was failing before, but for another reason", async () => {
+    const root = await repository(
+      {
+        "a.mjs": "export const a = 1;\n",
+        "a.test.mjs": testOf(
+          "a is a word",
+          'assert.equal(typeof a, "string");',
+          'import { a } from "./a.mjs";',
+        ),
+      },
+      { "a.mjs": "export const a = undefined;\n" },
+    );
+    const r = await review(root, ["a.mjs"]);
+    held(r);
+    expect(r.checks[0]?.output).toContain("it failed before this task too, but in another way");
+  });
+
+  it("and a dependency it rests on was changed by the task", async () => {
+    const pkg = (v: string) =>
+      `{ "name": "shop", "type": "module", "scripts": { "test": "node --test" }, "dependencies": { "rates": "${v}" } }\n`;
+    const root = await repository(
+      {
+        ".gitignore": "node_modules/\n",
+        "package.json": pkg("1.0.0"),
+        "a.test.mjs": testOf(
+          "the rate is one",
+          "assert.equal(rate, 1);",
+          'import { rate } from "rates";',
+        ),
+      },
+      { "package.json": pkg("2.0.0") },
+    );
+    // Installed as the task left it: the copy cannot have the version of before.
+    write(root, {
+      "node_modules/rates/package.json":
+        '{ "name": "rates", "version": "2.0.0", "type": "module", "main": "i.mjs" }',
+      "node_modules/rates/i.mjs": "export const rate = 2;\n",
+    });
+    held(await review(root, ["package.json"]));
+  });
+});
+
+describe("what the run before the task leaves alone", { timeout: 180_000 }, () => {
+  it("a check that finds the folder through git writes into the copy, not into the work", async () => {
+    const root = await repository(
+      {
+        "package.json":
+          '{ "name": "clubs", "scripts": { "test": "cd \\"$(git rev-parse --show-toplevel)\\" && node gen.mjs && node --test" } }\n',
+        "gen.mjs":
+          'import { writeFileSync } from "node:fs";\nwriteFileSync("report.txt", String(Date.now()));\n',
+        "report.txt": "none\n",
+        "old.test.mjs": test("old", "assert.equal(1, 2);"),
+      },
+      SWAP,
+    );
+    await review(root, SWAP_FILES);
+    expect(await gitIn(root)("status", "--porcelain")).toBe("");
+    expect(readFileSync(join(root, "report.txt"), "utf8")).toBe("none\n");
+  });
+
+  it("installed packages and the project's own links are there for the old test: it is told as one from before", async () => {
+    const root = await repository(
+      {
+        ".gitignore": "node_modules/\n",
+        "package.json":
+          '{ "name": "clubs", "type": "module", "scripts": { "test": "node --test" }, "dependencies": { "wind": "1.0.0" } }\n',
+        "kite/season.test.mjs": testOf(
+          "the season is this year's",
+          "assert.equal(season, 1);",
+          'import { season } from "wind";',
+        ),
+      },
+      {
+        ...SWAP,
+        "package.json":
+          '{ "name": "clubs", "type": "module", "scripts": { "test": "node --test" }, "dependencies": { "wind": "1.0.0", "swaps": "1.0.0" } }\n',
+      },
+    );
+    write(root, {
+      "node_modules/wind/package.json":
+        '{ "name": "wind", "version": "1.0.0", "type": "module", "main": "i.mjs" }',
+      "node_modules/wind/i.mjs": "export const season = 2;\n",
+    });
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("accept");
+    expect(r.checks[0]).toMatchObject({ passed: false, failedBefore: true });
+  });
+});
+
+describe("a task that is there to repair the check", { timeout: 180_000 }, () => {
+  it.each([
+    [
+      "by its title",
+      { title: "Repair the kite club's tests", outcome: "The kite club is in order" },
+    ],
+    ["by its outcome", { title: "The kite club", outcome: "Fixes the failing season test" }],
+    [
+      "by the test's file in what must hold",
+      { title: "The kite club", acceptance_criteria: ["kite/season.test.mjs passes"] },
+    ],
+    ["in German", { title: "Kite-Tests reparieren", outcome: "Die Saison stimmt" }],
+  ])("is not excused by the check having failed before: %s", async (_how, asks) => {
+    const root = await repository(KITE, { "kite/days.mjs": "export const days = 9;\n" });
+    const r = await review(root, ["kite/days.mjs"], asks);
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("revise");
+    expect(r.findings.find((f) => f.severity === "high")?.description).toBe(
+      "Check failed: node --test",
+    );
+  });
+
+  it("a repair of something else that adds a test is excused", async () => {
+    const root = await repository(KITE, SWAP);
+    const r = await review(root, SWAP_FILES, {
+      title: "Fix the swap list and add a test for it",
+      outcome: "Fixed: a book lands on the list",
+    });
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("accept");
+  });
+});

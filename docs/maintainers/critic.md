@@ -124,6 +124,23 @@ Verification (ADR 0104, `types.ts`):
   whether the failure is the task's, and such a report goes to the person (the runtime's U-022
   path). Test: `test/critic.test.ts` "a failed check or a page that threw is resolved only by a
   passing re-run".
+- **A check that failed before the task too** (ADR 0130 item 7; `before-task.ts`). Whose failure it is, is
+  decided in code, and any doubt counts against the task. `readFailure` reads from a failed run's whole
+  output (`CheckResultEvidence.failed`, taken before `output` is cut to its end) each failing test as
+  often as it is named, with its file where the runner tells it (node in both of its forms, vitest, jest,
+  mocha, go, pytest, unittest, cargo, tsc, eslint, biome), the lines that say why, without times and
+  counts, and how many failures it counts, by word. `compareWithBefore` says the same failure
+  (`failedBeforeToo`) only when every failing test of now failed then, as often; every line that says
+  why was there then; no count rose; and both runs ended by themselves with the same exit code, not 126
+  or 127 (the command never started). It is told in the verdict and never sends the work back. New
+  failing tests beside old ones are the finding, by name; the same tests with another reason
+  (`before.otherWay`) are told as "it failed before this task too, but in another way" and count.
+  Test: `test/before-task.test.ts`.
+- **What the work really ran** (ADR 0130 item 8). `ReviewEvidence.ran` holds the commands the task's runs
+  since its last review ran, each with its exit and what it answered (its beginning and its end), from the
+  audit log, and `earlierReports` what the runs before the last one reported. Both are sections of the
+  evidence (`EVIDENCE_SECTIONS.ran`, `earlierReports`), so output a report leaves out is not asked for
+  again: in the trial of 2026-12-23 a task went back three times for it.
 - **Checks that write into the project** (U-104 part A, F24; `check-writes.ts`). The runtime
   measures what each check's run wrote in the task's folder and puts the work back
   (`FolderWatch`, runtime.md); `CheckResultEvidence.wrote` (`FolderWrites`) carries the files.

@@ -228,7 +228,8 @@ export class CommandLoop implements ConversationCommands {
       timezone: human?.timezone || "UTC",
       deviceId: turn.deviceId ?? null,
       ...(turn.yesDeviceId ? { yesHere: true } : {}),
-      sessionId: turn.sessionId,
+      // A card's answer belongs to no session (""): a card it files must name none.
+      sessionId: turn.sessionId || null,
       // d1109-chat-guard: read when each call's context is built, so a record read earlier in
       // the turn makes the executor read this change back.
       ...(turn.recordsRead ? { recordsRead: true } : {}),

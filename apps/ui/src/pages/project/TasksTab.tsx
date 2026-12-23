@@ -30,6 +30,7 @@ import {
   ACTIONS,
   actionExplain,
   actionsFor,
+  builtOnLine,
   displayOf,
   elapsed,
   isFinished,
@@ -180,6 +181,9 @@ export function filterTasks(tasks: TaskView[], filter: TaskFilter): TaskView[] {
 export function waitingOn(task: Pick<TaskView, "id">, tasks: readonly TaskView[]): TaskView[] {
   return tasks.filter((t) => t.dependsOn.includes(task.id) && !isFinished(t));
 }
+
+/** What a task's work builds on: what it waited for, and the accepted work it started from. */
+const buildsOnOf = (t: TaskView): string[] => [...t.dependsOn, ...(t.buildsOn ?? [])];
 
 /** The filters' names in the address (`?status=&who=&q=`). */
 const FILTER_KEYS = ["status", "who", "q"] as const;
@@ -766,7 +770,16 @@ export function ActionDialog({
   const { task, action } = pending;
   const def = ACTIONS[action];
   const offered = actionsFor(displayOf(task).key, task).includes(action);
-  const stuck = action === "cancel" ? stuckLine(waitingOn(task, tasks).map((t) => t.title)) : null;
+  const also =
+    action === "cancel"
+      ? stuckLine(waitingOn(task, tasks).map((t) => t.title))
+      : action === "redo"
+        ? builtOnLine(
+            tasks
+              .filter((t) => t.status === "done" && buildsOnOf(t).includes(task.id))
+              .map((t) => t.title),
+          )
+        : null;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -786,7 +799,7 @@ export function ActionDialog({
       <form onSubmit={submit} className="space-y-3">
         <p className="text-sm" data-testid="action-explain">
           {actionExplain(action, task)}
-          {stuck ? ` ${stuck}` : ""}
+          {also ? ` ${also}` : ""}
         </p>
         {/* w8h-github-work-rest (W8f-left-2): Mark done runs nothing, so no brief takes a note. */}
         {offered && action !== "mark_done" ? (
@@ -901,7 +914,7 @@ function builtOnTitles(task: TaskView, tasks: readonly TaskView[]): string[] {
   while (frontier.length) {
     const next: string[] = [];
     for (const t of tasks)
-      if (!seen.has(t.id) && t.dependsOn.some((d) => frontier.includes(d))) {
+      if (!seen.has(t.id) && buildsOnOf(t).some((d) => frontier.includes(d))) {
         seen.add(t.id);
         next.push(t.id);
         if (t.status === "done") out.push(t.title);

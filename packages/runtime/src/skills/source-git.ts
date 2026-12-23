@@ -1,4 +1,3 @@
-import { execFile, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -11,7 +10,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import {
   GitOps,
   type GitTokenSource,
@@ -19,12 +17,11 @@ import {
   resolveGitToken,
 } from "@forerunner/capabilities/githost/git";
 import { errorMessage } from "@forerunner/platform";
-import { dirname, join } from "@forerunner/platform/paths";
+import { join } from "@forerunner/platform/paths";
+import { isRegular, listTree, type TreeEntry, writeBlobs } from "../git-tree.ts";
 import { sourceLabel, sourceProblemOf } from "./find-words.ts";
-import { type LeftOutWhy, walkOrder, windowsUnsafePaths } from "./skill.ts";
+import { type LeftOutWhy, windowsUnsafePaths } from "./skill.ts";
 import type { SkillSourceRecord } from "./sources.ts";
-
-const run = promisify(execFile);
 
 /**
  * skills-find (SK-17): the daemon's reader of a trusted source, on its own git (argv arrays,
@@ -371,33 +368,6 @@ export class SourceReader {
 
 class SourceProblem extends Error {}
 
-interface TreeEntry {
-  mode: string;
-  oid: string;
-  size: number;
-  /** Posix, from the repository's top. */
-  path: string;
-}
-
-const isRegular = (mode: string) => mode === "100644" || mode === "100755";
-
-/** Every file of `rev`'s tree (`git ls-tree -r -z -l`, read raw), in walk order. */
-async function listTree(cwd: string, rev: string): Promise<TreeEntry[]> {
-  const r = await run("git", ["-c", "core.autocrlf=false", "ls-tree", "-r", "-z", "-l", rev], {
-    cwd,
-    windowsHide: true,
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  const out: TreeEntry[] = [];
-  for (const raw of String(r.stdout).split("\0")) {
-    if (!raw) continue;
-    const tab = raw.indexOf("\t");
-    const [mode = "", , oid = "", size = "0"] = raw.slice(0, tab).split(/\s+/);
-    out.push({ mode, oid, size: Number(size) || 0, path: raw.slice(tab + 1) });
-  }
-  return out.sort((a, b) => walkOrder(a.path, b.path));
-}
-
 /**
  * W8j-win-skfindred (SK-14): the regular files written, and what is not: a name Windows cannot
  * hold (no length cap here: a skill's own reader caps its paths), a link, a submodule. The same
@@ -421,88 +391,6 @@ function filesToWrite(entries: readonly TreeEntry[]): {
     else write.push(e);
   }
   return { write, left };
-}
-
-/**
- * Write each blob, as stored, to its file: one `git cat-file --batch` for all of them (one git
- * process, not one per file). Rejects when git stops early, answers with something not a blob, or
- * runs past `timeoutMs`.
- */
-function writeBlobs(
-  cwd: string,
-  files: readonly { oid: string; to: string }[],
-  timeoutMs: number,
-): Promise<void> {
-  if (files.length === 0) return Promise.resolve();
-  return new Promise<void>((resolve, reject) => {
-    const child = spawn("git", ["cat-file", "--batch"], { cwd, windowsHide: true });
-    let done = 0;
-    let need: number | null = null;
-    let chunks: Buffer[] = [];
-    let have = 0;
-    let stderr = "";
-    let failed = false;
-    const fail = (e: Error) => {
-      if (failed) return;
-      failed = true;
-      clearTimeout(timer);
-      child.kill();
-      reject(e);
-    };
-    const timer = setTimeout(() => fail(new Error("git cat-file timed out")), timeoutMs);
-    const joined = (): Buffer => {
-      const b = chunks.length === 1 ? (chunks[0] as Buffer) : Buffer.concat(chunks, have);
-      chunks = [b];
-      return b;
-    };
-    const keep = (b: Buffer) => {
-      chunks = [b];
-      have = b.length;
-    };
-    const pump = () => {
-      while (!failed && done < files.length) {
-        if (need === null) {
-          const b = joined();
-          const nl = b.indexOf(10);
-          if (nl < 0) return;
-          const header = b.subarray(0, nl).toString("utf8");
-          keep(b.subarray(nl + 1));
-          const m = /^[0-9a-f]+ blob (\d+)$/.exec(header);
-          if (!m) return fail(new Error(`git cat-file answered: ${header}`));
-          need = Number(m[1]);
-        }
-        if (have < need + 1) return;
-        const b = joined();
-        const file = files[done] as { oid: string; to: string };
-        mkdirSync(dirname(file.to), { recursive: true });
-        writeFileSync(file.to, b.subarray(0, need));
-        keep(b.subarray(need + 1));
-        need = null;
-        done += 1;
-      }
-    };
-    child.stdout.on("data", (chunk: Buffer) => {
-      chunks.push(chunk);
-      have += chunk.length;
-      try {
-        pump();
-      } catch (e) {
-        fail(e instanceof Error ? e : new Error(String(e)));
-      }
-    });
-    child.stderr.on("data", (d: Buffer) => {
-      stderr += d.toString("utf8");
-    });
-    child.on("error", (e) => fail(e));
-    child.on("close", () => {
-      clearTimeout(timer);
-      if (failed) return;
-      if (done === files.length) resolve();
-      else fail(new Error(`git cat-file stopped: ${stderr.trim()}`));
-    });
-    child.stdin.on("error", () => undefined);
-    child.stdin.end(files.map((f) => `${f.oid}\n`).join(""));
-  });
 }
 
 /** "anthropics/skills cannot be read now: it was not found at that address." */

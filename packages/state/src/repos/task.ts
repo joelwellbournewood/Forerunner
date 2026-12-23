@@ -179,6 +179,14 @@ export class TaskRepo extends Repository<TaskRow> {
     );
   }
 
+  /** W4 (ADR 0130): what the task's branch started from (`builds_on`); bumps no version, as above. */
+  async setBuildsOn(id: string, taskIds: readonly string[]): Promise<void> {
+    await this.rows(
+      `UPDATE ${this.qt} SET "builds_on" = ?, "updated_at" = ? WHERE "id" = ? RETURNING "id"`,
+      [taskIds.length ? JSON.stringify(taskIds) : null, this.clock.nowIso(), id],
+    );
+  }
+
   /**
    * Claim in ONE atomic update: succeeds when the task is unclaimed, held by the same
    * agent from the same runtime (`opts.deviceId`, W8-own-4), or the previous claim has expired,

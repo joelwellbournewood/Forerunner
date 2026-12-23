@@ -51,7 +51,7 @@ import {
 import type { TaskAction, TaskDisplay } from "./api-types.ts";
 import { cancelWorkKind, cancelWorkLine, prNumberOf } from "./cancel-words.ts";
 import { outerLimitHold } from "./held-words.ts";
-import { TAKE_OUT_NOTICE_PREFIX, TAKEN_OUT_LABEL } from "./take-out-words.ts";
+import { TAKEN_OUT_LABEL } from "./take-out-words.ts";
 
 /*
  * The words of a task's status and the person's actions on it (design §2 and §3.5,
@@ -701,15 +701,6 @@ export function isRepositoryOffer(card: { change_card?: unknown }): boolean {
 }
 
 /**
- * The notice that a "Take this work out" conflicted with later work (`take-out.ts`,
- * `TAKE_OUT_NOTICE_PREFIX`): it tells, and asks nothing of a task (the task stays done).
- */
-export function isTakeOutNotice(card: { change_card?: unknown }): boolean {
-  const key = cardKey(card);
-  return typeof key === "string" && key.startsWith(TAKE_OUT_NOTICE_PREFIX);
-}
-
-/**
  * Whether an open card holds its task on the Tasks tab ("Needs your answer", "Needs your
  * decision") and counts as a question in the project's status line. The Docker card
  * (`sandbox.not_ready`, one per project, naming its task for Cancel task) asks nothing of the
@@ -719,7 +710,7 @@ export function isTakeOutNotice(card: { change_card?: unknown }): boolean {
  * project read "Waiting for you: 1 question" on Home because of it.
  */
 export function holdsTask(card: { change_card?: unknown }): boolean {
-  return !isDockerCard(card) && !isRepositoryOffer(card) && !isTakeOutNotice(card);
+  return !isDockerCard(card) && !isRepositoryOffer(card);
 }
 
 /**
@@ -938,9 +929,11 @@ function statusDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay {
           // the Overview's row says ("merging"); "You press Merge" leaves it for the click
           // (R-queuedwords, leftovers7-merge: before, every mode read "waiting for you").
           if (merge.approval !== "person")
-            return ctx.mergeMode === "after_review"
-              ? display("done", "Accepted · merging", "good")
-              : display("done", WAITING_FOR_YOUR_MERGE, "good");
+            return ctx.mergeMode === "after_review" && sentence
+              ? display("done", "Accepted · waits for the work it builds on", "good", { detail })
+              : ctx.mergeMode === "after_review"
+                ? display("done", "Accepted · merging", "good")
+                : display("done", WAITING_FOR_YOUR_MERGE, "good");
           // The person's Merge, waiting its turn behind pull requests whose checks still run
           // (review, 2026-11-08: "Accepted · merging" for as long as those checks ran).
           const behind = mergesBehind(task, ctx);

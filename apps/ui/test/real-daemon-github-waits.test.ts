@@ -19,7 +19,12 @@ import { removeHomes, settleSessions } from "../../../packages/runtime/test/help
 import { ApiError, type DaemonClient, describeError } from "../src/api/client.ts";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { planSentence } from "../src/pages/project/StartSessionDialog.tsx";
-import { composeWithRolePlayer, eventually, pairBeforeTheRule } from "./real-daemon-harness.ts";
+import {
+  composeWithRolePlayer,
+  eventually,
+  pairBeforeTheRule,
+  youPressMerge,
+} from "./real-daemon-harness.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -676,11 +681,14 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       return started.session?.id ?? "";
     };
     try {
-      const site = await client.createProject({
-        name: "Kept site",
-        goal: "A site",
-        repos: ["o/site"],
-      });
+      const site = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kept site",
+          goal: "A site",
+          repos: ["o/site"],
+        }),
+      );
       const OFFLINE = "Write the offline note in offline.md";
       // A first task runs with GitHub answering, so this computer has the project's copy.
       await client.createTask(site.id, {
@@ -1533,11 +1541,14 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
         expect(started.result).toBe("started");
         await settleSessions(rt);
       };
-      const site = await client.createProject({
-        name: "Club notes",
-        goal: "The notes and the opening hours",
-        repos: ["o/site"],
-      });
+      const site = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Club notes",
+          goal: "The notes and the opening hours",
+          repos: ["o/site"],
+        }),
+      );
       // A first task runs with GitHub answering: its pull request opens and waits for Merge.
       await client.createTask(site.id, {
         title: "Write the notes page in notes.md",
@@ -2221,11 +2232,14 @@ describe("w8j-start-truth, wave 8: the header's count is what the Overview lists
         expect(started.result).toBe("started");
         await settleSessions(rt);
       };
-      const site = await client.createProject({
-        name: "Club pages",
-        goal: "The club's pages",
-        repos: ["o/site"],
-      });
+      const site = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Club pages",
+          goal: "The club's pages",
+          repos: ["o/site"],
+        }),
+      );
       // Three tasks run with GitHub answering: their pull requests open and wait for Merge.
       for (const [title, file] of [
         ["Write the notes page in notes.md", "notes.md"],

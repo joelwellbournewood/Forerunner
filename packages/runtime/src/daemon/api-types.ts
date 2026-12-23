@@ -567,6 +567,8 @@ export const TaskReviewEvidence = z.object({
       name: z.string(),
       passed: z.boolean(),
       output: z.string(),
+      /** ADR 0130: it failed the same way before the task began, so it is not held against it. */
+      failedBefore: z.literal(true).optional(),
       /**
        * U-104 (F24): the files of the project the check's run wrote, every one, with what became
        * of it ("content changed, put back as it was", "rewritten with the same content", "new,
@@ -620,6 +622,8 @@ export const TaskView = z.object({
   claimedBy: z.string().nullable(),
   claimExpires: z.string().nullable(),
   dependsOn: z.array(z.string()),
+  /** ADR 0130: the other accepted tasks whose work its branch started from. */
+  buildsOn: z.array(z.string()).default([]),
   budget: Money,
   estimate: Money,
   /**

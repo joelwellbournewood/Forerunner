@@ -5838,6 +5838,7 @@ export class SessionRunner {
       openPrs: merges.filter((m) => m.status !== "merged" && !MERGE_WAITS.has(m.status)).length,
       // W15-70: the checks that still run and a GitHub that did not answer, said apart.
       checksPendingPrs: merges.filter((m) => m.status === "checks_pending").length,
+      behindPrs: merges.filter((m) => m.status === "waits").length,
       unansweredPrs: merges.filter((m) => m.status === "unreachable").length,
       // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit, said as its limit.
       limitedPrs: merges.filter((m) => m.status === "rate_limited").length,

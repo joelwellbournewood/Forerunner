@@ -12,7 +12,12 @@ import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { ApiError, type DaemonClient } from "../src/api/client.ts";
-import { composeWithRolePlayer, eventually, pairBeforeTheRule } from "./real-daemon-harness.ts";
+import {
+  composeWithRolePlayer,
+  eventually,
+  pairBeforeTheRule,
+  youPressMerge,
+} from "./real-daemon-harness.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -157,7 +162,10 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
   };
 
   it("Merge on the dependent PR of a chain is answered at once and merges both in order, each a merge commit with two parents, no force-push; GET lists none after", async () => {
-    const project = await client.createProject({ name: "Chain", goal: "A page", repos: [FULL] });
+    const project = await youPressMerge(
+      rt,
+      await client.createProject({ name: "Chain", goal: "A page", repos: [FULL] }),
+    );
     const view0 = await client.projectPullRequests(project.id);
     expect(view0.mode).toEqual({ key: "you", label: "You press Merge" });
     const a = await doneTask(project.id, "Add the page", "page.ts");
@@ -230,11 +238,14 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
   }, 120_000);
 
   it("a Merge whose checks still run is answered at once and waits on the record; the watcher's retry merges it once they pass, with no session", async () => {
-    const project = await pairBeforeTheRule(rt, client, {
-      name: "Checks",
-      goal: "A page",
-      repos: [FULL],
-    });
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, {
+        name: "Checks",
+        goal: "A page",
+        repos: [FULL],
+      }),
+    );
     const c = await doneTask(project.id, "Add the notes", "notes.ts");
     await checkRun(c.pr.head.sha, "in_progress");
     const answer = await client.mergePullRequest(project.id, c.pr.number);
@@ -268,11 +279,14 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
     // Review (2026-11-08, bench W2 and W4): the dependent said "Merging…" on the Overview and
     // "Accepted · merging" on the Tasks tab for as long as the first one's checks ran (up to a
     // day), and the Overview read the list every 1.5 s all that time.
-    const project = await pairBeforeTheRule(rt, client, {
-      name: "Waits",
-      goal: "A page",
-      repos: [FULL],
-    });
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, {
+        name: "Waits",
+        goal: "A page",
+        repos: [FULL],
+      }),
+    );
     const a = await doneTask(project.id, "Add the menu", "menu.ts");
     const b = await doneTask(project.id, "Add the menu test", "menu-test.ts", {
       from: a.branch,
@@ -679,11 +693,14 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
   }, 120_000);
 
   it("the merge mode is a setting per repository project: 'Merge automatically after review' asks a yes and the GET says the mode", async () => {
-    const project = await pairBeforeTheRule(rt, client, {
-      name: "Auto",
-      goal: "A page",
-      repos: [FULL],
-    });
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, {
+        name: "Auto",
+        goal: "A page",
+        repos: [FULL],
+      }),
+    );
     const row = (await client.settings()).find(
       (s) => s.key === "project.merge_mode" && s.scopeId === project.id,
     );
@@ -961,7 +978,7 @@ describe("the UI client against the real daemon: leftovers of wave 7, merge side
     expect((await client.tasks(project.id)).find((t) => t.id === a.task.id)?.display?.label).toBe(
       "Accepted · merging",
     );
-    // "You press Merge" (the default): both say it waits for the click.
+    // "You press Merge": both say it waits for the click.
     await setMode(project.id, "you");
     expect((await client.task(a.task.id)).task.display?.label).toBe(
       "Accepted · waiting for you to merge",
@@ -973,11 +990,14 @@ describe("the UI client against the real daemon: leftovers of wave 7, merge side
   }, 120_000);
 
   it("a Merge that waited for its checks and merged later by the retry pass is one Update in GET /inbox (R-mergeretry)", async () => {
-    const project = await pairBeforeTheRule(rt, client, {
-      name: "Merged later",
-      goal: "x",
-      repos: [FULL],
-    });
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, {
+        name: "Merged later",
+        goal: "x",
+        repos: [FULL],
+      }),
+    );
     const c = await doneTask(project.id, "Add the late notes", "late-notes.ts");
     await checkRun(c.pr.head.sha, "in_progress");
     expect((await client.mergePullRequest(project.id, c.pr.number)).state).toBe("queued");
@@ -1011,11 +1031,14 @@ describe("the UI client against the real daemon: leftovers of wave 7, merge side
   };
 
   it("a pull request that builds on a task not accepted yet offers no Merge and says so; after an in-app Merge, Files lists the merged file with no watcher poll (R-testpaths)", async () => {
-    const project = await pairBeforeTheRule(rt, client, {
-      name: "Not yet",
-      goal: "x",
-      repos: [FULL],
-    });
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, {
+        name: "Not yet",
+        goal: "x",
+        repos: [FULL],
+      }),
+    );
     const a = await doneTask(project.id, "Add the shelf", "shelf.ts");
     const b = await doneTask(project.id, "Add the shelf label", "shelf-label.ts", {
       from: a.branch,
@@ -1048,11 +1071,14 @@ describe("the UI client against the real daemon: leftovers of wave 7, merge side
   }, 120_000);
 
   it("Redo while the task's work is being taken out is refused in words; the take-out stays listed and the task stays as it was (R-pin)", async () => {
-    const project = await pairBeforeTheRule(rt, client, {
-      name: "Taking out",
-      goal: "x",
-      repos: [FULL],
-    });
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, {
+        name: "Taking out",
+        goal: "x",
+        repos: [FULL],
+      }),
+    );
     const a = await doneTask(project.id, "Add the old banner", "banner.ts");
     await mergeNow(project.id, a.pr.number, a.task.id);
     const out = await client.takeOutTask(a.task.id);
@@ -1883,11 +1909,14 @@ describe("l3-merge, run L3", () => {
     try {
       const me = await client.me();
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/l3lock"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/l3lock"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/club.txt with one line",
         outcome: "kite/club.txt holds one line",
@@ -1981,11 +2010,14 @@ describe("l3-merge, run L3", () => {
     try {
       const me = await client.me();
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Trips",
-        goal: "The trips page",
-        repos: ["alice/l3moved"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Trips",
+          goal: "The trips page",
+          repos: ["alice/l3moved"],
+        }),
+      );
       const t = await client.createTask(project.id, {
         title: 'Link trips page from kite/index.html as "Our trips"',
         outcome: "kite/index.html links the trips page",
@@ -2155,11 +2187,14 @@ describe("l3-merge, run L3", () => {
     try {
       const me = await client.me();
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Kite squash",
-        goal: "The club's pages",
-        repos: ["alice/l3squash"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite squash",
+          goal: "The club's pages",
+          repos: ["alice/l3squash"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/squash.txt with one line",
         outcome: "kite/squash.txt holds one line",
@@ -2229,11 +2264,14 @@ describe("l3-merge, run L3", () => {
     try {
       const me = await client.me();
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Kite chain",
-        goal: "The club's pages",
-        repos: ["alice/f19base"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite chain",
+          goal: "The club's pages",
+          repos: ["alice/f19base"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/page.txt with one line",
         outcome: "kite/page.txt holds one line",
@@ -2387,11 +2425,14 @@ describe("l4-github-merge, run L4", () => {
     let { rt, client } = await w.compose();
     try {
       const me = await client.me();
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/l4through"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/l4through"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/club.txt with one line",
         outcome: "kite/club.txt holds one line",
@@ -2410,6 +2451,8 @@ describe("l4-github-merge, run L4", () => {
         outcome: "kite/rules.txt lists the rules",
         riskTier: 1,
         specialist: "coder",
+        // After B, so that B's merge on GitHub does not hold it too (ADR 0130).
+        dependsOn: [b.id],
       });
       await runSession(client, project.id);
       const [prA, prB, prC] = [
@@ -2526,11 +2569,14 @@ describe("l4-github-merge, run L4", () => {
     try {
       const me = await client.me();
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Trips",
-        goal: "The trips pages",
-        repos: ["alice/l4checks"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Trips",
+          goal: "The trips pages",
+          repos: ["alice/l4checks"],
+        }),
+      );
       const t = await client.createTask(project.id, {
         title: "Write trips/index.txt with the trips",
         outcome: "trips/index.txt lists the trips",
@@ -2623,11 +2669,14 @@ describe("l4-github-merge, run L4", () => {
         });
         expect(off.status).toBe("done");
       };
-      const kite = await client.createProject({
-        name: "Kite club",
-        goal: "Kites",
-        repos: ["alice/l4join"],
-      });
+      const kite = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "Kites",
+          repos: ["alice/l4join"],
+        }),
+      );
       const first = await client.createTask(kite.id, {
         title: "Write kite/club.txt with one line",
         outcome: "kite/club.txt holds one line",
@@ -2726,11 +2775,14 @@ describe("l4-github-merge, run L4", () => {
     const w = await repoWorld("l4press");
     let { rt, client } = await w.compose();
     try {
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/l4press"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/l4press"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/club.txt with one line",
         outcome: "kite/club.txt holds one line",
@@ -2796,11 +2848,14 @@ describe("l4-github-merge, run L4", () => {
     try {
       const me = await client.me();
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's season pages",
-        repos: ["alice/u105docs"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's season pages",
+          repos: ["alice/u105docs"],
+        }),
+      );
       const t = await client.createTask(project.id, {
         title: "Write kite/season.txt with the club days",
         outcome: "kite/season.txt lists the club days",
@@ -2890,11 +2945,14 @@ describe("l4-github-merge, run L4", () => {
       try {
         const me = await client.me();
         const agentId = (await client.agents())[0]?.id ?? "";
-        const project = await client.createProject({
-          name: "Kite club",
-          goal: "The club's season pages",
-          repos: [`alice/${name}`],
-        });
+        const project = await youPressMerge(
+          rt,
+          await client.createProject({
+            name: "Kite club",
+            goal: "The club's season pages",
+            repos: [`alice/${name}`],
+          }),
+        );
         await client.createTask(project.id, {
           title: "Write kite/season.txt with the club days",
           outcome: "kite/season.txt lists the club days",

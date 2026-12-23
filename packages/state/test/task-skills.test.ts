@@ -53,12 +53,15 @@ describe("skills-agents, wave 44: a task's skills (SK-27)", () => {
         `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "specialist") VALUES (?, ?, ?, ?, ?, ?, ?)`,
         ["t1", at, at, 4, "p1", "Write the release notes", "writer-marketing"],
       );
-      expect(await migrate(db, { clock })).toEqual({ applied: [14, 15, 16, 17, 18], version: 18 });
+      expect(await migrate(db, { clock })).toEqual({
+        applied: [14, 15, 16, 17, 18, 19],
+        version: 19,
+      });
       expect(await db.query(`SELECT "id", "skills", "version", "updated_at" FROM "task"`)).toEqual([
         { id: "t1", skills: null, version: 4, updated_at: at },
       ]);
       // A second run applies nothing.
-      expect(await migrate(db, { clock })).toEqual({ applied: [], version: 18 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [], version: 19 });
     } finally {
       await db.close();
     }

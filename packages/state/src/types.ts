@@ -306,6 +306,21 @@ export interface TaskRow extends BaseRow {
    * it can be taken out; `out`, the person took it out and can put it back; null otherwise.
    */
   folder_work: "in" | "out" | null;
+  /**
+   * The accepted tasks beyond `depends_on` whose open pull requests its branch started from
+   * (migration 0019, W4); null for none. Read both with `buildsOn`.
+   */
+  builds_on: string[] | null;
+}
+/**
+ * What a task's branch holds or will hold of other tasks (W4, ADR 0130): the tasks it waits for
+ * and the accepted ones it started from. For merges, rebuilds and take-outs; whether a task may
+ * run is a matter of `depends_on` alone.
+ */
+export function buildsOn(
+  task: Pick<TaskRow, "depends_on"> & Partial<Pick<TaskRow, "builds_on">>,
+): string[] {
+  return [...new Set([...(task.depends_on ?? []), ...(task.builds_on ?? [])])];
 }
 export type NewTask = New<TaskRow, "project_id" | "title">;
 

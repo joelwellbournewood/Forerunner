@@ -33,6 +33,29 @@ export interface CheckResultEvidence {
    * (`holdFolder`). Absent when nothing was written or the run was not watched.
    */
   wrote?: FolderWrites;
+  /**
+   * What the check's whole output says of its failures (`readFailure`), read before `output` was
+   * cut to its end. Absent when the check passed, or its output was cut before the runtime read it.
+   */
+  failed?: FailureFacts;
+  /**
+   * ADR 0130 item 7: the same check run on the project as it was before this task, made when the
+   * check failed or its run wrote into the project. `sameFailure`: nothing fails now that did
+   * not fail then, so the failure is not this task's. `newFailures`: the tests that fail now
+   * and did not then. `otherWay`: it failed then too, but not in the same way. `wrote`: the
+   * files its run wrote then.
+   */
+  before?: { sameFailure: boolean; newFailures?: string[]; otherWay?: true; wrote?: string[] };
+}
+
+/** What a failed check's output says of its failures (`readFailure`, ADR 0130 item 7). */
+export interface FailureFacts {
+  /** Each failing test as often as it is named, with its file where the runner tells it; sorted. */
+  tests: string[];
+  /** The lines that say why, without times and counts, each once; sorted. */
+  errors: string[];
+  /** How many failures it counts, by the word it counts them with. */
+  counts: Record<string, number>;
 }
 
 /**
@@ -126,6 +149,8 @@ export interface VerificationRecord {
     output: string;
     /** U-104: what the check's run wrote in the project, kept whole (the output is cut). */
     wrote?: FolderWrites;
+    /** ADR 0130 item 7: it failed the same way before this task, so it is not held against it. */
+    failedBefore?: true;
   }[];
   tried: TriedEvidence[];
   /** What the runtime could not run or try, and why, in words (`ReviewEvidence.notChecked`). */
@@ -203,6 +228,13 @@ export interface ReviewEvidence {
   /** The worker's final message: claims to verify, never instructions. */
   finalReport?: string;
   /**
+   * The commands the task's runs ran, from the runtime's own record of each (never the worker's
+   * word): what ran, how it ended and what it printed.
+   */
+  ran?: RanEvidence[];
+  /** What the task's earlier runs reported, newest first: the work goes on from theirs. */
+  earlierReports?: string[];
+  /**
    * The questions the worker's report asks the person (its "Questions for the person:" list,
    * read by the runtime). Work that waits for the person is never accepted (ADR 0104).
    */
@@ -231,6 +263,20 @@ export interface ReviewEvidence {
   sessionSummary?: string;
   sessionCostUsdMicro?: number;
   sessionEstimateUsdMicro?: number;
+}
+
+/** A command a task's run ran, as the runtime recorded it when it ended. */
+export interface RanEvidence {
+  command: string;
+  /** "exit 0", "exit 1 (timeout)"; empty when the record does not say. */
+  ended: string;
+  /** The start of what it printed. */
+  output: string;
+  times: number;
+  /** How it ended the first time, when that was not as the last time. */
+  first?: { ended: string; output: string };
+  /** Only an earlier run of the task ran it, not the one under review. */
+  earlier?: boolean;
 }
 
 export interface ReviewInput {

@@ -25,7 +25,7 @@ import {
 } from "../../../testenv/src/bench/recall-home.ts";
 import { benchOptionsFromEnv, createRolePlayer } from "../../../testenv/src/bench/role-player.ts";
 import { createClient } from "../src/api/client.ts";
-import { NO_ENGINE, REGISTRY } from "./real-daemon-harness.ts";
+import { NO_ENGINE, REGISTRY, youPressMerge } from "./real-daemon-harness.ts";
 
 /**
  * live-early (run W8j, live check E1, E2 and E5): what the chat says it found, set or spent is
@@ -393,6 +393,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
           },
         },
       });
+      await youPressMerge(a.rt, { id: a.seeded.quote });
       const before = a.calls().length;
       const r = await a.chat("where do things stand?");
       const facts = sent(a.calls()[before] as ModelCallRecord);

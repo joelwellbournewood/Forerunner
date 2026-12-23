@@ -542,6 +542,49 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
     expect(within(files).getByTestId("merge-answer")).toHaveTextContent("Merged #2, #3 and #4.");
   });
 
+  // The trial with the real Claude and GitHub (23 Dec 2026): GitHub took more than 2.5 s to
+  // answer a press, and until then the buttons only turned grey.
+  it("says Merging… on the pressed row and those it merges first before GitHub has answered; a refusal gives Merge back", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const { app } = harness.daemon;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = createClient(testConfig(), async (input, init) => {
+      if (init?.method === "POST" && new URL(String(input)).pathname.endsWith("/merge")) {
+        await held;
+        const refused = { state: "refused", order: [], sentence: "GitHub refused the merge." };
+        return new Response(JSON.stringify(refused), {
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return app.fetch(new Request(input, init));
+    });
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [
+        row(2, "Add the page"),
+        row(3, "Add the footer", { first: [2] }),
+        row(4, "Another page"),
+      ],
+      error: null,
+    };
+    renderApp("/projects/proj_atlas", { ...harness, client });
+    const files = await screen.findByTestId("your-files");
+    const rows = await within(files).findAllByTestId("pr-waiting");
+    await user.click(within(rows[1] as HTMLElement).getByTestId("pr-merge"));
+    expect(within(rows[0] as HTMLElement).getByTestId("pr-merging")).toHaveTextContent("Merging…");
+    expect(within(rows[1] as HTMLElement).getByTestId("pr-merging")).toHaveTextContent("Merging…");
+    expect(within(rows[1] as HTMLElement).queryByTestId("pr-merge-first")).toBeNull();
+    expect(within(rows[2] as HTMLElement).queryByTestId("pr-merging")).toBeNull();
+    expect(within(rows[2] as HTMLElement).getByTestId("pr-merge")).toBeDisabled();
+    await act(async () => release());
+    expect(await within(files).findByText("GitHub refused the merge.")).toBeVisible();
+    expect(within(files).queryAllByTestId("pr-merging")).toEqual([]);
+    expect(within(files).getAllByTestId("pr-merge")).toHaveLength(3);
+  });
+
   it("a merge the step leaves to the person ends with its sentence on the row, and Merge is offered again", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
