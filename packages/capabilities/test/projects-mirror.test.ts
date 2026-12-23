@@ -168,6 +168,8 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
     skills_seen: null,
     folder_work: null,
     builds_on: null,
+    folder_left: null,
+    taken_out_by: null,
     ...overrides,
   };
 }

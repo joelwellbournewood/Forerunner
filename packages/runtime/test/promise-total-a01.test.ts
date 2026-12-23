@@ -136,14 +136,12 @@ describe("A01: a promise's figure is its tasks' figures as each reads, added up 
 });
 
 /**
- * A01 fixup1 (W8j-lce-reviewround, never cut: money; ADR 0128): the review's measured line says
- * the parts of what the session spent as shares of one total, as the log's shares are, so they
- * add up to the session's cost ($0.225 here, which reads $0.23: the work $0.19375, the reviews
- * $0.03125). Before, each was rounded on its own and the two read $0.19 and $0.03, a cent short of
- * the $0.23 spent.
+ * ADR 0131: an amount reads the same wherever it stands, to the nearest cent. The review's measured
+ * line said its parts as shares that add up to the session's cost ($0.225, which reads $0.23), so
+ * the reviews' $0.03125 read $0.04 here and $0.03 on their own rows.
  */
-describe("A01 fixup1: the measured line's parts add up to what the session spent", () => {
-  it("work and reviews: $0.19 and $0.04 of $0.23", () => {
+describe("the measured line says each part to its nearest cent, as its own row says it (ADR 0131)", () => {
+  it("work and reviews: $0.19 and $0.03 of $0.23", () => {
     const line = describeEvent("critic.session_review_metrics", {
       metrics: {
         plannedTasks: 2,
@@ -155,12 +153,12 @@ describe("A01 fixup1: the measured line's parts add up to what the session spent
       },
     });
     expect(line).toBe(
-      "Session review measured: 2 of 2 planned tasks done; the work cost $0.19 against an estimate of $0.24, and the reviews $0.04.",
+      "Session review measured: 2 of 2 planned tasks done; the work cost $0.19 against an estimate of $0.24, and the reviews $0.03.",
     );
     expect(usdWords(225_000)).toBe("$0.23");
   });
 
-  it("the planned tasks and the session's own checks: $0.19 and $0.04 of $0.23", () => {
+  it("the planned tasks and the session's own checks: $0.19 and $0.03 of $0.23", () => {
     const line = describeEvent("critic.session_review_metrics", {
       metrics: {
         plannedTasks: 2,
@@ -174,7 +172,7 @@ describe("A01 fixup1: the measured line's parts add up to what the session spent
       },
     });
     expect(line).toBe(
-      "Session review measured: 2 of 2 planned tasks done; the planned tasks cost $0.19 against an estimate of $0.24, and the session's own checks $0.04.",
+      "Session review measured: 2 of 2 planned tasks done; the planned tasks cost $0.19 against an estimate of $0.24, and the session's own checks $0.03.",
     );
   });
 });

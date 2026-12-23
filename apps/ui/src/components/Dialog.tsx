@@ -1,8 +1,12 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Modal dialog on the native <dialog> element: focus trapping, Escape and backdrop clicks
- * come from the browser. `open` is controlled by the caller.
+ * come from the browser. `open` is controlled by the caller. It is drawn at the end of the page,
+ * not where it is written: a browser takes a modal dialog off its layer when its element moves,
+ * and a list that sorts itself again moves its rows (the walk of 2026-12-23: the Inbox's Continue
+ * opened far below the screen, with nothing dimmed).
  */
 export function Dialog({
   open,
@@ -35,7 +39,7 @@ export function Dialog({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <dialog
       ref={ref}
       aria-labelledby={titleId}
@@ -65,6 +69,7 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

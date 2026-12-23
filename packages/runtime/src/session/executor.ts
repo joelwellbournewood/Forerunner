@@ -42,12 +42,7 @@ import {
   wholeMs,
   wrapUpText,
 } from "../agent/loop.ts";
-import {
-  CLAUDE_CODE_PROMPT_TOKENS,
-  type SdkAgentDriver,
-  type SdkRunRequest,
-  sdkFirstCallUsdMicro,
-} from "../agent/sdk.ts";
+import { type SdkAgentDriver, type SdkRunRequest, sdkFirstCallUsdMicro } from "../agent/sdk.ts";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { type DelegationBrief, renderBrief, validateBrief } from "../brief.ts";
 import { headroomHeaders, isProxyable } from "../context/headroom.ts";
@@ -977,6 +972,24 @@ export function workRunCapOf(
  * block), on top of the lessons' own budget.
  */
 const FIRST_BRIEF_ALLOWANCE_TOKENS = 1_000;
+
+/** What `helperRoomAtStart` and `firstStepAtStart` read of a task before it runs. */
+type StartTask = Pick<
+  TaskRow,
+  "specialist" | "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
+> &
+  Partial<Pick<TaskRow, "project_id" | "title" | "outcome" | "acceptance_criteria">>;
+
+/** Where that run would start. */
+interface StartAt {
+  sessionWorkUsdMicro?: number;
+  ownerHumanId?: string;
+  /**
+   * The billing view the caller's request reads the credentials through (GET /inbox's chooser
+   * batch: the vault asked once per credential, R-inboxperf); else the executor's own.
+   */
+  billing?: Pick<TaskBillingPort, "pick">;
+}
 
 /** U-022: the brief's line for questions only the person can answer. */
 const ASK_PERSON_BRIEF_LINE = `If the acceptance criteria need answers only the person can give (a choice of stack, hosting, repository, domain, an account), do not guess: call ${ASK_PERSON_TOOL} with the questions when it is offered, else end the report with "Questions for the person:" and one question per line.`;
@@ -2858,25 +2871,91 @@ export class LoopTaskExecutor implements TaskExecutor {
    * helper is offered here, or no specialist of this install runs the task.
    */
   async helperRoomAtStart(
-    task: Pick<
-      TaskRow,
-      "specialist" | "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
-    > &
-      Partial<Pick<TaskRow, "project_id" | "title" | "outcome" | "acceptance_criteria">>,
+    task: StartTask,
     agentId: string,
     reviewRoomUsdMicro = 0,
-    at: {
-      sessionWorkUsdMicro?: number;
-      ownerHumanId?: string;
-      /**
-       * The billing view the caller's request reads the credentials through (GET /inbox's chooser
-       * batch: the vault asked once per credential, R-inboxperf); else the executor's own.
-       */
-      billing?: Pick<TaskBillingPort, "pick">;
-    } = {},
+    at: StartAt = {},
   ): Promise<{ capUsdMicro: number; floorUsdMicro: number } | null> {
     const port = this.deps.helpers;
     if (!port?.offered) return null;
+    const start = await this.firstCallsAtStart(task, agentId, reviewRoomUsdMicro, at);
+    if (!start) return null;
+    const { runCap, spec, settings, tier, ladder, registry } = start;
+    const helperTier = helperTierOf(tier, LEAST_HELPER_BRIEF.tier);
+    const helperFloorOn = (
+      model: string,
+      price: (call: {
+        model: string;
+        system: string;
+        prompt: string;
+        tools: readonly string[];
+      }) => number,
+    ) =>
+      helperFirstCallWorst(LEAST_HELPER_BRIEF, {
+        model,
+        parentTools: spec.allowedTools,
+        drafts: !writesNoFile(profileOf(spec).registryTools),
+        skills: [],
+        classOf: (name) => registry.get(name)?.actionClass,
+        system: port.prompt().text,
+        nowIso: new Date(this.deps.clock.now()).toISOString(),
+        firstCallUsdMicro: price,
+      });
+    const rooms = start.calls.map(({ driver, worstUsdMicro: worst }) => {
+      const sdk = driver === "sdk" ? (this.deps.sdk ?? null) : null;
+      const provider = sdk ? (sdk.providerName ?? "anthropic") : this.deps.provider.name;
+      const floorUsdMicro = helperFloorOn(
+        modelIdFor(helperTier, provider, ladder),
+        this.helperFirstCallPricer(sdk, this.deps.provider, settings.maxTokens),
+      );
+      if (worst > runCap) return { capUsdMicro: 0, floorUsdMicro };
+      // fixup2 of helpers-visible (item E): as `ask_helper` caps it, never past the parent's
+      // wrap-up line, which its first call fixes (a save-only run has none).
+      const line = wrapUpLineOf(runCap, worst);
+      const share = Math.floor(HELPER_SHARE * Math.max(0, runCap - worst));
+      return {
+        capUsdMicro: line.saveOnly
+          ? share
+          : Math.min(share, Math.max(0, line.lineUsdMicro - worst)),
+        floorUsdMicro,
+      };
+    });
+    return rooms.reduce((least, r) =>
+      r.capUsdMicro - r.floorUsdMicro < least.capUsdMicro - least.floorUsdMicro ? r : least,
+    );
+  }
+
+  /**
+   * What `task`'s next run may spend and what its first step may cost at most, read before it
+   * runs (the Start dialog's line for a budget that cannot pay for one step): the dearest of the
+   * drivers it may run on. Null when this install has no specialist for it.
+   */
+  async firstStepAtStart(
+    task: StartTask,
+    agentId: string,
+    reviewRoomUsdMicro = 0,
+    at: StartAt = {},
+  ): Promise<{ capUsdMicro: number; worstUsdMicro: number } | null> {
+    const start = await this.firstCallsAtStart(task, agentId, reviewRoomUsdMicro, at);
+    return start
+      ? {
+          capUsdMicro: start.runCap,
+          worstUsdMicro: Math.max(...start.calls.map((c) => c.worstUsdMicro)),
+        }
+      : null;
+  }
+
+  /**
+   * The cap of `task`'s next run and its first call's worst case on each driver it may run on, read
+   * before it runs: `helperRoomAtStart` and `firstStepAtStart` read this one.
+   */
+  private async firstCallsAtStart(
+    task: StartTask,
+    agentId: string,
+    reviewRoomUsdMicro: number,
+    at: StartAt,
+  ) {
+    const helped = !!this.deps.helpers?.offered;
     const named = task.specialist ?? "coder";
     const spec =
       this.deps.specialists(named) ?? this.deps.specialists(canonicalSpecialistName(named));
@@ -2886,7 +2965,6 @@ export class LoopTaskExecutor implements TaskExecutor {
       : undefined;
     const { settings } = await this.runSettingsOf(spec, agentId);
     const tier = this.tierOf(task as TaskRow, settings.tier, project);
-    const helperTier = helperTierOf(tier, LEAST_HELPER_BRIEF.tier);
     const ladder = this.deps.modelConfig?.()?.ladder;
     // As `execute` caps the run: its own cap (its task's budget less its review's room, or its
     // specialist's limit), then the session's work budget, then the project's budget or this
@@ -2927,7 +3005,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       }
     }
     const registry = this.deps.toolsFor?.() ?? this.deps.tools;
-    const system = withHelpersSection(spec.prompt, true);
+    const system = withHelpersSection(spec.prompt, helped);
     const words = leastBriefText(task, spec.name);
     // What the run's first message adds that is not read here (its git, date, retry and web
     // lines, the task's context block, and the lessons recalled for it, up to their budget), as
@@ -2941,94 +3019,46 @@ export class LoopTaskExecutor implements TaskExecutor {
             this.deps.taskMemoryTokenBudget ?? DEFAULT_TASK_MEMORY_TOKEN_BUDGET,
           )
         : 0);
-    const helperFloorOn = (
-      model: string,
-      price: (call: {
-        model: string;
-        system: string;
-        prompt: string;
-        tools: readonly string[];
-      }) => number,
-    ) =>
-      helperFirstCallWorst(LEAST_HELPER_BRIEF, {
-        model,
-        parentTools: spec.allowedTools,
-        drafts: !writesNoFile(profileOf(spec).registryTools),
-        skills: [],
-        classOf: (name) => registry.get(name)?.actionClass,
-        system: port.prompt().text,
-        nowIso: new Date(this.deps.clock.now()).toISOString(),
-        firstCallUsdMicro: price,
-      });
-    const roomOf = (parent: { worst: number; input: number }, floorUsdMicro: number) => {
-      if (parent.worst > runCap) return { capUsdMicro: 0, floorUsdMicro };
-      // fixup2 of helpers-visible (item E): as `ask_helper` caps it, never past the parent's
-      // wrap-up line, which its first call fixes (a save-only run has none).
-      const line = wrapUpLineOf(runCap, parent.worst);
-      const share = Math.floor(HELPER_SHARE * Math.max(0, runCap - parent.worst));
-      return {
-        capUsdMicro: line.saveOnly
-          ? share
-          : Math.min(share, Math.max(0, line.lineUsdMicro - parent.worst)),
-        floorUsdMicro,
-      };
-    };
+    const calls: { driver: "loop" | "sdk"; worstUsdMicro: number }[] = [];
     // The API key's loop: the loop's own count of system, words and tool definitions.
-    const loopModel = modelIdFor(tier, this.deps.provider.name, ladder);
-    const loopPricing = this.loopPricing(loopModel, { kind: "off" } as FastModeDecision);
-    const loopInput =
-      loopCallTokens(
-        (t) => this.deps.provider.countTokens(t),
-        system,
-        [{ role: "user", content: words }],
-        registry.definitions(
-          [...spec.allowedTools, ASK_HELPER_TOOL],
-          (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
-        ),
-      ) + extraTokens;
-    const rooms: { capUsdMicro: number; floorUsdMicro: number }[] = [];
-    if (driver !== "sdk" || !this.deps.sdk)
-      rooms.push(
-        roomOf(
-          {
-            worst: loopPricing.estimate(loopInput, settings.maxTokens),
-            input: loopPricing.estimate(loopInput, 0),
-          },
-          helperFloorOn(
-            modelIdFor(helperTier, this.deps.provider.name, ladder),
-            this.helperFirstCallPricer(null, this.deps.provider, settings.maxTokens),
+    if (driver !== "sdk" || !this.deps.sdk) {
+      const loopInput =
+        loopCallTokens(
+          (t) => this.deps.provider.countTokens(t),
+          system,
+          [{ role: "user", content: words }],
+          registry.definitions(
+            [...spec.allowedTools, ...(helped ? [ASK_HELPER_TOOL] : [])],
+            (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
           ),
+        ) + extraTokens;
+      const model = modelIdFor(tier, this.deps.provider.name, ladder);
+      calls.push({
+        driver: "loop",
+        worstUsdMicro: this.loopPricing(model, { kind: "off" } as FastModeDecision).estimate(
+          loopInput,
+          settings.maxTokens,
         ),
-      );
+      });
+    }
     // Claude Code on the subscription: its pre-flight of the first call, its own prompt included.
     const sdk = this.deps.sdk;
     if (sdk && driver !== "loop") {
       const provider = sdk.providerName ?? "anthropic";
-      const sdkPricing = sdk.pricing(modelIdFor(tier, provider, ladder));
       const sdkSystem = withHelpersSection(
         (this.deps.specialists(spec.name, "sdk") ?? spec).prompt,
-        true,
+        helped,
       );
-      const padded = `${words}${" ".repeat(4 * extraTokens)}`;
-      rooms.push(
-        roomOf(
-          {
-            worst: sdkFirstCallUsdMicro(sdkPricing, sdkSystem, padded),
-            input: sdkPricing.estimate(
-              CLAUDE_CODE_PROMPT_TOKENS + Math.ceil((sdkSystem.length + padded.length) / 4),
-              0,
-            ),
-          },
-          helperFloorOn(
-            modelIdFor(helperTier, provider, ladder),
-            this.helperFirstCallPricer(sdk, this.deps.provider, settings.maxTokens),
-          ),
+      calls.push({
+        driver: "sdk",
+        worstUsdMicro: sdkFirstCallUsdMicro(
+          sdk.pricing(modelIdFor(tier, provider, ladder)),
+          sdkSystem,
+          `${words}${" ".repeat(4 * extraTokens)}`,
         ),
-      );
+      });
     }
-    return rooms.reduce((least, r) =>
-      r.capUsdMicro - r.floorUsdMicro < least.capUsdMicro - least.floorUsdMicro ? r : least,
-    );
+    return { runCap, spec, settings, tier, ladder, registry, calls };
   }
 
   /** helpers-core: the helpers of one parent run, wired to its driver and source. */

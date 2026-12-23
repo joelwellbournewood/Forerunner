@@ -152,7 +152,7 @@ describe("A01 fix-up 2 (B1): a review's figure above zero under a cent reads 'le
       });
       // The review's share is the whole of the total said: the parts add up to the cost.
       expect(out.summary).toContain(
-        "cost $0.01 (work less than $0.01 against an estimate of less than $0.01, reviews $0.01)",
+        "the work cost less than $0.01 against an estimate of less than $0.01, the reviews $0.01",
       );
       expect(out.summary).not.toContain("$0.00");
     } finally {
@@ -176,7 +176,7 @@ describe("A01 fix-up 2 (B1): a review's figure above zero under a cent reads 'le
     }
   });
 
-  // A bench walk (real-daemon-quote-anchor): the review's evidence said "budget 4.99" for the
+  // A bench walk (real-daemon-review-cent): the review's evidence said "budget 4.99" for the
   // session's 5.00. The budget is the amount the person set.
   it("the session's budget reads the amount the person set", async () => {
     const w = await world();

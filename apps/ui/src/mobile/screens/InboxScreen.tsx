@@ -65,9 +65,14 @@ export function InboxScreen() {
       <h2 className="font-semibold" data-testid="m-needs-you-heading">
         Needs you{needsYou > 0 ? ` (${needsYou})` : ""}
       </h2>
-      {requests.length === 0 ? (
+      {requests.length === 0 && !inbox.mergesWaiting?.length ? (
         <EmptyState testId="m-no-requests">Nothing needs you.</EmptyState>
       ) : null}
+      {inbox.mergesWaiting?.map((w) => (
+        <p key={w.projectId} className="text-sm" data-testid="m-merges-waiting">
+          {w.projectName}: {w.words}
+        </p>
+      ))}
       <ol className="space-y-3" data-testid="m-request-list">
         {requests.map((r) => (
           <RequestCard key={r.id} request={r} />

@@ -5,13 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
 import { readSseStream } from "../src/api/sse.ts";
-import { formatUsd } from "../src/lib/money.ts";
-import {
-  sessionTaskWords,
-  shownCost,
-  shownFigures,
-  taskFigures,
-} from "../src/pages/SessionPage.tsx";
+import { formatMoney } from "../src/lib/money.ts";
+import { shownCost } from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
 
 /**
@@ -210,14 +205,11 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
   }, 90_000);
 
   /**
-   * fixup2 live-early (N5): the figures the page shows add up at the cents it shows them, to
-   * the spend it shows, with Details off and on, and a line's words say the figure beside it:
-   * the daemon names the words each run's and review's line says its own figure in
-   * (`costQuote`, at the line's end), which the page says that line's part of the spend in.
-   * Many random sessions at real prices: session-log-figures.test.ts; the screen:
-   * session.test.tsx 'fixup2 live-early'.
+   * F113, F123 (ADR 0128, amended with ADR 0131): a run and a review read the same amount in the line's
+   * sentence, beside it, in the task's drawer and in "Tasks in this session". Before, the log said each
+   * line's part of a running total: a review of $0.1069 read $0.11 there and $0.10 in the drawer.
    */
-  it("the dollar figures beside the lines add up to the session's spend as the page shows them, and each line says one figure", async () => {
+  it("one amount reads the same in the log, in the task's drawer and in 'Tasks in this session'", async () => {
     const title = "Build the random quote page";
     const { client, id, events } = await runSession(
       { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
@@ -225,79 +217,35 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       "index.html shows a random quote",
     );
     const spent = (await client.session(id)).spent;
-    const cents = (words: string) =>
-      /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^\$/, "")) * 100);
-    const quoted = events.filter((e) => e.costQuote);
-    // Every run and every review says its own figure at its end, and the daemon names it.
-    expect(
-      quoted.map((e) => e.type).sort(),
-      events.map((e) => `${e.type}: ${e.text}`).join("\n"),
-    ).toEqual(["critic.review", "critic.review", "task.finished", "task.finished"]);
-    for (const e of quoted) {
-      expect(
-        e.text.endsWith(`(${e.costQuote}).`) || e.text.endsWith(`, ${e.costQuote}.`),
-        e.text,
-      ).toBe(true);
+    const [task] = (await client.sessionTasks(id)).tasks;
+    const { runs } = await client.task(task?.id ?? "");
+    const inDrawer = runs.map((r) => formatMoney(r.cost)).sort();
+    const priced = events.filter((e) => /^(critic\.review|task\.finished)$/.test(e.type));
+    const all = events.map((e) => `${e.type} ${e.cost.usdMicro}: ${e.text}`).join("\n");
+    expect(priced, all).toHaveLength(4);
+    for (const e of priced) {
+      const words = formatMoney(e.cost);
+      expect(e.text.endsWith(`(${words}).`) || e.text.endsWith(`, ${words}.`), e.text).toBe(true);
     }
+    expect(priced.map((e) => formatMoney(e.cost)).sort(), all).toEqual(inDrawer);
+    expect(task?.spentWords).toBe(formatMoney(spent));
+    // The exact amounts hold the whole spend, Details off and on.
     for (const details of [false, true]) {
       const view = details ? events : events.filter((e) => e.audience === "person");
-      const figures = shownFigures(view, details);
-      const read = view
-        .filter((e) => figures.has(e.id))
-        .map((e) => `${figures.get(e.id)?.words}: ${figures.get(e.id)?.text}`);
-      const sum = [...figures.values()].reduce((s, f) => s + cents(f.words), 0);
-      // The header's figure, as the page says it (`formatUsd`: to the nearest cent).
-      expect(sum, read.join("\n")).toBe(Math.round(spent.usdMicro / 10_000));
-      for (const f of figures.values()) {
-        const said = new Set([...f.text.matchAll(/(?:less than )?\$\d+\.\d\d/g)].map((m) => m[0]));
-        expect(
-          [...said].filter((w) => w !== f.words),
-          f.text,
-        ).toEqual([]);
-      }
+      expect(
+        view.reduce((s, e) => s + shownCost(e, details).usdMicro, 0),
+        all,
+      ).toBe(spent.usdMicro);
     }
   }, 90_000);
 
-  /**
-   * fixup3 live-early (R3; review2 live-early): a run paused at its budget says what it spent
-   * inside its own sentence ('"Write the guide" paused before its budget of $0.04 ran out: it
-   * spent $0.03 and listed 2 things left to do.'), and that figure was its own spend rounded
-   * alone, while the figure beside the line is its part of the session's running total. After a
-   * priced task ($0.0475 of the session), the guide's $0.0252 moves the total from $0.05
-   * to $0.07: its line read "it spent $0.03" beside $0.02, and "Tasks in this session"
-   * said $0.03 too, its tasks adding up to $0.08 against the session's $0.07. The daemon
-   * now names that "spent" figure (`costQuote`, `costQuoteAt`), the page says the line's part in
-   * its place, and "Tasks in this session" says the figures of each task's lines (`taskFigures`).
-   */
-  it("a run paused at its budget after a priced task says the figure beside its line, and 'Tasks in this session' says the same", async () => {
-    // The usages put the guide's spend on a rounding edge: Alpha's work and its review cost
-    // $0.0837 (the session reads $0.08) and the guide $0.0214 (its own figure reads $0.02), so
-    // the session reads $0.11 after it and the guide's line says its part, $0.03. The edge holds
-    // while Alpha's spend is between $0.0836 and $0.0850. The critic's prompt grows and that
-    // spend with it, so the review's usage is sized near the lower end; when this case's "reads
-    // otherwise" check fails after a longer prompt, lower the usage (each token of it is billed
-    // three times). Sized for the daemon's default since HL-22, helpers offered: each coder call
-    // carries its Helpers section and ask_helper.
-    const world = await composeWithRolePlayer({
-      FORERUNNER_BENCH_LONG: "Write the guide",
-      FORERUNNER_BENCH_USAGE: "Alpha:11403",
-      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:9200",
-    });
+  it("a run paused at its budget says what it spent as its row in the drawer does", async () => {
+    const world = await composeWithRolePlayer({ FORERUNNER_BENCH_LONG: "Write the guide" });
     rt = world.rt;
     homes.push(dirname(world.rt.dirs.data));
     const { client } = world;
     const agentId = (await client.agents())[0]?.id ?? "";
     const project = await client.createProject({ name: "Budget pause", goal: "A guide" });
-    const alpha = await client.createTask(project.id, {
-      title: "Alpha page",
-      outcome: "Alpha page exists",
-      acceptanceCriteria: ["alpha exists"],
-      priority: "high",
-      status: "ready",
-      dependsOn: [],
-      specialist: "coder",
-      riskTier: 1,
-    });
     const guide = await client.createTask(project.id, {
       title: "Write the guide",
       outcome: "guide.md explains the club",
@@ -311,95 +259,22 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     });
     const started = await client.startSession({ agentId, projectId: project.id });
     const id = started.session?.id ?? "";
-    expect(id).toBeTruthy();
     await eventually(
       async () => !["running", "paused", "planned"].includes((await client.session(id)).status),
       "the session to end",
       async () => (await client.session(id)).status,
       60_000,
     );
-    // The coder's runs were offered a helper, as on the person's own install.
-    const coderTools = world.specialistCalls
-      .filter((c) => / on (Alpha page|Write the guide)$/.test(c.origin?.label ?? ""))
-      .map((c) => (c.tools ?? []).map((t) => t.name));
-    expect(coderTools.length).toBeGreaterThan(0);
-    for (const tools of coderTools) expect(tools).toContain("ask_helper");
-    const spent = (await client.session(id)).spent;
-    const events = await client.sessionEvents(id);
-    const tasks = (await client.sessionTasks(id)).tasks;
-    const all = events.map((e) => `${e.type} ${e.cost.usdMicro}: ${e.text}`).join("\n");
-    const cents = (words: string) =>
-      /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^\$/, "")) * 100);
-    // The header as the page says it: to the nearest cent.
-    const header = Math.round(spent.usdMicro / 10_000);
-    const paused = events.find(
+    const line = (await client.sessionEvents(id)).find(
       (e) =>
         e.type === "task.finished" &&
         (e.payload as Record<string, unknown> | null)?.outcome === "paused",
     );
-    expect(paused, all).toBeDefined();
-    const line = paused as EventView;
-    expect(line.text).toMatch(
-      /^"Write the guide" paused before its budget of \$\d+\.\d\d ran out: it spent \$\d+\.\d\d and listed /,
-    );
-    const said = (text: string) => /: it spent ((?:less than )?\$\d+\.\d\d)/.exec(text)?.[1];
-
-    for (const details of [false, true]) {
-      const view = details ? events : events.filter((e) => e.audience === "person");
-      const figures = shownFigures(view, details);
-      const read = view
-        .filter((e) => figures.has(e.id))
-        .map((e) => `${figures.get(e.id)?.words}: ${figures.get(e.id)?.text}`)
-        .join("\n");
-      const shown = figures.get(line.id);
-      expect(shown, read).toBeDefined();
-      // The case this is about: the line's part of the session's spend reads otherwise than its
-      // own spend rounded alone ($0.03 where the run's $0.0214 reads $0.02).
-      expect(shown?.words, read).not.toBe(formatUsd(line.cost.usdMicro));
-      // The words beside the line are the words its sentence says it spent.
-      expect(said(shown?.text ?? ""), read).toBe(shown?.words);
-      // Its budget is still named as it was set.
-      expect(shown?.text, read).toMatch(/paused before its budget of \$0\.0\d ran out/);
-      // And the figures beside the lines add up to the session's spend, as before.
-      const sum = [...figures.values()].reduce((s, f) => s + cents(f.words), 0);
-      expect(sum, read).toBe(header);
-      // A01 (W8j-lce-sharetasks): "Tasks in this session", as the page builds it for this view,
-      // says the guide's figure as its paused line says it spent, Details on or off (one figure
-      // for one fact). Before, the panel said the Details-off figures while the log under
-      // Details said the line's share of another running total.
-      const panelNow = sessionTaskWords(events, tasks);
-      expect(panelNow.get(guide.id), read).toBe(shown?.words);
-    }
-
-    // "Tasks in this session" says each task's figure as its lines in the log say it (Details
-    // off): the guide's is the figure its paused line says it spent, and the tasks with the lines
-    // of no task add up to the session's spend.
-    const person = events.filter((e) => e.audience === "person");
-    const figures = shownFigures(person, false);
-    const panel = taskFigures(person, figures, tasks);
-    const ofTask = (taskId: string) =>
-      person
-        .filter(
-          (e) =>
-            figures.has(e.id) && (e.payload as Record<string, unknown> | null)?.taskId === taskId,
-        )
-        .reduce((s, e) => s + cents(figures.get(e.id)?.words ?? ""), 0);
-    const listed = tasks.map((t) => `"${t.title}" ${panel.get(t.id)} (${t.spentWords})`).join("\n");
-    expect(
-      tasks.map((t) => t.id),
-      listed,
-    ).toEqual([alpha.id, guide.id]);
-    for (const t of tasks) expect(cents(panel.get(t.id) ?? ""), listed).toBe(ofTask(t.id));
-    expect(panel.get(guide.id), listed).toBe(said(figures.get(line.id)?.text ?? ""));
-    const noTask = person
-      .filter(
-        (e) =>
-          figures.has(e.id) &&
-          !tasks.some((t) => (e.payload as Record<string, unknown> | null)?.taskId === t.id),
-      )
-      .reduce((s, e) => s + cents(figures.get(e.id)?.words ?? ""), 0);
-    expect(tasks.reduce((s, t) => s + cents(panel.get(t.id) ?? ""), 0) + noTask, listed).toBe(
-      header,
-    );
+    if (!line) throw new Error("no paused line");
+    expect(line.text).toContain(`: it spent ${formatMoney(line.cost)} and listed `);
+    const [task] = (await client.sessionTasks(id)).tasks;
+    expect(task?.spentWords).toBe(formatMoney(line.cost));
+    const { runs } = await client.task(guide.id);
+    expect(runs.map((r) => formatMoney(r.cost))).toEqual([formatMoney(line.cost)]);
   }, 90_000);
 });

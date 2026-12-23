@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 /**
  * A01 fix-up 2 (never cut: money, a false sentence the person reads; ADR 0128). `formatUsd` says an
  * amount to the nearest cent, so an amount above zero under a cent reads "$0.00" or "$0.01"; a
- * person reads "less than $0.01" there, which `usdWords`, `usdWordsFirst`, `aboutUsd` and
- * `shareWords` say. A figure printed without them says money that was spent as none: the critic's
+ * person reads "less than $0.01" there, which `usdWords`, `usdWordsFirst` and
+ * `aboutUsd` say. A figure printed without them says money that was spent as none: the critic's
  * session review did it, and the sweep found the same in the session log's review, start and joined
  * lines, the drawer's run line, the switch lines, a plan's approval steps, the chat's facts, the
  * calibration notice, the model watch, the summary's correction and the email's Cost. This guard
@@ -27,7 +27,7 @@ const SOURCES = [
   "apps/approvals-web/src",
 ];
 const CALL = /\b(?:formatUsd|formatUsdShort|formatAmount)\(/g;
-const WORDS = /\b(?:usdWords|usdWordsFirst|aboutUsd|shareWords)\(/;
+const WORDS = /\b(?:usdWords|usdWordsFirst|aboutUsd)\(/;
 const DEFINITION = /^\s*(?:export )?(?:function|const) (?:formatUsd|formatUsdShort|formatAmount)\b/;
 
 /** The calls each file keeps, and why no amount above zero reads $0.00 there. */
@@ -49,8 +49,8 @@ const KEPT: Record<string, { calls: number; why: string }> = {
     why: "the monthly check's own budget, a configured figure",
   },
   "packages/runtime/src/daemon/server.ts": {
-    calls: 2,
-    why: "a task budget's UsdAmount pair, and what is left of a budget, already cut to whole cents (leftMoney)",
+    calls: 3,
+    why: "a task budget's UsdAmount pair, and what is left of a budget, never under a cent (leftMoney)",
   },
   "packages/runtime/src/daemon/settings-view.ts": {
     calls: 2,
@@ -58,11 +58,11 @@ const KEPT: Record<string, { calls: number; why: string }> = {
   },
   "packages/runtime/src/daemon/start-gate.ts": {
     calls: 3,
-    why: "the start's budget the person set and what is left of the month's cap, whole cents",
+    why: "the start's budget the person set and what is left of the month's cap, never under a cent",
   },
   "packages/runtime/src/daemon/views.ts": {
     calls: 1,
-    why: "what is left of a budget, already cut to whole cents",
+    why: "what is left of a budget, never under a cent",
   },
   "packages/runtime/src/models/fast-mode.ts": {
     calls: 1,
@@ -78,7 +78,7 @@ const KEPT: Record<string, { calls: number; why: string }> = {
   },
   "packages/runtime/src/session/start-missed.ts": {
     calls: 3,
-    why: "what is left of the month's cap, cut to whole cents, and the formatter the caller gives (usdWords)",
+    why: "what is left of the month's cap, and the formatter the caller gives (usdWords)",
   },
   "packages/runtime/src/setup/francs-in-records.ts": {
     calls: 1,
@@ -123,10 +123,6 @@ const KEPT: Record<string, { calls: number; why: string }> = {
   "apps/ui/src/pages/PlanAllowanceSection.tsx": {
     calls: 1,
     why: "an allowance the person typed",
-  },
-  "apps/ui/src/pages/SessionPage.tsx": {
-    calls: 2,
-    why: "a line's part in whole cents above zero; under a cent the page says less than $0.01",
   },
   "apps/ui/src/pages/SettingsFields.tsx": {
     calls: 3,
@@ -194,7 +190,7 @@ describe("A01 fix-up 2: no dollar figure is printed without the words for under 
       const kept = KEPT[file];
       expect(
         kept,
-        `${file} formats an amount without usdWords/usdWordsFirst/aboutUsd/shareWords: an amount above zero under a cent would read "$0.00". Wrap it, or add the file here with the reason it never is:\n${lines.join("\n")}`,
+        `${file} formats an amount without usdWords/usdWordsFirst/aboutUsd: an amount above zero under a cent would read "$0.00". Wrap it, or add the file here with the reason it never is:\n${lines.join("\n")}`,
       ).toBeDefined();
       expect(
         calls,
@@ -209,7 +205,7 @@ describe("A01 fix-up 2: no dollar figure is printed without the words for under 
   it("the guard sees a bare call and the words that wrap one", () => {
     expect("Spent: formatUsd(n), formatUsdShort(u), formatAmount(m)".match(CALL)).toHaveLength(3);
     expect("Spent: usdWords(n)".match(CALL)).toBeNull();
-    for (const words of ["usdWords(n)", "usdWordsFirst(n)", "aboutUsd(n)", "shareWords(parts)"])
+    for (const words of ["usdWords(n)", "usdWordsFirst(n)", "aboutUsd(n)"])
       expect(WORDS.test(`Spent: ${words}`)).toBe(true);
     expect(DEFINITION.test("export function formatUsd(micro: number): string {")).toBe(true);
   });

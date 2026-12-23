@@ -34,12 +34,13 @@ what Anthropic charged.
 2. **One set of words** (`packages/billing/src/cents.ts`; screens reach it through
    `@forerunner/runtime/session/money-words`). A figure is shown to the nearest cent, "$1,250.00".
    Above zero and under a cent it reads "less than $0.01", never "$0.00". Limits are enforced on the
-   exact micro-dollars. What is left of a budget, and what a button offers to spend, is cut to whole
-   cents first, so it is never more than there is and what the button says is what it spends. A
-   total of estimates is its tasks' figures added up as they read, on every screen (`rowsTotal`). The
-   lines of a session's log add up to what the session spent (`centShares`). In the Costs tables each
-   figure is its own, the same as on the task, and a line says so when rounding makes a list differ
-   from its total.
+   exact micro-dollars. What is left of a budget is kept and shown the same way (amended 2026-12-23: it
+   was cut to whole cents, so $0.02 spent of $0.59 left "$0.56"); under a cent nothing is left, and
+   the amount a screen says is left can always be typed (`aboveLeft`). A
+   total of estimates is its tasks' figures added up as they read, on every screen (`rowsTotal`). Every other
+   figure is its own, the same on the session's log, the task and Costs, and a line says so when rounding
+   makes a list differ from its total (ADR 0131; the log used to share the session's total out over its
+   lines).
 3. **Typed amounts** are "5", "$5", "5.50", "5,50", "USD 5" or "5 dollars", with at most two decimals.
    "1,250" is a thousand two hundred and fifty; "1.250" could be $1,250 or $1.25, so both are named and
    neither is taken. In a sentence "50 cents", "5 bucks", "2k" and "1 250" are the dollars they name, and

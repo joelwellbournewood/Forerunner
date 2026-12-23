@@ -277,7 +277,7 @@ export interface ConversationDeps {
       number: number;
       url: string;
       title: string;
-      kind: "docs" | "take_out";
+      kind: "docs" | "take_out" | "put_back";
       at: string;
     }[];
   };

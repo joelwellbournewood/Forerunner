@@ -49,8 +49,14 @@ export function outerLimitPausedWords(source: unknown): string | null {
  * the task spent is below it), as the run's own log line tells it ("its next step would have gone
  * over" against "after spending $0.07"). A stop that carries no spend says nothing was left.
  */
-export function limitLeftAtStop(stop: { capUsdMicro: number; spentUsdMicro?: number }): boolean {
-  return typeof stop.spentUsdMicro === "number" && stop.spentUsdMicro < stop.capUsdMicro;
+export function limitLeftAtStop(stop: {
+  capUsdMicro: number;
+  spentUsdMicro?: number;
+  /** F128 (ADR 0131): what the whole month or project had spent at the stop, when it was read. */
+  usedUsdMicro?: number;
+}): boolean {
+  const spent = stop.usedUsdMicro ?? stop.spentUsdMicro;
+  return typeof spent === "number" && spent < stop.capUsdMicro;
 }
 
 /**
@@ -62,10 +68,13 @@ export function limitLeftAtStop(stop: { capUsdMicro: number; spentUsdMicro?: num
  */
 export function pausedBeforeLimit(card: Record<string, unknown>): boolean {
   if (card.review_waits === true) return false;
-  if (card.stopped_by === "wrap_up") return true;
-  if (!outerLimitPausedWords(card.source)) return false;
+  const outer = outerLimitPausedWords(card.source) !== null;
+  const used = typeof card.used_usd_micro === "number" ? card.used_usd_micro : undefined;
+  if (card.stopped_by === "wrap_up" && !(outer && used !== undefined)) return true;
+  if (!outer) return false;
   return limitLeftAtStop({
     capUsdMicro: typeof card.cap_usd_micro === "number" ? card.cap_usd_micro : 0,
+    ...(used !== undefined ? { usedUsdMicro: used } : {}),
     ...(typeof card.spent_usd_micro === "number" ? { spentUsdMicro: card.spent_usd_micro } : {}),
   });
 }

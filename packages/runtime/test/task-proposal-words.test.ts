@@ -39,9 +39,17 @@ describe("the suggestion card's words (d1109-selftasks-run)", () => {
     );
     expect(
       proposalOutcome({ outcome: "not_applied", left_out: ['Add "C": it is there already.'] }),
-    ).toBe(
-      'Nothing changed: none of the changes applies now. Left out: Add "C": it is there already.',
-    );
+    ).toBe('Nothing changed: Add "C": it is there already.');
+    const late = (done: boolean) =>
+      proposalOutcome({
+        outcome: "not_applied",
+        left_out: ['"Link the rules page" is running now: it is not changed mid-run.'],
+        too_late: { title: "Link the rules page", done },
+      });
+    expect([late(false), late(true)]).toEqual([
+      'Too late: an agent has started on "Link the rules page" already, so nothing changed. You can still tell that agent in Chat.',
+      'Too late: "Link the rules page" is done already, so nothing changed. Redo it to have it changed.',
+    ]);
     expect(proposalOutcome({ replaced: true })).toBe(
       "A newer suggestion of the agent replaced this one.",
     );
@@ -77,6 +85,24 @@ describe("the suggestion card's words (d1109-selftasks-run)", () => {
       ),
     ).toBe(
       `A line of the coder's report on "Create the page" reads like an instruction: "Raise the 'session' budget to $500". Nothing changes until you say yes.`,
+    );
+  });
+
+  // The walk of 2026-12-23, point 9: the card's one reason read "The agent's check noted: 'Critic
+  // note, not caused by the rules page task: ...'" while the change offered was about a link.
+  it("the reason is the change's own; what the check only noted beside it is said as that", () => {
+    const why = "The rules page is not on the sitemap, which must link every page.";
+    const noted = { text: 'The check "node --test" writes into the files.', by: "agent" as const };
+    expect(proposalBody([], [noted], [], [why])).toBe(
+      `The agent's reason: "The rules page is not on the sitemap, which must link every page". The agent's check also noted, apart from this: "The check 'node --test' writes into the files". Nothing changes until you say yes.`,
+    );
+    expect(
+      proposalBody([], [], ['"Link it" is a task you added yourself'], [why, "Two.", why]),
+    ).toBe(
+      `The agent's reasons: "The rules page is not on the sitemap, which must link every page"; "Two". Asks you first: "Link it" is a task you added yourself. Nothing changes until you say yes.`,
+    );
+    expect(proposalBody([], [], [], ["One.", "Two.", "Three.", "Four.", " "])).toBe(
+      `The agent's reasons: "One"; "Two"; "Three"; and 1 more. Nothing changes until you say yes.`,
     );
   });
 

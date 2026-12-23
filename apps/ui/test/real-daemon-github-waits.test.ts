@@ -697,7 +697,7 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
         riskTier: 1,
         specialist: "coder",
       });
-      await startAndSettle(site.id);
+      const wrote = await startAndSettle(site.id);
       const offline = await client.createTask(site.id, {
         title: OFFLINE,
         outcome: "offline.md holds one line",
@@ -784,6 +784,22 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
         "Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.",
       );
       expect(lastResult).toContain("This session left 1 reviewed pull request for you to merge.");
+      // The walk of 2026-12-23, point 12: the Inbox said "Nothing needs you" and its Update had
+      // no word of what waits; the session's page said plain "Done". All four say it now.
+      const inbox = await client.inbox((await client.me()).id);
+      expect(inbox.mergesWaiting).toEqual([
+        {
+          projectId: site.id,
+          projectName: "Kept site",
+          words: "2 pull requests and the docs one wait for you to merge.",
+        },
+      ]);
+      expect(inbox.messages.map((m) => m.body)).toContainEqual(
+        expect.stringContaining("This session left 1 reviewed pull request for you to merge."),
+      );
+      expect((await client.sessionTasks(wrote)).tasks.map((t) => [t.here, t.now])).toEqual([
+        ["Done", "Accepted · waiting for you to merge"],
+      ]);
       expect(lastResult).not.toMatch(/(?:^|\s)Left \d/);
       expect(calls()).toBe(0);
       expect((await client.costs({ projectId: site.id })).totals.usdMicro).toBe(spentBefore);
@@ -2442,7 +2458,7 @@ describe("w8j-start-truth, wave 8: the Start dialog names the kept pull request 
  * is the last listing's (`docsWaiting`), and nothing listed the pull requests until the
  * Overview's next read. The session's end now reads them again after its docs step, before
  * `session.ended` (`docsSettled`), so the Done line the person reads as the session ends counts
- * the docs pull request. Before: 0 docs pull requests at `session.ended`, and "Done: all 1 task. 1
+ * the docs pull request. Before: 0 docs pull requests at `session.ended`, and "Done: 1 task. 1
  * pull request waits for you to merge." until something listed them.
  */
 describe("sk-carried-nc: the Done line counts the docs pull request as the session ends (W8j-fxpw-docslag)", () => {
@@ -2520,7 +2536,7 @@ describe("sk-carried-nc: the Done line counts the docs pull request as the sessi
       const refs = (await host.listPullRequests(repo, { state: "open" })).map((p) => p.head.ref);
       expect(refs).toContain("fr/docs-scaffold");
       expect(refs).toHaveLength(2);
-      const header = "Done: all 1 task. 1 pull request and the docs one wait for you to merge.";
+      const header = "Done: 1 task. 1 pull request and the docs one wait for you to merge.";
       expect(atEnd).toHaveLength(1);
       // Before: 0, and the header without the docs pull request.
       expect(atEnd[0]?.docs).toBe(1);

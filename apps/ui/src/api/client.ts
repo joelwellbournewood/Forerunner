@@ -218,6 +218,8 @@ import {
   type TaskReviewEvidence,
   type TaskTakeOutAnswer,
   TaskTakeOutAnswer as TaskTakeOutAnswerSchema,
+  type TaskTakeOutLook,
+  TaskTakeOutLook as TaskTakeOutLookSchema,
   type TaskTransitionView,
   TaskTransitionView as TaskTransitionViewSchema,
   type TaskView,
@@ -423,6 +425,7 @@ export type {
   TaskEvidenceFileView,
   TaskReviewEvidence,
   TaskTakeOutAnswer,
+  TaskTakeOutLook,
   TaskTransitionView,
   TaskView,
   UpdateLessonBody,
@@ -682,8 +685,10 @@ export interface DaemonClient {
    * "Take this work out" on a merged task (merged-actions): a pull request that reverts its merge,
    * waiting for the person to merge it; or why not, or the conflict with later work.
    */
-  takeOutTask(taskId: string): Promise<TaskTakeOutAnswer>;
-  /** "Put it back": the work taken out of the project's folder (W1, ADR 0127). */
+  takeOutTask(taskId: string, opts?: { byHand?: boolean }): Promise<TaskTakeOutAnswer>;
+  /** What that would do, for the question before it: nothing changes. */
+  takeOutLook(taskId: string, signal?: AbortSignal): Promise<TaskTakeOutLook>;
+  /** "Put it back": of the project's folder at once, on GitHub by a pull request to merge. */
   putBackTask(taskId: string): Promise<TaskTakeOutAnswer>;
   /** Edit: the fields that change, the version the drawer showed; the task and its Undo. */
   updateTask(taskId: string, body: UpdateTaskInput): Promise<TaskTransitionView>;
@@ -700,9 +705,10 @@ export interface DaemonClient {
   startCheck(
     projectId: string,
     /**
-     * w8j-start-truth (W8j-chf-queuedstart): `budgetUsdMicro` is the amount the person typed.
+     * w8j-start-truth (W8j-chf-queuedstart): `budgetUsdMicro` is the amount the person typed;
+     * `continues` the session a Continue goes on with (its tasks, on what it had left).
      */
-    filter?: { budgetUsdMicro?: number },
+    filter?: { budgetUsdMicro?: number; continues?: string },
     signal?: AbortSignal,
   ): Promise<StartCheckView>;
   runs(projectId: string, filter?: { limit?: number }, signal?: AbortSignal): Promise<RunView[]>;
@@ -1234,8 +1240,10 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
       post(routePath("createTask", { id: projectId }), TaskTransitionViewSchema, body),
     transitionTask: (taskId, body) =>
       post(routePath("transitionTask", { id: taskId }), TaskTransitionViewSchema, body),
-    takeOutTask: (taskId) =>
-      post(routePath("takeOutTask", { id: taskId }), TaskTakeOutAnswerSchema, {}),
+    takeOutTask: (taskId, opts = {}) =>
+      post(routePath("takeOutTask", { id: taskId }), TaskTakeOutAnswerSchema, opts),
+    takeOutLook: (taskId, signal) =>
+      get(routePath("takeOutLook", { id: taskId }), TaskTakeOutLookSchema, undefined, signal),
     putBackTask: (taskId) =>
       post(routePath("putBackTask", { id: taskId }), TaskTakeOutAnswerSchema, {}),
     taskAction: (taskId, body) =>
@@ -1252,7 +1260,7 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
       get(
         routePath("startCheck", { id: projectId }),
         StartCheckViewSchema,
-        { budgetUsdMicro: filter?.budgetUsdMicro },
+        { budgetUsdMicro: filter?.budgetUsdMicro, continues: filter?.continues },
         signal,
       ),
     runs: (projectId, filter, signal) =>

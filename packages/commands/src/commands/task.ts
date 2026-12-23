@@ -9,7 +9,10 @@ import {
   cancelWorkLine,
   prNumberOf as prNumberOfUrl,
 } from "@forerunner/runtime/daemon/cancel-words";
-import { redoWhileTakingOutSentence } from "@forerunner/runtime/daemon/take-out-words";
+import {
+  redoWhilePuttingBackSentence,
+  redoWhileTakingOutSentence,
+} from "@forerunner/runtime/daemon/take-out-words";
 // The module itself (import-free): a merge card's key and its Redo's mark (W15-04).
 import {
   MERGE_CARD_KEY,
@@ -1063,6 +1066,8 @@ const createParams = z.object({
    * must be a draft or ready; the new task may not also wait for one of them.
    */
   before: z.array(z.string()).default([]),
+  /** The id of the task whose work this one takes out by hand (`TaskTakeOut`; never the model's). */
+  takes_out: z.string().optional(),
   /** The agent's one-sentence why, kept with the change (ADR 0119); never shown as an id. */
   why: z.string().trim().max(300).optional(),
 });
@@ -1255,6 +1260,9 @@ export const taskCreate: CommandDef<TaskCreateParams> = {
             agentReason("Added", params.why),
       ...authorOf(ctx),
     });
+    const takesOut = params.takes_out ? await ctx.store.task.get(params.takes_out) : undefined;
+    if (takesOut?.project_id === project.id)
+      await ctx.store.task.setTakenOutBy(takesOut.id, task.id);
     // Each task it comes before waits for it too (what it waited for before is kept for Undo).
     const waitedBefore: JsonObject[] = [];
     for (const next of comesBefore) {
@@ -1811,7 +1819,8 @@ export const taskResume: CommandDef<TaskResumeParams> = {
  * Redo of a done task whose work is being taken out (its take-out pull request is open) is
  * refused in words (R-pin, leftovers7-merge): the redo's new pull request would queue the merge
  * record that keeps the take-out, which would then be neither listed nor settled. Once the
- * take-out is merged or closed, Redo is offered again.
+ * take-out is merged or closed, Redo is offered again. The same while it is being put back, and
+ * while a task takes it out by hand.
  */
 async function assertNotTakingOut(task: TaskRow, ctx: CommandContext): Promise<void> {
   if (task.status !== "done") return;
@@ -1821,6 +1830,19 @@ async function assertNotTakingOut(task: TaskRow, ctx: CommandContext): Promise<v
       "validation",
       redoWhileTakingOutSentence(task.title, record.take_out_pr_number),
       { details: { taskId: task.id, takeOut: record.take_out_pr_number, reason: "taking_out" } },
+    );
+  if (record?.put_back_pr_number)
+    throw new ForerunnerError(
+      "validation",
+      redoWhilePuttingBackSentence(task.title, record.put_back_pr_number),
+      { details: { taskId: task.id, putBack: record.put_back_pr_number, reason: "taking_out" } },
+    );
+  const byHand = task.taken_out_by ? await ctx.store.task.get(task.taken_out_by) : undefined;
+  if (byHand && byHand.status !== "done" && byHand.status !== "cancelled")
+    throw new ForerunnerError(
+      "validation",
+      `${quote(task.title)} is being taken out by the task ${quote(byHand.title)}: cancel that one first, then redo it.`,
+      { details: { taskId: task.id, byHand: byHand.id, reason: "taking_out" } },
     );
 }
 

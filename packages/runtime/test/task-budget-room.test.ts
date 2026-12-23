@@ -64,7 +64,7 @@ describe("d1116-budget-all, run C: the room a work run keeps for its review (BA-
     );
     expect(budgetLineWords(line)).toBe(budgetLineWords(line, 0));
     expect(budgetLineWords({ ...line, saveOnly: true }, 100_000)).toBe(
-      "This run may spend $0.70 ($0.10 of the task's budget is kept for its review), too little to wrap up (two steps may cost $0.14): it pauses at its budget and keeps its work.",
+      "This run may spend $0.70 ($0.10 of the task's budget is kept for its review), too little for a tidy stop (each step may cost $0.05): if it runs out, it pauses at its budget and keeps its work.",
     );
     expect(budgetLineWords({ ...line, saveOnly: true, firstCallUsdMicro: 720_000 }, 100_000)).toBe(
       "This run may spend $0.70 ($0.10 of the task's budget is kept for its review), less than its first step may cost ($0.72): it pauses at its budget before that step.",

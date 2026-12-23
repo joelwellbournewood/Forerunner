@@ -977,7 +977,7 @@ function budgetCard(
               : session
                 ? // d1109-oversize-pause (OP-0): the next Start takes it in its turn without Continue.
                   `Starts a session now with ${more}; without it, your next Start takes it in its turn.`
-                : `Adds ${more} to its budget and starts a session that goes on from where it stopped.`,
+                : `Adds ${more} to its budget and goes on with the session it paused in, on what that had left.`,
         tone: "primary",
         confirm: null,
         // OP-4: after a pause that got no further, Continue asks what to do differently.
@@ -1951,7 +1951,8 @@ function genericCard(
       2,
       {
         label: "Yes",
-        explain: "Makes the change now.",
+        // What Yes does where it is more than the change itself: a task that costs money.
+        explain: str((r.change_card as Record<string, unknown>).yes) ?? "Makes the change now.",
         tone: "primary",
         confirm: null,
         input: null,

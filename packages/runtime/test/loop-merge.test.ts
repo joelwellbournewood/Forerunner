@@ -409,12 +409,12 @@ describe("merge of a reviewed PR after an accepting review (spec J.9)", {
     // waits for you to merge it: a check is still running after 0 s: ci/test.").
     // W15-70: a check that still runs is said as that; a silent GitHub has its own line.
     expect(result.summary).toContain(
-      "1 reviewed pull request merges by itself once its checks pass.",
+      "1 reviewed pull request merges by itself once GitHub's checks pass.",
     );
     expect(result.summary).not.toContain("for you to merge");
     const left = m.w.events.find((e) => e.type === "pr.left_open");
     expect(describeEvent("pr.left_open", left?.payload ?? {})).toBe(
-      `Pull request #${(await m.pr()).number} merges when its checks pass.`,
+      `Pull request #${(await m.pr()).number} merges once GitHub's checks pass.`,
     );
   });
 

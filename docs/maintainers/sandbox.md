@@ -254,7 +254,7 @@ string anywhere. The `run` argv, snapshot-tested in `test/sandbox-container.test
 
 ```
 docker run -d --rm --name forerunner-<task>-<hex8>
-  --label forerunner.sandbox=1 --label forerunner.task=<taskId>
+  --label forerunner.sandbox=1 --label forerunner.home=<install> --label forerunner.task=<taskId>
   --mount type=bind,src=<worktree>,dst=/work[,relabel=private]
   [--mount type=bind,src=<worktree>/.git,dst=/work/.git,readonly[,relabel=private]]  # U-114
   --workdir /work
@@ -268,6 +268,13 @@ docker run -d --rm --name forerunner-<task>-<hex8>
   -e FORERUNNER_SANDBOX=container
   <image> sleep infinity
 ```
+
+`forerunner.home` is the install the sandbox is of (`installMark`: a hash of its data folder's path and the
+random id in its `sandbox-owner` file, since two computers can share one engine and one path), on the
+container, the relay and the network. A daemon that died left them running (F103, ADR 0131): the first time
+the engine answers after a start, `removeLeftSandboxes` ends those with this install's name that this
+process did not make (`madeHere`); it throws when the engine refused, and the gate asks again before the next
+plan (`clearLeft` in `daemon/sandbox-wiring.ts`; `sandbox-left-over.test.ts`). Another install's on the same engine, and one without a name (from before), are left alone.
 
 The task container never gets `--add-host` or the engine's default network: in allowlist mode
 its only network is the sandbox's own internal one.

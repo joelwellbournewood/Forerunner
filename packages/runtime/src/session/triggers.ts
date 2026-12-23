@@ -74,6 +74,11 @@ export interface StartRequest {
    */
   continues?: string;
   /**
+   * What the session promises, in place of the rest of that session's promise or a plan of all that
+   * is ready: Continue on a paused task's card (`goOnAfterPause`).
+   */
+  taskIds?: string[];
+  /**
    * The schedule this start comes from and the day, month or time key it fires for: the key is
    * written to the fired store only when the start leaves the waiting line (it starts, or waits
    * behind a running session), never while quiet hours hold it (S-1), so a job held in the night
@@ -246,7 +251,8 @@ function sameStart(a: StartRequest, b: StartRequest): boolean {
     a.approvalRequestId === b.approvalRequestId &&
     a.budgetUsdMicro === b.budgetUsdMicro &&
     startByOf(a) === startByOf(b) &&
-    a.continues === b.continues
+    a.continues === b.continues &&
+    (a.taskIds ?? []).join() === (b.taskIds ?? []).join()
   );
 }
 

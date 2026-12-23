@@ -1375,20 +1375,18 @@ export function planEstimateUsdMicro(
   /** skills-run (SK-10): the tokens of the skill listing the task's run would be given now. */
   skillTokens?: number,
 ): number {
-  return withinTaskBudget(
-    estimateLeftUsdMicro(
-      port.estimate({
-        specialist: task.specialist,
-        risk_tier: task.risk_tier,
-        est_cost_usd_micro: task.est_cost_usd_micro,
-        budget_usd_micro: task.budget_usd_micro,
-        outcome: task.outcome,
-        acceptance_criteria: task.acceptance_criteria,
-        ...(githubTokens ? { githubTokens } : {}),
-        ...(skillTokens ? { skillTokens } : {}),
-      }).usdMicro,
-      kept,
-    ).usdMicro,
+  return leftToPayUsdMicro(
+    port.estimate({
+      specialist: task.specialist,
+      risk_tier: task.risk_tier,
+      est_cost_usd_micro: task.est_cost_usd_micro,
+      budget_usd_micro: task.budget_usd_micro,
+      outcome: task.outcome,
+      acceptance_criteria: task.acceptance_criteria,
+      ...(githubTokens ? { githubTokens } : {}),
+      ...(skillTokens ? { skillTokens } : {}),
+    }).usdMicro,
+    kept,
     task,
   );
 }
@@ -1468,6 +1466,26 @@ export function estimateLeftUsdMicro(
       estimatePassed: true,
     };
   return { usdMicro: estimateUsdMicro - kept.usdMicro, estimatePassed: false };
+}
+
+/**
+ * The price a task that goes on is planned, promised and reviewed at: what is left of its estimate,
+ * within what is left of its own budget. When its kept work passed the estimate and the person gave
+ * it a budget, as much again as it took so far (ADR 0131, F124: a task that had cost $0.06 of its
+ * $0.05 was promised "about $0.01" right after the person had added $0.30, and then cost $0.16).
+ */
+export function leftToPayUsdMicro(
+  estimateUsdMicro: number,
+  kept: KeptWork | null | undefined,
+  task: Pick<TaskRow, "budget_usd_micro" | "actual_cost_usd_micro">,
+): number {
+  const left = estimateLeftUsdMicro(estimateUsdMicro, kept);
+  return withinTaskBudget(
+    left.estimatePassed && kept && task.budget_usd_micro > 0
+      ? Math.max(left.usdMicro, kept.usdMicro)
+      : left.usdMicro,
+    task,
+  );
 }
 
 /** The share of its estimate a task whose kept work passed the estimate is planned at (D4). */

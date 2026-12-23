@@ -333,6 +333,9 @@ export function daemonFor(
     // w8f-journey (W8e-left-49): what prepared work meets now (a TaskView's readyClause, an
     // open card's options), as compose wires the port.
     preparedContext: install.preparedContext,
+    // The Inbox says what waits for the person's Merge (ADR 0131): the week's projects open no
+    // docs pull request of Forerunner's own, so the last listing's count of them is 0.
+    pullRequests: { docsWaiting: () => 0 } as unknown as RuntimeApp["pullRequests"],
     // skills-run (SK-10, ADR 0124): the scenario world's runner has no skills port, so its runs
     // load no skill and its start line prices a listing at 0; the plan card, priced through
     // these two, names the same figure. The Skills group's routes (the catalog and the

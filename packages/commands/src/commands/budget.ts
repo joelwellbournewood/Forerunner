@@ -281,7 +281,7 @@ function withWoken(sentence: string, woken: string | null): string {
 export const budgetSet: CommandDef<BudgetSetParams> = {
   name: "budget.set",
   description:
-    "Set a session, project or monthly budget in US dollars. A session budget can be temporary (until a time); it reverts on its own.",
+    "Set a session, project or monthly budget in US dollars. A session budget can be temporary (until a time); it reverts on its own. For one task's own budget use task_update.",
   params,
   risk: async (p, ctx) => (await describe(p, ctx)).risk,
   maxRisk: "high",

@@ -2,9 +2,9 @@ import type { StateStore, TaskRow, WaitsOn } from "@forerunner/state";
 import type { HeldStartTask } from "../daemon/start-words.ts";
 import {
   type EstimatePort,
-  estimateLeftUsdMicro,
   type KeptWork,
   keptWorkFor,
+  leftToPayUsdMicro,
   planEstimateUsdMicro,
   reviewOnlyPriceUsdMicro,
   withinTaskBudget,
@@ -86,6 +86,8 @@ export interface StartCheck {
   workBudgetUsdMicro: number;
   /** Tasks in status `ready`, whatever they wait on. */
   ready: number;
+  /** For a Continue: the titles of the ready tasks that are not its session's own work. */
+  notItsOwn?: string[];
   runnable: StartCheckTask[];
   overBudget: StartCheckTask[];
   waiting: { taskId: string; title: string; waitsOn: WaitsOn[] }[];
@@ -126,6 +128,13 @@ export interface StartCheck {
    */
   reviewMayWait: { taskId: string; title: string; budgetUsdMicro: number }[];
   /**
+   * The walk of 2026-12-23: the tasks the session takes whose next run could not pay for its first
+   * step ("may leave too little for its review" was said of a budget of $0.05 that no step fits):
+   * `of` is what is too small, the task's own budget or, for the first task, the session's work
+   * budget; `needsUsdMicro` is what that budget would have to be, to a whole cent.
+   */
+  tooSmall?: StartCheckTooSmall[];
+  /**
    * w8f-start-money (W8e-left-94): the ready tasks whose dependencies are done that another
    * Forerunner's work holds (its fresh Working on now or Paused line, or its pull request that
    * waits for Merge: `heldByOthersWhy`, read from the status board's last read, no GitHub call).
@@ -147,6 +156,17 @@ export interface StartCheck {
    * refused, and every Start here ended "Nothing could run".
    */
   pullRequestsWaiting?: { taskId: string; title: string; lifts?: string }[];
+}
+
+/** A task whose next run could not pay for its first step (`StartCheck.tooSmall`). */
+export interface StartCheckTooSmall {
+  taskId: string;
+  title: string;
+  of: "task" | "session";
+  budgetUsdMicro: number;
+  /** What the task spent of that budget before (0 for a session's). */
+  spentUsdMicro: number;
+  needsUsdMicro: number;
 }
 
 /** W8e-left-94: a ready task another Forerunner's work holds, and why (the runner's rule). */
@@ -273,6 +293,8 @@ export async function startCheck(
     sandbox?: Pick<SandboxGate, "check">;
     /** C4b-left-5: one critic call's worst case at a task's review tier (the runner's `W`). */
     reviewCallUsdMicro?: (task: TaskRow, specialist?: string) => Promise<{ worstUsdMicro: number }>;
+    /** What a task's next run may pay for its first step at most (`firstStepAtStart`). */
+    firstStepUsdMicro?: (task: TaskRow) => Promise<number | null>;
     /**
      * w8g-start-tail (W8h-od3-estimate): where a kept result's work is on this computer (the
      * executor's `reviewWorktreeHere`): its review-only pass is priced at its review part only
@@ -310,22 +332,26 @@ export async function startCheck(
   projectId: string,
   sessionBudgetUsdMicro: number,
   reserveShare = DEFAULT_RESERVE_SHARE,
+  /** Only these tasks: a Continue takes the rest of its session's promise, not all that is ready. */
+  only: ReadonlySet<string> | null = null,
 ): Promise<StartCheck> {
+  const meant = (t: { id: string }) => !only || only.has(t.id);
   const { store, estimates } = deps;
   const githubTokens = deps.githubTokens?.(projectId) ?? 0;
   const fallback = deps.defaultEstimateUsdMicro ?? 500_000;
   // d1109-oversize-pause (OP-0, "continue next time"): a task paused at a session's budget (or
   // at its specialist's limit) with progress is one the start takes in its turn, as the runner's
   // plan takes it (`continuableTasks`), at what is left of its estimate.
-  const continuing = await continuableTasks(store, projectId);
-  const readyRows = await store.task.forProject(projectId, { status: "ready" }, { limit: 10_000 });
+  const continuing = (await continuableTasks(store, projectId)).filter(meant);
+  const allReady = await store.task.forProject(projectId, { status: "ready" }, { limit: 10_000 });
+  const readyRows = allReady.filter(meant);
   // w8f-start-money (W8e-left-94): a ready task another Forerunner's work holds is one a session
   // skips before its claim: it is neither counted, run nor priced here.
   const heldMap = deps.heldByOthers?.(projectId, readyRows) ?? new Map();
   const notHeld = <T extends { id: string }>(rows: T[]) =>
     heldMap.size ? rows.filter((t) => !heldMap.has(t.id)) : rows;
   const ready = [...notHeld(readyRows), ...continuing];
-  const runnableAll = await store.task.readyTasks(projectId, { limit: 100 });
+  const runnableAll = (await store.task.readyTasks(projectId, { limit: 100 })).filter(meant);
   const heldByOthers: StartCheckHeld[] = runnableAll.flatMap((t) => {
     const h = heldMap.get(t.id);
     return h ? [{ taskId: t.id, title: t.title, ...h }] : [];
@@ -342,6 +368,8 @@ export async function startCheck(
   // D4 (d1109-oversize-start): a task that resumes from its kept work is priced at what is left
   // of its estimate, as the runner's planner prices it (`keptWorkFor`); read once per task.
   const keptOf = new Map<string, KeptWork | null>();
+  /** The tasks whose kept result only waits for its review: no work run, so no first step. */
+  const reviewOnly = new Set<string>();
   const priced = async (t: (typeof runnableRows)[number]) => {
     if (!keptOf.has(t.id)) keptOf.set(t.id, await keptWorkFor(store, t));
     const kept = keptOf.get(t.id) ?? null;
@@ -359,17 +387,16 @@ export async function startCheck(
         }).reviewUsdMicro,
         t,
       );
-      if (review !== null) return review;
+      if (review !== null) {
+        reviewOnly.add(t.id);
+        return review;
+      }
     }
     return estimates
       ? planEstimateUsdMicro(estimates, t, kept, githubTokens, deps.skillTokens?.(t) ?? 0)
-      : withinTaskBudget(
-          estimateLeftUsdMicro(t.est_cost_usd_micro || t.budget_usd_micro || fallback, kept)
-            .usdMicro,
-          t,
-        );
+      : leftToPayUsdMicro(t.est_cost_usd_micro || t.budget_usd_micro || fallback, kept, t);
   };
-  const waiting = await store.task.waitingTasks(projectId);
+  const waiting = (await store.task.waitingTasks(projectId)).filter((w) => meant(w.task));
   const prices = new Map<string, number>();
   for (const t of [...runnableRows, ...waiting.map((w) => w.task)])
     if (!prices.has(t.id)) prices.set(t.id, await priced(t));
@@ -477,19 +504,40 @@ export async function startCheck(
   // C4b-left-5: a task the session takes whose own budget may not hold its work and its review
   // (estimate plus W against what is left of it), in run order.
   const reviewMayWait: StartCheck["reviewMayWait"] = [];
+  const tooSmall: StartCheckTooSmall[] = [];
   if (deps.reviewCallUsdMicro) {
     const rows = new Map(
       [...runnableRows, ...waiting.map((w) => w.task)].map((t) => [t.id, t] as const),
     );
+    const firstId = runs[0]?.taskId;
     for (const t of [...runs.map(named), ...later]) {
       const row = rows.get(t.taskId);
-      if (!row || !(row.budget_usd_micro > 0)) continue;
+      if (!row || (!(row.budget_usd_micro > 0) && t.taskId !== firstId)) continue;
       const worst = await deps
         .reviewCallUsdMicro(row, row.specialist ?? undefined)
         .then((p) => p.worstUsdMicro)
         .catch(() => 0);
-      if (!(worst > 0)) continue;
       const left = Math.max(0, row.budget_usd_micro - row.actual_cost_usd_micro);
+      const step = reviewOnly.has(row.id)
+        ? 0
+        : ((await deps.firstStepUsdMicro?.(row).catch(() => null)) ?? 0);
+      const own = row.budget_usd_micro > 0 && step > left;
+      if (own || (t.taskId === firstId && step > workBudgetUsdMicro)) {
+        // Room for the run to be told to wrap up in time (three steps), and for its review; its
+        // estimate as if it had no budget, which that small budget caps.
+        const needs = Math.max(await priced({ ...row, budget_usd_micro: 0 }), 3 * step) + worst;
+        const whole = own ? row.actual_cost_usd_micro + needs : needs / (1 - reserveShare);
+        tooSmall.push({
+          taskId: row.id,
+          title: row.title,
+          of: own ? "task" : "session",
+          budgetUsdMicro: own ? row.budget_usd_micro : sessionBudgetUsdMicro,
+          spentUsdMicro: own ? row.actual_cost_usd_micro : 0,
+          needsUsdMicro: Math.ceil(whole / 10_000) * 10_000,
+        });
+        continue;
+      }
+      if (!(worst > 0) || !(row.budget_usd_micro > 0)) continue;
       if (t.estimateUsdMicro + worst > left)
         reviewMayWait.push({
           taskId: row.id,
@@ -517,8 +565,10 @@ export async function startCheck(
     sessionBudgetUsdMicro,
     workBudgetUsdMicro,
     ready: ready.length,
+    ...(only ? { notItsOwn: allReady.filter((t) => !meant(t)).map((t) => t.title) } : {}),
     pullRequestsWaiting,
     reviewMayWait,
+    tooSmall,
     runnable: runs.map(named),
     heldByOthers,
     overBudget: leftOut.map((i) => ({

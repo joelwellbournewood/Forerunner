@@ -4,6 +4,13 @@
  * is the one the session keeps.
  */
 
+/** The tasks a session promised at its start (`plan.promise`); null for one that never planned. */
+export function promisedTaskIds(session: { plan: unknown } | null | undefined): string[] | null {
+  const ids = (session?.plan as { promise?: { taskIds?: unknown } } | null | undefined)?.promise
+    ?.taskIds;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : null;
+}
+
 /**
  * The waiting tasks a session takes as they become ready (design §3.6): those whose every
  * unfinished dependency runs in it, is in flight, or is itself one of these (a fixed point), in

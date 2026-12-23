@@ -68,6 +68,10 @@ export interface FakeTaskMeta {
   inFolder: Set<string>;
   /** The tasks whose work is in that folder, or taken out of it (`task.folder_work`). */
   folderWork: Map<string, "in" | "out">;
+  /** The task that takes a task's work out by hand (`task.taken_out_by`), by that task. */
+  byHand: Map<string, string>;
+  /** The files that still hold some of a work that is out (`task.folder_left`). */
+  folderLeft: Map<string, string[]>;
   /**
    * The merge record of a done task's pull request, by task (merge-in-app's words and
    * merged-actions' "Take this work out", as the daemon's `TaskDisplayContext.merges`). A test
@@ -83,6 +87,8 @@ export interface FakeTaskMeta {
       take_out_pr_number?: number | null;
       take_out_pr_url?: string | null;
       take_out_state?: string | null;
+      put_back_pr_number?: number | null;
+      put_back_pr_url?: string | null;
       /** The last attempt's outcome: "conflict" for a pull request that conflicts (W14-5). */
       last_outcome?: string | null;
     }
@@ -109,6 +115,8 @@ export function createTaskMeta(tasks: readonly TaskView[]): FakeTaskMeta {
     credentialWaits: new Map(),
     inFolder: new Set(),
     folderWork: new Map(),
+    byHand: new Map(),
+    folderLeft: new Map(),
     merges: new Map(),
     heldWork: new Set(),
     moneyLines: new Map(),
@@ -148,6 +156,8 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
     skills: null,
     skills_seen: null,
     folder_work: meta.folderWork.get(t.id) ?? null,
+    folder_left: meta.folderLeft.get(t.id) ?? null,
+    taken_out_by: meta.byHand.get(t.id) ?? null,
     created_at: new Date(Date.UTC(2026, 0, 1) + added * 1000).toISOString(),
     updated_at: t.updatedAt,
     author_agent: paused ? null : "agent_alice",

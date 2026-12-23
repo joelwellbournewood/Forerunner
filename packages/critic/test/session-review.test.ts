@@ -636,7 +636,7 @@ describe("w15-run, wave 15: the session review sets the work's cost against the 
         criticAgentId: w.ids.critic,
       });
       expect(out.summary).toContain(
-        "cost $0.25 (work $0.15 against an estimate of $0.14, reviews $0.10)",
+        "the work cost $0.15 against an estimate of $0.14, the reviews $0.10",
       );
     } finally {
       await w.close();
@@ -953,7 +953,7 @@ describe("d1116-budget-all, run C", () => {
         criticAgentId: w.ids.critic,
       });
       expect(out.summary).toContain(
-        "(the planned tasks $0.25 against an estimate of $0.24, the session's own checks $0.03)",
+        "the planned tasks cost $0.25 against an estimate of $0.24, the session's own checks $0.03",
       );
     } finally {
       await w.close();
@@ -1397,8 +1397,8 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
  * work $0.19 and reviews $0.04 add up to it. Before, each part was rounded on its own (reviews
  * $0.03, a cent short of the cost said beside it).
  */
-describe("A01 fixup1: the review's estimate is its rows' total and its cost's parts add up to the cost", () => {
-  it("cost $0.23 (work $0.19 against an estimate of $0.24, reviews $0.04)", async () => {
+describe("A01 fixup1, F123: the review's estimate is its rows' total and each amount is its own", () => {
+  it("the work cost $0.19 against an estimate of $0.24, the reviews $0.03", async () => {
     const w = await world();
     try {
       const a = await w.newTask({ status: "done", title: "Write the pairing tool" });
@@ -1460,14 +1460,11 @@ describe("A01 fixup1: the review's estimate is its rows' total and its cost's pa
         criticAgentId: w.ids.critic,
       });
       expect(out.summary).toContain(
-        "cost $0.23 (work $0.19 against an estimate of $0.24, reviews $0.04)",
+        "the work cost $0.19 against an estimate of $0.24, the reviews $0.03",
       );
-      // The parts said add up to the cost said; the estimate is the start line's rows added up.
+      // The estimate is the start line's rows added up as each reads.
       const said = [...out.summary.matchAll(/\$(\d+\.\d{2})/g)].map((m) => Number(m[1]));
-      expect(Math.round((said[1] ?? 0) * 100) + Math.round((said[3] ?? 0) * 100)).toBe(
-        Math.round((said[0] ?? 0) * 100),
-      );
-      expect(Math.round((said[2] ?? 0) * 100)).toBe(
+      expect(Math.round((said[1] ?? 0) * 100)).toBe(
         rows.reduce((c, u) => c + Math.round(u / 10_000), 0),
       );
     } finally {

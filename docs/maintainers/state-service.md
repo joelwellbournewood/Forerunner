@@ -525,7 +525,7 @@ log: how the helper ended and what it spent, never the event's type.
 A task's and a session's spend on the phone is what the ledger booked for it, as the desktop says it
 (`bookedMoney` from `@forerunner/runtime/daemon/views`; SK-hv-17). `GET /projects/:id/tasks` reads every
 task's sum in one query (`costLedger.byTaskOf`). What is left (the interrupted session's Continue,
-`crashContinueOf`) comes from the daemon's `leftMoney`, cut to whole cents. Tests: `routes.test.ts`
+`crashContinueOf`) comes from the daemon's `leftMoney`. Tests: `routes.test.ts`
 "A01: ...".
 
 ## The 80% line's warning (U-116, R0-16, 2026-12-21, [ADR 0112](../decisions/0112-a-budget-stop-is-a-clean-pause.md))

@@ -108,6 +108,8 @@ describe("Tasks tab (design §3.5)", () => {
       credentialWaits: new Map(),
       inFolder: new Set(),
       folderWork: new Map(),
+      byHand: new Map(),
+      folderLeft: new Map(),
     });
     expect(
       filterTasks(views, { status: "done", specialist: "", text: "" }).map((t) => t.id),
@@ -1726,7 +1728,11 @@ describe("Take this work out (merged-actions, the owner's decision of 2026-11-02
     const dialog = await screen.findByTestId("take-out-dialog");
     expect(dialog).toHaveTextContent('Take "Index the documentation pages" out?');
     expect(within(dialog).getByTestId("take-out-built-on")).toHaveTextContent(
-      '"Add the search box to the header" built on it: it may need this work. The pull request names it.',
+      '"Add the search box to the header" came later and may need this work.',
+    );
+    // What it would do was asked before anything is pressed.
+    expect(within(dialog).getByTestId("take-out-explain")).toHaveTextContent(
+      "Its changes come out of 2 files by a pull request that you merge. What was done since stays, and you can put it back.",
     );
     await user.click(within(dialog).getByTestId("confirm-take-out"));
     await waitFor(() => expect(postedCalls(harness, "/tasks/task_1/take-out")).toHaveLength(1));
@@ -1787,10 +1793,10 @@ describe("Take this work out (merged-actions, the owner's decision of 2026-11-02
     await user.click(within(row).getByTestId("action-take_out"));
     const dialog = await screen.findByTestId("take-out-dialog");
     expect(within(dialog).getByTestId("take-out-explain")).toHaveTextContent(
-      "Takes its changes out of the folder; what was done since stays, and you can put it back.",
+      "Its changes come out of 2 files at once. What was done since stays, and you can put it back.",
     );
     expect(within(dialog).getByTestId("take-out-built-on")).toHaveTextContent(
-      /^"Add the search box to the header" built on it: it may need this work\.$/,
+      /^"Add the search box to the header" came later and may need this work\.$/,
     );
     await user.click(within(dialog).getByTestId("confirm-take-out"));
     expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
@@ -1821,10 +1827,132 @@ describe("Take this work out (merged-actions, the owner's decision of 2026-11-02
     );
   });
 
+  it("nothing can be pressed before the app knows what would come out; work an agent must take out by hand is said with about what it costs, and Add the task adds it at once (the walk of 2026-12-23)", async () => {
+    const user = userEvent.setup();
+    const harness = merged();
+    harness.daemon.state.takeOutConflict = ["site/index.html"];
+    let answer: () => void = () => undefined;
+    const asked = new Promise<void>((r) => {
+      answer = r;
+    });
+    const look = harness.client.takeOutLook.bind(harness.client);
+    harness.client.takeOutLook = async (...args) => {
+      await asked;
+      return look(...args);
+    };
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("task_1")).getByTestId("action-take_out"));
+    const dialog = await screen.findByTestId("take-out-dialog");
+    expect(within(dialog).getByTestId("take-out-looking")).toHaveTextContent(
+      "Checking what would come out…",
+    );
+    expect(within(dialog).getByTestId("confirm-take-out")).toBeDisabled();
+    answer();
+    const add = await within(dialog).findByTestId("confirm-by-hand");
+    expect(within(dialog).queryByTestId("take-out-looking")).toBeNull();
+    expect(within(dialog).getByTestId("take-out-explain")).toHaveTextContent(
+      "It does not come out by itself: later work changed the same lines in site/index.html after it.",
+    );
+    expect(within(dialog).getByTestId("take-out-by-hand")).toHaveTextContent(
+      "An agent can take it out by hand, as a task of its own for about $0.40. It keeps what came later.",
+    );
+    // Taking it out would do nothing: it is not offered.
+    expect(within(dialog).queryByTestId("confirm-take-out")).toBeNull();
+    await user.click(add);
+    await waitFor(() => expect(postedCalls(harness, "/tasks/task_1/take-out")).toHaveLength(1));
+    expect(postedCalls(harness, "/tasks/task_1/take-out")[0]?.body).toMatchObject({ byHand: true });
+    expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
+      'Added "Take out: Index the documentation pages" to Atlas.',
+    );
+    // The row says who does it, and offers nothing that would cross it.
+    await waitFor(async () => expect(actionsOf(await rowOf("task_1"))).toEqual([]));
+    const row = await rowOf("task_1");
+    expect(within(row).getByTestId("task-status")).toHaveTextContent(
+      "Merged (a task takes it out)",
+    );
+    await user.click(within(row).getByTestId("task-title"));
+    expect(await screen.findByTestId("task-drawer")).toHaveTextContent(
+      'The task "Take out: Index the documentation pages" takes its work out by hand.',
+    );
+  });
+
+  it("work that only partly leaves the folder: the dialog says what stays, both ways are offered, and the row says it is partly out", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const meta = harness.daemon.state.taskMeta;
+    meta.inFolder.add("proj_atlas");
+    for (const t of harness.daemon.state.tasks) {
+      t.prUrl = null;
+      if (t.id === "task_2") t.status = "done";
+    }
+    meta.folderWork.set("task_1", "in");
+    harness.daemon.state.takeOutLook = {
+      result: "partly",
+      sentence:
+        'Its changes come out of 1 file at once, not all of it. index.html stays as it is: "Change the menu" changed the same lines later. Take that work out first.',
+      builtOn: [],
+      byHand: {
+        title: "Take out: Index the documentation pages",
+        sentence:
+          "An agent can take it out by hand, as a task of its own for about $0.40. It keeps what came later.",
+      },
+    };
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("task_1")).getByTestId("action-take_out"));
+    const dialog = await screen.findByTestId("take-out-dialog");
+    expect(await within(dialog).findByTestId("confirm-by-hand")).toHaveTextContent("Add the task");
+    expect(within(dialog).getByTestId("take-out-explain")).toHaveTextContent(
+      "Its changes come out of 1 file at once, not all of it.",
+    );
+    const go = within(dialog).getByTestId("confirm-take-out");
+    expect(go).toHaveTextContent("Take out what can go");
+    meta.folderLeft.set("task_1", ["index.html"]);
+    await user.click(go);
+    await waitFor(async () =>
+      expect(within(await rowOf("task_1")).getByTestId("task-status")).toHaveTextContent(
+        "Partly taken out of the folder",
+      ),
+    );
+    expect(actionsOf(await rowOf("task_1"))).toEqual(["Redo", "Take this work out", "Put it back"]);
+  });
+
+  it("merged work that was taken out offers Put it back, which opens a pull request; until that is merged the row says so (the walk of 2026-12-23)", async () => {
+    const user = userEvent.setup();
+    const harness = merged();
+    const record = harness.daemon.state.taskMeta.merges?.get("task_1");
+    if (!record) throw new Error("no record");
+    Object.assign(record, { take_out_state: "merged", take_out_pr_number: 41 });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const row = await rowOf("task_1");
+    expect(within(row).getByTestId("task-status")).toHaveTextContent("Taken out in #41");
+    expect(actionsOf(row)).toEqual(["Redo", "Put it back"]);
+    expect(within(row).getByTestId("action-put_back")).toHaveAttribute(
+      "title",
+      "Opens a pull request that brings its changes back; you merge it.",
+    );
+    await user.click(within(row).getByTestId("action-put_back"));
+    expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
+      /Opened #\d+ to put "Index the documentation pages" back: merge it to have the work again, or close it to leave the work out\./,
+    );
+    await waitFor(async () =>
+      expect(within(await rowOf("task_1")).getByTestId("task-status")).toHaveTextContent(
+        /Being put back in #\d+ \(waiting for you to merge\)/,
+      ),
+    );
+    expect(actionsOf(await rowOf("task_1"))).toEqual([]);
+  });
+
   it("a conflict with later work is said above the list in words; a task whose work is not merged offers Redo only", async () => {
     const user = userEvent.setup();
     const harness = merged();
     harness.daemon.state.takeOutConflict = ["site/index.html"];
+    // Later work came in between the question and the press.
+    harness.daemon.state.takeOutLook = {
+      result: "whole",
+      sentence: "Its changes come out by a pull request that you merge.",
+      builtOn: [],
+      byHand: null,
+    };
     renderApp("/projects/proj_atlas/tasks", harness);
     await user.click(within(await rowOf("task_1")).getByTestId("action-take_out"));
     await user.click(

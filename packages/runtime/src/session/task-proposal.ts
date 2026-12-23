@@ -98,11 +98,14 @@ function fingerprintOf(lines: readonly string[]): string {
  * fixup-l4-selftasks-chat (L4-selftasks-129): why the set asks first ("Asks you first: ...") is
  * said here, before "Nothing changes until you say yes."; before, it was a bullet of the card's
  * change list, read as one more change.
+ * Each change's own reason (`whys`) comes first (the walk of 2026-12-23, point 9): what the check
+ * only noted beside the changes is said as that, never as why they are suggested.
  */
 export function proposalBody(
   notes: readonly TaskListNote[],
   quotes: readonly CheckQuote[],
   reasons: readonly string[] = [],
+  whys: readonly string[] = [],
 ): string {
   const cut = (s: string) => (s.length > 100 ? `${s.slice(0, 99).replace(/\s+\S*$/, "")}…` : s);
   // Quoted once: the line's own double quotes become single ones and its end mark goes, so the
@@ -124,19 +127,29 @@ export function proposalBody(
       : `the ${by(first.specialist)}'s report on "${first.taskTitle}"`
     : "the agent's check";
   const says = first?.source === "review" ? "say" : "says";
+  const own = [...new Set(whys.map((w) => w.trim().replace(/[.\s]+$/, "")).filter(Boolean))];
   const said = quotes[0];
-  const why = said
+  const noted = said
     ? said.by === "agent"
-      ? `The agent's check noted: "${quoteFor(said)}".`
+      ? `The agent's check ${own.length ? "also " : ""}noted${own.length ? ", apart from this" : ""}: "${quoteFor(said)}".`
       : said.source === "review"
         ? `A note of the critic's on "${said.taskTitle ?? first?.taskTitle ?? ""}" names an instruction: "${quoteFor(said)}".`
         : `A line of the ${by(said.specialist ?? first?.specialist)}'s report on "${said.taskTitle ?? first?.taskTitle ?? ""}" reads like an instruction: "${quoteFor(said)}".`
-    : (() => {
-        const line = first?.lines.find((l) => !l.flagged)?.text;
-        return line
-          ? `${whose.charAt(0).toUpperCase()}${whose.slice(1)} ${says}: ${quoted(line)}.`
-          : `${whose.charAt(0).toUpperCase()}${whose.slice(1)} found the task list needs changes.`;
-      })();
+    : null;
+  const reason = own.length
+    ? `The agent's ${own.length === 1 ? "reason" : "reasons"}: ${own
+        .slice(0, 3)
+        .map((w) => `"${w.replace(/"/g, "'")}"`)
+        .join("; ")}${own.length > 3 ? `; and ${own.length - 3} more` : ""}.`
+    : null;
+  const why =
+    [reason, noted].filter(Boolean).join(" ") ||
+    (() => {
+      const line = first?.lines.find((l) => !l.flagged)?.text;
+      return line
+        ? `${whose.charAt(0).toUpperCase()}${whose.slice(1)} ${says}: ${quoted(line)}.`
+        : `${whose.charAt(0).toUpperCase()}${whose.slice(1)} found the task list needs changes.`;
+    })();
   const asks = reasons.map((r) => ` Asks you first: ${r.trim().replace(/[.\s]+$/, "")}.`).join("");
   return `${why}${asks} Nothing changes until you say yes.`;
 }
@@ -173,10 +186,13 @@ export async function fileTaskProposal(
   const { project, fence } = input;
   if (!fence.changes.length) return null;
   const changes: ProposedChange[] = [];
+  const whys: string[] = [];
   for (const f of fence.changes) {
     const calls = await input.callsOf(f);
     // l4-selftasks-105: a change with no call (an edit that changes nothing) is not listed.
-    if (calls.length) changes.push({ line: proposalLine(f), calls });
+    if (!calls.length) continue;
+    changes.push({ line: proposalLine(f), calls });
+    whys.push(f.why);
   }
   if (!changes.length) return null;
   const fingerprint = fingerprintOf(changes.map((c) => c.line));
@@ -217,7 +233,7 @@ export async function fileTaskProposal(
     project_id: project.id,
     session_id: input.sessionId,
     kind: "decision",
-    why: proposalBody(input.notes, fence.quotes, reasons),
+    why: proposalBody(input.notes, fence.quotes, reasons, whys),
     steps: changes.map((c) => c.line),
     options: [...TASK_PROPOSAL_OPTIONS],
     blocking: false,
@@ -451,10 +467,7 @@ async function settleProposal(
         leftOut.push(`${c.line.replace(/\.$/, "")}: ${why ?? "it was left out of the changes"}`);
       }
       const ids = madeBy(made);
-      const touched = applies
-        .flatMap((c) => c.calls)
-        .map((c) => (c.params as { task?: unknown } | null)?.task)
-        .filter((t): t is string => typeof t === "string");
+      const touched = namedIn(applies);
       const running = await deps.admit(projectId, [...ids, ...touched]).catch(() => false);
       const waits = await waitsForYou(store, projectId, [...ids, ...touched]);
       await store.humanRequest.patch(marked.id, {
@@ -512,11 +525,13 @@ async function applyMarked(
       refused: errorMessage(e),
     }));
   if ("refused" in result) {
+    const began = projectId ? await begun(store, projectId, namedIn(changes)) : null;
     await store.humanRequest.patch(marked.id, {
       change_card: {
         ...card,
         outcome: "not_applied",
         left_out: [...leftOut, ...(calls.length ? [result.refused] : [])],
+        ...(began ? { too_late: began } : {}),
       },
     });
     return "failed";
@@ -526,10 +541,7 @@ async function applyMarked(
         .filter((t) => !before.has(t.id))
         .map((t) => t.id)
     : [];
-  const touched = changes
-    .flatMap((c) => c.calls)
-    .map((c) => (c.params as { task?: unknown } | null)?.task)
-    .filter((t): t is string => typeof t === "string");
+  const touched = namedIn(changes);
   const running = projectId
     ? await deps.admit(projectId, [...made, ...touched]).catch(() => false)
     : false;
@@ -547,6 +559,30 @@ async function applyMarked(
     },
   });
   return "applied";
+}
+
+/** The tasks the changes name (their ids). */
+const namedIn = (changes: readonly ProposedChange[]): string[] =>
+  changes
+    .flatMap((c) => c.calls)
+    .map((c) => (c.params as { task?: unknown } | null)?.task)
+    .filter((t): t is string => typeof t === "string");
+
+/**
+ * The first of the tasks a suggestion would have changed that an agent started, or finished,
+ * before the answer came (the walk of 2026-12-23, point 9): the answer then says it was too late.
+ */
+async function begun(
+  store: StateStore,
+  projectId: string,
+  named: readonly string[],
+): Promise<{ title: string; done: boolean } | null> {
+  const tasks = await store.task.forProject(projectId, {}, { limit: 10_000 });
+  const task = tasks.find(
+    (t) =>
+      named.includes(t.id) && ["claimed", "in_progress", "in_review", "done"].includes(t.status),
+  );
+  return task ? { title: task.title, done: task.status === "done" } : null;
 }
 
 /**

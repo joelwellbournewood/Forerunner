@@ -48,6 +48,7 @@ describe("TaskTakeOut", () => {
           head: { ref: "fr/aaaa-add-the-cart", sha: "h".repeat(40) },
           base: { ref: "main", sha: "b".repeat(40) },
         }) as unknown as PullRequestInfo,
+      listPullRequests: async () => [],
       createPullRequest: async (_repo: unknown, opts: unknown) => {
         opened.push(opts);
         return { number: 9, htmlUrl: "https://github.com/o/shop/pull/9" } as PullRequestInfo;
@@ -209,6 +210,141 @@ describe("TaskTakeOut", () => {
     expect((await w.takeOut.takeOut(w.task.id)).sentence).toBe(
       'Opened #9 to take "Add the cart" out: merge it to remove the work and check "Add the till" and "Add a voucher", which built on it, or close it to keep the work.',
     );
+  });
+});
+
+/** "Put it back" on GitHub (the walk of 2026-12-23, point 4): what became of its pull request. */
+describe("Put it back on GitHub", () => {
+  const M = "m".repeat(40);
+  /** "Set the size" (#4), taken out in #9: by the app, or by hand in the merged #9 of its own task. */
+  async function world(opts: { byHand?: boolean } = {}) {
+    const clock = new SimulatedClock("2026-12-23T10:00:00Z");
+    const store = await openStore({ url: "sqlite::memory:", clock });
+    const human = await store.human.insert({ name: "Ada", email: "a@example.test" });
+    const agent = await store.agent.insert({ name: "Alice", owner_human_id: human.id });
+    const project = await store.project.insert({ name: "Shop", goal: "g", repos: ["o/shop"] });
+    const url = (n: number) => `https://github.com/o/shop/pull/${n}`;
+    const merged = async (title: string, n: number) => {
+      const task = await store.task.insert({
+        project_id: project.id,
+        title,
+        status: "done",
+        pr_url: url(n),
+        branch: `fr/${n}`,
+      });
+      const pinned = await store.mergeRecord.pin({
+        task_id: task.id,
+        project_id: project.id,
+        agent_id: agent.id,
+        pr_number: n,
+        pr_url: url(n),
+        reviewed_head_sha: "h".repeat(40),
+        author_agent: agent.id,
+      });
+      await store.mergeRecord.move(pinned.id, "merged", { merge_sha: M, method: "merge" });
+      return task;
+    };
+    const task = await merged("Set the size", 4);
+    const hand = opts.byHand ? await merged("Take out: Set the size", 9) : null;
+    const state = { git: null as TakeOutGitResult | null, merged: true, next: 10 };
+    const asked: { branch: string; mergeSha: string | null }[] = [];
+    const host = {
+      getPullRequest: async (_repo: unknown, number: number) =>
+        ({
+          ...{ number, merged: number < 10 || state.merged, state: "closed", mergeCommitSha: M },
+          head: { ref: `fr/${number}`, sha: "h".repeat(40) },
+          base: { ref: "main", sha: "b".repeat(40) },
+        }) as unknown as PullRequestInfo,
+      listPullRequests: async () => [],
+      createPullRequest: async () => {
+        const number = state.next++;
+        return { number, htmlUrl: url(number) } as PullRequestInfo;
+      },
+    } as unknown as GitHost;
+    const takeOut = new TaskTakeOut({
+      ...{ store, host, humanId: human.id, agentId: agent.id },
+      git: {
+        takeOut: async (o: { branch: string; mergeSha: string | null }) => {
+          asked.push(o);
+          return (
+            state.git ?? {
+              ...{ kind: "pushed", branch: o.branch, base: "main", how: "merge" },
+              ...{ repo: { owner: "o", name: "shop" }, commits: [M] },
+            }
+          );
+        },
+      } as never,
+    });
+    const record = async (id = task.id) => {
+      const r = await store.mergeRecord.forTask(id);
+      return [r?.take_out_pr_number, r?.take_out_state, r?.put_back_pr_number];
+    };
+    if (hand) {
+      await store.task.setTakenOutBy(task.id, hand.id);
+      await takeOut.doneByHand(hand, { number: 9, url: url(9) });
+    } else {
+      const r = await store.mergeRecord.forTask(task.id);
+      await store.mergeRecord.patch(r?.id ?? "", {
+        ...{ take_out_pr_number: 9, take_out_pr_url: url(9), take_out_state: "merged" },
+      });
+    }
+    return { store, project, task, hand, takeOut, state, asked, record };
+  }
+
+  it("closed without merging, the work stays out and can be put back again; where later work changed the same lines, the answer says so and nothing opens", async () => {
+    const w = await world();
+    expect(await w.takeOut.putBack(w.task.id)).toMatchObject({ state: "opened", number: 10 });
+    expect(w.asked[0]).toMatchObject({ branch: "fr/4-put-back", mergeSha: M });
+    expect(await w.record()).toEqual([9, "merged", 10]);
+    // Neither way is open while #10 waits.
+    expect((await w.takeOut.takeOut(w.task.id)).sentence).toBe(
+      '"Set the size" is being put back in #10: merge or close #10 first.',
+    );
+    await w.takeOut.settle(w.project.id, []);
+    // The stand-in host says merged: the work is in again.
+    expect(await w.record()).toEqual([null, null, null]);
+
+    const c = await world();
+    await c.takeOut.putBack(c.task.id);
+    c.state.merged = false;
+    await c.takeOut.settle(c.project.id, []);
+    expect(await c.record()).toEqual([9, "merged", null]);
+    c.state.git = { kind: "conflict", files: ["size.ts"], later: [] };
+    expect(await c.takeOut.putBack(c.task.id)).toMatchObject({
+      state: "conflict",
+      sentence:
+        '"Set the size" cannot simply be put back: later work changed the same lines in size.ts after it. Redo it to have an agent do it again.',
+      number: null,
+    });
+    expect(await c.record()).toEqual([9, "merged", null]);
+  });
+
+  it("work an agent took out by hand comes back by undoing that agent's work, whose task then reads taken out; put that one back, and the first is out again", async () => {
+    const w = await world({ byHand: true });
+    const hand = w.hand?.id ?? "";
+    expect([await w.record(), await w.record(hand)]).toEqual([
+      [9, "merged", null],
+      [null, null, null],
+    ]);
+    expect((await w.takeOut.putBack(w.task.id)).number).toBe(10);
+    await w.takeOut.merged(w.project.id, 10);
+    expect([await w.record(), await w.record(hand)]).toEqual([
+      [null, null, null],
+      [10, "merged", null],
+    ]);
+    expect((await w.takeOut.putBack(hand)).number).toBe(11);
+    await w.takeOut.merged(w.project.id, 11);
+    expect([await w.record(), await w.record(hand)]).toEqual([
+      [9, "merged", null],
+      [null, null, null],
+    ]);
+    // Taking the agent's task out has the same effect as putting the first one back.
+    expect((await w.takeOut.takeOut(hand)).number).toBe(12);
+    await w.takeOut.merged(w.project.id, 12);
+    expect([await w.record(), await w.record(hand)]).toEqual([
+      [null, null, null],
+      [12, "merged", null],
+    ]);
   });
 });
 

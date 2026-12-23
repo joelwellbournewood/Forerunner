@@ -102,9 +102,7 @@ describe("w8j-start-truth, wave 8: the Start dialog never says the default is fi
     await waitFor(() =>
       expect(within(dialog).getByLabelText(/Session budget/)).toHaveValue("1.20"),
     );
-    expect(dialog).toHaveTextContent(
-      "What is left of that session's budget is filled in: it goes on with that, never more.",
-    );
+    expect(dialog).toHaveTextContent("What is left of that session's budget is filled in.");
     expect(hintOf(dialog)).not.toContain("Filling in");
   });
 });

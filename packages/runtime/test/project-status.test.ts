@@ -796,7 +796,7 @@ describe("w8f-words-fake, wave 8: the Done line and pull requests that have not 
     expect(line([MERGE, MERGE, HERE, THERE])).toBe(
       "Done: all 4 tasks. 2 pull requests wait for you; 2 pull requests open later.",
     );
-    expect(line([THERE])).toBe("Done: all 1 task. 1 pull request opens on your other computer.");
+    expect(line([THERE])).toBe("Done: 1 task. 1 pull request opens on your other computer.");
     // A task that needs the person on the Overview, then the one that has not opened: named.
     expect(line(["Accepted · conflicts with main", HERE])).toBe(
       "Done: all 2 tasks. 1 task waits for you; 1 pull request opens later.",
@@ -808,7 +808,7 @@ describe("w8f-words-fake, wave 8: the Done line and pull requests that have not 
 
 /**
  * w8h-words-redo, wave 8 (W8h-wf6-prcount, never cut): the header counted the docs pull request
- * with the tasks' ("Done: all 1 task. 2 pull requests wait for you to merge.") while the session's
+ * with the tasks' ("Done: 1 task. 2 pull requests wait for you to merge.") while the session's
  * Last result said "Left 1 reviewed pull request for you to merge.": two counts that disagreed.
  * The tasks' pull requests are counted and the docs ones said apart. The journey case (the header
  * and the Last result in one case, before and after a restart) is real-daemon-repository.test.ts
@@ -856,10 +856,10 @@ describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart
 
   it("each mix, word for word", () => {
     // fixup-w8h-words-redo: one clause for the tasks' and the docs pull requests, so the plain
-    // line stays within 80 characters (design §5 rule 1); before: "Done: all 1 task. 1 pull
+    // line stays within 80 characters (design §5 rule 1); before: "Done: 1 task. 1 pull
     // request waits for you to merge, and the docs pull request too." (87).
     expect(line([MERGE], 1)).toBe(
-      "Done: all 1 task. 1 pull request and the docs one wait for you to merge.",
+      "Done: 1 task. 1 pull request and the docs one wait for you to merge.",
     );
     expect(line([MERGE, MERGE], 2)).toBe(
       "Done: all 2 tasks. 2 pull requests and the 2 docs ones wait for you to merge.",
@@ -867,7 +867,7 @@ describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart
     expect(line(["Done", "Done", "Done"], 1)).toBe(
       "Done: all 3 tasks. The docs pull request waits for you to merge.",
     );
-    expect(line(["Done"], 2)).toBe("Done: all 1 task. 2 docs pull requests wait for you to merge.");
+    expect(line(["Done"], 2)).toBe("Done: 1 task. 2 docs pull requests wait for you to merge.");
     // w8i-redo-minor-a (W8h-wr7-doneline): the mixes that would pass 80 characters are one
     // count sentence (before: up to 125 characters). w8j-start-truth (W8i-ma-donecount): the
     // pull request that has not opened is not counted as waiting for you (before: "3 pull
@@ -881,13 +881,13 @@ describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart
       "Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.",
     );
     expect(line([HERE], 1)).toBe(
-      "Done: all 1 task. The docs pull request waits for you on the Overview.",
+      "Done: 1 task. The docs pull request waits for you; 1 pull request opens later.",
     );
     expect(line([HERE, HERE], 2)).toBe(
       "Done: all 2 tasks. 2 docs pull requests wait for you on the Overview.",
     );
     expect(line(["Accepted · conflicts with main"], 1)).toBe(
-      "Done: all 1 task. The docs pull request and 1 task wait for you on the Overview.",
+      "Done: 1 task. The docs pull request and 1 task wait for you on the Overview.",
     );
     // Before: "2 pull requests and 1 task wait for you on the Overview." (the docs one in the 2).
     expect(line([MERGE, "Accepted · conflicts with main"], 1)).toBe(
@@ -903,7 +903,7 @@ describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart
 /**
  * fixup-w8h-words-redo, wave 8 (W8h-wf6-prcount, review blocking): the docs clause made the most
  * common Done line longer than design §5 rule 1 allows ("Status sentence ≤ 80 characters"): every
- * repository project has its docs pull request waiting after setup, and "Done: all 1 task. 1 pull
+ * repository project has its docs pull request waiting after setup, and "Done: 1 task. 1 pull
  * request waits for you to merge, and the docs pull request too." is 87 characters (base: 56).
  * The plain mixes (the tasks' pull requests and the docs ones, with or without tasks taken out)
  * stay within 80 and still count what the Last result counts. The longer mixes (a task that needs
@@ -926,13 +926,13 @@ describe("fixup-w8h-words-redo, wave 8: the Done line with the docs pull request
 
   it("1 and 12 tasks with one and two docs pull requests, word for word", () => {
     expect(line([MERGE], 1)).toBe(
-      "Done: all 1 task. 1 pull request and the docs one wait for you to merge.",
+      "Done: 1 task. 1 pull request and the docs one wait for you to merge.",
     );
     expect(line(times(12, MERGE), 1)).toBe(
       "Done: all 12 tasks. 12 pull requests and the docs one wait for you to merge.",
     );
     expect(line([MERGE], 2)).toBe(
-      "Done: all 1 task. 1 pull request and the 2 docs ones wait for you to merge.",
+      "Done: 1 task. 1 pull request and the 2 docs ones wait for you to merge.",
     );
     expect(line(times(12, MERGE), 2)).toBe(
       "Done: all 12 tasks. 12 pull requests and the 2 docs ones wait for you to merge.",

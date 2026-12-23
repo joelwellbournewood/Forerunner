@@ -18,7 +18,7 @@ export function askedInWords(row: Pick<ChangeLogRow, "source" | "words_used">): 
  * "<name> (removed)". Undo's availability is the route's own (it asks the command loop).
  */
 export async function changeRowViews(
-  store: Pick<StateStore, "project" | "human" | "agent">,
+  store: Pick<StateStore, "project" | "human" | "agent" | "changeLog">,
   rows: readonly ChangeLogRow[],
   nowIso: string,
 ) {
@@ -50,9 +50,13 @@ export async function changeRowViews(
     });
   return Promise.all(
     rows.map(async (row) => {
-      const project = row.project_id ? await projectOf(row.project_id) : null;
+      // The walk of 2026-12-23, point 19: the monthly cap, quiet hours and the like are for all
+      // projects, whichever project's page they were changed from.
+      const forAll = row.scope === "global" && !(await aboutAProject(store, row));
+      const project = row.project_id && !forAll ? await projectOf(row.project_id) : null;
       return {
         ...changeLogView(row, nowIso),
+        ...(forAll ? { projectId: null } : {}),
         projectName: project?.name ?? null,
         projectRemoved: project?.removed === true,
         humanName: row.human_id ? ((await humanOf(row.human_id))?.name ?? null) : null,
@@ -66,4 +70,20 @@ export async function changeRowViews(
       };
     }),
   );
+}
+
+const namesOf = (row: ChangeLogRow): string[] =>
+  (row.commands as { name?: unknown }[]).map((c) => String(c?.name ?? ""));
+
+/** Whether a change of global scope is one project's own: its creation, its removal, or their Undo. */
+async function aboutAProject(
+  store: Pick<StateStore, "changeLog">,
+  row: ChangeLogRow,
+): Promise<boolean> {
+  const names = namesOf(row);
+  if (names.some((n) => n.startsWith("project."))) return true;
+  if (!names.includes("undo")) return false;
+  const id = (row.commands as { params?: { change_log_id?: unknown } }[])[0]?.params?.change_log_id;
+  const undone = typeof id === "string" ? await store.changeLog.get(id) : undefined;
+  return !!undone && namesOf(undone).some((n) => n.startsWith("project."));
 }

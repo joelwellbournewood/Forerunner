@@ -132,6 +132,33 @@ describe("the UI client against the real daemon: estimates start where the work 
     ]);
     for (const t of check.runnable) expect(t.estimate.usdMicro).toBeLessThanOrEqual(100_000);
   });
+
+  // The walk of 2026-12-23: a task's budget of $0.05 "may leave too little for its review", and
+  // then the run stopped before its first step ("it spent $0.00").
+  it("a budget no step fits is named as too small, with the amount that is enough; that amount is", async () => {
+    const project = await client.createProject({ name: "Tea site", goal: "A tea site" });
+    const task = await client.createTask(project.id, {
+      title: "Write the opening hours",
+      outcome: "The opening hours in plain HTML",
+      acceptanceCriteria: [],
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      specialist: "coder",
+    });
+    // The test's model costs a tenth of a cent a step.
+    await rt.store.task.patch(task.id, { budget_usd_micro: 1_000 });
+    const lines = async () =>
+      (await client.startCheck(project.id)).reviewMayWait.map((t) => t.line);
+    const [own, ...more] = await lines();
+    expect(more).toEqual([]);
+    expect(own).toMatch(
+      /^"Write the opening hours": its budget of less than \$0\.01 is too small to start with\. It needs about \$\d+\.\d\d\.$/,
+    );
+    const enough = Number(/needs about \$(\d+\.\d\d)/.exec(own ?? "")?.[1]) * 1_000_000;
+    await rt.store.task.patch(task.id, { budget_usd_micro: Math.round(enough) });
+    expect(await lines()).toEqual([]);
+  });
 });
 
 // leftovers7-session (R-estimates): the plan card showed the plan's bounded guess per task while
@@ -487,10 +514,8 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       if (!card) throw new Error("no plan card");
       await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
       const after = (await client.inbox(me.id)).requests.find((r) => r.id === card.id);
-      // A01 (W8j-mgsk-leftcent): the planning call booked a part of a cent, so what is left of
-      // the $1.60 cap is cut down to $1.59 (before: $1.60, more than there was).
       expect(after?.outcome).toBe(
-        "Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap ($1.59).",
+        "Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap ($1.60).",
       );
       expect((await client.tasks(project.id)).map((t) => t.status)).toEqual(["ready", "ready"]);
       // The planning call has a session row of its own; no work session started.

@@ -5,8 +5,10 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import {
@@ -37,6 +39,42 @@ import {
   sameLfsEndpoint,
 } from "./lfs.ts";
 import { NEVER_PUSHED_CAUSE, neverPushedWords, underNeverPushed } from "./local-only.ts";
+
+/** A file's bytes and its git mode. */
+export interface FileBytes {
+  mode: string;
+  bytes: Buffer;
+}
+
+/** Lines `s`..`e` of the common version replaced by `lines` (`s` = `e`: put in before line `s`). */
+interface Edit {
+  s: number;
+  e: number;
+  lines: string[];
+}
+
+/**
+ * Two changes of one text put together; null where they changed the same lines. Unlike `git
+ * merge-file`, changes on neighbouring lines go together (three tasks that each add a line to one
+ * list), and lines both put in at one place are both kept, `a`'s first.
+ */
+export function mergeEdits(base: readonly string[], a: Edit[], b: Edit[]): string[] | null {
+  const same = (x: Edit, y: Edit) =>
+    x.s === y.s && x.e === y.e && x.lines.join("\n") === y.lines.join("\n");
+  const rest = b.filter((y) => !a.some((x) => same(x, y)));
+  for (const x of a) for (const y of rest) if (x.s < y.e && y.s < x.e) return null;
+  const all = [...a.map((x) => ({ ...x, o: 0 })), ...rest.map((x) => ({ ...x, o: 1 }))].sort(
+    (x, y) => x.s - y.s || x.e - y.e || x.o - y.o,
+  );
+  const out: string[] = [];
+  let at = 0;
+  for (const x of all) {
+    out.push(...base.slice(at, x.s), ...x.lines);
+    at = Math.max(at, x.e);
+  }
+  out.push(...base.slice(at));
+  return out;
+}
 
 /**
  * Local git operations through argv arrays (never shell strings). Branch and PR flow (spec F):
@@ -1730,6 +1768,90 @@ export class GitOps {
     return files;
   }
 
+  /** The files as git writes them into the folder (its own conversions included), by path. */
+  protected async contents(
+    files: ReadonlyMap<string, StoredFile>,
+  ): Promise<Map<string, FileBytes>> {
+    const out = new Map<string, FileBytes>();
+    if (!files.size) return out;
+    const temp = mkdtempSync(join(tmpdir(), "forerunner-files-"));
+    try {
+      const env = { GIT_INDEX_FILE: join(temp, "index") };
+      await this.setEntries(files, env);
+      this.must(
+        await this.git(["checkout-index", "-a", "-f", `--prefix=${join(temp, "files")}/`], { env }),
+        "checkout-index",
+      );
+      for (const [path, f] of files) {
+        const abs = join(temp, "files", ...path.split("/"));
+        const link = lstatSync(abs).isSymbolicLink();
+        out.set(path, {
+          mode: f.mode,
+          bytes: link ? Buffer.from(readlinkSync(abs)) : readFileSync(abs),
+        });
+      }
+      return out;
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }
+
+  /** Stored in the history as git stores it from `path`. */
+  protected async store(path: string, bytes: Buffer): Promise<string> {
+    const file = join(tmpdir(), `forerunner-content-${randomUUID()}`);
+    writeFileSync(file, bytes);
+    try {
+      return this.must(
+        await this.git(["hash-object", "-w", `--path=${path}`, file]),
+        "hash-object",
+      ).stdout.trim();
+    } finally {
+      rmSync(file, { force: true });
+    }
+  }
+
+  /** `to`'s change of `from`, made in `here`; null where the same lines changed, or no text. */
+  protected async merged(from: Buffer, to: Buffer, here: Buffer): Promise<Buffer | null> {
+    if ([from, to, here].some((b) => b.includes(0))) return null;
+    // Bytes, never read as text: "latin1" has one character for each. A line more at the end of
+    // each file makes a missing last line end a line like any other.
+    const lines = (b: Buffer) => b.toString("latin1").split("\n");
+    const [f, t, h] = [lines(from), lines(to), lines(here)];
+    const temp = mkdtempSync(join(tmpdir(), "forerunner-merge-"));
+    try {
+      const put = (name: string, b: Buffer) =>
+        writeFileSync(join(temp, name), Buffer.concat([b, Buffer.from("\n")]));
+      put("from", from);
+      put("to", to);
+      put("here", here);
+      const edits = async (name: string, with_: string[]): Promise<Edit[]> => {
+        const r = await this.git(
+          [
+            ...["diff", "--no-index", "--text", "-U0", "--inter-hunk-context=0", "--no-color"],
+            ...["--no-ext-diff", "--no-textconv", "--", join(temp, "from"), join(temp, name)],
+          ],
+          { maxOutputBytes: 256 * 1024 * 1024 },
+        );
+        if (r.code !== 0 && r.code !== 1) this.must(r, "diff --no-index");
+        return [...r.stdout.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((m) => {
+          const [at, n, at2, n2] = [m[1], m[2] ?? 1, m[3], m[4] ?? 1].map(Number) as [
+            number,
+            number,
+            number,
+            number,
+          ];
+          const s = n ? at - 1 : at;
+          const s2 = n2 ? at2 - 1 : at2;
+          return { s, e: s + n, lines: with_.slice(s2, s2 + n2) };
+        });
+      };
+      const out = mergeEdits(f, await edits("to", t), await edits("here", h));
+      return out && Buffer.from(out.join("\n"), "latin1");
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }
+
   /** Set these files in the index `env` names (null: not in it). */
   protected async setEntries(
     files: ReadonlyMap<string, StoredFile | null>,
@@ -1980,30 +2102,113 @@ export class GitOps {
   /**
    * Takes back commits on the current branch (`git revert --no-edit`), each as a commit of its
    * own, in the order given (newest first for a range): with `mainline` a merge commit's change
-   * against that parent (`-m 1`: everything the merge brought into the branch). On a conflict
-   * the revert is aborted, the branch is as it was, and the files are reported.
+   * against that parent (`-m 1`: everything the merge brought into the branch). Where git finds a
+   * conflict, the file is put together line by line (`mergeEdits`): a line that others were added
+   * beside since, as in a changelog every task writes to, comes out alone (the walk of 2026-12-23).
+   * On a true conflict the revert is aborted, the branch is as it was, and the files are reported.
    */
   async revert(
     commits: readonly string[],
     opts: { mainline?: number } = {},
   ): Promise<RebaseResult> {
     if (!commits.length) return { ok: true, conflicts: [], detail: "" };
-    const r = await this.git([
+    const first = await this.git([
       "revert",
       "--no-edit",
       ...(opts.mainline ? ["-m", String(opts.mainline)] : []),
       ...commits,
     ]);
+    let r = first;
+    let conflicts: string[] = [];
+    // One round for each commit of the row that stops.
+    for (let n = 0; r.code !== 0 && n <= commits.length; n++) {
+      conflicts = await this.revertedByLines();
+      if (conflicts.length) break;
+      r = await this.git(["-c", "core.editor=true", "revert", "--continue"]);
+    }
     if (r.code === 0) return { ok: true, conflicts: [], detail: r.stdout.trim() };
-    const conflicts = (await this.git(["diff", "--name-only", "--diff-filter=U"])).stdout
-      .split(/\r?\n/)
-      .filter(Boolean);
     await this.git(["revert", "--abort"]);
     return {
       ok: false,
       conflicts,
       detail: redactToken(r.stderr.trim(), this.opts.auth?.token).slice(-800),
     };
+  }
+
+  /** The files a stopped revert could not put together, after each was tried line by line. */
+  private async revertedByLines(): Promise<string[]> {
+    const listed = await this.git(["ls-files", "-u", "-z"], { maxOutputBytes: 64 * 1024 * 1024 });
+    const stages = new Map<string, Map<string, StoredFile>>();
+    for (const rec of listed.stdout.split("\0")) {
+      const m = /^(\d+) ([0-9a-f]+) ([123])\t([\s\S]+)$/.exec(rec);
+      if (!m) continue;
+      const [mode, sha, stage, path] = m.slice(1) as [string, string, string, string];
+      const of = stages.get(path) ?? new Map<string, StoredFile>();
+      stages.set(path, of.set(stage, { mode, sha }));
+    }
+    const left: string[] = [];
+    for (const [path, of] of stages) {
+      const [was, now, before] = ["1", "2", "3"].map((s) => of.get(s));
+      const as = await this.withoutChange(path, was, before, now);
+      if (as) await this.git(["add", "--", `:(literal)${path}`]);
+      else left.push(path);
+    }
+    // It stopped for another reason (nothing to commit, a hook): nothing here can go on with it.
+    return stages.size ? left : ["?"];
+  }
+
+  /** `path` written into the worktree as `now` without what changed from `before` to `was`. */
+  private async withoutChange(
+    path: string,
+    was: StoredFile | undefined,
+    before: StoredFile | undefined,
+    now: StoredFile | undefined,
+  ): Promise<boolean> {
+    const both = await this.comesOutOf(path, was, before, now);
+    if (!both || !now) return false;
+    writeFileSync(join(this.opts.cwd, ...path.split("/")), both);
+    return true;
+  }
+
+  /** `now` without what changed from `before` to `was`; null where that does not come out alone. */
+  protected async comesOutOf(
+    path: string,
+    was: StoredFile | undefined,
+    before: StoredFile | undefined,
+    now: StoredFile | undefined,
+  ): Promise<Buffer | null> {
+    if (![was, before, now].every((f) => f?.mode.startsWith("100"))) return null;
+    const bytes = async (f: StoredFile | undefined) =>
+      (await this.contents(new Map([[path, f as StoredFile]]))).get(path)?.bytes as Buffer;
+    return this.merged(await bytes(was), await bytes(before), await bytes(now));
+  }
+
+  /**
+   * Of the commits `later` (oldest first) that changed `files` after `commit`, those after which
+   * its change of them no longer comes out alone: they changed the same lines.
+   */
+  async inTheWayOf(
+    commit: string,
+    files: readonly string[],
+    later: readonly string[],
+  ): Promise<string[]> {
+    const at = async (rev: string) =>
+      this.entries(["ls-tree", "-r", "-z", rev, "--", ...files], new Set(files));
+    const [was, before] = [await at(commit), await at(`${commit}^1`)];
+    const alone = async (rev: string, path: string) => {
+      const [w, b, now] = [was.get(path), before.get(path), (await at(rev)).get(path)];
+      // A file it made or deleted: only as it left it.
+      if (!w || !b) return now?.sha === w?.sha;
+      return (await this.comesOutOf(path, w, b, now)) !== null;
+    };
+    const out: string[] = [];
+    for (const c of later)
+      for (const path of files)
+        if (!(await alone(c, path)) && (await alone(`${c}^1`, path))) {
+          out.push(c);
+          break;
+        }
+    return out;
   }
 
   /**

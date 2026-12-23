@@ -24,7 +24,7 @@ import { eventually, NO_ENGINE, REGISTRY } from "./real-daemon-harness.ts";
  * A01 (SK-hv-2, never cut: money). A session the person started that ended to wait for its Claude credential keeps
  * its continuation with the rest of its budget, and its page says that figure: "Waiting until
  * 11:40, then it goes on with ..." over the meter, and Continue's "the $... left of its budget".
- * What is left is the amount set less the amount its ledger booked, cut to whole cents, and the
+ * What is left is the amount set less the amount its ledger booked, and the
  * continuation goes on with exactly that amount. Before, the runner kept the amount set less the
  * session row's live counter: the counter misses what only the ledger books (the critic's review
  * of a finished task), so the continuation went on with more than the page named, and more than
@@ -145,9 +145,6 @@ describe("A01: a session that ended to wait for its Claude credential goes on wi
     return row;
   }
 
-  /** What is left of $8.00 once `bookedUsd` is spent, cut to whole cents. */
-  const leftOf = (bookedUsd: number) => Math.floor((USD_8 - bookedUsd) / 10_000) * 10_000;
-
   it("a session with $8.00 that spent on a reviewed task, then ended to wait: its page and the continuation kept name the $8.00 less what its ledger booked, and after a restart the session that goes on at the reset runs on exactly that amount", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-cont-money-"));
     const clock = new SimulatedClock("2026-03-05T08:00:00Z");
@@ -189,7 +186,7 @@ describe("A01: a session that ended to wait for its Claude credential goes on wi
       expect(booked.entries).toBeGreaterThanOrEqual(2);
       // More than a cent was spent, so what is left is not $7.99.
       expect(booked.usd_micro).toBeGreaterThan(10_000);
-      left = leftOf(booked.usd_micro);
+      left = USD_8 - booked.usd_micro;
       const ended = await client.session(sessionId);
       // The meter: the amount its ledger booked. The page: it goes on with what is left of that.
       expect(ended.budgetCap.usdMicro).toBe(USD_8);

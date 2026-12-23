@@ -7,3 +7,7 @@
  */
 export const CANCEL_WAIT_EXPLAIN =
   "Cancel: nothing starts when Claude is back; its tasks wait for your Start.";
+
+/** The same Cancel while it waits in line behind another project's session. */
+export const CANCEL_LINE_EXPLAIN =
+  "Cancel: it does not start after that session; its tasks wait for your Start.";

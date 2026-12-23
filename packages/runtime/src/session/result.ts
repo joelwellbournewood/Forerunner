@@ -140,6 +140,10 @@ export interface LastSessionOutcome {
    * `budget_project`, ADR 0112), in dollars: the result's "Ended before this month's cap of $0.23 ran out."
    */
   stopCapUsdMicro?: number;
+  /** F128 (ADR 0131): what the whole month or project had spent when that limit ended it. */
+  stopUsedUsdMicro?: number;
+  /** That limit was higher when the session began: its own steps did not pass it. */
+  stopLimitLowered?: boolean;
   /**
    * The work waits for a Claude credential (U-078): the sentence, as the session ended on it
    * ("Waits until 15:40 (your subscription's limit) and starts by itself.", "Waits for a new
@@ -344,6 +348,11 @@ export function taskCheckLeftOutLine(
   return `Left out${more}: ${one.what.replace(/[.\s]+$/, "")}: ${one.reason.replace(/[.\s]+$/, "")}.`;
 }
 
+/** The reviewed pull requests a session left for the person's Merge (its result, its Update). */
+export function leftToMergeSentence(prs: number): string {
+  return `This session left ${prs} reviewed ${plural(prs, "pull request", "pull requests")} for you to merge.`;
+}
+
 /** Merge outcomes that merge by themselves later (merge-in-app): not left for the person. */
 export const MERGE_WAITS: ReadonlySet<string> = new Set([
   "checks_pending",
@@ -472,18 +481,43 @@ function holdGroups(list: readonly LeftToOther[]): {
   return { byLogin, waits };
 }
 
+/** The figures of a stop at an outer limit, as a session's outcome keeps them (`stopWords`). */
+export interface StopFigures {
+  /** The limit's amount. */
+  stopCapUsdMicro?: number;
+  /** What this session spent. */
+  spentUsdMicro?: number;
+  /** What the whole month or project had spent, all sessions together. */
+  stopUsedUsdMicro?: number;
+  /** The limit was higher when the session began. */
+  stopLimitLowered?: boolean;
+}
+
+/**
+ * F128 (ADR 0131): how a limit came to be passed, after "Stopped at this month's cap of $0.65":
+ * ", $0.04 over it: a step already running was still paid", or, when this session's steps are not
+ * the reason (the limit was lowered below what was spent, or passed before it began), ": $5.00 is
+ * spent already". Nothing under a cent.
+ */
+function overLimitWords(o: StopFigures): string {
+  const { stopCapUsdMicro: cap = 0, stopUsedUsdMicro: used = 0 } = o;
+  const over = used - cap;
+  if (cap <= 0 || over < 10_000) return "";
+  return o.stopLimitLowered || used - (o.spentUsdMicro ?? 0) >= cap
+    ? `: ${usdWords(used)} is spent already`
+    : `, ${usdWords(over)} over it: a step already running was still paid`;
+}
+
 /**
  * How the session ended, in words, or "" when it simply ran out of work. A pause at an outer
  * limit names it, with its amount when known (`capUsdMicro`, ADR 0112).
  */
-export function stopWords(
-  stopReason: string,
-  capUsdMicro?: number,
-  spentUsdMicro?: number,
-): string {
+export function stopWords(stopReason: string, o: StopFigures = {}): string {
+  const capUsdMicro = o.stopCapUsdMicro;
   // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when the session's spend reached the
   // limit (a call billed more than it was checked for), as its badge says (`outerLimitPassed`).
-  const passed = outerLimitPassed({ spentUsdMicro, stopCapUsdMicro: capUsdMicro });
+  const passed = outerLimitPassed(o);
+  const over = passed ? overLimitWords(o) : "";
   // R0-16 (U-116): the session finished its task and started no new one past an 80% line.
   const line = lineLevelOf(stopReason);
   if (line) return lineSentence(line, capUsdMicro, true);
@@ -493,7 +527,7 @@ export function stopWords(
     case MONTH_CAP_STOP:
     case PROJECT_BUDGET_STOP:
       return passed
-        ? `Stopped at ${stopLimitWords(stopReason, capUsdMicro)}.`
+        ? `Stopped at ${stopLimitWords(stopReason, capUsdMicro)}${over}.`
         : `Ended before ${stopLimitWords(stopReason, capUsdMicro)} ran out.`;
     case PLAN_SHARE_STOP:
       return "Ended before the share of your Claude subscription that Forerunner may use ran out.";
@@ -739,7 +773,7 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       // an error says so, and what to do; before, one that failed before its first task read only
       // '"X" is ready to continue.', as if it had simply not got to it.
       if (o.endedOnError) return [endedOnErrorSentence(f, o)];
-      const stop = stopWords(o.stopReason, o.stopCapUsdMicro, o.spentUsdMicro);
+      const stop = stopWords(o.stopReason, o);
       return stop ? [stop] : [];
     },
   },
@@ -854,26 +888,21 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
     // for you to merge." after a Start that only opened a kept pull request).
     name: "left to merge",
     line: 3,
-    build: (f) =>
-      f.openPrs
-        ? [
-            `This session left ${f.openPrs} reviewed ${plural(f.openPrs, "pull request", "pull requests")} for you to merge.`,
-          ]
-        : [],
+    build: (f) => (f.openPrs ? [leftToMergeSentence(f.openPrs)] : []),
   },
   {
-    // merge-in-app: what merges by itself once its checks pass is not left for the person
+    // merge-in-app: what merges by itself once GitHub's checks pass is not left for the person
     // (before: "Left 1 reviewed pull request for you to merge" for one the retry then merged).
     // W15-70: the checks that still run and a GitHub that did not answer are said apart (P7-5
-    // named both in one line, "once its checks pass or GitHub answers").
+    // named both in one line, "once GitHub's checks pass or GitHub answers").
     name: "merges by itself later",
     line: 3,
     build: (f) => [
       ...(f.checksPendingPrs
         ? [
             f.checksPendingPrs === 1
-              ? "1 reviewed pull request merges by itself once its checks pass."
-              : `${f.checksPendingPrs} reviewed pull requests merge by themselves once their checks pass.`,
+              ? "1 reviewed pull request merges by itself once GitHub's checks pass."
+              : `${f.checksPendingPrs} reviewed pull requests merge by themselves once GitHub's checks pass.`,
           ]
         : []),
       ...(f.behindPrs
@@ -1246,7 +1275,12 @@ export function sessionUpdateLine(
     .map((s) => s.trim())
     .filter((s) => s && !gist.includes(s) && lines.some((l) => l.includes(s)));
   if (left.length) {
-    const tail = cutGist(left.join(" "), UPDATE_GIST_MAX - 40);
+    // The first may shorten the gist; one after it stands only where both are whole, so the line
+    // never ends in half a sentence ('... "B" waits for GitHub. This session left…').
+    let said = left[0] ?? "";
+    for (const s of left.slice(1))
+      if (gist.length + said.length + s.length + 2 <= UPDATE_GIST_MAX) said = `${said} ${s}`;
+    const tail = cutGist(said, UPDATE_GIST_MAX - 40);
     gist = `${cutGist(gist, Math.max(40, UPDATE_GIST_MAX - tail.length - 1))} ${tail}`;
   }
   return projectName ? `${projectName}: ${lowerFirstIfDid(gist)}` : gist;

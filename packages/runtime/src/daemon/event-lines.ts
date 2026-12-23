@@ -195,6 +195,8 @@ function endedCounts(p: Payload): string {
   // fixup-w8-l4-leftovers (L4i-left-31): a done task whose review waits, as its row says it.
   add("reviewWaits", reviewWaitsWords);
   add("retried", (n) => `${n} sent back`);
+  // ADR 0131: a task the app closed in, whose half-done work is kept.
+  add("begun", (n) => `${n} half done`);
   add("inReview", (n) => `${n} in review`);
   add("skipped", (n) => `${n} not started`);
   return parts.join(", ");
@@ -613,7 +615,7 @@ export function leftOpenLine(
   const PR = capital(pr);
   switch (status) {
     case "checks_pending":
-      return `${PR} merges when its checks pass.`;
+      return `${PR} merges once GitHub's checks pass.`;
     case "waits":
       return sentence.trim() || `${PR} merges once the work it builds on is merged.`;
     case "unreachable":

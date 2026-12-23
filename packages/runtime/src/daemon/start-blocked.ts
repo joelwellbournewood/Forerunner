@@ -4,7 +4,11 @@ import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
 import { type HeldTask, heldBlocker, outerLimitHold } from "./held-words.ts";
 import { resetDay } from "./request-words.ts";
-import { heldByOthersSentence, keptGoneBlockedSentence } from "./start-words.ts";
+import {
+  heldByOthersSentence,
+  keptGoneBlockedSentence,
+  nothingLeftToContinueSentence,
+} from "./start-words.ts";
 import { isPausedByPerson } from "./task-words.ts";
 
 export type { HeldTask } from "./held-words.ts";
@@ -292,6 +296,15 @@ function firstBlocker(r: StartCheck, f: StartBlockedFacts): StartCheckView["bloc
       holds: "kept_gone",
       // W8i-rw-blockerlength: a draft is other work Make ready gives (the dialog's hint).
       ...(f.drafts ? { drafts: f.drafts } : {}),
+    };
+  // A Continue takes its own session's work only (ADR 0131): with none of it left and other tasks
+  // ready, "no task is ready" was not true.
+  if (r.ready === 0 && r.notItsOwn?.length)
+    return {
+      kind: "nothing_runnable",
+      sentence: nothingLeftToContinueSentence(r.notItsOwn),
+      action: { kind: "link", label: "Open Tasks", to: tasksTab },
+      holds: "own_done",
     };
   // D4 (d1109-oversize-start): a task larger than the work budget is no blocker any more: the
   // session takes it with the whole work budget (`runsWork`), and the Start check's `oversized`

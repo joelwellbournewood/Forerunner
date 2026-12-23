@@ -532,6 +532,8 @@ export function pauseSentence(
   const at = room ? `${what}, less the ${usd(room)} kept for its review` : what;
   // The hooks stop a run before a call that would go over its cap: "after spending $0.00"
   // read as a contradiction on the bench (the stop came before anything was spent).
+  if (spentUsdMicro === 0 && !theirs)
+    return `The run stopped at ${at} before its first step, which could have gone over. Nothing was spent.`;
   return spentUsdMicro < capUsdMicro
     ? `The run stopped at ${at}: it spent ${usd(spentUsdMicro)}${theirs}, and its next step would have gone over.`
     : `The run stopped at ${at}, after spending ${usd(spentUsdMicro)}${theirs}.`;
@@ -565,6 +567,14 @@ export function budgetLineWords(
   const firstTooDear = line.saveOnly && line.firstCallUsdMicro > line.capUsdMicro;
   if (firstTooDear && usd(line.firstCallUsdMicro) === "less than $0.01")
     return `This run may spend less than its first step may cost (both are under $0.01): it pauses ${at} before that step.`;
+  // The walk of 2026-12-23: "may spend $0.05, less than its first step may cost ($0.05)" and "may
+  // spend $0.16, too little to wrap up (two steps may cost $0.11)" read as contradictions. Equal
+  // figures say no second one, and the other names the one step the room is counted in.
+  const tooDear =
+    usd(line.firstCallUsdMicro) === usd(line.capUsdMicro)
+      ? "just under what its first step may cost"
+      : `less than its first step may cost (${usd(line.firstCallUsdMicro)})`;
+  const noWarning = `too little for a tidy stop (each step may cost ${usd(line.firstCallUsdMicro)})`;
   // Review of L4-money-103: under an outer limit the line has words of its own, short enough
   // to stay whole in the session log (200 characters) with every figure, its review's room
   // included ("what is left of the project's budget less the $0.03 kept for its review: ...
@@ -572,10 +582,9 @@ export function budgetLineWords(
   // 205 characters, so it says "before a step could pass".
   if (outer) {
     const head = `This run may spend ${usd(line.capUsdMicro)}, the rest of ${of}${roomUsdMicro > 0 ? ` after ${usd(roomUsdMicro)} for its review` : ""}`;
-    if (firstTooDear)
-      return `${head}: less than its first step may cost (${usd(line.firstCallUsdMicro)}), so it pauses before that step.`;
+    if (firstTooDear) return `${head}: ${tooDear}, so it pauses before that step.`;
     return line.saveOnly
-      ? `${head}: too little to wrap up (two steps may cost ${usd(line.reserveUsdMicro)}), so it pauses and keeps its work.`
+      ? `${head}: ${noWarning}; if it runs out, it pauses and keeps its work.`
       : `${head}: it is told to wrap up before a step could pass ${usd(line.lineUsdMicro)}, keeping at least ${usd(line.reserveUsdMicro)} to finish.`;
   }
   // d1116-budget-all (BA-4): what the run keeps of its task's budget for its review, after the
@@ -583,9 +592,9 @@ export function budgetLineWords(
   const kept =
     roomUsdMicro > 0 ? ` (${usd(roomUsdMicro)} of the task's budget is kept for its review)` : "";
   if (firstTooDear)
-    return `This run may spend ${usd(line.capUsdMicro)}${kept}, less than its first step may cost (${usd(line.firstCallUsdMicro)}): it pauses ${at} before that step.`;
+    return `This run may spend ${usd(line.capUsdMicro)}${kept}, ${tooDear}: it pauses ${at} before that step.`;
   return line.saveOnly
-    ? `This run may spend ${usd(line.capUsdMicro)}${kept}, too little to wrap up (two steps may cost ${usd(line.reserveUsdMicro)}): it pauses ${at} and keeps its work.`
+    ? `This run may spend ${usd(line.capUsdMicro)}${kept}, ${noWarning}: if it runs out, it pauses ${at} and keeps its work.`
     : `This run may spend ${usd(line.capUsdMicro)}${kept}: before a step that could take it past ${usd(line.lineUsdMicro)} it is told to wrap up, keeping at least ${usd(line.reserveUsdMicro)} to finish.`;
 }
 
@@ -616,11 +625,17 @@ export function wrapUpSentWords(
   const grown =
     applied?.reserveUsdMicro !== undefined &&
     applied.reserveUsdMicro > (line?.reserveUsdMicro ?? 0) &&
-    usd(applied.reserveUsdMicro) !== (line ? usd(line.reserveUsdMicro) : "")
-      ? `, keeping ${usd(applied.reserveUsdMicro)} to finish`
-      : "";
+    usd(applied.reserveUsdMicro) !== (line ? usd(line.reserveUsdMicro) : "");
+  // F152 (ADR 0131): a step that cost more than it could be expected to (a reply cut off at its
+  // length limit) took the run past the point before it was told: said as it was.
+  if (line && spentUsdMicro >= line.lineUsdMicro)
+    return `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}. Its last step cost more than expected and took it past ${usd(line.lineUsdMicro)}.`;
+  // F127 (ADR 0131): the start line named one point and this line another; the reason is said
+  // instead of a second point.
+  if (grown)
+    return `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}. Its steps cost more now that it has read more, so it keeps ${usd(applied?.reserveUsdMicro ?? 0)} to finish.`;
   return at
-    ? `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}, and its next step could take it past ${usd(at.lineUsdMicro)}${grown}.`
+    ? `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}, and its next step could take it past ${usd(at.lineUsdMicro)}.`
     : `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}.`;
 }
 

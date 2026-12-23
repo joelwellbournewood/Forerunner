@@ -86,6 +86,7 @@ import {
   elsewhereOf,
   endDeadSession,
   goneComputerStatus,
+  INTERRUPTED_STOP_REASON,
   isIntakeSession,
   namesOf,
   runsElsewhereSentence,
@@ -200,6 +201,8 @@ import {
   TaskActionBody,
   type TaskEvidenceFileView,
   type TaskTakeOutAnswer,
+  TaskTakeOutBody,
+  type TaskTakeOutLook,
   type TaskTransitionView,
   type TaskView,
   TransitionTaskBody,
@@ -231,9 +234,10 @@ import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
 import { sessionLeftOf } from "./left-money.ts";
+import { mergesWaiting } from "./merges-waiting.ts";
 import { buildModelSettingsView } from "./model-settings-view.ts";
 import { overBudgetView, oversizedView } from "./oversize-view.ts";
-import { reviewMayWaitLine } from "./oversize-words.ts";
+import { reviewMayWaitLine, tooSmallLine } from "./oversize-words.ts";
 import { ownsProject, ownsSession } from "./ownership.ts";
 import { planHelperLines, planTaskViews } from "./plan-tasks.ts";
 import type { StartsWait } from "./project-status.ts";
@@ -242,6 +246,7 @@ import { createQueueRoutes } from "./queue-routes.ts";
 import { endQuitStoppedSessions, quitEndDeps, sessionsQuitStops } from "./quit-ends.ts";
 import type { RestartRequestFile } from "./restart.ts";
 import {
+  CANCEL_LINE_EXPLAIN,
   CANCEL_WAIT_EXPLAIN,
   RUN_CHANGED_EVENT,
   resultAfterWait,
@@ -282,6 +287,7 @@ import {
   effortCapsOf,
   eventView,
   eventViews,
+  interruptedLeft,
   lessonView,
   messageView,
   milestoneView,
@@ -1245,6 +1251,11 @@ export function createDaemonApp(
           e.req.projectId === projectId &&
           (startByOf(e.req) === "person" || startByOf(e.req) === "continuation"),
       );
+  /** The start under way or in line that goes on with this ended session (its Continue). */
+  const continueOf = (sessionId: string) =>
+    [rt.scheduler.activeStart(rt.agent.id), ...rt.scheduler.pendingStarts(rt.agent.id)].find(
+      (e) => e?.req.continues === sessionId,
+    );
   /**
    * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
    * person's session kept to go on after its credential wait (the wait's own words), a Start kept
@@ -1971,7 +1982,18 @@ export function createDaemonApp(
   // a branch from main that reverts its merge by the way its pull request was merged, pushed
   // with a pull request that names the tasks built on it; never a push to main. The answer
   // says what happened in one or two sentences.
+  // The walk of 2026-12-23: what it would do, for the question before it. Nothing changes.
+  app.get("/tasks/:id/take-out", async (c) => {
+    const task = await rt.store.task.mustGet(c.req.param("id"));
+    const project = await rt.store.project.mustGet(task.project_id);
+    if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
+      return c.json({ code: "forbidden", message: "not your project" }, 403);
+    const look: TaskTakeOutLook = await rt.takeOut.look(task.id);
+    return c.json(look);
+  });
+
   app.post("/tasks/:id/take-out", async (c) => {
+    const { byHand } = await parse(c, TaskTakeOutBody);
     const task = await rt.store.task.mustGet(c.req.param("id"));
     const project = await rt.store.project.mustGet(task.project_id);
     if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
@@ -1984,20 +2006,22 @@ export function createDaemonApp(
     // Before, it was held with no word (`finishing.holding`) at most 8 s and then cut.
     const kind = !task.pr_url && task.folder_work ? "folder" : "take_out";
     const answer: TaskTakeOutAnswer = await rt.finishing.around(kind, () =>
-      rt.takeOut.takeOut(task.id),
+      rt.takeOut.takeOut(task.id, { byHand: byHand === true }),
     );
     rt.events.emit("project", { id: task.project_id });
     if (answer.state === "conflict" && task.pr_url) rt.events.emit("inbox", {});
     return c.json(answer);
   });
 
-  // W1 (ADR 0127): "Put it back" on a task whose work was taken out of the project's folder.
+  // W1 (ADR 0127): "Put it back" on a task whose work was taken out: of the project's folder at
+  // once, on GitHub by a pull request that reverts the take-out.
   app.post("/tasks/:id/put-back", async (c) => {
     const task = await rt.store.task.mustGet(c.req.param("id"));
     const project = await rt.store.project.mustGet(task.project_id);
     if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
       return c.json({ code: "forbidden", message: "not your project" }, 403);
-    const answer: TaskTakeOutAnswer = await rt.finishing.around("folder", () =>
+    const kind = task.pr_url ? "take_out" : "folder";
+    const answer: TaskTakeOutAnswer = await rt.finishing.around(kind, () =>
       rt.takeOut.putBack(task.id),
     );
     rt.events.emit("project", { id: task.project_id });
@@ -2235,7 +2259,12 @@ export function createDaemonApp(
     // then holds.
     const checked = await rt.store.project.get(c.req.param("id")).catch(() => undefined);
     if (checked) await rt.githubFeed.fresh(checked).catch(() => undefined);
-    const r = await rt.startCheck(c.req.param("id"), budget > 0 ? budget : undefined);
+    const continues = c.req.query("continues");
+    const r = await rt.startCheck(
+      c.req.param("id"),
+      budget > 0 ? budget : undefined,
+      continues ? { continues } : undefined,
+    );
     const named = (t: { taskId: string; title: string; estimateUsdMicro: number }) => ({
       taskId: t.taskId,
       title: t.title,
@@ -2293,6 +2322,7 @@ export function createDaemonApp(
         monthLeftUsd === null
           ? null
           : ((await rt.startGate.monthLeftMoney?.().catch(() => null)) ?? money(monthLeftUsd)),
+      projectLeft: await rt.startGate.projectLeftMoney(projectId).catch(() => null),
       monthPause,
       waiting: r.waiting.map((w) => ({
         taskId: w.taskId,
@@ -2323,14 +2353,22 @@ export function createDaemonApp(
       // w8g-start-money (W8g-ghw-B3): kept work a Start opens the pull request of, at no cost.
       pullRequestsWaiting: r.pullRequestsWaiting ?? [],
       // C4b-left-5: a task whose own budget may leave too little for its review.
-      reviewMayWait: (r.reviewMayWait ?? []).map((t) => ({
-        taskId: t.taskId,
-        title: t.title,
-        line: reviewMayWaitLine(t.title, {
-          usdMicro: t.budgetUsdMicro,
-          text: formatUsd(t.budgetUsdMicro),
-        }),
-      })),
+      // The walk of 2026-12-23: first those whose budget no step fits.
+      reviewMayWait: [
+        ...(r.tooSmall ?? []).map((t) => ({
+          taskId: t.taskId,
+          title: t.title,
+          line: tooSmallLine(t),
+        })),
+        ...(r.reviewMayWait ?? []).map((t) => ({
+          taskId: t.taskId,
+          title: t.title,
+          line: reviewMayWaitLine(t.title, {
+            usdMicro: t.budgetUsdMicro,
+            text: formatUsd(t.budgetUsdMicro),
+          }),
+        })),
+      ],
       // helpers-core (HL-8): a sentence for each specialist of the tasks the session takes
       // that may use helpers here; nothing it prices or refuses changes.
       helpers: await startHelperLines(
@@ -2626,16 +2664,29 @@ export function createDaemonApp(
     // Only behind another project's session: starts behind the project's own session keep
     // their order, one after the other (U-043).
     const behindId = rt.scheduler.activeStart(body.agentId)?.req.projectId;
-    const already =
-      body.projectId &&
-      !body.continues &&
-      body.agentId === rt.agent.id &&
-      behindId &&
-      behindId !== body.projectId
+    // The review of 2026-12-23: a Continue is answered so too, whatever is before it: its budget
+    // is all that was left of the ended session, so a second one in line had that again.
+    const ofProject =
+      body.projectId && body.agentId === rt.agent.id && behindId && behindId !== body.projectId
         ? personStartInLine(body.projectId)
         : undefined;
-    if (already && body.projectId) {
-      const name = (await rt.store.project.get(body.projectId))?.name ?? "This project";
+    const already = (body.continues ? continueOf(body.continues) : undefined) ?? ofProject;
+    if (already?.result === "started") {
+      const row = await sessionOfStart(rt.store, body.agentId, already);
+      const view: StartSessionView = {
+        result: "started",
+        startId: already.id,
+        session: row
+          ? sessionView(row, (await rt.store.agent.get(row.agent_id))?.name ?? row.agent_id)
+          : null,
+        ...pause,
+      };
+      return c.json(view, 202);
+    }
+    if (already) {
+      const projectId = already.req.projectId ?? body.projectId;
+      const name =
+        (projectId ? await rt.store.project.get(projectId) : undefined)?.name ?? "This project";
       const behind = behindId
         ? (await rt.store.project.get(behindId).catch(() => undefined))?.name
         : undefined;
@@ -2726,13 +2777,47 @@ export function createDaemonApp(
    */
   const waitBlockOf = async (s: SessionRow): Promise<SessionView["waitBlock"]> => {
     const handoff = (s.handoff ?? {}) as { stop_reason?: unknown };
-    if (handoff.stop_reason !== CREDENTIAL_WAIT_STOP || !s.project_id || !s.ended_at) return null;
+    const cut = handoff.stop_reason === INTERRUPTED_STOP_REASON;
+    if ((!cut && handoff.stop_reason !== CREDENTIAL_WAIT_STOP) || !s.project_id || !s.ended_at)
+      return null;
     const projectId = s.project_id;
+    // A removed project, or one that joined another, starts nothing: nothing of it is offered.
+    const project = await rt.store.project.get(projectId);
+    if (!project || removedProjectRefusal(project)) return null;
     const later = await rt.store.session.forProject(projectId, { limit: 20 });
     if (
       later.some((r) => r.id !== s.id && r.created_at > (s.ended_at ?? "") && !isIntakeSession(r))
     )
       return null;
+    // F102 (ADR 0131): a session a crash or a forced close cut goes on from its own page too.
+    if (cut) {
+      const rest = await interruptedLeft(rt.store, s);
+      if (!rest) return null;
+      const more = rest.titles.length - 1;
+      // Its Continue was pressed and waits behind another project's session: said, not offered.
+      if (continueOf(s.id)) {
+        const active = rt.scheduler.activeStart(rt.agent.id)?.req.projectId;
+        const behind = active
+          ? (await rt.store.project.get(active).catch(() => undefined))?.name
+          : undefined;
+        return {
+          state: "goes_on",
+          text: `Goes on with "${shortTitle(rest.titles[0] ?? "", 40)}"${more ? ` and ${more} more` : ""} after the session ${behind ? `on "${shortTitle(behind, 40)}"` : "that works now"}.`,
+          action: "cancel",
+          explain: CANCEL_LINE_EXPLAIN,
+          projectId,
+          budgetLeft: rest.budgetLeft,
+        };
+      }
+      return {
+        state: "stopped",
+        text: `Forerunner closed while this ran: "${shortTitle(rest.titles[0] ?? "", 40)}"${more ? ` and ${more} more wait` : " waits"}.`,
+        action: "continue",
+        explain: `Opens Start with the rest of this session and the ${formatUsd(rest.budgetLeft.usdMicro)} left of its budget.`,
+        projectId,
+        budgetLeft: rest.budgetLeft,
+      };
+    }
     const left = runOrder(await rt.store.task.readyTasks(projectId, { limit: 200 }));
     const names = left.length
       ? `"${shortTitle(left[0]?.title ?? "", 40)}"${left.length > 1 ? ` and ${left.length - 1} more` : ""}`
@@ -3465,6 +3550,7 @@ export function createDaemonApp(
       const action = await crashContinueOf(rt.store, m, {
         projectWorks: async (projectId) =>
           (await rt.store.session.active(rt.agent.id)).some((s) => s.project_id === projectId),
+        waitsInLine: (sessionId) => !!continueOf(sessionId),
       }).catch(() => undefined);
       msgViews.push({
         ...messageView({ ...m, body }, names.get(m.from_agent_id) ?? m.from_agent_id),
@@ -3476,6 +3562,7 @@ export function createDaemonApp(
       messages: msgViews,
       blockingCount: requests.filter((r) => r.blocking).length,
       needsYouCount: requests.length,
+      mergesWaiting: await mergesWaiting(rt.store, (id) => rt.pullRequests.docsWaiting(id)),
     });
   });
 
@@ -4235,7 +4322,14 @@ export function createDaemonApp(
         return blocked ? { ...view, undoable: false, undoBlockedReason: blocked } : view;
       }),
     );
-    return c.json(c.req.query("undoable") === "true" ? views.filter((v) => v.undoable) : views);
+    const projectId = c.req.query("projectId");
+    return c.json(
+      views.filter(
+        (v) =>
+          (c.req.query("undoable") !== "true" || v.undoable) &&
+          (!projectId || v.projectId === projectId),
+      ),
+    );
   });
   // The Changes screen's, the settings dialog's and the email page's Undo: logged as `ui`
   // (U-061), confirmed like the change it makes (U-057: a raise comes back pending).

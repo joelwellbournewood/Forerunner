@@ -71,6 +71,22 @@ where one task needs another's result; it does not know that two tasks will writ
 9. **A task's limit is one the person wrote.** The planner's own guess of a limit is dropped: the app
    already limits what a task spends, and a limit of $0.30 nobody had asked for paused a task twice.
 
+### Amended 2026-12-23: a take-out is whole, and says first what it will do
+
+The walk through the app took out work that had been redone: only the redo's line went, and the row said
+"Taken out". In a folder, half of a work stayed and the row said the same. The question before it promised
+what did not happen.
+
+- **The question looks first** (`TaskTakeOut.look`, nothing changes): it says whether all of the work comes
+  out, which files stay and why, or that it does not come out by itself, and then offers the agent's task
+  right there with about what it costs.
+- **A redone task goes whole**: its merge record keeps the merges before the redo (`earlier_merges`), and
+  one pull request takes them all back.
+- **What stays is said on the row** ("Partly taken out of the folder", `folder_left`), and no copy of a
+  version is left among the person's files.
+- **Work an agent took out by hand reads as out** (`task.taken_out_by`).
+- **Put it back works on GitHub too**, by a pull request that reverts the take-out.
+
 ## Consequences
 
 - A pull request shows its earlier neighbours' changes until those merge; its description says so.

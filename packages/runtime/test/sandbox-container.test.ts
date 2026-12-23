@@ -14,6 +14,7 @@ import {
   EGRESS_RELAY_SCRIPT,
   parseContainerAddress,
   parseNetworkGateway,
+  removeLeftSandboxes,
   resolveRunnerImage,
   stripProxyEnv,
 } from "../src/sandbox/container.ts";
@@ -348,6 +349,82 @@ describe("network and sidecar argv builders", () => {
       "forerunner.sandbox=1",
       "n",
     ]);
+  });
+
+  // F103 (ADR 0131): a crash left the task's container running after the restart.
+  it("ends what a dead daemon of this install left, and nothing this process or another install made", async () => {
+    const calls: string[] = [];
+    const worktree = await mkdtemp(join(tmpdir(), "fr-left-"));
+    let live = "";
+    const run = async (argv: readonly string[]) => {
+      const line = argv.slice(1).join(" ");
+      calls.push(line);
+      const names = line.startsWith("ps ")
+        ? ["forerunner-old-1", "forerunner-old-1-egress", live]
+        : line.startsWith("network ls")
+          ? ["forerunner-old-1-net"]
+          : [];
+      return ok({ stdout: names.join("\n") });
+    };
+    const sandbox = await ContainerSandbox.create({
+      engine: "docker",
+      worktree,
+      limits: { timeoutMs: 1000 },
+      network: { mode: "none" },
+      home: "abc",
+      run,
+    });
+    live = sandbox.name;
+    expect(calls[0]).toContain("--label forerunner.sandbox=1 --label forerunner.home=abc");
+    calls.length = 0;
+    expect(await removeLeftSandboxes({ engine: "docker", home: "abc", run })).toBe(3);
+    const filter = "--filter label=forerunner.sandbox=1 --filter label=forerunner.home=abc";
+    expect(calls).toEqual([
+      `ps -a --format {{.Names}} ${filter}`,
+      "rm -f forerunner-old-1",
+      "rm -f forerunner-old-1-egress",
+      `network ls --format {{.Name}} ${filter}`,
+      "network rm forerunner-old-1-net",
+    ]);
+  });
+
+  it("says when the engine refused, after ending what it could; one gone meanwhile is no failure", async () => {
+    const engine = (answer: (line: string) => ReturnType<typeof ok>) => async (argv: string[]) =>
+      answer(argv.slice(1).join(" "));
+    const failed = (stderr: string) => ok({ code: 1, stderr });
+    await expect(
+      removeLeftSandboxes({
+        engine: "docker",
+        home: "abc",
+        run: engine(() => failed("Cannot connect to the Docker daemon")) as never,
+      }),
+    ).rejects.toThrow("sandboxes not ended: Cannot connect to the Docker daemon");
+    const calls: string[] = [];
+    await expect(
+      removeLeftSandboxes({
+        engine: "docker",
+        home: "abc",
+        run: engine((line) => {
+          calls.push(line);
+          if (line.startsWith("ps ")) return ok({ stdout: "stuck\nnext" });
+          return line === "rm -f stuck" ? failed("device or resource busy") : ok({});
+        }) as never,
+      }),
+    ).rejects.toThrow("sandboxes not ended: device or resource busy");
+    expect(calls).toContain("rm -f next");
+    expect(
+      await removeLeftSandboxes({
+        engine: "docker",
+        home: "abc",
+        run: engine((line) =>
+          line.startsWith("ps ")
+            ? ok({ stdout: "gone" })
+            : line === "rm -f gone"
+              ? failed("Error: No such container: gone")
+              : ok({}),
+        ) as never,
+      }),
+    ).toBe(0);
   });
 
   it("runs the relay sidecar on the engine's default network, locked down, relaying to the host proxy (snapshot)", () => {

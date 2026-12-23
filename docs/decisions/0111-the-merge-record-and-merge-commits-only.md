@@ -1,7 +1,7 @@
 # 0111 — The merge record, one gated merge entry, merge commits only and the branch's rules
 
 Date: 2026-11-02
-Status: accepted (amends ADR 0062 and ADR 0106 point 6); amended by dependent-branches (2026-11-03): dependent branches kept true; amended by merge-in-app (2026-11-03): who merges is the project's merge mode, and Merge in the app; amended by 0130: merging after the review is the default, and a redo no longer rewrites what builds on it
+Status: accepted (amends ADR 0062 and ADR 0106 point 6); amended by dependent-branches (2026-11-03): dependent branches kept true; amended by merge-in-app (2026-11-03): who merges is the project's merge mode, and Merge in the app; amended by 0130: merging after the review is the default, and a redo no longer rewrites what builds on it; amended by 0131: switching to automatic takes along what waited
 
 ## Context
 

@@ -19,6 +19,7 @@ import {
   MERGE_MODES,
   mergeModeEffect,
   mergeModeOf,
+  waitsOnMode,
 } from "@forerunner/runtime/loop/merge-mode";
 import {
   STATUS_ISSUE_EFFECT,
@@ -34,7 +35,7 @@ import {
   webAccessOf,
   webAccessWords,
 } from "@forerunner/runtime/wiring/web-access";
-import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
+import type { HumanRow, JsonValue, MergeRecordRow, ProjectRow } from "@forerunner/state";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import type { CommandContext, CommandDef, Risk } from "../types.ts";
@@ -145,6 +146,8 @@ export interface SettingEffectContext {
   pricing?: PricingTable;
   /** A per-project key's project: its name and its session cap in dollars (S-5's effect line). */
   project?: { name: string; sessionCapUsdMicro: number };
+  /** `merge_mode`'s project: the pull requests that wait for the person's Merge now. */
+  waitingMerges?: number[];
 }
 
 /**
@@ -155,6 +158,25 @@ function effectContext(spec: SettingSpec, ctx: CommandContext): SettingEffectCon
   if (!spec.effect) return {};
   const pricing = ctx.ports.pricingTable?.();
   return pricing ? { pricing } : {};
+}
+
+/**
+ * The finished work of a project that waits only for the person's Merge, for the switch to
+ * automatic merging: its pull requests are named in the question and merge once it is on.
+ */
+async function waitingOnMode(ctx: CommandContext, projectId: string): Promise<MergeRecordRow[]> {
+  const records = await ctx.store.mergeRecord.list(
+    { project_id: projectId, state: ["left_to_you", "queued"] } as never,
+    { limit: 2000 },
+  );
+  const done = new Set(
+    (await ctx.store.task.list({ project_id: projectId, status: "done" }, { limit: 10_000 })).map(
+      (t) => t.id,
+    ),
+  );
+  return records
+    .filter((r) => done.has(r.task_id) && waitsOnMode(r))
+    .sort((a, b) => a.pr_number - b.pr_number);
 }
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -445,7 +467,8 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     description:
       "Who merges a repository project's accepted work: after_review (Forerunner merges it once the critic accepted it; the default) or you (each pull request waits for your Merge on the Overview).",
     display: (value) => MERGE_MODE_WORDS[value === "you" ? "you" : "after_review"],
-    effect: (value) => mergeModeEffect(value === "you" ? "you" : "after_review"),
+    effect: (value, ctx) =>
+      mergeModeEffect(value === "you" ? "you" : "after_review", ctx.waitingMerges),
   },
   // budget-resume (the owner's decision of 2026-11-02, ADR 0112 amended): off (the default), a
   // paused task's work in progress stays on this computer, on its branch; on, it is pushed to
@@ -971,6 +994,7 @@ async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target
       });
     const effect = spec.effect?.(value, {
       ...effectContext(spec, ctx),
+      ...(await mergesContext(spec, ctx, project.id)),
       project: {
         name: project.name,
         sessionCapUsdMicro: (await sessionBudgetOf(project, ctx)).usdMicro,
@@ -1054,6 +1078,24 @@ function sameValue(a: unknown, b: unknown): boolean {
         ? v.map(norm)
         : (v ?? null);
   return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+}
+
+/** The pull requests `merge_mode`'s effect names. */
+async function mergesContext(
+  spec: SettingSpec,
+  ctx: CommandContext,
+  projectId: string,
+): Promise<Pick<SettingEffectContext, "waitingMerges">> {
+  if (spec.key !== MERGE_MODE_SETTING) return {};
+  return { waitingMerges: (await waitingOnMode(ctx, projectId)).map((r) => r.pr_number) };
+}
+
+/** Automatic merging is on: what waited only for the person's Merge goes to the merge pass. */
+async function mergeWhatWaited(ctx: CommandContext, projectId: string): Promise<void> {
+  const project = await ctx.store.project.get(projectId);
+  if (mergeModeOf(project?.settings) !== "after_review") return;
+  for (const r of await waitingOnMode(ctx, projectId))
+    await ctx.store.mergeRecord.move(r.id, "queued", { sentence: "" });
 }
 
 /**
@@ -1190,6 +1232,7 @@ export const settingsSet: CommandDef<SettingsSetParams> = {
     // w8-shared-repo (W8b-left-24): the guide's status fact follows the switch at once.
     if (t.spec.key === STATUS_ISSUE_SETTING && t.project)
       await statusIssueChanged(ctx, t.project.id);
+    if (t.spec.key === MERGE_MODE_SETTING && t.project) await mergeWhatWaited(ctx, t.project.id);
     // CE-13: an Undo puts the stored value back (unset: the reading in force before), never the
     // value read from older settings.
     const before =
@@ -1240,6 +1283,8 @@ export const settingsSet: CommandDef<SettingsSetParams> = {
     await write(ctx, spec, typeof b.project_id === "string" ? b.project_id : null, b.value ?? null);
     if (spec.key === STATUS_ISSUE_SETTING && typeof b.project_id === "string")
       await statusIssueChanged(ctx, b.project_id);
+    if (spec.key === MERGE_MODE_SETTING && typeof b.project_id === "string")
+      await mergeWhatWaited(ctx, b.project_id);
   },
   // W15-34: an undo that waits for a yes asks as the change would ("Put web pages research may
   // read for Reading rules back to any public website? Research reads …"), from the row alone.
@@ -1253,7 +1298,13 @@ export const settingsSet: CommandDef<SettingsSetParams> = {
         ? await ctx.store.project.get(b.project_id)
         : undefined;
     const what = project ? `${spec.label} for ${project.name}` : spec.label;
-    const effect = spec.effect?.(restored, effectContext(spec, ctx))?.trim().replace(/\.$/, "");
+    const effect = spec
+      .effect?.(restored, {
+        ...effectContext(spec, ctx),
+        ...(project ? await mergesContext(spec, ctx, project.id) : {}),
+      })
+      ?.trim()
+      .replace(/\.$/, "");
     const q = `Put ${what} back to ${showFor(spec, restored)}?`;
     return effect ? `${q} ${effect.charAt(0).toUpperCase()}${effect.slice(1)}.` : q;
   },

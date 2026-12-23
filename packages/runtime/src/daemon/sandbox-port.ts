@@ -32,6 +32,8 @@ export interface DetectingSandboxPortDeps {
   readiness: Pick<SandboxReadinessService, "ensureChecked" | "check">;
   /** Tests only: every risk tier may use the process stand-in (the readiness is pinned too). */
   pinnedProcess?: boolean;
+  /** This install, named on every container it makes (ADR 0131). */
+  home?: string;
   run?: RunFn;
   which?: WhichFn;
 }
@@ -79,6 +81,7 @@ export class DetectingSandboxPort implements RunSandboxPort {
         image: typeof limits.image === "string" && limits.image.trim() ? limits.image : r.image,
         processEnv: this.deps.env,
         detection: detectionFor(r),
+        home: this.deps.home,
         run: this.deps.run,
         which: this.deps.which,
         clock: this.deps.clock,

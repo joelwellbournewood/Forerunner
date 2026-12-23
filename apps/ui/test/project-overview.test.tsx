@@ -518,7 +518,7 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
     );
     expect(within(files).getByTestId("merge-mode-change")).toHaveAttribute(
       "href",
-      "/settings#other-settings",
+      "/settings#setting-merge_mode-proj_atlas",
     );
     const rows = await within(files).findAllByTestId("pr-waiting");
     const last = rows[2] as HTMLElement;
@@ -540,6 +540,43 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
       "No pull request waits for you.",
     );
     expect(within(files).getByTestId("merge-answer")).toHaveTextContent("Merged #2, #3 and #4.");
+  });
+
+  // The walk of 2026-12-23, point 17: "Since then: merged #116." stood above "Merged #116 and
+  // #117." until a reload; a merge moves neither the status line nor the progress.
+  it("Last result names every pull request a Merge merged, without a reload", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const session = harness.daemon.state.sessions.find((s) => s.id === "sess_1");
+    if (!session) throw new Error("no sess_1");
+    session.handoff = {
+      merges: [
+        { task_id: "task_1", status: "left_to_you" },
+        { task_id: "task_2", status: "left_to_you" },
+      ],
+    };
+    const left = { approval: "none", state: "left_to_you", last_outcome: null, sentence: "" };
+    harness.daemon.state.taskMeta.merges?.set("task_1", { ...left, pr_number: 1 } as never);
+    harness.daemon.state.taskMeta.merges?.set("task_2", { ...left, pr_number: 2 } as never);
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [row(1, "Add the page"), row(2, "Add the footer", { first: [1] })],
+      error: null,
+    };
+    renderApp("/projects/proj_atlas", harness);
+    const files = await screen.findByTestId("your-files");
+    const rows = await within(files).findAllByTestId("pr-waiting");
+    expect(screen.queryByTestId("last-result-since")).toBeNull();
+    await user.click(within(rows[1] as HTMLElement).getByTestId("pr-merge"));
+    await waitFor(
+      () =>
+        expect(within(files).getByTestId("merge-answer")).toHaveTextContent("Merged #1 and #2."),
+      { timeout: 10_000 },
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("last-result-since")).toHaveTextContent(
+        "Since then: merged #1 and #2.",
+      ),
+    );
   });
 
   // The trial with the real Claude and GitHub (23 Dec 2026): GitHub took more than 2.5 s to
@@ -650,7 +687,7 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
     });
     const after = within(files).getAllByTestId("pr-waiting");
     expect(within(after[0] as HTMLElement).getByTestId("pr-merge-sentence")).toHaveTextContent(
-      "#5 merges when its checks pass.",
+      "#5 merges once GitHub's checks pass.",
     );
     expect(within(after[1] as HTMLElement).getByTestId("pr-merge-sentence")).toHaveTextContent(
       "#6 merges after #5, once #5's checks pass.",
@@ -708,7 +745,7 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
         row(8, "Add the footer", {
           state: "waiting_checks",
           canMerge: false,
-          sentence: "#8 merges when its checks pass.",
+          sentence: "#8 merges once GitHub's checks pass.",
         }),
       ],
       error: null,
@@ -724,7 +761,7 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
       "needs an approving review before merging",
     );
     expect(within(rows[1] as HTMLElement).getByTestId("pr-merge-sentence")).toHaveTextContent(
-      "#8 merges when its checks pass.",
+      "#8 merges once GitHub's checks pass.",
     );
   });
 });
@@ -1023,7 +1060,7 @@ describe("the Overview reads its pull requests again only when its own project c
     merge: {
       state: "waiting_checks" as const,
       canMerge: false,
-      sentence: `#${n} merges when its checks pass.`,
+      sentence: `#${n} merges once GitHub's checks pass.`,
       first: [],
     },
   });
@@ -1037,7 +1074,7 @@ describe("the Overview reads its pull requests again only when its own project c
     renderApp("/projects/proj_atlas", harness, liveEvents(harness));
     const files = await screen.findByTestId("your-files");
     expect(await within(files).findByTestId("pr-merge-sentence")).toHaveTextContent(
-      "#5 merges when its checks pass.",
+      "#5 merges once GitHub's checks pass.",
     );
     await new Promise((r) => setTimeout(r, 500));
     const reads = harness.daemon.state.pullRequestReads.proj_atlas ?? 0;
@@ -1858,7 +1895,7 @@ describe("w8-repo-guide, wave 8", () => {
   // The join (J2): the fake daemon's checks outcome on a docs or a take-out row, as the daemon's
   // press leaves it (`docsChecksRunningSentence`, state left_to_you): nothing merges such a pull
   // request by itself, so the row says so and keeps its Merge. Before, the fake gave it a task's
-  // "#5 merges when its checks pass." with no Merge.
+  // "#5 merges once GitHub's checks pass." with no Merge.
   for (const kind of ["docs", "take_out"] as const)
     it(`F18 (U-107), the join: a ${kind === "docs" ? "docs" : "take-out"} pull request whose Merge found its checks still running says it was not merged and keeps its Merge, as the daemon's row does`, async () => {
       const user = userEvent.setup();
@@ -1881,7 +1918,7 @@ describe("w8-repo-guide, wave 8", () => {
         /^#5 was not merged: its checks were still running\. Press Merge again once they pass\.$/,
       );
       expect(within(files).getByTestId("pr-merge")).toBeEnabled();
-      expect(within(files).queryByText(/merges when its checks pass/)).toBeNull();
+      expect(within(files).queryByText(/merges once GitHub's checks pass/)).toBeNull();
     });
 });
 

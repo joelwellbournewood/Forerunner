@@ -631,8 +631,23 @@ export function InboxPage({ runnerKeys, unlockWindows, now = Date.now }: InboxPa
           ))}
         </ul>
       ) : null}
-      {requests.length === 0 ? (
+      {requests.length === 0 && !data.mergesWaiting?.length ? (
         <EmptyState testId="no-requests">Nothing needs you.</EmptyState>
+      ) : null}
+      {data.mergesWaiting?.length ? (
+        <ul className="space-y-1 text-sm" data-testid="merges-waiting">
+          {data.mergesWaiting.map((m) => (
+            <li key={m.projectId}>
+              {m.projectName}: {m.words}{" "}
+              <Link
+                to={`/projects/${encodeURIComponent(m.projectId)}`}
+                className="text-blue-700 hover:underline dark:text-blue-300"
+              >
+                Open the Overview
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
       <ol className="space-y-3" data-testid="request-list">
         {requests.map((r) => (

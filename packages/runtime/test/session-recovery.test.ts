@@ -6,7 +6,9 @@ import { MemoryVault } from "@forerunner/vault";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { endQuitStoppedSessions, quitEndDeps, sessionsQuitStops } from "../src/daemon/quit-ends.ts";
+import { resultAfterWait } from "../src/daemon/run-indicator.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
+import { recoverInterruptedSessions } from "../src/session/recovery.ts";
 import { INTERRUPTED_UPDATE_LEAD } from "../src/session/recovery-words.ts";
 import { keepPending } from "../src/session/review-pending.ts";
 import { QUIT_REASON, sessionStatusText } from "../src/session/stop-words.ts";
@@ -139,7 +141,7 @@ describe("a session a dead daemon left running is ended at the next start (desig
       /interrupted/.test(m.body),
     );
     expect(updates.map((m) => m.body)).toEqual([
-      'Your last session was interrupted when Forerunner closed. "Create the page skeleton" is ready again.',
+      'Your last session was interrupted when Forerunner closed. On Quote page, "Create the page skeleton" is ready again.',
     ]);
 
     // The next Start works the first time: no 409, no "already has an active session".
@@ -180,6 +182,53 @@ describe("a session a dead daemon left running is ended at the next start (desig
     );
     expect(more).toHaveLength(1);
   }, 120_000);
+
+  it("what the cut run had written is said, listed on the session's page and told to the next run (the walk of 2026-12-23)", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-recovery-begun-"));
+    const clock = new SimulatedClock("2026-11-01T12:00:00Z");
+    const first = await compose(home, clock, false);
+    const ghost = await leaveAGhost(first);
+    const human = (await first.store.human.list({}, { limit: 1 }))[0];
+    const ended = await recoverInterruptedSessions({
+      store: first.store,
+      clock,
+      agentIds: [first.agent.id],
+      humanId: human?.id ?? "",
+      principalId: first.agent.id,
+      keepCutShortWork: async (t) => (t.id === ghost.task.id ? ["index.html", "style.css"] : []),
+    });
+    expect(ended.map((e) => e.begun.map((t) => t.title))).toEqual([["Create the page skeleton"]]);
+    const said = '"Create the page skeleton" is ready again: its work so far is kept.';
+    const session = await first.store.session.mustGet(ghost.session.id);
+    expect(session.summary).toBe(`Interrupted: Forerunner closed while this session ran. ${said}`);
+    const updates = await first.store.message.inbox({ humanId: human?.id ?? "" });
+    expect(updates.map((m) => m.body)).toEqual([
+      `Your last session was interrupted when Forerunner closed. On Quote page, ${said}`,
+    ]);
+    // Once the task is done, the line says so.
+    const read = () =>
+      resultAfterWait(
+        first.store,
+        ghost.project.id,
+        updates[0]?.created_at,
+        updates[0]?.body ?? "",
+      );
+    expect(await read()).toBe(updates[0]?.body);
+    let row = await first.store.task.mustGet(ghost.task.id);
+    const claim = await first.store.task.claim(row.id, first.agent.id, HOUR);
+    if (!claim.ok) throw new Error("claim failed");
+    row = claim.task;
+    for (const to of ["in_progress", "in_review", "done"] as const)
+      row = await first.store.task.transition(row.id, row.version, to, "worked on");
+    expect(await read()).toBe(
+      'Your last session was interrupted when Forerunner closed. On Quote page, "Create the page skeleton" is done now.',
+    );
+    const events = await first.store.event.list(ghost.session.id, 0, 100);
+    expect(events.filter((e) => e.type === "task.files").map((e) => e.payload)).toEqual([
+      { taskId: ghost.task.id, files: ["index.html", "style.css"] },
+    ]);
+    expect(events.at(-1)?.payload).toMatchObject({ begun: 1 });
+  });
 
   it("Stop on a session nothing runs ends it (no live run to stop)", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-recovery-stop-"));
@@ -306,7 +355,7 @@ describe("a session a dead daemon left running is ended at the next start (desig
       /interrupted/.test(m.body),
     );
     expect(updates.map((m) => m.body)).toEqual([
-      'Your last session was interrupted when Forerunner closed. "Create the page skeleton" is ready again.',
+      'Your last session was interrupted when Forerunner closed. On Quote page, "Create the page skeleton" is ready again.',
     ]);
     // What the Tasks tab and the Start dialog read: Ready, and Start runs it.
     const { app, token } = createDaemonApp(rt);
@@ -363,7 +412,9 @@ describe("a session a dead daemon left running is ended at the next start (desig
     const updates = (await rt.store.message.inbox({ humanId: human?.id ?? "" }))
       .filter((m) => /interrupted/.test(m.body))
       .map((m) => m.body);
-    expect(updates).toEqual([`Your last session was interrupted when Forerunner closed. ${kept}`]);
+    expect(updates).toEqual([
+      `Your last session was interrupted when Forerunner closed. On Quote page, ${kept}`,
+    ]);
     expect((await rt.store.session.mustGet(ghost.session.id)).summary).toBe(
       `Interrupted: Forerunner closed while this session ran. ${kept}`,
     );
@@ -409,7 +460,9 @@ describe("a session a dead daemon left running is ended at the next start (desig
     const updates = (await rt.store.message.inbox({ humanId: human?.id ?? "" }))
       .filter((m) => /interrupted/.test(m.body))
       .map((m) => m.body);
-    expect(updates).toEqual([`Your last session was interrupted when Forerunner closed. ${kept}`]);
+    expect(updates).toEqual([
+      `Your last session was interrupted when Forerunner closed. On Quote page, ${kept}`,
+    ]);
     expect((await rt.store.session.mustGet(ghost.session.id)).summary).toBe(
       `Interrupted: Forerunner closed while this session ran. ${kept}`,
     );
@@ -456,10 +509,10 @@ describe("a session a dead daemon left running is ended at the next start (desig
         .filter((m) => m.body.startsWith(INTERRUPTED_UPDATE_LEAD))
         .map((m) => m.body);
     expect(await interrupted(second)).toEqual([
-      `${INTERRUPTED_UPDATE_LEAD} "Create the page skeleton" keeps its work on this computer; your next Start reviews it without running it again.`,
+      `${INTERRUPTED_UPDATE_LEAD} On Quote page, "Create the page skeleton" keeps its work on this computer; your next Start reviews it without running it again.`,
     ]);
     // An earlier Update about another task of the project: not about the same task, so it stays.
-    const readme = `${INTERRUPTED_UPDATE_LEAD} "Write the README" is ready again.`;
+    const readme = `${INTERRUPTED_UPDATE_LEAD} On Quote page, "Write the README" is ready again.`;
     await second.store.message.send({
       from_agent_id: second.agent.id,
       to_human_id: humanId,
@@ -520,7 +573,7 @@ describe("a session a dead daemon left running is ended at the next start (desig
     // One Update for the task, the newer one; the one about the README is still there.
     expect(await interrupted(third)).toEqual([
       readme,
-      `${INTERRUPTED_UPDATE_LEAD} "Create the page skeleton" keeps its work in pull request #7; your next Start reviews it without running it again.`,
+      `${INTERRUPTED_UPDATE_LEAD} On Quote page, "Create the page skeleton" keeps its work in pull request #7; your next Start reviews it without running it again.`,
     ]);
   }, 120_000);
 
@@ -562,7 +615,9 @@ describe("a session a dead daemon left running is ended at the next start (desig
       (await rt.store.message.inbox({ humanId }))
         .filter((m) => m.body.startsWith(INTERRUPTED_UPDATE_LEAD))
         .map((m) => m.body);
-    expect(await interrupted(second)).toEqual([`${INTERRUPTED_UPDATE_LEAD} ${kept}`]);
+    expect(await interrupted(second)).toEqual([
+      `${INTERRUPTED_UPDATE_LEAD} On Quote page, ${kept}`,
+    ]);
 
     // The next Start: its review-only pass claims the task and the critic reads the kept work;
     // no work run of this session. The process ends hard while the critic reads.
@@ -599,7 +654,7 @@ describe("a session a dead daemon left running is ended at the next start (desig
     expect((await third.store.session.mustGet(session.id)).summary).toBe(
       `Interrupted: Forerunner closed while this session ran. ${kept}`,
     );
-    expect(await interrupted(third)).toEqual([`${INTERRUPTED_UPDATE_LEAD} ${kept}`]);
+    expect(await interrupted(third)).toEqual([`${INTERRUPTED_UPDATE_LEAD} On Quote page, ${kept}`]);
     expect((await third.store.task.mustGet(ghost.task.id)).status).toBe("ready");
   }, 120_000);
 
@@ -629,7 +684,7 @@ describe("a session a dead daemon left running is ended at the next start (desig
       .filter((m) => /interrupted/.test(m.body))
       .map((m) => m.body);
     expect(updates).toEqual([
-      'Your last session was interrupted when Forerunner closed. "Create the page skeleton" keeps its work on this computer; your next Start reviews it without running it again.',
+      'Your last session was interrupted when Forerunner closed. On Quote page, "Create the page skeleton" keeps its work on this computer; your next Start reviews it without running it again.',
     ]);
     expect((await rt.store.task.mustGet(ghost.task.id)).status).toBe("ready");
   }, 120_000);

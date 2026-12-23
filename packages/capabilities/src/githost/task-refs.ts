@@ -52,6 +52,9 @@ export const acceptedRef = (taskId: string): string =>
   `refs/forerunner/accepted/${safeSegment(taskId)}`;
 /** W1: what Take this work out changed in the folder; gone once it is put back. */
 export const outRef = (taskId: string): string => `refs/forerunner/out/${safeSegment(taskId)}`;
-/** W1: the folder as a run found it, while the run goes on (or the app died in it). */
+/** W1: the folder (or the branch) as a run found it, while it goes on (or the app died in it). */
 export const RUNNING_REFS = "refs/forerunner/running/";
 export const runningRef = (taskId: string): string => `${RUNNING_REFS}${safeSegment(taskId)}`;
+/** The same commit, when that run started again from the base (`wipFromBaseRef`). */
+export const runningFromBaseRef = (taskId: string): string =>
+  `refs/forerunner/running-from-base/${safeSegment(taskId)}`;

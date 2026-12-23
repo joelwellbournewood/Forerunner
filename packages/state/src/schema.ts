@@ -271,6 +271,16 @@ export const ENTITIES: Record<string, EntityDef> = {
         "The accepted tasks, beyond those in `depends_on`, whose open pull requests the task's branch started from (migration 0019, W4, ADR 0130); NULL for none, a task of a project in a folder, and every task stored before 0019. Written without a new `version` (`task.setBuildsOn`).",
         { nullable: true },
       ),
+      json(
+        "folder_left",
+        "With `folder_work` 'out': the files that still hold some of the task's work, because later work changed the same lines (migration 0020); NULL when all of it is out. Written with `folder_work` (`task.setFolderWork`).",
+        { nullable: true },
+      ),
+      text(
+        "taken_out_by",
+        "The task an agent does by hand to take this one's work out, where git cannot (migration 0020); NULL for none. Written without a new `version` (`task.setTakenOutBy`).",
+        { nullable: true },
+      ),
     ],
     indexes: [
       { columns: ["project_id", "status"] },
@@ -929,6 +939,17 @@ export const ENTITIES: Record<string, EntityDef> = {
         "When the pull request was merged: GitHub's merged_at where it was read, else when Forerunner recorded the merge. Null while not merged, and for a record merged before migration 15 (its day is not known).",
         { nullable: true },
       ),
+      json(
+        "earlier_merges",
+        "The task's merges before this one whose work is still in the project, oldest first: `{ number, url, mergeSha, headSha, through }` (a redone task; migration 0020). NULL for none.",
+        { nullable: true },
+      ),
+      int(
+        "put_back_pr_number",
+        "The open pull request that brings this task's work back after it was taken out (migration 0020).",
+        { nullable: true },
+      ),
+      text("put_back_pr_url", "That pull request's web URL.", { nullable: true }),
     ],
     indexes: [{ columns: ["task_id"], unique: true }, { columns: ["agent_id", "state"] }],
   },

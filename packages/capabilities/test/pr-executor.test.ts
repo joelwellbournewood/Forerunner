@@ -2051,6 +2051,32 @@ describe("a paused task keeps its work and continues from it (budget-resume)", {
   });
 });
 
+/** A run of `exec` that writes with `work` and then never ends, as when the app dies in it. */
+async function diesIn(
+  exec: (inner: TaskExecutor & { withWorktree: (dir: string) => TaskExecutor }) => PrTaskExecutor,
+  ctx: () => Promise<Parameters<TaskExecutor["execute"]>[0]>,
+  work: (dir: string) => void,
+): Promise<void> {
+  let written: () => void = () => undefined;
+  const dies = new Promise<void>((r) => {
+    written = r;
+  });
+  const never = async () => {
+    written();
+    return new Promise<never>(() => undefined);
+  };
+  void exec({
+    execute: never,
+    withWorktree: (dir) => ({
+      async execute() {
+        work(dir);
+        return never();
+      },
+    }),
+  }).execute(await ctx());
+  await dies;
+}
+
 describe("leftovers of wave 7, merge side (leftovers7-merge)", { timeout: 120_000 }, () => {
   type Inner = TaskExecutor & { withWorktree: (dir: string) => TaskExecutor };
   /** A run that does `work` in its folder and ends done (or as `result` says). */
@@ -2097,7 +2123,7 @@ describe("leftovers of wave 7, merge side (leftovers7-merge)", { timeout: 120_00
         attempt: 0,
         reason: "seed",
       });
-    const exec = (inner: Inner) =>
+    const exec = (inner: Inner, folders = "wt") =>
       new PrTaskExecutor({
         store: w.store,
         clock: w.clock,
@@ -2108,7 +2134,7 @@ describe("leftovers of wave 7, merge side (leftovers7-merge)", { timeout: 120_00
           repo: { owner: "o", name: "sample" },
           base: "main",
         }),
-        worktreeRoot: join(w.root, "wt"),
+        worktreeRoot: join(w.root, folders),
         identity,
       });
     const ctx = async (id: string) => {
@@ -2232,6 +2258,49 @@ describe("leftovers of wave 7, merge side (leftovers7-merge)", { timeout: 120_00
     await s.w.store.close();
   });
 
+  it.each(["kept at the start", "kept by the next run"])(
+    "the app dies in the middle of a run: what it had written is the task's work in progress, and the next run goes on from it (the walk of 2026-12-23, %s)",
+    async (when) => {
+      const s = await setup();
+      const task = await s.newTask("Write the guide");
+      await diesIn(
+        (inner) => s.exec(inner),
+        () => s.ctx(task.id),
+        (dir) => {
+          writeFileSync(join(dir, "guide.md"), "half a guide\n");
+          writeFileSync(join(dir, "README.md"), "# sample, edited\n");
+        },
+      );
+      // The next start of the app: nothing of the dead process holds the folder.
+      renameSync(join(s.w.root, "wt"), join(s.w.root, "wt2"));
+      let saw = "";
+      const next = s.exec(
+        agent((dir) => {
+          saw = readFileSync(join(dir, "guide.md"), "utf8");
+          writeFileSync(join(dir, "guide.md"), "a whole guide\n");
+        }),
+        "wt2",
+      );
+      if (when === "kept at the start") {
+        const row = await s.w.store.task.mustGet(task.id);
+        expect(await next.keepCutShortWork(row)).toEqual(["README.md", "guide.md"]);
+        expect(await next.keepCutShortWork(row)).toEqual([]);
+      }
+      const done = await next.execute(await s.ctx(task.id));
+      expect(done.outcome, done.summary).toBe("in_review");
+      // Before: it was set aside without a word, and the next run wrote it all again.
+      expect(saw).toBe("half a guide\n");
+      expect(done.changedFiles).toEqual(["README.md", "guide.md"]);
+      // What something else leaves there after a run's end (a check's output) is not its work.
+      writeFileSync(join(s.w.root, "wt2", task.id, "report.txt"), "written by a check\n");
+      expect(await next.keepCutShortWork(await s.w.store.task.mustGet(task.id))).toEqual([]);
+      const again = await next.execute(await s.ctx(task.id));
+      expect(again.outcome, again.summary).toBe("in_review");
+      expect(await s.onHost(again.branch ?? "")).toEqual(["README.md", "guide.md"]);
+      await s.w.store.close();
+    },
+  );
+
   it("a rebase a crash left half done in the task's worktree is ended before the next run, which updates its pull request (R-dirtyworktree)", async () => {
     const s = await setup();
     const task = await s.newTask("Write the guide");
@@ -2352,14 +2421,14 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 120_000 }, () => {
       attempt: 0,
       reason: "seed",
     });
-    const exec = (inner: Inner) =>
+    const exec = (inner: Inner, folders = "wt") =>
       new PrTaskExecutor({
         store: w.store,
         clock: w.clock,
         host: w.host,
         inner,
         repoFor: async () => ({ clone: w.bare, repo, base: "main" }),
-        worktreeRoot: join(w.root, "wt"),
+        worktreeRoot: join(w.root, folders),
         identity,
       });
     const ctx = async () => {
@@ -2507,6 +2576,33 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 120_000 }, () => {
     const next = await s.exec(agent(() => undefined)).execute(await s.ctx());
     expect(next.outcome, next.summary).toBe("in_review");
     expect(await s.lines(["show", `${next.branch}:README.md`])).toEqual(["# sample, resolved"]);
+    await s.w.store.close();
+  });
+
+  it("the app dies in a redo from main: the next run goes on from what the redo had written, not from main again (the walk of 2026-12-23)", async () => {
+    const s = await setup();
+    const { card } = await s.conflicted();
+    await s.answer(card, "dropped");
+    await diesIn(
+      (inner) => s.exec(inner),
+      () => s.ctx(),
+      (dir) => writeFileSync(join(dir, "README.md"), "# sample by the redo, half\n"),
+    );
+    renameSync(join(s.w.root, "wt"), join(s.w.root, "wt2"));
+    let saw = "";
+    const next = s.exec(
+      agent((dir) => {
+        saw = readFileSync(join(dir, "README.md"), "utf8");
+        writeFileSync(join(dir, "README.md"), "# sample by the redo\n");
+      }),
+      "wt2",
+    );
+    expect(await next.keepCutShortWork(await s.w.store.task.mustGet(s.task.id))).toEqual([
+      "README.md",
+    ]);
+    const done = await next.execute(await s.ctx());
+    expect(done.outcome, done.summary).toBe("in_review");
+    expect(saw).toBe("# sample by the redo, half\n");
     await s.w.store.close();
   });
 

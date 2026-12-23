@@ -36,6 +36,11 @@ describe("Change log", () => {
         commands: [{ name: "undo", params: { change_log_id: "chg_1" } }],
       }),
     ).toBeNull();
+    // Work taken out can be put back on its task, so its row never says it cannot be undone.
+    for (const name of ["task.take_out", "task.put_back"])
+      expect(
+        undoBadge({ undoable: false, undoState: "irreversible", commands: [{ name, params: {} }] }),
+      ).toBeNull();
   });
 
   it("lists every change with who asked, the words said, what changed and the source", async () => {

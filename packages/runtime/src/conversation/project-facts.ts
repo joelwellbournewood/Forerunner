@@ -678,7 +678,7 @@ export function lastSessionBlock(project: ProjectRow, timeZone = "UTC"): string 
       lines.push(`Waiting for Docker: ${names(out.waitingForDocker).join(", ")}`);
     // In words (design §5.6; phase E: before, the raw reason, "Ended because: plan awaiting
     // approval"); a session that simply ran out of work says nothing more.
-    const ended = out.stopReason ? stopWords(out.stopReason, out.stopCapUsdMicro) : "";
+    const ended = out.stopReason ? stopWords(out.stopReason, out) : "";
     if (ended) lines.push(`How it ended: ${ended}`);
     if (typeof out.spentUsdMicro === "number" && out.spentUsdMicro > 0)
       // A01 fix-up 2: above zero under a cent "less than $0.01", never "$0.00".
@@ -717,9 +717,7 @@ export async function workingNowBlock(
     const project = projectId ? await store.project.get(projectId) : undefined;
     if (!project) return "";
     const o = outcomeOf(project);
-    const how = o.outcome?.stopReason
-      ? stopWords(o.outcome.stopReason, o.outcome.stopCapUsdMicro)
-      : "";
+    const how = o.outcome?.stopReason ? stopWords(o.outcome.stopReason, o.outcome) : "";
     const day = factDay(o.endedAt, here?.timezone);
     return [
       "# Working now",
@@ -949,7 +947,11 @@ export interface RepositoryFacts {
    * U-105 (F15): pull requests merged as they are with the app's Merge (the project's docs, a
    * take-out), with when: no merge record keeps them. Absent: none known.
    */
-  mergedAsIs?: (TaskPullRequest & { number: number; kind: "docs" | "take_out"; at: string })[];
+  mergedAsIs?: (TaskPullRequest & {
+    number: number;
+    kind: "docs" | "take_out" | "put_back";
+    at: string;
+  })[];
 }
 
 /** "#4" for a pull request in a sentence. */
@@ -1091,7 +1093,7 @@ export function mergeStandOf(
     sentence:
       said ||
       (record.state === "waiting_checks"
-        ? `${name} merges when its checks pass.`
+        ? `${name} merges once GitHub's checks pass.`
         : `${name} is being merged.`),
   };
 }
@@ -1128,6 +1130,7 @@ export function docsLines(
   for (const [kind, what] of [
     ["docs", "the project's docs, no task"],
     ["take_out", "takes a task's work out of main"],
+    ["put_back", "puts a task's work back in main"],
   ] as const) {
     const these = asIs.filter((m) => m.kind === kind);
     if (these.length)

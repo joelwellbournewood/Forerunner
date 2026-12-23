@@ -1445,9 +1445,11 @@ describe("l3-money-engine, run L3: a chat call its timeout cuts off", () => {
     // What reached the voice loop (and so the speaker) ends at the last whole sentence.
     expect(tokens.join("")).toBe(SPOKEN);
     expect(res.reply).not.toContain("adopt");
-    // L3-run-5 still holds: the call's input is booked once (flatPricing: 1 micro-USD a token).
-    expect(w.h.ledger.entries.map((e) => e.usdMicro)).toEqual([500]);
-    expect(res.costUsdMicro).toBe(500);
+    // L3-run-5 still holds: the call is booked once (flatPricing: 1 micro-USD a token), its input
+    // and, since F95, about what it had written by then, spoken or not.
+    const written = Math.ceil((SPOKEN + BROKEN).length / 4);
+    expect(w.h.ledger.entries.map((e) => e.usdMicro)).toEqual([500 + written]);
+    expect(res.costUsdMicro).toBe(500 + written);
     await w.store.close();
   });
 

@@ -15,7 +15,7 @@ import { usdWords } from "../src/session/money-words.ts";
  * about $0.00."), the line of a task made ready while a session ran, the chat's "Spent: $0.00"
  * about the last session, the calibration notice's cost and the model watch's eval cost. The
  * session review's own words are packages/critic/test/session-review-a01-fixup2.test.ts; the
- * boundary the person reads is apps/ui/test/real-daemon-quote-anchor.test.ts. Real prices (the
+ * boundary the person reads is apps/ui/test/real-daemon-review-cent.test.ts. Real prices (the
  * billing table's); nothing spent still reads $0.00.
  */
 
@@ -91,9 +91,6 @@ describe("A01 fix-up 2: a figure above zero under a cent reads 'less than $0.01'
       "Critic review of the task (a light review): accepted, grade 92, 0 findings, less than $0.01.",
     );
     expect(view.text).not.toContain("$0.00");
-    // The session page says the line's part where its sentence says its figure.
-    expect(view.costQuote).toBe("less than $0.01");
-    expect(view.text.startsWith("less than $0.01", view.costQuoteAt ?? -1)).toBe(true);
     // A review that cost a cent or more keeps its figure.
     const full = costOf({ tokens_in: 60_000, tokens_out: 4_000 }, SONNET);
     const fullView = eventView(
@@ -113,7 +110,6 @@ describe("A01 fix-up 2: a figure above zero under a cent reads 'less than $0.01'
     // 60,000 x 2 + 4,000 x 10 = 160,000 micro-dollars.
     expect(full).toBe(160_000);
     expect(fullView.text.endsWith(", $0.16.")).toBe(true);
-    expect(fullView.costQuote).toBe("$0.16");
   });
 
   it("the start line and a task made ready while the session ran", () => {

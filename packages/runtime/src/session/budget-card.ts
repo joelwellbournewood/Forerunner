@@ -7,14 +7,17 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
+import { leftToGoOnWith } from "../daemon/left-money.ts";
 import { ANSWER_CARD_KEYS, answerNote, budgetStopAnswer } from "../wiring/request-answers.ts";
 import type { BudgetStopSource, RunHandoff } from "./budget-pause.ts";
 import { unappliedAnswers } from "./findings.ts";
 import { usdWords } from "./money-words.ts";
 import type { PreparePort, PrepareResult } from "./prepared-work.ts";
+import { promisedTaskIds } from "./promise.ts";
 import { noteAboutTask, recordStart, type StartPort, startForPerson } from "./resume-work.ts";
 import { limitLeftAtStop, outerLimitPausedWords, reviewRoomWords } from "./review-room-words.ts";
 import type { BudgetStop } from "./runner.ts";
+import type { StartRequest } from "./triggers.ts";
 
 /**
  * A paused task asks the person once (ADR 0112 amended by budget-resume, the owner's decision of
@@ -63,7 +66,8 @@ export function offersContinue(source: unknown): boolean {
  * session's budget, what lets what is left of the task's estimate (`estimateLeftUsdMicro`, the
  * card's `estimate_left_usd_micro`) fit the session Continue starts, its work budget being its
  * cap less the review reserve: the estimate left divided by one less the reserve share, and never
- * less than the same amount again; a card without an estimate left (one filed before) as before.
+ * less than the same amount again (a task that passed its estimate is counted on to take as much
+ * again as it took, `leftToPayUsdMicro`); a card without an estimate left (one filed before) as before.
  * Before, the whole estimate again at least, whatever the task had already done. At the task's
  * own budget or its specialist's limit, unchanged.
  */
@@ -119,7 +123,7 @@ export function continueLabel(moreUsdMicro: number): string {
 export function budgetStopTitle(
   task: Pick<TaskRow, "title">,
   stop: Pick<BudgetStop, "capUsdMicro" | "source" | "specialist" | "stoppedBy"> &
-    Partial<Pick<BudgetStop, "spentUsdMicro">>,
+    Partial<Pick<BudgetStop, "spentUsdMicro" | "usedUsdMicro">>,
   /**
    * l4-money-pause, run L4 (L4-money-111, live check 4): the specialist finished and only its
    * review waits for room (TR-14): '"X" is done; its review waits for room in its budget'.
@@ -138,7 +142,9 @@ export function budgetStopTitle(
   // project's budget of $0.06' with half of it unspent). Only a run that went past it (a
   // call billed more than it was checked for) says it paused at it.
   const outer = outerLimitPausedWords(stop.source);
-  if (outer && (stop.stoppedBy === "wrap_up" || limitLeftAtStop(stop))) return `${title} ${outer}`;
+  const passed = stop.usedUsdMicro !== undefined && !limitLeftAtStop(stop);
+  if (outer && !passed && (stop.stoppedBy === "wrap_up" || limitLeftAtStop(stop)))
+    return `${title} ${outer}`;
   if (stop.stoppedBy === "wrap_up")
     switch (stop.source) {
       case "task_budget":
@@ -198,6 +204,7 @@ export async function retitleOpenBudgetCards(store: StateStore): Promise<number>
         ...(typeof card.spent_usd_micro === "number"
           ? { spentUsdMicro: card.spent_usd_micro }
           : {}),
+        ...(typeof card.used_usd_micro === "number" ? { usedUsdMicro: card.used_usd_micro } : {}),
       },
       { reviewWaits: card.review_waits === true },
     );
@@ -332,6 +339,7 @@ export async function fileBudgetStopCard(
       specialist: stop.specialist,
       cap_usd_micro: stop.capUsdMicro,
       spent_usd_micro: stop.spentUsdMicro,
+      ...(stop.usedUsdMicro !== undefined ? { used_usd_micro: stop.usedUsdMicro } : {}),
       continue_usd_micro: more,
       stopped_by: stop.stoppedBy ?? input.handoff?.stoppedBy ?? "budget",
       done: left.done,
@@ -492,7 +500,12 @@ export async function syncBudgetStopAnswers(deps: {
             reason: outer
               ? `you said "${task.title}" goes on`
               : `you gave "${task.title}" ${usdWords(more)} more`,
-            ...(session && !outer ? { budgetUsdMicro: more } : {}),
+            ...(await goOnAfterPause(store, {
+              sessionId: row.session_id,
+              task: await store.task.mustGet(task.id),
+              moreUsdMicro: more,
+              ofSession: session && !outer,
+            })),
           }),
         );
       } else {
@@ -529,6 +542,35 @@ export async function syncBudgetStopAnswers(deps: {
     }
   }
   return out;
+}
+
+/**
+ * What Continue on a paused task's card starts: the session it paused in goes on, with this task
+ * and what is left of what that one promised, on what it had left and what Continue adds (a stop
+ * at the session's own budget: on what Continue adds, as its button says). The amount is never
+ * less than the task may still spend beside the session's part for reviews. While that session
+ * works, or when it cannot be read, it is a session for this task alone. Before the walk of
+ * 2026-12-23, "Continue ($0.11 more)" opened a session of $5.00 that ran every other ready task.
+ */
+async function goOnAfterPause(
+  store: StateStore,
+  o: { sessionId: string | null; task: TaskRow; moreUsdMicro: number; ofSession: boolean },
+): Promise<Pick<StartRequest, "budgetUsdMicro" | "taskIds" | "continues">> {
+  const { task } = o;
+  const mayStillSpend = Math.max(0, task.budget_usd_micro - task.actual_cost_usd_micro);
+  const needs = o.ofSession
+    ? o.moreUsdMicro
+    : Math.ceil(mayStillSpend / (1 - CONTINUE_RESERVE_SHARE) / CONTINUE_STEP_USD_MICRO) *
+      CONTINUE_STEP_USD_MICRO;
+  const paused = o.sessionId ? await store.session.get(o.sessionId).catch(() => undefined) : null;
+  if (!paused?.ended_at || paused.project_id !== task.project_id)
+    return { taskIds: [task.id], budgetUsdMicro: needs };
+  const left = o.ofSession ? 0 : (await leftToGoOnWith(store, paused)).usdMicro;
+  return {
+    continues: paused.id,
+    taskIds: [task.id, ...(promisedTaskIds(paused) ?? []).filter((id) => id !== task.id)],
+    budgetUsdMicro: Math.max(left + (o.ofSession ? 0 : o.moreUsdMicro), needs),
+  };
 }
 
 /** An outer limit as it is now, in USD micro-units; `Number.POSITIVE_INFINITY` when none is set. */

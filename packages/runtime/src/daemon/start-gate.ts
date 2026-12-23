@@ -41,8 +41,8 @@ import type { ProjectRow, StateStore } from "@forerunner/state";
 import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
-import { bookedUsdOf, leftMoney, sessionCapUsd } from "./left-money.ts";
-import { monthRefusalSentence } from "./month-words.ts";
+import { bookedUsdOf, leftMoney, leftToGoOnWith } from "./left-money.ts";
+import { aboveLeft, monthRefusalSentence } from "./month-words.ts";
 import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
 import { monthKeptAtSentence, monthKeptSentence, monthPauseSentence } from "./start-words.ts";
 
@@ -59,6 +59,8 @@ export interface GateRequest {
   budgetUsdMicro?: number | undefined;
   /** Continue: the earlier session this one goes on with. */
   continues?: string | undefined;
+  /** The tasks it is for (`StartRequest.taskIds`). */
+  taskIds?: string[] | undefined;
 }
 
 /** A request that passed the check: the project and the budget the start runs with. */
@@ -94,7 +96,11 @@ export interface StartGateDeps {
   /**
    * The composed start check (the Start dialog's figures).
    */
-  startCheck: (projectId: string, budgetUsdMicro?: number) => Promise<StartCheck>;
+  startCheck: (
+    projectId: string,
+    budgetUsdMicro?: number,
+    of?: Pick<GateRequest, "continues" | "taskIds">,
+  ) => Promise<StartCheck>;
   /** The project's session budget, when the start names none. */
   sessionCapOf: (project: ProjectRow) => number;
   /** The refused credential's sentence for a start of the project, or null. */
@@ -135,13 +141,6 @@ export type StartBlockedCredential = NonNullable<
   Parameters<typeof startBlockedReason>[1]["credentialWait"]
 >;
 
-/** The session a session goes on with (S-10, `plan.startedBy.continues`), or null. */
-function continuesOf(s: { plan: unknown }): string | null {
-  const continues = (s.plan as { startedBy?: { continues?: unknown } } | null)?.startedBy
-    ?.continues;
-  return typeof continues === "string" ? continues : null;
-}
-
 export interface StartGate {
   /** What is left of the month's cap, or null without a cap. */
   monthLeftUsdMicro(): Promise<number | null>;
@@ -150,6 +149,11 @@ export interface StartGate {
    * the ledger booked this month; null without a cap.
    */
   monthLeftMoney?(): Promise<{ usdMicro: number } | null>;
+  /**
+   * F25 (ADR 0131): what is left of the project's own budget, as the month's; null without one.
+   * The Start dialog names it, so the person sees which limit ends the session first.
+   */
+  projectLeftMoney(projectId: string): Promise<{ usdMicro: number } | null>;
   /** The month's cap sentence for a budget above what is left, or null. */
   monthRefusal(budgetUsdMicro: number | undefined): Promise<string | null>;
   /**
@@ -228,18 +232,22 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       humanId: deps.humanId,
       ...monthWindow(deps.clock.now()),
     });
-    // A01 (W8j-mgsk-leftcent): cut to whole cents toward zero, the figure "Left this month"
-    // shows and the words name; before, 4,986,712 micro-dollars was left and allowed.
     return leftMoney(cap, bookedUsdOf(spent, spent.usd_micro));
   };
   const monthLeftUsdMicro = async () => (await monthLeftMoney())?.usdMicro ?? null;
+  const projectLeftMoney = async (projectId: string) => {
+    const budget = (await deps.store.project.get(projectId))?.budget_usd_micro ?? 0;
+    if (!(budget > 0)) return null;
+    const spent = await deps.store.costLedger.sum({ projectId });
+    return leftMoney(budget, bookedUsdOf(spent, spent.usd_micro));
+  };
   /** What is left of the month in words, the figure the start check's "Left this month" shows. */
   const leftWords = async (leftUsd: number) =>
     formatUsd((await monthLeftMoney().catch(() => null))?.usdMicro ?? leftUsd);
   const monthRefusal = async (budgetUsdMicro: number | undefined) => {
     if (budgetUsdMicro === undefined) return null;
     const left = await monthLeftUsdMicro();
-    if (left === null || budgetUsdMicro <= left) return null;
+    if (left === null || !aboveLeft(budgetUsdMicro, left)) return null;
     return monthRefusalSentence(await leftWords(left));
   };
   const monthPause = async (req: GateRequest) => {
@@ -247,7 +255,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     const left = await monthLeftUsdMicro();
     if (left === null) return null;
     const budget = await budgetOf(req);
-    if (budget === undefined || budget <= left) return null;
+    if (budget === undefined || !aboveLeft(budget, left)) return null;
     return monthPauseSentence(await leftWords(left));
   };
   /** fixup-w8f-start-money: `monthPause`'s words for a start kept for a reset, or null. */
@@ -255,7 +263,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     if (req.budgetUsdMicro !== undefined || !req.projectId) return null;
     const left = await monthLeftUsdMicro();
     const budget = await budgetOf(req);
-    if (left === null || budget === undefined || budget <= left) return null;
+    if (left === null || budget === undefined || !aboveLeft(budget, left)) return null;
     return monthKeptSentence(formatUsd(budget), await leftWords(left));
   };
   /** W8f-left-25: `monthKept`'s words for the stopped bar, before Continue (see the interface). */
@@ -265,7 +273,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     if (!/^(at|on) \S/.test(when)) return null;
     const left = await monthLeftUsdMicro();
     const budget = await budgetOf(req);
-    if (left === null || budget === undefined || budget <= left) return null;
+    if (left === null || budget === undefined || !aboveLeft(budget, left)) return null;
     const project = await deps.store.project.get(req.projectId).catch(() => undefined);
     if (!project) return null;
     return monthKeptAtSentence(project.name, when, formatUsd(budget), await leftWords(left));
@@ -338,35 +346,22 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     const req = { ...input };
     // L4-money-204: a raised limit's paused tasks are ready before the start is checked.
     await deps.wakeLimitWaits();
-    // S-10: a session's Continue goes on with the ended session: the rest of its promise and of
-    // its budget (its cap less its booked spend), never more; refused when nothing is left.
+    // S-10: a session's Continue goes on with the ended session: the rest of its promise and,
+    // unless the person set another amount, the rest of its budget; refused when nothing is left.
+    // Before the walk of 2026-12-23 an amount typed in the Start window was dropped in silence.
     if (req.continues) {
       const earlier = await deps.store.session.mustGet(req.continues);
-      const booked = async (s: { id: string; spent_usd_micro: number }) =>
-        bookedUsdOf(
-          await deps.store.costLedger.sum({ sessionId: s.id }).catch(() => null),
-          s.spent_usd_micro,
-        );
-      // l4-starts-sessions: a session that already went on with this one took its rest (its
-      // cap was that rest), so a second Continue of the same session never takes all of it again.
-      let taken = 0;
-      for (const s of earlier.project_id
-        ? (await deps.store.session.forProject(earlier.project_id)).filter(
-            (s) => s.id !== earlier.id && continuesOf(s) === earlier.id,
-          )
-        : [])
-        taken += s.ended_at ? await booked(s) : sessionCapUsd(s);
-      // A01 (W8j-mgsk-leftcent): the amount set less the amount booked, cut to whole cents, as the
-      // Update and the session page's Continue name it.
-      const left = leftMoney(sessionCapUsd(earlier), (await booked(earlier)) + taken);
-      if (left.usdMicro <= 0)
-        throw new ForerunnerError(
-          "validation",
-          "That session used its whole budget: start a new one to go on.",
-          { details: { cause: "nothing_left", sessionId: earlier.id } },
-        );
       req.projectId ??= earlier.project_id ?? undefined;
-      req.budgetUsdMicro = left.usdMicro;
+      if (req.budgetUsdMicro === undefined) {
+        const left = await leftToGoOnWith(deps.store, earlier);
+        if (left.usdMicro <= 0)
+          throw new ForerunnerError(
+            "validation",
+            "That session used its whole budget: start a new one to go on.",
+            { details: { cause: "nothing_left", sessionId: earlier.id } },
+          );
+        req.budgetUsdMicro = left.usdMicro;
+      }
     }
     // W15B-02: a removed project (its creation undone) starts nothing, before any yes is written.
     if (req.projectId) {
@@ -418,7 +413,10 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     // Nothing a session could run (design §3.6, §4.8: nothing runnable means no session).
     let check: StartCheck | null = null;
     if (req.projectId) {
-      check = await deps.startCheck(req.projectId, req.budgetUsdMicro);
+      check = await deps.startCheck(req.projectId, req.budgetUsdMicro, {
+        ...(req.continues ? { continues: req.continues } : {}),
+        ...(req.taskIds ? { taskIds: req.taskIds } : {}),
+      });
       const found = await blocked(check, req.projectId, req.agentId, {
         ...(opts.evenStopped ? { evenStopped: true } : {}),
       });
@@ -443,6 +441,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     lapseClaims,
     monthLeftUsdMicro,
     monthLeftMoney,
+    projectLeftMoney,
     monthRefusal,
     monthPause,
     monthKeptAt,

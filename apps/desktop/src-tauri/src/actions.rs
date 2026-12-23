@@ -17,8 +17,8 @@ use crate::dirs::Platform;
 use crate::env::ProcessEnv;
 use crate::install::{self, RealFs, locate_fr};
 use crate::restart::{
-    ExitAction, decide_after_exit, external_daemon_gone, external_exit_code, read_restart_request,
-    remove_restart_request,
+    ExitAction, decide_after_exit, external_daemon_crashed, external_daemon_gone,
+    external_exit_code, read_restart_request, remove_restart_request,
 };
 use crate::sse::parse_desktop_indicator;
 use crate::state::{
@@ -416,7 +416,7 @@ pub fn handle_daemon_exit(app: AppHandle, code: Option<i32>) {
                 return;
             }
         }
-        let (dirs, consecutive, previous) = {
+        let (dirs, restarts, crashes, previous) = {
             let mut s = lock(&state);
             s.client = None;
             s.status.reachable = false;
@@ -424,11 +424,17 @@ pub fn handle_daemon_exit(app: AppHandle, code: Option<i32>) {
             s.busy = None;
             // The expected exit happened (or a crash took its place); nothing is pending.
             s.restart.expected = false;
-            (s.dirs.clone(), s.restart.consecutive, s.last_file.clone())
+            s.restart.settle(Instant::now());
+            (
+                s.dirs.clone(),
+                s.restart.consecutive,
+                s.restart.crashes,
+                s.last_file.clone(),
+            )
         };
         tray::refresh(&app);
         let request = read_restart_request(&dirs.runtime);
-        let action = decide_after_exit(code, request.as_ref(), consecutive);
+        let action = decide_after_exit(code, request.as_ref(), restarts, crashes);
         log::info!(
             "fr daemon exited with {} (restart request: {}): {:?}",
             code.map(|c| c.to_string())
@@ -474,6 +480,27 @@ pub fn handle_daemon_exit(app: AppHandle, code: Option<i32>) {
                     ),
                 );
             }
+            ExitAction::Revive { code } => {
+                {
+                    let mut s = lock(&state);
+                    s.restart.crashes += 1;
+                    s.restart.healthy_since = None;
+                }
+                log::error!(
+                    "the daemon stopped unexpectedly ({}); starting it again",
+                    exit_words(code)
+                );
+                windows::show_splash(&app, "Forerunner stopped unexpectedly. Starting it again…");
+                // As a restart: a user service may bring it back first.
+                if let Some((file, health, _)) =
+                    wait_for_external(&dirs.runtime, previous.as_ref(), EXTERNAL_GRACE).await
+                {
+                    log::info!("another supervisor relaunched the daemon; attaching");
+                    attached(&app, file, health).await;
+                } else {
+                    bootstrap(app.clone(), true).await;
+                }
+            }
             ExitAction::Crashed { code } => {
                 {
                     let mut s = lock(&state);
@@ -481,12 +508,11 @@ pub fn handle_daemon_exit(app: AppHandle, code: Option<i32>) {
                 }
                 fail_dialog(
                     &app,
-                    "The Forerunner daemon stopped unexpectedly",
+                    "Forerunner keeps stopping",
                     &format!(
-                        "Exit {}.\n\nDaemon log: {}\n\nUse Open in the tray to start it again.",
-                        code.map(|c| format!("code {c}")).unwrap_or_else(|| {
-                            "without an exit code (a signal, or a daemon the shell did not start that left no restart request)".into()
-                        }),
+                        "It stopped unexpectedly {} times in a row, so it was not started again. Your projects and what the agents finished are kept.\n\nTo try again, choose Open Forerunner in the tray.\n\nFor a report: {}, log {}",
+                        crashes + 1,
+                        exit_words(code),
                         log_path.display()
                     ),
                 );
@@ -500,6 +526,28 @@ pub fn handle_daemon_exit(app: AppHandle, code: Option<i32>) {
             }
         }
     });
+}
+
+/// Whether the daemon the shell attached to (not its own process) crashed: it is gone and
+/// `daemon.json` still names it (`restart::external_daemon_crashed`).
+pub fn attached_daemon_crashed(app: &AppHandle, misses: u32) -> bool {
+    let (dirs, last) = {
+        let state = shared(app);
+        let s = lock(&state);
+        (s.dirs.clone(), s.last_file.clone())
+    };
+    let Some(last) = last else {
+        return false;
+    };
+    let file_left = read_daemon_file(&daemon_file_path(&dirs.runtime))
+        .is_ok_and(|f| f.pid == last.pid && f.url == last.url);
+    external_daemon_crashed(misses, last.pid.and_then(daemon::pid_alive), file_left)
+}
+
+/// How a daemon ended, for the log and a report.
+fn exit_words(code: Option<i32>) -> String {
+    code.map(|c| format!("exit code {c}"))
+        .unwrap_or_else(|| "ended without an exit code".into())
 }
 
 /// The question Quit asks while sessions run, or `None` to quit at once (U-018, ADR 0094).

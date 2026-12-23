@@ -242,9 +242,9 @@ reaches it through `@forerunner/runtime/session/money-words`. It holds the one s
 - `formatUsd` is the figure to the nearest cent, "$1,250.00". `usdWords` and `usdWordsFirst` are for a
   cost: above zero and under a cent it reads "less than $0.01" (`UNDER_A_CENT`). `aboutUsd` is for an
   estimate.
-- What a button offers to spend and what is left of a budget is cut with `floorToCents` first, so it is
-  never more than there is. "At most" figures use `ceilToCents`.
-- `centShares` and `shareWords` split one total into lines that add up to it as read; `rowsTotal` is a
+- What is left of a budget is exact and shown like every figure (`leftMoney` in the runtime).
+- `roundedApart` says whether a list's figures read as another total than theirs, for the line that says why;
+  `rowsTotal` is a
   total of estimates as its rows read (the plan card, the start line and the review's estimate).
 - `parseUsd` reads what a person types ("5", "$5", "5.50", "5,50", "USD 5") and `amountProblem` says what
   is wrong with it: another currency (`DOLLARS_ONLY`) or more than two decimals (`TWO_DECIMALS`).

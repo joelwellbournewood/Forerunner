@@ -166,7 +166,7 @@ describe("a task stopped at its budget asks the person once, in dollars (live wa
       expect.objectContaining({
         label: expect.stringMatching(/^Continue \(\$\d+\.\d\d more\)$/),
         explain: expect.stringMatching(
-          /^Adds \$\d+\.\d\d to its budget and starts a session that goes on from where it stopped\.$/,
+          /^Adds \$\d+\.\d\d to its budget and goes on with the session it paused in, on what that had left\.$/,
         ),
         tone: "primary",
       }),

@@ -159,6 +159,8 @@ export interface RunChanges {
 interface DidNote {
   mixed?: string[];
   left?: string[];
+  /** Of a work that was taken out: the files that still hold some of it. */
+  stays?: string[];
 }
 const NOTE = "Forerunner: ";
 
@@ -206,36 +208,6 @@ export function versionName(path: string, words: string, n = 1): string {
     .slice(0, 60)
     .trim();
   return `${path.slice(0, end)} (${plain}${n > 1 ? ` ${n}` : ""})${path.slice(end)}`;
-}
-
-/** Lines `s`..`e` of the common version replaced by `lines` (`s` = `e`: put in before line `s`). */
-interface Edit {
-  s: number;
-  e: number;
-  lines: string[];
-}
-
-/**
- * Two changes of one text put together; null where they changed the same lines. Unlike `git
- * merge-file`, changes on neighbouring lines go together (three tasks that each add a line to one
- * list), and lines both put in at one place are both kept, `a`'s first.
- */
-export function mergeEdits(base: readonly string[], a: Edit[], b: Edit[]): string[] | null {
-  const same = (x: Edit, y: Edit) =>
-    x.s === y.s && x.e === y.e && x.lines.join("\n") === y.lines.join("\n");
-  const rest = b.filter((y) => !a.some((x) => same(x, y)));
-  for (const x of a) for (const y of rest) if (x.s < y.e && y.s < x.e) return null;
-  const all = [...a.map((x) => ({ ...x, o: 0 })), ...rest.map((x) => ({ ...x, o: 1 }))].sort(
-    (x, y) => x.s - y.s || x.e - y.e || x.o - y.o,
-  );
-  const out: string[] = [];
-  let at = 0;
-  for (const x of all) {
-    out.push(...base.slice(at, x.s), ...x.lines);
-    at = Math.max(at, x.e);
-  }
-  out.push(...base.slice(at));
-  return out;
 }
 
 export class FolderWork extends GitOps {
@@ -346,32 +318,6 @@ export class FolderWork extends GitOps {
 
   // --- the bytes of files -------------------------------------------------------------------
 
-  /** The files as git writes them into the folder (its own conversions included), by path. */
-  private async contents(files: ReadonlyMap<string, StoredFile>): Promise<Map<string, Held>> {
-    const out = new Map<string, Held>();
-    if (!files.size) return out;
-    const temp = mkdtempSync(join(tmpdir(), "forerunner-files-"));
-    try {
-      const env = { GIT_INDEX_FILE: join(temp, "index") };
-      await this.setEntries(files, env);
-      this.must(
-        await this.git(["checkout-index", "-a", "-f", `--prefix=${join(temp, "files")}/`], { env }),
-        "checkout-index",
-      );
-      for (const [path, f] of files) {
-        const abs = join(temp, "files", ...path.split("/"));
-        const link = lstatSync(abs).isSymbolicLink();
-        out.set(path, {
-          mode: f.mode,
-          bytes: link ? Buffer.from(readlinkSync(abs)) : readFileSync(abs),
-        });
-      }
-      return out;
-    } finally {
-      rmSync(temp, { recursive: true, force: true });
-    }
-  }
-
   /** The file as it is in the folder now. */
   private here(path: string): Held | null | "big" | "else" {
     const abs = this.abs(path);
@@ -385,20 +331,6 @@ export class FolderWork extends GitOps {
       return { mode: runs ? "100755" : "100644", bytes: readFileSync(abs), perm: st.mode & 0o7777 };
     } catch {
       return "else";
-    }
-  }
-
-  /** Stored in the history as git stores it from `path`. */
-  private async store(path: string, bytes: Buffer): Promise<string> {
-    const file = join(tmpdir(), `forerunner-content-${randomUUID()}`);
-    writeFileSync(file, bytes);
-    try {
-      return this.must(
-        await this.git(["hash-object", "-w", `--path=${path}`, file]),
-        "hash-object",
-      ).stdout.trim();
-    } finally {
-      rmSync(file, { force: true });
     }
   }
 
@@ -421,48 +353,6 @@ export class FolderWork extends GitOps {
     // In the history of the person's own folder nothing is converted (`prepareOutsideHistory`).
     if (!isFile(held) || !isFile(f) || historyOutside(this.dir)) return false;
     return (await this.store(path, held.bytes)) === f.sha;
-  }
-
-  /** `to`'s change of `from`, made in `here`; null where the same lines changed, or no text. */
-  private async merged(from: Buffer, to: Buffer, here: Buffer): Promise<Buffer | null> {
-    if ([from, to, here].some((b) => b.includes(0))) return null;
-    // Bytes, never read as text: "latin1" has one character for each. A line more at the end of
-    // each file makes a missing last line end a line like any other.
-    const lines = (b: Buffer) => b.toString("latin1").split("\n");
-    const [f, t, h] = [lines(from), lines(to), lines(here)];
-    const temp = mkdtempSync(join(tmpdir(), "forerunner-merge-"));
-    try {
-      const put = (name: string, b: Buffer) =>
-        writeFileSync(join(temp, name), Buffer.concat([b, Buffer.from("\n")]));
-      put("from", from);
-      put("to", to);
-      put("here", here);
-      const edits = async (name: string, with_: string[]): Promise<Edit[]> => {
-        const r = await this.git(
-          [
-            ...["diff", "--no-index", "--text", "-U0", "--inter-hunk-context=0", "--no-color"],
-            ...["--no-ext-diff", "--no-textconv", "--", join(temp, "from"), join(temp, name)],
-          ],
-          { maxOutputBytes: 256 * 1024 * 1024 },
-        );
-        if (r.code !== 0 && r.code !== 1) this.must(r, "diff --no-index");
-        return [...r.stdout.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((m) => {
-          const [at, n, at2, n2] = [m[1], m[2] ?? 1, m[3], m[4] ?? 1].map(Number) as [
-            number,
-            number,
-            number,
-            number,
-          ];
-          const s = n ? at - 1 : at;
-          const s2 = n2 ? at2 - 1 : at2;
-          return { s, e: s + n, lines: with_.slice(s2, s2 + n2) };
-        });
-      };
-      const out = mergeEdits(f, await edits("to", t), await edits("here", h));
-      return out && Buffer.from(out.join("\n"), "latin1");
-    } finally {
-      rmSync(temp, { recursive: true, force: true });
-    }
   }
 
   /**
@@ -808,18 +698,25 @@ export class FolderWork extends GitOps {
   private async move(
     changes: readonly FileChange[],
     besideWords: string | null,
+    dry = false,
   ): Promise<{ moved: Map<string, { was: Held | null; now: Held | null }>; kept: StayedFile[] }> {
     const of = (pick: (c: FileChange) => StoredFile | null) =>
       changes.map((c, i) => [`${i}/${c.path}`, pick(c)] as const).filter((e) => e[1] !== null);
     // Each version under a name of its own: one path can be in several runs' changes.
     const from = await this.versions(of((c) => c.from) as [string, StoredFile][], changes);
     const to = await this.versions(of((c) => c.to) as [string, StoredFile][], changes);
-    rmSync(this.moveDir, { recursive: true, force: true });
-    mkdirSync(this.moveDir, { recursive: true });
     const moved = new Map<string, { was: Held | null; now: Held | null }>();
     const kept = new Map<string, StayedFile>();
+    // `dry`: what it would do, with nothing written; a file is then as it would have left it.
+    const hereNow = (path: string) =>
+      dry && moved.has(path) ? (moved.get(path)?.now ?? null) : this.here(path);
+    if (!dry) {
+      rmSync(this.moveDir, { recursive: true, force: true });
+      mkdirSync(this.moveDir, { recursive: true });
+    }
     let n = 0;
     const write = (path: string, was: Held | null, now: Held | null): boolean => {
+      if (dry) return true;
       try {
         return this.writeHere(path, was, now, n++);
       } catch (e) {
@@ -839,7 +736,7 @@ export class FolderWork extends GitOps {
         continue;
       }
       for (let tries = 0; ; tries++) {
-        const here = tries < 5 ? this.here(path) : "else";
+        const here = tries < 5 ? hereNow(path) : "else";
         if (here === "big" || here === "else") {
           await stay(path, here, null);
           break;
@@ -1052,16 +949,16 @@ export class FolderWork extends GitOps {
   /**
    * What the app left half done when it died in this folder is ended: a move is undone (or its
    * refs written, when its files were all moved), and a run's work is kept as a stopped run's is.
-   * Returns the tasks whose work is in the folder since. Called first by everything that works
-   * here, with the folder held.
+   * Returns the tasks whose work is in the folder since, with the files. Called first by
+   * everything that works here, with the folder held.
    */
-  async settle(steps: FolderSteps | undefined): Promise<string[]> {
+  async settle(steps: FolderSteps | undefined): Promise<{ taskId: string; files: string[] }[]> {
     if (existsSync(this.moveDir)) {
       const done = join(this.moveDir, "done");
       if (existsSync(done)) await this.endMove(JSON.parse(readFileSync(done, "utf8")));
       else this.undoMove();
     }
-    const out: string[] = [];
+    const out: { taskId: string; files: string[] }[] = [];
     if (!(await this.hasCommits())) return out;
     for (const r of await this.refsUnder(RUNNING_REFS)) {
       const taskId = r.ref.slice(RUNNING_REFS.length);
@@ -1086,7 +983,7 @@ export class FolderWork extends GitOps {
         cutShort: true,
         message: `Cut short: "${run.title}"`,
       });
-      if (files.length) out.push(taskId);
+      if (files.length) out.push({ taskId, files });
     }
     return out;
   }
@@ -1155,9 +1052,10 @@ export class FolderWork extends GitOps {
   private async tryMove(
     changes: readonly FileChange[],
     besideWords: string | null,
+    dry = false,
   ): Promise<Awaited<ReturnType<FolderWork["move"]>> | { stuck: string }> {
     try {
-      return await this.move(changes, besideWords);
+      return await this.move(changes, besideWords, dry);
     } catch (e) {
       if (!(e instanceof NotWritten)) throw e;
       this.undoMove();
@@ -1168,18 +1066,32 @@ export class FolderWork extends GitOps {
     return changes.map((c) => ({ ...c, from: c.to, to: c.from }));
   }
 
-  /** "Take this work out": what the task's runs changed goes, newest first. */
-  async takeOut(task: { id: string; title: string }): Promise<FolderWorkMoved> {
+  /**
+   * "Take this work out": what the task's runs changed goes, newest first. A file where later work
+   * changed the same lines stays, with no copy beside it (the walk of 2026-12-23: "index (before
+   * Tools page).html" stood among the person's own files); once that work is out, taking it out
+   * again takes the rest. `dry`: what it would do, with nothing changed.
+   */
+  async takeOut(
+    task: { id: string; title: string },
+    { dry = false }: { dry?: boolean } = {},
+  ): Promise<FolderWorkMoved> {
     const runs = await this.runsOf(didRefs(task.id));
-    if (!runs.length || (await this.hasRef(outRef(task.id)))) return { result: "nothing" };
+    const out = await this.resolveRef(outRef(task.id));
+    const stays = out ? await this.stillIn(task.id) : [];
+    if (!runs.length || (out && !stays.length)) return { result: "nothing" };
     const changes: FileChange[] = [];
     const left = new Set<string>();
     for (const r of runs) {
-      changes.push(...FolderWork.back(await this.changeOf(r.sha)));
-      for (const l of (await this.noteOf(r.sha)).left ?? [])
+      changes.push(
+        ...FolderWork.back(await this.changeOf(r.sha)).filter(
+          (c) => !out || stays.includes(c.path),
+        ),
+      );
+      for (const l of out ? [] : ((await this.noteOf(r.sha)).left ?? []))
         if (existsSync(this.abs(l))) left.add(l);
     }
-    const r = await this.tryMove(changes, `before ${task.title}`);
+    const r = await this.tryMove(changes, null, dry);
     if ("stuck" in r) return { result: "stuck", file: r.stuck };
     const on = await this.laterOn(task.id, runs.at(-1)?.sha as string);
     const files = [...r.moved.keys()].sort();
@@ -1190,13 +1102,42 @@ export class FolderWork extends GitOps {
       const mine = changes.filter((c) => c.path === k.file);
       kept.push({ ...k, by: k.why === "lines" ? await this.onSameLines(mine, by) : by });
     }
-    if (files.length)
+    const done: FolderWorkMoved = {
+      result: "moved",
+      files,
+      kept,
+      later: [...later],
+      left: [...left].sort(),
+    };
+    if (dry) return done;
+    // What it did in a file that is gone since is out with the file.
+    const still = kept.filter((k) => k.why !== "gone").map((k) => k.file);
+    if (files.length || (out && still.length < stays.length)) {
+      const all = new Map(r.moved);
+      // With what went before: Put it back brings back all of it.
+      if (out)
+        for (const c of await this.changes(`${out}~1`, out)) {
+          const held = async (f: StoredFile | null) =>
+            f ? ((await this.contents(new Map([[c.path, f]]))).get(c.path) ?? null) : null;
+          all.set(c.path, {
+            was: await held(c.from),
+            now: r.moved.has(c.path) ? (r.moved.get(c.path)?.now ?? null) : await held(c.to),
+          });
+        }
+      const note = still.length ? `\n\n${NOTE}${JSON.stringify({ stays: still })}` : "";
       await this.record([
-        [outRef(task.id), await this.keepMoved(r.moved, `Taken out: "${task.title}"`)],
+        [outRef(task.id), await this.keepMoved(all, `Taken out: "${task.title}"${note}`)],
       ]);
+    }
     // The person undid all of it by hand already: nothing is left to offer.
-    else await this.record(kept.length ? [] : runs.map((x) => [x.ref, null]));
-    return { result: "moved", files, kept, later: [...later], left: [...left].sort() };
+    else await this.record(kept.length || out ? [] : runs.map((x) => [x.ref, null]));
+    return done;
+  }
+
+  /** The files that still hold some of a work that was taken out. */
+  async stillIn(taskId: string): Promise<string[]> {
+    const out = await this.resolveRef(outRef(taskId));
+    return out ? ((await this.noteOf(out)).stays ?? []) : [];
   }
 
   /** "Put it back": what `takeOut` changed goes back, with what was done since kept. */

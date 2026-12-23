@@ -632,6 +632,20 @@ describe("links land where they point (P7-12)", () => {
     }
   });
 
+  it("the Overview's Merging · Change lands on that project's own row, with Advanced open (the trial of 2026-12-23)", async () => {
+    // Before: it opened the table of every setting at its top, and the row was somewhere in it.
+    renderApp("/settings#setting-merge_mode-proj_atlas");
+    await waitFor(() =>
+      expect(document.getElementById("setting-merge_mode-proj_atlas")).toHaveAttribute(
+        "data-targeted",
+        "true",
+      ),
+    );
+    const row = document.getElementById("setting-merge_mode-proj_atlas") as HTMLElement;
+    expect(row).toHaveTextContent("Who merges accepted work");
+    expect((screen.getByTestId("settings-advanced") as HTMLDetailsElement).open).toBe(true);
+  });
+
   it("a section above that loads after the rows: it lands again, at once; once the person scrolls, it stops", async () => {
     // Review of P7-12: it scrolled once, smoothly, as the rows came; the subscription allowance,
     // the credential order and the other sections above loaded afterwards and left "Other

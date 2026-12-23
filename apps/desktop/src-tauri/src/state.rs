@@ -88,11 +88,30 @@ pub struct DaemonStatus {
 
 #[derive(Debug, Clone, Default)]
 pub struct RestartCycle {
-    /// Relaunches since the daemon last stayed healthy for `restart::STABLE_AFTER_SECS`.
+    /// Relaunches a request asked for (an update, a rollback) since the daemon last stayed
+    /// healthy for `restart::STABLE_AFTER_SECS`.
     pub consecutive: u32,
+    /// Starts after a crash since then (ADR 0131).
+    pub crashes: u32,
     pub healthy_since: Option<Instant>,
     /// "Update and restart" was accepted: the next exit is expected.
     pub expected: bool,
+}
+
+impl RestartCycle {
+    /// Forget the relaunches once the daemon has stayed healthy long enough by `now`. Asked by
+    /// the monitor, and right when a daemon ends: the monitor's last look can be 10 s old.
+    pub fn settle(&mut self, now: Instant) -> bool {
+        let stable = self.healthy_since.is_some_and(|since| {
+            now.saturating_duration_since(since).as_secs() >= crate::restart::STABLE_AFTER_SECS
+        });
+        if !stable || (self.consecutive == 0 && self.crashes == 0) {
+            return false;
+        }
+        self.consecutive = 0;
+        self.crashes = 0;
+        true
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -203,13 +222,21 @@ impl ShellState {
     }
 }
 
+/// Whether Open asks the daemon if it is still there, beside showing the window (F101): one the
+/// shell only attached to can have ended since the monitor's last look, up to 10 s ago. For the
+/// shell's own process the supervisor says so at once.
+pub fn open_asks_daemon(s: &ShellState) -> bool {
+    s.child_pid.is_none() && s.status.reachable && s.busy.is_none()
+}
+
 /// What a request to bring the window up does: a second launch, a deep link, the tray's Open,
 /// a left click on the tray icon or the global hotkey (U-062).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenAction {
     /// Show, un-minimise and focus the main window that exists.
     Show,
-    /// No window yet: attach to or start the daemon, which builds it.
+    /// No window yet, or one whose daemon is gone: attach to or start the daemon, which brings
+    /// the window up.
     Bootstrap,
     /// A start is in flight; it brings the window up when it is done.
     Wait,
@@ -220,7 +247,7 @@ pub enum OpenAction {
 pub fn open_action(s: &ShellState, has_window: bool) -> OpenAction {
     if s.quitting {
         OpenAction::Quitting
-    } else if has_window {
+    } else if has_window && (s.status.reachable || s.busy.is_some()) {
         OpenAction::Show
     } else if s.busy.is_some() {
         OpenAction::Wait
@@ -735,7 +762,11 @@ mod tests {
         let mut s = reachable();
         assert_eq!(open_action(&s, true), OpenAction::Show);
         assert_eq!(open_action(&s, false), OpenAction::Bootstrap);
+        // ADR 0131 (F101): a window on a dead daemon does not hide the way back.
+        s.status.reachable = false;
+        assert_eq!(open_action(&s, true), OpenAction::Bootstrap);
         s.busy = Some(Busy::Starting);
+        assert_eq!(open_action(&s, true), OpenAction::Show);
         assert_eq!(open_action(&s, false), OpenAction::Wait);
         s.busy = None;
         s.quitting = true;
@@ -756,6 +787,44 @@ mod tests {
         s.quitting = true;
         assert!(defer_launch_during_quit(&mut s));
         assert!(s.relaunch_after_quit);
+    }
+
+    /// Open right after a service the app only attached to died must not leave the person at the
+    /// window of the dead one until the monitor's third miss.
+    #[test]
+    fn open_asks_an_attached_daemon_whether_it_is_still_there() {
+        let mut s = reachable();
+        s.child_pid = None;
+        assert!(open_asks_daemon(&s));
+        s.busy = Some(Busy::Starting);
+        assert!(!open_asks_daemon(&s), "a start is in flight");
+        s.busy = None;
+        s.child_pid = Some(4242);
+        assert!(
+            !open_asks_daemon(&s),
+            "the supervisor sees its own process end"
+        );
+    }
+
+    #[test]
+    fn relaunches_are_forgotten_once_the_daemon_stayed_up() {
+        let start = Instant::now();
+        let after = |secs| start + std::time::Duration::from_secs(secs);
+        let mut r = RestartCycle {
+            consecutive: 1,
+            crashes: 2,
+            healthy_since: Some(start),
+            expected: false,
+        };
+        assert!(!r.settle(after(crate::restart::STABLE_AFTER_SECS - 1)));
+        assert_eq!((r.consecutive, r.crashes), (1, 2));
+        assert!(r.settle(after(crate::restart::STABLE_AFTER_SECS)));
+        assert_eq!((r.consecutive, r.crashes), (0, 0));
+        // Never healthy since the relaunch: nothing is forgotten, however long it takes.
+        r.crashes = 1;
+        r.healthy_since = None;
+        assert!(!r.settle(after(3600)));
+        assert_eq!(r.crashes, 1);
     }
 
     #[test]

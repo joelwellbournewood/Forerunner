@@ -381,7 +381,8 @@ reports it when the message opens, so a call aborted before `message_end` still 
 billed input tokens on record; the live harness's spend ledger reads it (testing.md, "Live
 runs"). `collectStream` keeps that figure as the response's usage until `message_end` replaces
 it, so a stream cut off with `error: aborted` returns the input side with `stop_reason:
-"error"`, and the loop driver books a cut-off call like any call before it rethrows the kill or
+"error"` and, as its output, about what had been written (four characters a token; F95, ADR 0131: a
+stopped answer counted no output, though it is billed), and the loop driver books a cut-off call like any call before it rethrows the kill or
 the timeout (L3-run-5, live check 3): its reported usage and cost go into the run's total, one
 cost-ledger row and the session's budget (`hooks.afterModelCall` with `afterStop`, since Stop
 has already revoked the token; a failed booking is logged and never hides the stop), and one
@@ -1187,7 +1188,8 @@ project, so the blocker stands and `POST /sessions` and the chat refuse too, lat
 such a start was queued and became a session that ran nothing), whether the agent is in any
 session (`busy`: the dialog's "Starts after the current session", never shown with a blocker),
 and what is left of the monthly cap this month (`monthLeft`, the ledger's UTC
-month as the caps count it). `POST /sessions` refuses a budget above `monthLeft` with that
+month as the caps count it) and of the project's own budget (`projectLeft`, F25, ADR 0131; null without
+one; the dialog's `leftHint` says when it ends the session first). `POST /sessions` refuses a budget above `monthLeft` with that
 sentence (`validation`); 0 and negative budgets never pass its schema.
 
 **One figure for the waiting work (l4-cred-screens, run L4, L4-creds-15; ADR 0120 amended
@@ -1278,12 +1280,16 @@ registration is ended `stopped` with the stop reason `interrupted` (its one Upda
 `INTERRUPTED_UPDATE_LEAD`, `session/recovery-words.ts`; GET /inbox's `messages[].action` offers
 Continue on it through `crashContinueOf` in `daemon/views.ts`, l4-starts-sessions L4-money-207,
 derived from the rows with no column of its own: the project's newest session ended `interrupted`
-by the Update's time, offered while a task it released is ready, its budget has something left,
-no session of the project works and none began since it ended (as the session page's wait block:
+by the Update's time, offered while a task it released or had promised is ready (`interruptedLeft`:
+the crash can fall between two tasks), the project is not removed or joined, its budget has
+something left, no session of the project works, no Continue of it waits in line (`continueOf`; the
+session page then says 'Goes on with "X" after the session on "Y".' with Cancel, and POST /sessions
+answers a second one with the first one's start) and none began since it ended (as the session page's wait block:
 the review of run L4g found the same Continue back with all of the budget after Continue and Stop
 now on the continuation); the press is POST /sessions with `continues` through the Start dialog
 and marks the Update read) and the summary
-"Interrupted: Forerunner closed while this session ran. "X" is ready again.", its running runs
+"Interrupted: Forerunner closed while this session ran. "X" is ready again: its work so far is
+kept.", its running runs
 are closed (`killed`), the tasks its agent holds go back to ready with the reason "Forerunner
 closed while it ran", and so do the tasks its runs left in review, claimed or not (L-1, live
 check of phase C: Quit during "Being reviewed" released the task's claim through the kill
@@ -1293,7 +1299,11 @@ reviewed" for good and the Update said "Nothing was left half done"; tested acro
 in `session-recovery.test.ts` and `real-daemon-*.test.ts`), unless a card waits on the person
 for it, and the person gets one Update about their own work (rows on a project);
 a background job's row on no project (the critic's monthly calibration) is ended without one,
-so a crash during it never reads "Your last session was interrupted". `POST /sessions/:id/stop`
+so a crash during it never reads "Your last session was interrupted". Half-done work is kept first
+(`keepCutShortWork`, ADR 0131; capabilities.md): the files go in the log (`task.files`), "its work so far
+is kept" in the words (`readyAgainWords`), and into the next brief ("Where the last run stopped",
+`whereTheRunWasCut` in `session/task-context.ts`). The Update names the project, and reads "... is done
+now." once its tasks are (`interruptedNow`, `daemon/run-indicator.ts`). Test: `real-daemon-crash.test.ts`. `POST /sessions/:id/stop`
 on a row nothing in this process runs ends it the same way (`endDeadSession`, stop reason
 `you`). The runner's refusal of a second session says it in words, never with the other
 session's id. What the ended session did before it died is kept (the leftovers of wave 7):
@@ -1505,7 +1515,10 @@ consecutive work runs ending with its latest whose outcome is `paused` or `budge
 (`KEPT_WORK_OUTCOMES`: the same condition under which its next brief starts with "## Where the
 last run stopped"), and `estimateLeftUsdMicro(estimate, kept)` gives the estimate less that cost,
 or a fifth of it (`ESTIMATE_PASSED_SHARE`) with `estimatePassed` once the kept work reached it;
-`withinTaskBudget` still caps it. A Redo from main, a review that sent it back and a Try again
+`withinTaskBudget` still caps it. `leftToPayUsdMicro` is the one price of a task that goes on (the planner,
+the Start check, `priceNow` and the pause card): that figure, except where the kept work passed the
+estimate and the task has a budget: then as much again as it took so far (F124, ADR 0131: a task that
+had cost $0.06 of its $0.05 read "about $0.01" right after the person had added $0.30). A Redo from main, a review that sent it back and a Try again
 after a failure start over (their latest run did not pause), so they keep the whole estimate.
 The runner's planner context carries `keptWork`; the StaticPlanner and the Start check price
 with it (the chat reads the Start check). The learner still takes no sample from a paused task.
@@ -2047,7 +2060,7 @@ its lease taken out: at `writeDocsAsPullRequest` for Q3 and Q3b, at `scaffoldOnB
   stored at the press and kept until the next one). Nothing merges such a pull request
   unattended: `mergeAsIs` has no session, so it does not wait for checks; the watcher's retry
   pass takes only task merge records; and the app never turns on GitHub's auto-merge. Before,
-  the row said "#N merges when its checks pass.", which was not true.
+  the row said "#N merges once GitHub's checks pass.", which was not true.
 
 The round-5 cases in `intake-docs-own-head.test.ts`:
 - the resumed write with and without the person's push;
@@ -2125,7 +2138,7 @@ Named at the join with U-105 and U-106 (J3), each left as it is:
   after `judgeChecks`) is pending on every look. Every Merge on a docs or take-out pull request
   answers `checks_pending`, worded "#N was not merged: its checks were still running. Press
   Merge again once they pass.", and nothing merges it. A task's pull request goes the same
-  way: the record waits (`waiting_checks`, "#N merges when its checks pass.", no Merge on the
+  way: the record waits (`waiting_checks`, "#N merges once GitHub's checks pass.", no Merge on the
   row), the retry finds the same verdict each time, and after `MAX_MERGE_ATTEMPTS` (about a
   day) it is left to the person with "The checks of #N have not finished in a day: look at them
   on GitHub, then merge it." and a card; a Merge there stops the same way. The person merges
@@ -2763,7 +2776,7 @@ budget-stop; the owner's decision of 2026-11-02).**
   names the least it keeps; the wrap-up line names the line that applied and, when its reserve
   grew past the start line's, says so: "Told the researcher to wrap up: it spent $0.16 of
   $0.37, and its next step could take it past $0.21, keeping $0.15 to finish."),
-  "... too little to wrap up (two steps may cost $0.02): it pauses at its budget and keeps its
+  "... too little for a tidy stop (each step may cost $0.01): if it runs out, it pauses at its budget and keeps its
   work.", "This run may spend
   $0.02, less than its first step may cost ($0.05): it pauses at its budget
   before that step.", and "Told the coder to wrap up: it spent $0.02 of $0.15, and its next
@@ -4066,6 +4079,15 @@ waits on you" while 4 tasks waited on it).
   C leftover C-29, before every one read "Answered."): a yes its done sentence ("Raised the
   monthly cap from $100 to $900."), a no "You said no; nothing changed.", a yes the
   registry refused "Not changed: <why>.".
+- **GET /inbox** also says what waits for the person's Merge (`mergesWaiting`, `daemon/merges-waiting.ts`,
+  ADR 0131 item 10): one line per project from the merge records (`waitsOnMode`, or `not_allowed` by the
+  repository's rules), the open take-outs and put-backs and the last listing's docs count, in the header's
+  words (`mergeWaitsWords`). No GitHub read, and no part of the counts. A pull request with a card of its
+  own is that card's. The session's Update adds `leftToMergeSentence`, and `GET /sessions/:id/tasks` says
+  what a done task's work became (`now: Merged`, `now: Accepted · waiting for you to merge`). Test:
+  `real-daemon-github-waits.test.ts`.
+- **GET /changes** files a change of global scope under no project (`changeRowViews`: the monthly cap set
+  from a project's page), but for a project's own creation, removal and their Undo; `projectId` filters on that.
 - **GET /inbox** returns the open cards, then the last `INBOX_ANSWERED_KEPT` (20) answered or
   withdrawn ones for the Inbox's Answered list (an open plan card with `planTasks`, U-078 and
   C-68: `planTaskViews` in `daemon/plan-tasks.ts`, each plan task's registry name or the
@@ -4360,6 +4382,17 @@ reads each open take-out the host no longer lists as open and marks it merged or
 git host watcher's `onDefaultBranchHead` (every repository project at every poll, whether main
 moved or not) calls `settle(project, null)` (each open take-out read from the host, only while
 one is open), so a take-out merged or closed on GitHub is read within a poll.
+
+**Whole, said first, and back again (ADR 0130, amended 2026-12-23).** `GET /tasks/:id/take-out`
+(`TaskTakeOut.look`, nothing changes) answers `result` `whole`, `partly`, `by_hand` or `refused` with the
+sentence of the question and, where git cannot do it, the agent's task with about what it costs;
+`POST /tasks/:id/take-out` with `byHand` adds that task and `task.taken_out_by` keeps its id. A redone task
+goes with `merge_record.earlier_merges`. `POST /tasks/:id/put-back` brings work back: in a folder at once,
+on GitHub by a pull request "Put back: <title>" (`put_back_pr_number`) that reverts the take-out; when it
+merges, `ended()` also marks what the by-hand task had taken out. In a folder `task.folder_left` names the
+files that still hold some of it (`folderWorkNow`). `takeOut` and `putBack` write a change log row
+(`task.take_out`, `task.put_back`, no Undo of its own; a by-hand task is a `task.create` row). Tests:
+`take-out.test.ts`, `real-daemon-takeout.test.ts`, `real-daemon-folder.test.ts`.
 One take-out runs per task at a time (a second press: "Its work is being taken out now: the
 answer comes in a moment."; `packages/runtime/test/take-out.test.ts`). Tests:
 `packages/capabilities/test/take-out.test.ts` (merge, squash and rebase merges on the fake
@@ -4443,7 +4476,7 @@ this PC through POST /commands/:id/confirm) and its twin in
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull
-request): "Merged", "Accepted · merges when its checks pass" ("Accepted · merges once you allow
+request): "Merged", "Accepted · merges once GitHub's checks pass" ("Accepted · merges once you allow
 sessions again" for a `waiting_checks` record whose `last_outcome` is `stopped_by_stop_all`, with
 the record's sentence as its detail, F19 fixup), "Accepted · merging", "Accepted ·
 waiting for you to merge" (the record's sentence as its detail where it says more than "press
@@ -4463,7 +4496,7 @@ rebuilt", `head_moved` "Accepted · changed after the review", `rebuilt_without`
 failed", `blocked_by_rules` and `merge_commits_off` "Accepted · merge it on GitHub", each warn
 tone with the record's sentence as its detail; a merge waiting because GitHub did not answer
 (`waiting_checks` with `last_outcome` `unreachable`, also when the call threw after the claim)
-reads "Accepted · merges once GitHub answers" (W15-68: before, "merges when its checks pass"). One
+reads "Accepted · merges once GitHub answers" (W15-68: before, "merges once GitHub's checks pass"). One
 whose `last_outcome` is `conflict` (the conflict notice, or the merge step's own conflict) reads
 "Accepted · conflicts with main" (the base named in its sentence, "trunk" included), warn tone,
 the record's sentence ("#3 conflicts with main in README.md: resolve the conflict on GitHub, or
@@ -4564,7 +4597,7 @@ to `waiting_checks`: for Stop all (`stopBy: "stop_all"`) with "Stop all stopped 
 it merges once you allow sessions again." (`stopAllStoppedWords`) and `last_outcome`
 `MERGE_STOPPED_BY_STOP_ALL` (`stopped_by_stop_all`, `loop/merge-mode.ts`), which
 `daemon/task-words.ts` shows as "Accepted · merges once you allow sessions again"; for Quit with
-"#67 merges when its checks pass.". The retry pass waits while the kill switch holds
+"#67 merges once GitHub's checks pass.". The retry pass waits while the kill switch holds
 (`stopped`) and merges it after "Allow sessions again" or the next start. A stop before the first
 merge call does not stop that call (Quit waits for GitHub's answer, sk-carried-nc).
 
@@ -4573,7 +4606,7 @@ who gave it (`approved_by`: the merge mode's setting, or the person; no autonomy
 called (`ReviewedPrMerge.onMerged(listener)` / `merged(event)`: compose logs it and emits the
 project event; 'dependent-branches' and 'merged-copy' subscribe, and 'dependent-branches' calls
 `merged` for PRs the watcher sees merged on GitHub). Checks still running or the host silent
-(`unreachable`): `waiting_checks` with "#4 merges when its checks pass.", no card, retried at the
+(`unreachable`): `waiting_checks` with "#4 merges once GitHub's checks pass.", no card, retried at the
 next poll (after `MAX_MERGE_ATTEMPTS` tries, about a day, it goes to the person with one card
 whose sentence says what it waited on: "The checks of #4 have not finished in a day: ..." or,
 for `unreachable`, "GitHub has not answered about #4 for a day: ...").
@@ -5247,7 +5280,7 @@ the default branch that waits in such a PR (`pullRequest` and the note "waiting 
 and its line reads "Changed index.html, in pull request #2." (`prNumberWords`); `pr.left_open`
 is worded from the merge step's `status` (`leftOpenLine`, merge-in-app): "Pull request #3
 waits for you to merge it: press Merge on the Overview." (`not_allowed`), "Pull request #3 merges
-when its checks pass." (`checks_pending`), "GitHub did not answer about pull request #3: Forerunner
+once GitHub's checks pass." (`checks_pending`), "GitHub did not answer about pull request #3: Forerunner
 tries the merge again." (`unreachable`), the record's own sentence, "#3 merges after #2." (`waits`), "... so it waits for you (Inbox)." where a card asks the
 person, never the step's own message with commit ids; an older event without a status keeps
 `leftOpenWords` (its "autonomy level 2 does not merge" now reads "press Merge on the Overview");
@@ -8402,13 +8435,14 @@ from `session/money-words.ts` so the browser build can use it too:
   budget someone typed is never under a cent): a new spend said with the plain formatter fails there.
 - Limits are enforced on the exact micro-dollars, never on what the words show.
 - What is left of a limit is one helper, `daemon/left-money.ts` `leftMoney(cap, spent)`: the amount set
-  less the amount the ledger booked, cut to whole cents, so it never says more than is left.
+  less the amount the ledger booked, exactly; under a cent, nothing (ADR 0128, amended 2026-12-23).
   `sessionLeftOf` (the interrupted session's Update, `crashContinueOf`, `waitBlockOf`, the continuation
   a credential wait keeps), `StartGate.monthLeftMoney` ("Left this month") and the start a Continue
-  sends all use it, so a Continue starts with exactly the amount it names. Under a cent the runner
+  sends all use it (`leftToGoOnWith` takes off what a session that already went on with it took), so a
+  Continue starts with exactly the amount it names; an amount the person typed counts instead. A budget is
+  above what is left only when it reads so (`aboveLeft`, `month-words.ts`). Under a cent the runner
   keeps no continuation: one kept with $0 would start with the project's default budget.
-- Parts of one total are shared out (`centShares`, `shareWords`), so they add up to the header; a
-  promise is the sum of its tasks' figures as the plan card reads them (`rowsTotal`): `session.promised`
+- An amount is rounded on its own and reads the same everywhere; a promise is the sum of its tasks' figures as the plan card reads them (`rowsTotal`): `session.promised`
   carries `estimatesUsdMicro`, one row per task, and the session review's measured line reads the
   metrics' `estimateRowsUsdMicro` (`promise-total-a01.test.ts`).
 - A typed amount has at most two decimals and is in dollars: the daemon's `BudgetUsdMicro` (task,
@@ -8498,42 +8532,9 @@ read (`namesUnreadReview`). A retry the critic sent back keeps its own line with
 coder tried "X" again ($0.02).' (before, its line was a detail and the critic's line after it
 showed only the review's figure, so the live check's person lines said $0.16 against the
 session's $0.17; `apps/ui/test/real-daemon-session-log-money.test.ts` sums the person lines,
-and the Details lines, against the session's spend). The session page shows each line's cost as
-its part of the session's spend, the rounded running total, so the figures add up at the
-cents shown (fixup2 live-early, N5: each line rounded alone read $0.02 three times against
-a spend of $0.05); a run's line and a review's say their own figure at their end ('Finished "X"
-($0.02).', "…, $0.03."), so `eventView` names those words as `costQuote`
-(`costQuoteOf` in `daemon/event-audience.ts`, set only when the text ends with the line's own
-figure: ` (<figure>).` on `task.finished`, `, <figure>.` on `critic.review`), and the page says
-the line's part in their place. A run paused or stopped at a limit says its spend inside its
-sentence ('"X" paused before its budget of $0.04 ran out: it spent $0.03 and listed 2
-things left to do.', "... stopped at its budget of $0.04: it spent $0.03, and its next step
-would have gone over.", "..., after spending $0.04."), beside its budget, the room kept for its
-review and the task's spend in all; its `costQuote` is the first "it spent", "this run spent" or
-"after spending" figure of the run's own sentence, found by those words, and `costQuoteAt` says where it starts in `text` (the room kept
-for its review can read the same figure); every quote carries `costQuoteAt` (fixup3 live-early,
-R3: the paused line said "it spent $0.03" beside its $0.02 after a priced task;
-`test/pause-line-quote.test.ts` reads each form `pauseSentence` writes,
-`apps/ui/test/real-daemon-session-log-money.test.ts` 'a run paused at its budget after a priced
-task ...' a real run). A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008's amendment of
-2026-12-09 on a line's own figure): a quote is the figure the runner's own sentence wrote, found where it wrote
-it, never in a title or the model's words. The run's sentence is the summary's after its "The
-run " (`runSentenceAt`: the line must end with it; a line written without a summary starts it
-after the title's closing quote, since `quoted` turns a title's double quotes into single ones);
-a pause line of an older wording ('"Fix: it spent $9.99" paused at a budget.') has no quote.
-A `task.finished` line has one only in the "finished" or "tried again" form, matched whole (a
-failed run's line ends with the model's words, which can read "($0.02)."), and a helper's end
-only after how long it ran ("... after 3 min for $0.29"). Before, the paused line's quote was
-the last match anywhere in its text, the finished line's any text ending in its figure, and the
-page fell back to the last place the words appeared. `costQuoteMost` (whole cents) is the most
-the line's part may read there for its sentence to stay true: the limit the sentence names less
-the room it keeps for its review, or a helper's cap, where the run's own figure is within it
-(`runQuoteMost`; none for "after spending", a run that reached its limit). Tests:
-`test/quote-anchor.test.ts` at 0.70, 0.80 and 1.25, `apps/ui/test/session-log-figures.test.ts`
-'A01: a paused run's part is said where its sentence wrote it ...', `apps/ui/test/session.test.tsx`
-'A01: the page says a line's part only where ...' and `apps/ui/test/real-daemon-quote-anchor.test.ts`
-(a task titled "Fix: it spent $9.99" paused at its budget at 0.70 and read again after a restart
-at 1.25). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
+and the Details lines, against the session's spend). A line's sentence, the figure beside it and every other screen say the same amount, each to
+the cent on its own (F113 and F123, ADR 0131: the daemon and the page used to share the session's total out over the
+lines and swap the figures inside their sentences). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
 the card it filed, read by the runner's `verdictCardKind`: a questions card "… The specialist asks
@@ -9270,7 +9271,12 @@ Only the person starts a session; everything else prepares work. The pieces:
   person's, `schedule` a schedule's). `Scheduler` holds every start that is not the person's in
   quiet hours (`isQuietHours`, compose's cached `quietHours` reader, refreshed before every tick,
   every such start and every sentence naming the window's end; `RuntimeApp.quietHours`), and
-  writes a schedule's fired key only when its start leaves the line (`markFired`). The runner
+  writes a schedule's fired key only when its start leaves the line (`markFired`).
+  `StartRequest.taskIds` is what a session promises in place of the rest of its earlier session's
+  promise: Continue on a paused task's card sets it (`goOnAfterPause`, `session/budget-card.ts`, with
+  `continues` and the budget left and added); ready work that was there and not named does not join
+  (`notAskedFor` in the runner). `startCheck` takes the same (`only`), so the Start dialog names what the
+  session runs. Test: `real-daemon-continue.test.ts`. The runner
   records `plan.startedBy` (`{ by, continues?, continuesAt? }`, reason "who asked for the
   session") and `plan.promise`.
 - **`prepareWork`** (`session/prepared-work.ts`, `PrepareDeps`, `PreparePort`): the work an
@@ -11967,7 +11973,7 @@ brief's GitHub sections as a separate figure (see the area's report).
   no Open this version, no Close (W8-feed-2, D-W8-12). `docsWaiting(projectId)` is the last
   listing's docs rows offered with Merge; the Done header counts them with the tasks' (W8a-left-8).
   w8h-words-redo (2026-12-02, W8h-wf6-prcount, never cut): it counts the tasks' pull requests and
-  says the docs ones apart ("Done: all 1 task. 1 pull request waits for you to merge, and the docs
+  says the docs ones apart ("Done: 1 task. 1 pull request waits for you to merge, and the docs
   pull request too."; alone, "The docs pull request waits for you to merge."), so it counts what
   the session's Last result counts ("This session left 1 reviewed pull request for you to
   merge.", W8h-wr7-gistscope's words); before, "2
@@ -11976,7 +11982,7 @@ brief's GitHub sections as a separate figure (see the area's report).
   count holds across a restart" (the header and the Last result in one case).
   fixup-w8h-words-redo (2026-12-02, review blocking): that sentence was 87 characters, past design
   §5 rule 1's 80, on every repository project whose docs pull request waits. The tasks' and the
-  docs pull requests are one clause now: "Done: all 1 task. 1 pull request and the docs one wait
+  docs pull requests are one clause now: "Done: 1 task. 1 pull request and the docs one wait
   for you to merge." (72; "the 2 docs ones" for two), and every plain mix up to 99 tasks is at
   most 80. The "; 2 taken out" count (the person's own Take this work out, said on each such
   row) is said only while the line has room: "Done: all 12 tasks. 9 pull requests and the docs
@@ -13988,7 +13994,7 @@ project's screens (`ProjectPullRequestsDeps.docsCounted`, compose emits `project
 reads that count at once. Tests: project-status.test.ts "w8i-redo-minor-a, wave 8: the Done line
 within 80 characters" (exact text; every mix up to 99 tasks within 80 with a noun on every count);
 real-daemon-repository.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing
-tells the screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
+tells the screens and the header reads "Done: 1 task. 1 pull request waits for you to merge.").
 
 sk-carried-nc (2026-12-04, W8j-fxpw-docslag, never cut: a wrong count): the listing was read only
 when the Overview asked for it, so right after a session ended the header left out a docs pull
@@ -14057,7 +14063,7 @@ with budgetUsdMicro"). The runner writes it on the session row and on `session.s
 w8j-start-truth (2026-12-04, W8i-mb-alldone): a Start that waited for the session that did the
 project's last task finds every task done; its result (session/result.ts, the "nothing could run"
 builder) is `NOTHING_LEFT_TO_RUN`, "Nothing was left to run.", when the project has no open task
-(`ResultFacts.openTasks === 0`). The header's "Done: all 1 task." says the rest once. Before, the
+(`ResultFacts.openTasks === 0`). The header's "Done: 1 task." says the rest once. Before, the
 Overview's Last result said "Nothing could run: no task is ready." beside it. A Start that found
 open tasks none of which could run keeps its sentence. Tests: real-daemon-sessions.test.ts
 "w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run" (a Start
@@ -15984,10 +15990,10 @@ cap or the project's budget no new task starts (U-116)", and "this month past it
 project past its line"), `tasks.test.tsx` ("U-116") and the state API's `push.test.ts` (the
 three warnings with their ways out). One case changed with the rule:
 `budget-pause.test.ts`'s third case under "a stop at the month's cap names the month" began a new
-task at 90% of the month's cap ($0.01 left, "too little to wrap up") and woke it after a raise.
+task at 90% of the month's cap ($0.01 left, "too little for a tidy stop") and woke it after a raise.
 That start no longer happens, so the case now asserts that the task does not start (no run, the
 line's words, its row) and runs the same budget-resume checks on the two tasks the case's earlier
-runs paused at the cap; the month's "too little to wrap up" words with nothing kept for a review
+runs paused at the cap; the month's "too little for a tidy stop" words with nothing kept for a review
 are kept as a unit case in "an outer limit's start line is whole".
 
 ## A project in the person's own folder (W1, U-118, 2026-12-22, [ADR 0127](../decisions/0127-work-in-the-persons-own-folder.md))

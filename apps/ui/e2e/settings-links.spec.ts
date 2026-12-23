@@ -119,3 +119,24 @@ test("chat's 'Open Settings' under 'Fixing the tasks needs Claude' lands on Acco
   await expect(accounts).toBeInViewport();
   await expect(accounts.getByText("Accounts and keys")).toBeVisible();
 });
+
+// The walk of 2026-12-23, point 18: "Change" beside Merging scrolled the page and the window with
+// it, so the top bar went off the screen and an empty strip stood at the bottom. Hidden labels far
+// down in Settings made the window itself scrollable.
+test("a link to one setting lands on its row with the app's top bar still on the screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/settings#setting-merge_mode-proj_atlas");
+  const row = page.locator("[id='setting-merge_mode-proj_atlas']");
+  await expect(row).toHaveAttribute("data-targeted", "true");
+  await expect(row).toBeInViewport();
+  await expect(page.getByTestId("header")).toBeInViewport({ ratio: 1 });
+  // Nothing outside the scrolling area can be scrolled, now or by a later link.
+  expect(
+    await page.evaluate(() => {
+      const d = document.scrollingElement as Element;
+      return { top: d.scrollTop, over: d.scrollHeight - d.clientHeight };
+    }),
+  ).toEqual({ top: 0, over: 0 });
+});

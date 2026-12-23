@@ -1515,6 +1515,8 @@ pauses on an always-human call, so no late approval exists; the real steps are c
 `packages/runtime/test/plan-approval-daemon.test.ts` and
 `packages/runtime/test/late-approval-daemon.test.ts`. `UiClient` records every call
 for the evidence. The screens are not rendered.
+`pullRequests.docsWaiting` answers 0 there: the Inbox counts what waits for a Merge (ADR 0131), and
+the week opens no docs pull request.
 
 *The phone.* `PhoneApprovals` lists the inbox and answers a request as the app does after a
 tap (`GET /requests/:id` for the version, signed `POST /requests/:id/answer`); on a high-risk

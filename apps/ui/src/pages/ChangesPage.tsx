@@ -26,6 +26,8 @@ export function undoBadge(
 } | null {
   const names = c.commands ? commandNames(c.commands) : [];
   if (!c.undoable && names.length > 0 && names.every((n) => n === "undo")) return null;
+  // "Put it back" and "Take this work out" on the task undo each other.
+  if (names.some((n) => n === "task.take_out" || n === "task.put_back")) return null;
   if (c.undoable) return { label: "Can be undone", tone: "good" };
   if (c.undoState === "undone") return { label: "Undone", tone: "info" };
   if (c.undoState === "expired") return { label: "Reverted", tone: "neutral" };
@@ -194,8 +196,8 @@ export function ChangesPage() {
         </Button>
       </div>
       <p className="text-xs text-neutral-500">
-        Every change made here, in chat, by voice or by email: who asked, the words used, what
-        changed, and Undo while it is still reversible.
+        Changes to projects, tasks, settings and limits, made here, in chat, by voice or by email:
+        who asked, the words used, what changed, and Undo while it is still reversible.
       </p>
       {changes.routeMissing ? <RouteMissing route="changes" what="the change log" /> : null}
       {changes.loading && !changes.data ? <Loading what="change log" /> : null}

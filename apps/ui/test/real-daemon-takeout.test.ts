@@ -19,6 +19,7 @@ import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import type { DaemonClient } from "../src/api/client.ts";
+import { actionsFor } from "../src/lib/task-actions.ts";
 import {
   composeWithRolePlayer,
   eventually,
@@ -400,6 +401,14 @@ describe("the UI client against the real daemon: Open this version and Take this
     const card = asked[0];
     if (!card) throw new Error("no question");
     expect(JSON.stringify([card.body, card.details, card.lists])).toContain("What #");
+    // Its Yes said "Makes the change now." while it adds a task that costs money (the walk of
+    // 2026-12-23, point 7).
+    expect(card.choices?.[0]).toMatchObject({
+      label: "Yes",
+      explain: expect.stringMatching(
+        /^Adds the task, about \$\d+\.\d\d\. An agent does it once a session runs\.$/,
+      ),
+    });
     await client.answerRequest(card.id, { version: card.version, answer: "yes" });
     await rt.syncApprovals();
     const made = (await client.tasks(project.id)).find((t) => t.title.startsWith("Take out: "));
@@ -413,9 +422,253 @@ describe("the UI client against the real daemon: Open this version and Take this
     });
     // Pressed again while that task is there: said, not asked.
     expect((await client.takeOutTask(e.task.id)).sentence).toBe(
-      '"Set the price: one dollar" cannot simply be undone: later work changed the same lines in price.ts after it. The task "Take out: Set the price: one dollar" takes it out by hand.',
+      'The task "Take out: Set the price: one dollar" takes the work of "Set the price: one dollar" out by hand.',
     );
   }, 120_000);
+
+  // The walk of 2026-12-23, points 3, 4, 7 and 15.
+  describe("taken out whole, and put back", () => {
+    const onMain = async (file: string) => `${await hostGit("show", `main:${file}`)}\n`;
+    const isOnMain = async (file: string) =>
+      (await hostGit("ls-tree", "--name-only", "main")).split("\n").includes(file);
+
+    /** A done task merged as the app merges it. */
+    async function mergedTask(
+      projectId: string,
+      title: string,
+      file: string,
+      content: string,
+      second?: string,
+    ) {
+      const done = await doneTask(projectId, title, file, {
+        content,
+        ...(second ? { second } : {}),
+      });
+      await mergedNow(done.task.id, done.pr.number);
+      return done;
+    }
+    async function mergedNow(taskId: string, number: number) {
+      const merged = await github.mergePullRequest(REPO, number, {});
+      const record = await rt.store.mergeRecord.forTask(taskId);
+      if (!record) throw new Error("no record");
+      await rt.store.mergeRecord.move(record.id, "merged", {
+        merge_sha: merged.sha,
+        method: "merge",
+      });
+    }
+    const newProject = async (name: string) =>
+      youPressMerge(rt, await pairBeforeTheRule(rt, client, { name, goal: "g", repos: [FULL] }));
+    const rowOf = async (projectId: string, id: string) =>
+      (await client.tasks(projectId)).find((t) => t.id === id);
+    const pressMerge = async (projectId: string, number: number, until: () => Promise<boolean>) => {
+      expect((await client.mergePullRequest(projectId, number)).state).toBe("queued");
+      await eventually(until, `#${number} to be merged`, async () => "not yet", 30_000);
+    };
+
+    it("a line in a list every task adds to comes out alone; the question before says so, and Put it back brings it in again", async () => {
+      const project = await newProject("Changes");
+      await host.seedCommit(REPO, { "changes.md": "# Changes\n" }, "a list", "main");
+      const a = await mergedTask(
+        project.id,
+        "Add the news",
+        "changes.md",
+        `${await onMain("changes.md")}- news\n`,
+        "news.ts",
+      );
+      await mergedTask(
+        project.id,
+        "Add the map",
+        "changes.md",
+        `${await onMain("changes.md")}- map\n`,
+      );
+      const before = await hostGit("rev-parse", "main");
+      expect(await client.takeOutLook(a.task.id)).toEqual({
+        result: "whole",
+        sentence:
+          "Its changes come out of 2 files by a pull request that you merge. What was done since stays, and you can put it back.",
+        builtOn: ["Add the map"],
+        byHand: null,
+      });
+      // Looking changes nothing.
+      expect(await hostGit("rev-parse", "main")).toBe(before);
+      expect((await rowOf(project.id, a.task.id))?.display?.takeOut?.state).toBe("offered");
+
+      const out = await client.takeOutTask(a.task.id);
+      expect(out.state).toBe("opened");
+      const outState = async () => (await rt.store.mergeRecord.forTask(a.task.id))?.take_out_state;
+      await pressMerge(project.id, out.number ?? 0, async () => (await outState()) === "merged");
+      expect(await onMain("changes.md")).toBe("# Changes\n- map\n");
+      expect(await isOnMain("news.ts")).toBe(false);
+
+      const back = await client.putBackTask(a.task.id);
+      expect(back).toMatchObject({
+        state: "opened",
+        sentence: `Opened #${back.number} to put "Add the news" back: merge it to have the work again, or close it to leave the work out.`,
+      });
+      expect(await github.getPullRequest(REPO, back.number ?? 0)).toMatchObject({
+        title: "Put back: Add the news",
+        state: "open",
+      });
+      expect((await rowOf(project.id, a.task.id))?.display).toMatchObject({
+        label: `Being put back in #${back.number} (waiting for you to merge)`,
+        takeOut: { state: "putting_back", number: back.number },
+      });
+      expect((await client.putBackTask(a.task.id)).sentence).toBe(
+        `"Add the news" is being put back in #${back.number}: merge #${back.number} to finish it.`,
+      );
+      const waiting = (await client.projectPullRequests(project.id)).waiting;
+      expect(waiting.filter((w) => w.kind !== "docs")).toEqual([
+        expect.objectContaining({ kind: "put_back", title: "Put back: Add the news" }),
+      ]);
+      await pressMerge(project.id, back.number ?? 0, async () => (await outState()) === null);
+      expect(await onMain("changes.md")).toBe("# Changes\n- news\n- map\n");
+      expect(await isOnMain("news.ts")).toBe(true);
+      // As before it was taken out: it can be taken out again.
+      expect((await rowOf(project.id, a.task.id))?.display).toMatchObject({
+        label: "Merged",
+        takeOut: { state: "offered" },
+      });
+      const again = await client.takeOutTask(a.task.id);
+      expect(again.state).toBe("opened");
+      await pressMerge(project.id, again.number ?? 0, async () => (await outState()) === "merged");
+      expect(await onMain("changes.md")).toBe("# Changes\n- map\n");
+      expect(await isOnMain("news.ts")).toBe(false);
+    }, 180_000);
+
+    it("a task done again goes with its first version, not only with what the second one changed", async () => {
+      const project = await newProject("Again");
+      const a = await mergedTask(
+        project.id,
+        "Add the shelf",
+        "shelf.txt",
+        "one\ntwo\n",
+        "shelf.ts",
+      );
+      // Done again: a new pull request that changes one line of the first one's file.
+      const row = await rt.store.task.mustGet(a.task.id);
+      await a.git.fetch();
+      const branch = `${a.branch}-again`;
+      await a.git.createBranch(branch, "origin/main");
+      writeFileSync(join(a.dir, "shelf.txt"), "one\nzwei\n");
+      await a.git.commitAll("Second try");
+      await a.git.push(branch);
+      const pr = await github.createPullRequest(REPO, {
+        title: row.title,
+        body: "",
+        head: branch,
+        base: "main",
+      });
+      await rt.store.task.patch(a.task.id, { pr_url: pr.htmlUrl, branch });
+      await rt.store.mergeRecord.pin({
+        task_id: a.task.id,
+        project_id: project.id,
+        agent_id: rt.agent.id,
+        pr_number: pr.number,
+        pr_url: pr.htmlUrl,
+        reviewed_head_sha: pr.head.sha,
+        author_agent: rt.agent.id,
+      });
+      await mergedNow(a.task.id, pr.number);
+      expect(await isOnMain("shelf.ts")).toBe(true);
+
+      const out = await client.takeOutTask(a.task.id);
+      expect(out.state).toBe("opened");
+      expect((await github.getPullRequest(REPO, out.number ?? 0)).body).toContain(
+        `(#${pr.number}, merged), with its first version (#${a.pr.number})`,
+      );
+      await github.mergePullRequest(REPO, out.number ?? 0, {});
+      expect([await isOnMain("shelf.txt"), await isOnMain("shelf.ts")]).toEqual([false, false]);
+      // Both versions come back in one go.
+      await client.projectPullRequests(project.id);
+      const back = await client.putBackTask(a.task.id);
+      expect(back.state).toBe("opened");
+      await github.mergePullRequest(REPO, back.number ?? 0, {});
+      expect(await onMain("shelf.txt")).toBe("one\nzwei\n");
+      expect(await isOnMain("shelf.ts")).toBe(true);
+    }, 120_000);
+
+    it("work that needs an agent to come out: said before the yes with about what it costs, the task is made at once, and once that is merged the row says so and offers Put it back", async () => {
+      const project = await newProject("By hand");
+      const a = await mergedTask(project.id, "Set the size", "size.ts", "export const size = 1;\n");
+      const b = await mergedTask(project.id, "Make it big", "size.ts", "export const size = 9;\n");
+      const look = await client.takeOutLook(a.task.id);
+      expect(look).toEqual({
+        result: "by_hand",
+        sentence:
+          'It does not come out by itself: "Make it big" changed the same lines in size.ts after it.',
+        builtOn: ["Make it big"],
+        byHand: { title: "Take out: Set the size", sentence: expect.any(String) },
+      });
+      expect(look.byHand?.sentence).toMatch(
+        /^An agent can take it out by hand, as a task of its own for about \$\d+\.\d\d\. It keeps what came later\.$/,
+      );
+      const inbox = (await client.inbox(rt.human.id)).requests.length;
+      const added = await client.takeOutTask(a.task.id, { byHand: true });
+      expect(added.state).toBe("task_added");
+      expect(added.sentence).toMatch(/^Added "Take out: Set the size" to By hand\./);
+      // At once: no question in the Inbox for what was just answered.
+      expect((await client.inbox(rt.human.id)).requests.length).toBe(inbox);
+      const hand = (await client.tasks(project.id)).find((t) => t.title.startsWith("Take out: "));
+      if (!hand) throw new Error("no task");
+      expect(hand.status).toBe("ready");
+      const row = await rowOf(project.id, a.task.id);
+      expect(row?.display).toMatchObject({
+        label: "Merged (a task takes it out)",
+        detail: 'The task "Take out: Set the size" takes its work out by hand.',
+        takeOut: { state: "by_hand" },
+      });
+      expect(actionsFor(row?.display?.key as never, row)).toEqual([]);
+      expect((await client.takeOutTask(a.task.id)).sentence).toBe(
+        'The task "Take out: Set the size" takes the work of "Set the size" out by hand.',
+      );
+      const redo = client.taskAction(a.task.id, { version: row?.version ?? 0, action: "redo" });
+      await expect(redo).rejects.toThrow(/is being taken out by the task "Take out: Set the size"/);
+
+      // The agent did it, and its pull request is merged in the app.
+      const dir = join(work, "by-hand");
+      const git = new GitOps({ cwd: dir, identity, auth: { token } });
+      await git.clone(host.cloneUrl(FULL));
+      await git.createBranch("fr/by-hand", "origin/main");
+      writeFileSync(join(dir, "size.ts"), "export const big = 9;\n");
+      await git.commitAll("Take out");
+      await git.push("fr/by-hand");
+      const pr = await github.createPullRequest(REPO, {
+        title: hand.title,
+        body: "",
+        head: "fr/by-hand",
+        base: "main",
+      });
+      await rt.store.task.patch(hand.id, {
+        status: "done",
+        pr_url: pr.htmlUrl,
+        branch: "fr/by-hand",
+      });
+      await rt.store.mergeRecord.pin({
+        task_id: hand.id,
+        project_id: project.id,
+        agent_id: rt.agent.id,
+        pr_number: pr.number,
+        pr_url: pr.htmlUrl,
+        reviewed_head_sha: pr.head.sha,
+        author_agent: rt.agent.id,
+      });
+      await pressMerge(
+        project.id,
+        pr.number,
+        async () =>
+          (await rowOf(project.id, a.task.id))?.display?.label === `Taken out in #${pr.number}`,
+      );
+      const out = await rowOf(project.id, a.task.id);
+      expect(actionsFor(out?.display?.key as never, out)).toEqual(["redo", "put_back"]);
+      const back = await client.putBackTask(a.task.id);
+      expect(back.state).toBe("opened");
+      await github.mergePullRequest(REPO, back.number ?? 0, {});
+      expect(await onMain("size.ts")).toBe("export const size = 9;\n");
+      await client.projectPullRequests(project.id);
+      expect((await rowOf(project.id, a.task.id))?.display?.label).toBe("Merged");
+      expect((await rowOf(project.id, b.task.id))?.display?.label).toBe("Merged");
+    }, 180_000);
+  });
 });
 
 describe("the UI client against the real daemon: a take-out and a preview survive a restart (merged-actions, validation rule 4)", () => {

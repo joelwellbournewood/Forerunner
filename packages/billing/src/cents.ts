@@ -3,9 +3,7 @@
  *
  * Amounts are whole micro-dollars (1 USD = 1_000_000). A figure is shown to the nearest cent,
  * "$1,250.00", and an amount above zero under a cent reads "less than $0.01". Limits are
- * enforced on the exact micro-dollars, never on a figure. An amount the app offers to spend (a
- * Continue's budget, an "at most") is made whole cents before it is shown (`floorToCents`,
- * `ceilToCents`), so what a button says is what it spends.
+ * enforced on the exact micro-dollars, never on a figure.
  *
  * This file imports nothing, so the desktop's browser build (through
  * `@forerunner/runtime/session/money-words`) uses the same helpers as the daemon.
@@ -17,21 +15,6 @@ export const MICRO_PER_CENT = 10_000;
 function assertInteger(micro: number): void {
   if (!Number.isSafeInteger(micro))
     throw new Error(`money: not an integer micro amount: ${String(micro)}`);
-}
-
-/** `micro` in the whole cents it holds, toward zero: 4_986_712 gives 4_980_000. */
-export function floorToCents(micro: number): number {
-  assertInteger(micro);
-  if (micro < 0) return -floorToCents(-micro);
-  return micro - (micro % MICRO_PER_CENT);
-}
-
-/** `micro` up to the next whole cent, away from zero: 4_980_001 gives 4_990_000. */
-export function ceilToCents(micro: number): number {
-  assertInteger(micro);
-  if (micro < 0) return -ceilToCents(-micro);
-  const cut = floorToCents(micro);
-  return cut === micro ? micro : cut + MICRO_PER_CENT;
 }
 
 /** `micro` to the nearest whole cent, half away from zero: the figure a person reads. */
@@ -184,31 +167,6 @@ export function amountsInWords(line: string): string {
 }
 
 /**
- * The parts of one total said apart, as the session log says each line's share: each is the
- * running total as it reads less the one before, so the figures add up to the total's.
- */
-export function centShares(parts: readonly number[]): number[] {
-  let run = 0;
-  let before = 0;
-  return parts.map((part) => {
-    run += Math.max(0, Math.round(part));
-    const at = run < MICRO_PER_CENT ? 0 : roundToCents(run);
-    const share = at - before;
-    before = at;
-    return share;
-  });
-}
-
-/** The parts of one total in words, adding up to it; a part above zero is never "$0.00". */
-export function shareWords(parts: readonly number[]): string[] {
-  const shares = centShares(parts);
-  return parts.map((part, i) => {
-    const share = shares[i] ?? 0;
-    return share === 0 && part > 0 ? UNDER_A_CENT : formatUsd(share);
-  });
-}
-
-/**
  * A total said beside its rows (a plan card's "About $0.25 for the 2 tasks."): the rows' figures
  * as each reads, added up, so the total is the sum of what the rows say. When every row reads
  * under a cent, the exact sum.
@@ -222,4 +180,13 @@ export function rowsTotal(rows: readonly number[]): number {
     shown += micro < MICRO_PER_CENT ? 0 : roundToCents(micro);
   }
   return shown > 0 ? shown : exact;
+}
+
+/**
+ * Whether figures that hold the whole total read as another one, each rounded to the cent. Rows
+ * that all read "less than $0.01" (`rowsTotal`: their exact sum) contradict no total.
+ */
+export function roundedApart(parts: readonly number[], total: number): boolean {
+  const exact = parts.reduce((sum, n) => sum + n, 0);
+  return exact === total && roundToCents(rowsTotal(parts)) !== roundToCents(total);
 }

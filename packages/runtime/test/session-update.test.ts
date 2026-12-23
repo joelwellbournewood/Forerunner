@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isNewsLine,
   leftForNextStartLine,
+  leftToMergeSentence,
   sessionResultLines,
   sessionUpdateLine,
   taskCheckedLine,
@@ -534,6 +535,21 @@ describe("w8i-words-nc, wave 8: the Last result says a task left for its budget 
     ).join(" ");
     expect(github).toContain(
       `${LEFT} "Write the offline note in offline.md" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.`,
+    );
+  });
+
+  it("what it left for others ends in whole sentences: a second one that does not fit is not begun", () => {
+    const waits =
+      '"Write the about page in about.md" waits for your other computer\'s pull request #3, which does the same work.';
+    const lines = ['Did 1 task: "Write the news page in news.md".', waits, leftToMergeSentence(1)];
+    expect(sessionUpdateLine("Team site", lines, [], [], [waits, leftToMergeSentence(1)])).toBe(
+      `Team site: did 1 task: "Write the news page in news.md". ${waits}`,
+    );
+    // Where both are whole, both are said.
+    const short = '"B" waits for GitHub.';
+    const both = ['Did 1 task: "A".', short, leftToMergeSentence(2)];
+    expect(sessionUpdateLine("Team site", both, [], [], [short, leftToMergeSentence(2)])).toBe(
+      `Team site: did 1 task: "A". ${short} This session left 2 reviewed pull requests for you to merge.`,
     );
   });
 });

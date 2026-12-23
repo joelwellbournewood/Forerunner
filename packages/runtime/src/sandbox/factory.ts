@@ -41,6 +41,8 @@ export interface CreateSandboxOptions {
   processEnv?: NodeJS.ProcessEnv;
   /** Pre-computed detection (skips the probe). */
   detection?: EngineDetection;
+  /** The install the sandbox is of (`removeLeftSandboxes`). */
+  home?: string;
   run?: RunFn;
   which?: WhichFn;
   clock?: Clock;
@@ -101,6 +103,7 @@ export async function createSandbox(opts: CreateSandboxOptions): Promise<Created
       env: containerEnv,
       user,
       taskId: opts.taskId,
+      home: opts.home,
       run: opts.run,
       clock: opts.clock,
       egress: {

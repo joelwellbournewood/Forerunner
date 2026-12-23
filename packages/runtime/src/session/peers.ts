@@ -8,6 +8,7 @@ import type { Clock } from "@forerunner/platform";
 import { appliedVersions, type StateStore, type TaskRow } from "@forerunner/state";
 import { isClosedRecord } from "../loop/merge-mode.ts";
 import type { SchemaSyncPort } from "../update/sync.ts";
+import { TASK_FILES_EVENT } from "./task-files-event.ts";
 
 export interface PeerClaim {
   taskId: string;
@@ -69,8 +70,7 @@ export interface PeerFeedInput {
   schemaSync?: SchemaSyncPort;
 }
 
-/** Event type the session runner appends when a task reports the files it changed. */
-export const TASK_FILES_EVENT = "task.files";
+export { TASK_FILES_EVENT };
 
 function asStringList(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];

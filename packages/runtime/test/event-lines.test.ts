@@ -58,7 +58,7 @@ describe("session log lines", () => {
       "Pull request #6 waits for you to merge it: press Merge on the Overview.",
     );
     expect(left("checks_pending", "a check is still running after 0 s: ci/test")).toBe(
-      "Pull request #6 merges when its checks pass.",
+      "Pull request #6 merges once GitHub's checks pass.",
     );
     expect(left("unreachable", "GitHub did not answer")).toBe(
       "GitHub did not answer about pull request #6: Forerunner tries the merge again.",

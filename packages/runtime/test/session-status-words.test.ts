@@ -88,11 +88,11 @@ describe("a session stopped at an outer limit names it (budget-stop)", () => {
       "Ended before your Claude subscription's share ran out",
     );
     expect(endedStatusText("stopped", "budget_exceeded", 0)).toBe("Stopped: the budget is used");
-    expect(stopWords("budget_month", 230_000)).toBe(
+    expect(stopWords("budget_month", { stopCapUsdMicro: 230_000 })).toBe(
       "Ended before this month's cap of $0.23 ran out.",
     );
     expect(stopWords("budget_month")).toBe("Ended before this month's cap ran out.");
-    expect(stopWords("budget_project", 400_000)).toBe(
+    expect(stopWords("budget_project", { stopCapUsdMicro: 400_000 })).toBe(
       "Ended before the project's budget of $0.40 ran out.",
     );
     expect(stopWords("budget_plan")).toBe(
@@ -263,11 +263,36 @@ describe("w8-l4-leftovers, wave 8: one wording for a pause under an outer limit 
     expect(sessionStatusText("stopped", "budget_project", true)).toBe(
       "Stopped at the project's budget",
     );
-    expect(stopWords("budget_project", 60_000, 30_000)).toBe(
+    expect(stopWords("budget_project", { stopCapUsdMicro: 60_000, spentUsdMicro: 30_000 })).toBe(
       "Ended before the project's budget of $0.06 ran out.",
     );
-    expect(stopWords("budget_project", 60_000, 67_000)).toBe(
+    expect(stopWords("budget_project", { stopCapUsdMicro: 60_000, spentUsdMicro: 67_000 })).toBe(
       "Stopped at the project's budget of $0.06.",
+    );
+  });
+  it("a limit that was passed: the step that ran past it, else what is spent already (the review of 2026-12-23)", () => {
+    const at = { stopCapUsdMicro: 650_000 };
+    expect(
+      stopWords("budget_month", { ...at, spentUsdMicro: 300_000, stopUsedUsdMicro: 690_000 }),
+    ).toBe(
+      "Stopped at this month's cap of $0.65, $0.04 over it: a step already running was still paid.",
+    );
+    // Lowered below what earlier sessions had spent: this one spent nothing, no step of it ran.
+    expect(
+      stopWords("budget_project", { ...at, spentUsdMicro: 0, stopUsedUsdMicro: 5_000_000 }),
+    ).toBe("Stopped at the project's budget of $0.65: $5.00 is spent already.");
+    // Lowered while it worked, below what it had spent itself.
+    expect(
+      stopWords("budget_project", {
+        ...at,
+        spentUsdMicro: 2_000_000,
+        stopUsedUsdMicro: 2_000_000,
+        stopLimitLowered: true,
+      }),
+    ).toBe("Stopped at the project's budget of $0.65: $2.00 is spent already.");
+    // Reached to the cent: nothing to explain.
+    expect(stopWords("budget_month", { ...at, spentUsdMicro: 0, stopUsedUsdMicro: 650_900 })).toBe(
+      "Stopped at this month's cap of $0.65.",
     );
   });
 });

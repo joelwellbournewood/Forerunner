@@ -1,6 +1,7 @@
 import { ForerunnerError } from "@forerunner/platform";
 import type { DecisionRow, HumanRequestRow, JsonObject, StateStore } from "@forerunner/state";
 import { leftOpenCardTitle } from "../daemon/request-words.ts";
+import { TASK_PROPOSAL_KEY } from "../daemon/task-proposal-words.ts";
 import { type ActionClass, ALWAYS_HUMAN } from "../enforcement/autonomy.ts";
 import { approvalKeyFor } from "../enforcement/hooks.ts";
 import type {
@@ -267,6 +268,9 @@ export function decisionPairs(
 ): DecisionPair[] {
   const card = (r.change_card ?? {}) as Record<string, unknown>;
   const key = typeof card.key === "string" ? card.key : "";
+  // What the agent suggested about its task list is a change, listed as one with its Undo when
+  // it was made: never a decision about the project (the walk of 2026-12-23, point 9).
+  if (key === TASK_PROPOSAL_KEY) return [];
   if (key.startsWith(ANSWER_CARD_KEYS.personQuestionsPrefix)) {
     const read = personQuestionsAnswer(r.answer);
     if (!read || read.kind === "cancel") return [];

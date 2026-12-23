@@ -166,7 +166,7 @@ describe("w15-words, wave 15 run B", () => {
         {},
       );
       expect(words.choices[0]?.explain).toBe(
-        "Adds less than $0.01 to its budget and starts a session that goes on from where it stopped.",
+        "Adds less than $0.01 to its budget and goes on with the session it paused in, on what that had left.",
       );
     });
 
@@ -219,7 +219,7 @@ describe("w15-words, wave 15 run B", () => {
         '"Write the note" needs less than $0.01, more than this session\'s work budget: the tasks before it leave too little to start it, so it waits for the next session.',
       );
       expect(waits).not.toContain("$0.00");
-      expect(stopWords("budget_project", 3_000)).toBe(
+      expect(stopWords("budget_project", { stopCapUsdMicro: 3_000 })).toBe(
         "Ended before the project's budget of less than $0.01 ran out.",
       );
     });
@@ -327,7 +327,7 @@ describe("w15-words, wave 15 run B", () => {
 
     it("work that merges by itself is not counted; W15-108's taken-out form stays", () => {
       expect(
-        line("Merged", "Accepted · merging", "Accepted · merges when its checks pass"),
+        line("Merged", "Accepted · merging", "Accepted · merges once GitHub's checks pass"),
       ).toEqual({
         kind: "done",
         text: "Done: all 3 tasks.",

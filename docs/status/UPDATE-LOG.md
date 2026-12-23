@@ -142,6 +142,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-119 | 2026-12-22, the owner | Amounts are in Swiss francs while Claude is charged in dollars, so no figure in the app can be compared with the bill, a limit moves with the exchange rate, and small costs are cut off instead of rounded. | US dollars for everything, to the nearest cent; limits set in francs are converted once, with an Inbox card that names each (ADR 0128). | open |
 | U-120 | 2026-12-22, step 4's walk with the real model (F76 to F81, F84, F99, F100, F105, F134 to F139, F148, F149, F159) and the owner | Chat gives wrong counts, says a decision does not exist, claims a note it did not keep, shows an answer and takes it back, talks about its own tools, and refuses a plain sentence because no title holds its words. | One capable model, given what the screens show, everything decided and what happened day by day; every tool in one go; only the app says what was changed; small changes at once with Undo; a message to a task's agent, with its answer brought back; true signs of what it does, and a notice when the answer is there (ADR 0129). | open |
 | U-121 | 2026-12-22, step 4's walk with the real model (F74, F82, F87, F90, F93, F106, F107, F109, F110, F111) and the owner | Seven finished tasks waited in seven pull requests that all clashed with each other; a reviewer task saw none of the pages it had to read; a redo rewrote other tasks' work without a word; Take this work out gave up. | Finished work joins the project by itself and each task starts from all of it; a redo asks and leaves the rest alone until it is accepted; an old failing check is told, not held against new work; a take-out names the later work and offers a task (ADR 0130). | open |
+| U-122 | 2026-12-22, step 4's walk with the real model (F25, F95, F101 to F103, F113, F120, F123, F124, F126 to F128, F152) | After a crash the app points to a way back that does nothing; the cut session's page offers nothing and its sandbox runs on; one amount reads differently on two screens; a task given more budget is promised at "about $0.01". | The app starts its service again by itself; Continue on the session's page; left sandboxes are ended; an amount reads the same everywhere; a passed limit, the limit that stops first and a stopped answer are told as they are (ADR 0131). | open |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1873,6 +1874,52 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   folder. Click **Put it back**: they return. New project with `C:\` as the link: it is refused, and
   says why.
 
+### U-122 Forerunner comes back after a crash, and money reads the same everywhere
+
+- **Status:** open.
+- **Found:** 2026-12-22, step 4's walk with the real model (F25, F95, F101, F102, F103, F113, F120, F123,
+  F124, F126, F127, F128, F152).
+- **Cause:** after a crash the desktop app sent the person to the tray's Open, which only showed the
+  window of the stopped service; the cut session's page offered nothing; its Docker container ran on. The
+  session log shared the session's total out over its lines, so a review read $0.11 there and $0.10 on
+  the task. A paused task that had been given more budget was priced at a fifth of the estimate that had
+  just proved too low, and a stopped answer without the words it had written.
+- **Fix ([ADR 0131](../decisions/0131-after-a-crash-and-the-words-for-money.md)):** the desktop app starts
+  a service that ended by itself, twice in a row at most, and Open always leads back; the cut session's page
+  has the Inbox line's **Continue**; its sandboxes are ended at the next start. Every amount is rounded once
+  and reads the same on every screen, with a line where a list then differs from its total; a limit that
+  was passed says what is spent of it; the Start dialog says which limit ends the session first; a planning
+  session says what became of the plan and what it cost; a stopped answer counts what it had written.
+- **Its review (2026-12-23) found nine faults, all fixed:** Continue pressed twice while another project
+  worked started two sessions, each with all that was left; Continue was missing when the crash fell between
+  two tasks, and offered on a removed project; "a step already running was still paid" was said of a limit the
+  person had lowered; a service the app had only attached to was not started again; an update's restarts and
+  a crash's shared one count; two installs at the same path ended each other's containers; one refusal of
+  Docker left them for good; a list under a cent had the line about rounding.
+- **The walk through the app (2026-12-23), with crashes and the real Claude, found 20 points; those of
+  this entry, all fixed:** half-done work was lost in a crash, or not mentioned; Continue dropped the amount
+  typed, ran other tasks too, and offered the project's budget instead of what was left, which read a cent
+  short; its window opened out of sight in a long list; a budget no step fits was not named, and one
+  sentence about it contradicted itself; an agent's suggestion gave the wrong reason, and an answer that
+  came too late read as a decision; switching to automatic merging said nothing of the work that waited, and
+  the Inbox said "Nothing needs you" beside it; "Since then: merged #116." stood above "Merged #116 and
+  #117."; **Change** beside Merging pushed the app's top bar off the screen; Changes left out what was taken
+  out and filed the monthly cap under a project; tool names and shell calls were shown as they are. Weak
+  estimates ("about $0.03" for $0.09) stay open for W7.
+- **Tests:** `apps/desktop/src-tauri/src/restart.rs`, `state.rs`;
+  `packages/runtime/test/sandbox-container.test.ts`, `sandbox-left-over.test.ts`, `budget-pause.test.ts`,
+  `session-status-words.test.ts`, `estimates.test.ts`, `loop.test.ts`; `packages/billing/test/money.test.ts`;
+  `apps/ui/test/real-daemon-budgets.test.ts`, `real-daemon-sessions.test.ts`,
+  `real-daemon-session-log-money.test.ts`, `session-interrupted.test.tsx`, `words-fake-money.test.tsx`,
+  `real-daemon-crash.test.ts`, `real-daemon-merge.test.ts`, `real-daemon-tasks.test.ts`,
+  `real-daemon-github-waits.test.ts`, `real-daemon-folder.test.ts`, `real-daemon-core.test.ts`,
+  `project-overview.test.tsx`; `apps/ui/e2e/settings-links.spec.ts`, `inbox.spec.ts`.
+- **Check in the app:** while a session works, end the process "node" of Forerunner in the Task Manager:
+  "Forerunner stopped unexpectedly. Starting it again…" shows, then the app. The session reads
+  "Interrupted", its page has **Continue**, and the task is ready again. Compare a review's amount in the
+  session's log, in the task's drawer and in Costs: it is the same. Set a project budget of $0.50 and press
+  **Start session**: the dialog says $0.50 is left and that the session stops there first.
+
 ### U-121 Finished work joins by itself, and each task starts from all of it
 
 - **Status:** open.
@@ -1898,8 +1945,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   conflict. The sixth paused after $0.04 at a limit the planner had made up, and its review then sent it back three
   times for output of the paused run that the app had on record. The planner's own limits are dropped, and
   the reviewer and the next run get the commands that ran, with their answers.
+- **Found by the walk through the app (2026-12-23), all fixed:** a redone task's take-out took only the
+  redo's line out and the row said "Taken out"; there was no way back on GitHub; work an agent had taken out
+  by hand still read "Merged"; the question promised what did not happen; a folder kept half of a work
+  without a word, and copies of versions beside the person's files.
 - **Tests:** `packages/capabilities/test/pr-executor.test.ts`, `take-out.test.ts`;
-  `packages/critic/test/before-task.test.ts`;
+  `packages/critic/test/before-task.test.ts`; `packages/state/test/take-out-whole.test.ts`;
   `packages/runtime/test/tasks-build-on-each-other-held.test.ts`, `ran-commands.test.ts`,
   `automatic-merging-notice.test.ts`, `intake.test.ts`,
   `packages/runtime/test/failed-before-task.test.ts`, `loop-merge.test.ts`, `take-out.test.ts`,

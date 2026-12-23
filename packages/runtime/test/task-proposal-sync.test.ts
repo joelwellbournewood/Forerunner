@@ -115,9 +115,7 @@ describe("l4-chat-final, run L4: a suggestion card is settled once (L4h-left-5)"
     const settled = (await store.humanRequest.mustGet(r.id)).change_card as Record<string, unknown>;
     expect(settled.outcome).toBe("not_applied");
     expect(settled.left_out).toEqual(['"Publish the page" changed since']);
-    expect(proposalOutcome(settled)).toBe(
-      'Nothing changed: none of the changes applies now. Left out: "Publish the page" changed since.',
-    );
+    expect(proposalOutcome(settled)).toBe('Nothing changed: "Publish the page" changed since.');
     await store.close();
   });
 

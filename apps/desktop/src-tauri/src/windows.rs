@@ -15,7 +15,7 @@ use crate::deeplink::{
 };
 use crate::devtools::WebviewArgs;
 use crate::inject::{Injection, app_origins, initialization_script};
-use crate::state::{OpenAction, defer_launch_during_quit, lock, open_action};
+use crate::state::{OpenAction, defer_launch_during_quit, lock, open_action, open_asks_daemon};
 use crate::window_state::{self, DEFAULT_HEIGHT, DEFAULT_WIDTH, MIN_HEIGHT, MIN_WIDTH, Rect};
 
 pub const MAIN: &str = "main";
@@ -350,12 +350,26 @@ pub fn set_main_title(app: &AppHandle, title: &str) {
 /// this attaches to or starts the daemon. During Quit it does neither (U-062).
 pub fn show_main(app: &AppHandle) {
     let window = app.get_webview_window(MAIN);
-    let action = open_action(&lock(&shared(app)), window.is_some());
+    let state = shared(app);
+    let (action, ask) = {
+        let s = lock(&state);
+        let ask = open_asks_daemon(&s).then(|| s.client.clone()).flatten();
+        (open_action(&s, window.is_some()), ask)
+    };
     match (action, window) {
         (OpenAction::Show, Some(w)) => {
             let _ = w.show();
             let _ = w.unminimize();
             let _ = w.set_focus();
+            if let Some(client) = ask {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    // Gone: start it. Only slow: the start waits for it, as ever (U-065).
+                    if client.health().await.is_err() {
+                        crate::actions::bootstrap(app, true).await;
+                    }
+                });
+            }
         }
         (OpenAction::Bootstrap, _) => {
             tauri::async_runtime::spawn(crate::actions::bootstrap(app.clone(), true));

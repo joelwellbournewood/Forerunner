@@ -235,6 +235,26 @@ function cardWord(card: { change_card?: unknown }): string {
   }
 }
 
+function docsPrWords(docsPrs: number): { docsWith: string; docsAlone: string } {
+  return {
+    docsWith: docsPrs === 1 ? "the docs one" : `the ${docsPrs} docs ones`,
+    docsAlone: docsPrs === 1 ? "the docs pull request" : `${docsPrs} docs pull requests`,
+  };
+}
+
+/**
+ * What waits for the person's Merge, tasks' and docs pull requests in one clause: "1 pull request
+ * and the docs one wait for you to merge"; empty when nothing does (the header, the Inbox).
+ */
+export function mergeWaitsWords(taskPrs: number, docsPrs: number): string {
+  const { docsWith, docsAlone } = docsPrWords(docsPrs);
+  if (taskPrs && docsPrs)
+    return `${plural(taskPrs, "pull request")} and ${docsWith} wait for you to merge`;
+  if (taskPrs)
+    return `${plural(taskPrs, "pull request waits", "pull requests wait")} for you to merge`;
+  return docsPrs ? `${docsAlone} ${docsPrs === 1 ? "waits" : "wait"} for you to merge` : "";
+}
+
 /**
  * "2 questions", "1 sign-off and 1 paused task", "2 decisions, 1 question and 1 paused task",
  * "2 decisions, 1 question, 1 sign-off and 2 more" (L-13a: before, every card was counted as a
@@ -735,7 +755,9 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     const takenOut = labels.filter(
       (l) => l === TAKEN_OUT_LABEL || /^Taken out in #\d+$/.test(l),
     ).length;
-    const takeOutPrs = labels.filter((l) => /^Taken out in #\d+ \(/.test(l)).length;
+    const takeOutPrs = labels.filter((l) =>
+      /^(Taken out|Being put back) in #\d+ \(/.test(l),
+    ).length;
     // W8a-left-8: one rule for the header and the Overview's group: the task pull requests and
     // the docs pull requests that wait for the person's Merge (before: tasks only, so the header
     // said 5 while the group listed 6 with the plan's docs pull request).
@@ -770,15 +792,8 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // "1 pull request and the docs one wait for you to merge"; alone, "The docs pull request
     // waits for you to merge." Before: "1 pull request waits for you to merge, and the docs pull
     // request too." (87 characters with its head).
-    const docsWith = docsPrs === 1 ? "the docs one" : `the ${docsPrs} docs ones`;
-    const docsAlone = docsPrs === 1 ? "the docs pull request" : `${docsPrs} docs pull requests`;
-    const waits = taskPrs
-      ? docsPrs
-        ? `${plural(taskPrs, "pull request")} and ${docsWith} wait for you to merge`
-        : `${plural(taskPrs, "pull request waits", "pull requests wait")} for you to merge`
-      : docsPrs
-        ? `${docsAlone} ${docsPrs === 1 ? "waits" : "wait"} for you to merge`
-        : "";
+    const { docsWith, docsAlone } = docsPrWords(docsPrs);
+    const waits = mergeWaitsWords(taskPrs, docsPrs);
     const others = needYou
       ? `${plural(needYou, "task needs", "tasks need")} you on the Overview`
       : "";
@@ -843,7 +858,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
           : [`${later}; the Overview says when`, later]
         : [waitFor(" on the Overview"), waitFor("")]
     ).map(sentence);
-    const head = `Done: all ${plural(total, "task")}`;
+    const head = `Done: ${total === 1 ? "" : "all "}${plural(total, "task")}`;
     const taken = takenOut ? `; ${takenOut} taken out` : "";
     // fixup-w8h-words-redo: the taken-out count (the person's own Take this work out, said on
     // each such task's row) is said while the line has room; what waits for the person stays.

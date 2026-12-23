@@ -99,6 +99,48 @@ describe("w8f-words-fake, wave 8: the Start dialog's month left (W8h-st5-capshow
     await user.click(screen.getByTestId("start-session"));
     const dialog = await screen.findByTestId("start-session-dialog");
     await waitFor(() => expect(dialog).toHaveTextContent("Left this month: $96.00."));
+    // No budget of its own: nothing is said of one.
+    expect(dialog).not.toHaveTextContent("Left of this project's budget");
+  });
+});
+
+/**
+ * F25 (ADR 0131; live check 4): the dialog filled in $3.00 for the session and said $39.99 was left
+ * this month, while the project's own budget had $0.50 left: which of them stops the session first
+ * was nowhere.
+ */
+describe("F25: the Start dialog names the limit that ends the session first", () => {
+  const openStart = async (harness: Harness) => {
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await user.click(screen.getByTestId("start-session"));
+    return { user, dialog: await screen.findByTestId("start-session-dialog") };
+  };
+  const withLeft = (left: number) => {
+    const harness = createHarness({ monthLeftUsdMicro: 96_000_000 });
+    const atlas = harness.daemon.state.projects.find((p) => p.id === "proj_atlas");
+    if (!atlas) throw new Error("no proj_atlas");
+    atlas.budget = { usdMicro: atlas.spend.usdMicro + left };
+    return harness;
+  };
+
+  it("$0.50 left of the project's budget: the session stops there first; a smaller session budget typed ends it before that", async () => {
+    const { user, dialog } = await openStart(withLeft(500_000));
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent(
+        "Left this month: $96.00. Left of this project's budget: $0.50, so the session stops there first.",
+      ),
+    );
+    const field = within(dialog).getByLabelText(/Session budget/);
+    await user.clear(field);
+    await user.type(field, "0.20");
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent(
+        "Left this month: $96.00. Left of this project's budget: $0.50.",
+      ),
+    );
+    expect(dialog).not.toHaveTextContent("stops there first");
   });
 });
 

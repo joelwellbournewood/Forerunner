@@ -362,7 +362,7 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     // $0.04)" was not what was left, since the call that would pass the line brings it).
     expect(
       said.some((l) =>
-        /^Told the coder to wrap up: it spent \$[\d.]+ of \$0\.25, and its next step could take it past \$0\.20\.$/.test(
+        /^Told the coder to wrap up: it spent \$0\.21 of \$0\.25\. Its last step cost more than expected and took it past \$0\.20\.$/.test(
           l,
         ),
       ),
@@ -425,7 +425,9 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     expect(r.view.display).toMatchObject({ label: "Paused at its budget" });
     expect(
       lines(r.events).some((l) =>
-        /too little to wrap up .*: it pauses at its budget and keeps its work\./.test(l),
+        /too little for a tidy stop .*: if it runs out, it pauses at its budget and keeps its work\./.test(
+          l,
+        ),
       ),
     ).toBe(true);
     // A session whose only task paused at its budget is not sent back for changes (the leftovers
@@ -447,7 +449,7 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     expect(coderCalls("Stub page")).toHaveLength(0);
     expect(
       lines(r.events).some((l) =>
-        /^This run may spend .*less than its first step may cost .*: it pauses at its budget before that step\.$/.test(
+        /^This run may spend .*(?:less than|just under what) its first step may cost.*: it pauses at its budget before that step\.$/.test(
           l,
         ),
       ),
@@ -1321,6 +1323,20 @@ describe("w15-run, wave 15: the wrap-up's words say what is true (W15-16)", () =
     );
     expect(wrapUpSentWords("researcher", 23_236, 150_000, line)).toBe(
       "Told the researcher to wrap up: it spent $0.02 of $0.15, and its next step could take it past $0.07.",
+    );
+    // F127 (ADR 0131): live check 5, a month's cap: "before a step could pass $0.10", then nine
+    // seconds later "could take it past $0.07, keeping $0.11 to finish". One point is named.
+    expect(
+      wrapUpSentWords("researcher", 40_000, 150_000, line, {
+        lineUsdMicro: 40_001,
+        reserveUsdMicro: 109_999,
+      }),
+    ).toBe(
+      "Told the researcher to wrap up: it spent $0.04 of $0.15. Its steps cost more now that it has read more, so it keeps $0.11 to finish.",
+    );
+    // F152 (ADR 0131): "its next step could take it past $0.08" after $0.086 was spent.
+    expect(wrapUpSentWords("writer", 86_000, 150_000, line)).toBe(
+      "Told the writer to wrap up: it spent $0.09 of $0.15. Its last step cost more than expected and took it past $0.07.",
     );
   });
 
@@ -3259,10 +3275,17 @@ describe("l4-money-pause, run L4: an outer limit's start line is whole, with eve
     // R0-16 (U-116): the month's form with nothing kept for a review, which "Members map" said at
     // 90% of the cap before no new task started past the 80% line.
     expect(budgetLineWords(wrapUpLineOf(10_000, 6_000), 0, "month")).toBe(
-      "This run may spend $0.01, the rest of this month's cap: too little to wrap up (two steps may cost $0.01), so it pauses and keeps its work.",
+      "This run may spend $0.01, the rest of this month's cap: too little for a tidy stop (each step may cost less than $0.01); if it runs out, it pauses and keeps its work.",
+    );
+    // The walk of 2026-12-23: "may spend $0.05, less than its first step may cost ($0.05)".
+    expect(budgetLineWords(wrapUpLineOf(50_000, 51_000))).toBe(
+      "This run may spend $0.05, just under what its first step may cost: it pauses at its budget before that step.",
+    );
+    expect(budgetLineWords(wrapUpLineOf(160_000, 55_000))).toBe(
+      "This run may spend $0.16, too little for a tidy stop (each step may cost $0.06): if it runs out, it pauses at its budget and keeps its work.",
     );
     expect(budgetLineWords(wrapUpLineOf(20_000, 16_000), 10_000, "month")).toBe(
-      "This run may spend $0.02, the rest of this month's cap after $0.01 for its review: too little to wrap up (two steps may cost $0.03), so it pauses and keeps its work.",
+      "This run may spend $0.02, the rest of this month's cap after $0.01 for its review: too little for a tidy stop (each step may cost $0.02); if it runs out, it pauses and keeps its work.",
     );
     expect(budgetLineWords(wrapUpLineOf(20_000, 36_000), 10_000, "project")).toBe(
       "This run may spend $0.02, the rest of the project's budget after $0.01 for its review: less than its first step may cost ($0.04), so it pauses before that step.",
@@ -4047,7 +4070,8 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       );
       const spentAtWrap = booked.slice(0, wrapAt).reduce((a, b) => a + b, 0);
       expect(spentAtWrap).toBeLessThanOrEqual(line.lineUsdMicro);
-      // The wrap-up line names the line that applied, and it is true: the next step could pass it.
+      // F127 (ADR 0131): a reserve that grew is said with its reason, never as a second point
+      // beside the start line's; the next step could pass the line that applied.
       const applied =
         checks[wrapAt]?.result?.type === "return"
           ? (checks[wrapAt]?.result?.value.applied as RunWrapUpLine | undefined)
@@ -4056,7 +4080,7 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       expect(spentAtWrap + Number(checks[wrapAt]?.args[4])).toBeGreaterThan(applied.lineUsdMicro);
       expect(applied.reserveUsdMicro).toBeGreaterThan(line.reserveUsdMicro);
       expect(log).toContain(
-        `Told the researcher to wrap up: it spent ${usd(spentAtWrap)} of ${usd(cap)}, and its next step could take it past ${usd(applied.lineUsdMicro)}, keeping ${usd(applied.reserveUsdMicro)} to finish.`,
+        `Told the researcher to wrap up: it spent ${usd(spentAtWrap)} of ${usd(cap)}. Its steps cost more now that it has read more, so it keeps ${usd(applied.reserveUsdMicro)} to finish.`,
       );
     },
     120_000,

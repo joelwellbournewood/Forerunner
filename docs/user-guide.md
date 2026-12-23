@@ -789,13 +789,16 @@ a project made before this was so, one Inbox card says it once ("Accepted work n
 itself"). Work that builds on work still waiting says "#5 merges after #4." and follows it; if something
 it builds on was taken out of the project since, it waits for your **Merge**.
 
+When you switch a project from **You press Merge** to automatic, the question names the finished work
+that waits for you, and that work merges by itself then.
+
 With **You press Merge**, each task's pull request waits
 on the Overview under **Waiting for you to merge**, and the task's row on the Tasks tab says
 "Accepted · waiting for you to merge". Press **Merge** on a row: the answer comes at once
 ("Merging #2, #3 and #4 in order."), the rows say "Merging…", and a moment later "Merged #2, #3 and
 #4." and the task rows say **Merged**. A pull request that builds on others ("Merges #2 and #3
 first.") merges those first, each with a merge commit, so each is marked merged on GitHub. A
-pull request whose checks still run says "#4 merges when its checks pass." and merges by itself
+pull request whose checks still run says "#4 merges once GitHub's checks pass." and merges by itself
 once they pass, also after a restart (the Inbox's Updates then say 'Merged #4: "Add the page".'
 and a notification tells you); one that builds on it says "#5 merges after #4, once #4's
 checks pass." (its task row: "Accepted · merges after #4") and follows it. When a Merge stops
@@ -810,7 +813,7 @@ says the same words in its log when this happens. **Stop all** during those seco
 GitHub is asked again: the row says "Stop all stopped the merge of #4: it merges once you allow
 sessions again." (its task row: "Accepted · merges once you allow sessions again"), and Forerunner
 merges it within about a minute after you press **Allow sessions again**. **Quit** during those
-seconds quits at once; the row says "#4 merges when its checks pass." and Forerunner merges it
+seconds quits at once; the row says "#4 merges once GitHub's checks pass." and Forerunner merges it
 within about a minute after you start the app again. Where Forerunner cannot merge (a rule it cannot meet,
 merge commits turned off, what it builds on is not accepted yet), the row says why in one sentence
 instead of offering Merge. With **Merge automatically after review**, Forerunner merges each
@@ -847,7 +850,10 @@ one such folder at a time (the next Open this version replaces it), and it is re
 pull request is merged or closed.
 
 **Take this work out** on a merged task (its row says **Merged**; the button is on the row and
-in the task's drawer) opens a pull request "Take out: <task>" that takes that task's changes out
+in the task's drawer) first tells you what will happen, before anything does: that all of it comes out, or
+that it does not come out by itself because later work changed the same lines. For the second it offers
+**an agent's task** that takes it out by hand, with about what that costs. A task you had redone comes out
+with its first version too. Then it opens a pull request "Take out: <task>" that takes that task's changes out
 of main: on a branch of its own, so nothing changes in main until you merge it. It undoes the
 merge the way it was made: a merge commit, a squash or a rebase you did on GitHub. The dialog,
 the answer and the pull request name the finished tasks that built on it, in one sentence:
@@ -863,7 +869,8 @@ basket" to Shop?'). With **Yes** that task is added; it removes the work and kee
 refused with one sentence ("#4 was merged in a way Forerunner cannot undo safely; undo it on
 GitHub."). A pull request of one commit looks the same squash-merged or rebase-merged, so the
 take-out says only that it was merged. Merging or closing the take-out pull request on GitHub is
-seen within about a minute; closing it without merging offers the button again.
+seen within about a minute; closing it without merging offers the button again. **Put it back** on work
+that is out opens a pull request that brings it back in the same way.
 
 **How Forerunner merges** (on your Merge, or by itself in the automatic mode). It merges exactly the version
 the critic accepted: a commit pushed to the branch afterwards is never merged by Forerunner, and
@@ -903,7 +910,9 @@ see their changes there as they make them, and nothing goes to GitHub.
   keeps what came later: 'Took "Add a menu" out of the folder (1 file).' Where you changed the same
   lines since, your version stays and the earlier one is put beside it, as "index (before Add a
   menu).html". When a later task changed those lines, the app names it: take that one out first.
-  Folders its commands made, such as `node_modules`, stay, and the app names them. **Put it back** brings the work back. Neither works while another task is working in
+  Folders its commands made, such as `node_modules`, stay, and the app names them. Before you say yes, the
+  question names what will stay; where some of it does, the task's row says "Partly taken out of the
+  folder". **Put it back** brings the work back. Neither works while another task is working in
   the folder, or while a file is open in a program that locks it; the app then says so and changes
   nothing.
 - Some folders are not taken, and the app says why: a whole drive, your home folder, a folder of
@@ -987,16 +996,12 @@ each with its Undo on the Changes page, or "suggested 2 changes in the Inbox"; s
 budgets). **Details**
 adds the internal steps in words (the brief, memory, each tool call, each start and finish of a
 retry, the notifications sent) and the level filters; escalations are highlighted. Each cost
-shows on one line in either view, so the figures add up to what the session spent: under
+shows on one line in either view, and the lines hold all the session spent: under
 Details a review's cost is on its own "Critic review of the work … $0.08." line, and the
-critic's line after it shows no figure. They add up as you read them, to the cent: each line
-shows what it adds to the session's spend, to the nearest cent as the total is, so a line can
-read a cent more or less than it would alone (the session review's parts add up the same way), and one that adds less than a cent reads "less than $0.01". A line that says
-what its run spent in its own sentence says the figure beside it there, and only there: a task's
-title or the model's own words keep their figures as written. It never says more than the limit
-it names less what it keeps for its review, or a helper's cap (the cent goes to another line);
-and a run that says "this run spent $0.12, $0.13 in all" says "it spent $0.13" when its
-part reaches the task's spend in all. Under it,
+critic's line after it shows no figure. Every amount reads the same wherever you see it (on its line,
+in the task's drawer, under **Tasks in this session** and in Costs), to the nearest cent, and one under a
+cent reads "less than $0.01". Rounded one by one, a list can come out a cent or two away from its
+total, and a line under it then says so. Under it,
 **Show the raw events** adds each line's event type and the raw data the app records, for a bug
 report. A step that was refused says what and why: "was not allowed to write
 /tmp/players-readme.json (outside the project's folder)". The page's title says when the session began ("Quote page · session at
@@ -1067,7 +1072,8 @@ looks again and takes the tasks that just became ready (what they waited for is 
 the critic sent back (the next attempt runs in the same session, up to the retry limit; after
 the last one you get one card), and tasks you made ready meanwhile. So a chain of seven tasks
 is one Start. It stops when nothing more can run, the session's budget is used (a fifth is kept
-for reviews; a task whose run the session's budget stopped pauses with one card,
+for reviews; the Start dialog says what is left this month and of the project's own budget, and when
+that ends the session first; a task whose run the session's budget stopped pauses with one card,
 '"Long report" paused at this session's budget of $4.00', and **Continue ($4.00 more)**
 starts a session of that amount at once that goes on from where it stopped; see "A budget stop
 is a pause" below), you stop it, or its time runs out. A run that fails because Claude did not answer
@@ -1160,9 +1166,7 @@ it said then.
 A session's page lists **Tasks in this session**: each task it worked on, what happened to it
 there ("Done", "Failed", "Paused at its budget of $0.40", or "Paused before its budget of 
 $0.40 ran out" when it stopped to wrap up first), what it is now when that changed
-("now: Done") and what this session spent on it, which is the figures beside its lines in the
-log added up (each line's figure is its part of the session's spend, so the figures add up to it);
-while a task runs, its amount follows the session's spend within a second. A title opens the task with its runs. A session
+("now: Done") and what this session spent on it, to the cent; while a task runs, its amount follows the session's spend within a second. A title opens the task with its runs. A session
 that ended to wait for a Claude credential reads "Stopped to wait for a Claude credential", and
 one that ended with a plan for you to approve "Ended with a plan for you to approve", which stay
 true once the credential is back or the plan approved. Drafting the plan has a page of its own,
@@ -1191,15 +1195,23 @@ you press **Allow sessions again** (or say "resume" in Chat). "stop" typed in Ch
 your phone, is Stop now; "stop after this task" in Chat is Stop after this task.
 Quitting Forerunner while a session runs reads "Stopped: Forerunner was closed": Forerunner
 writes that end before it closes, also when it first finished a push, so the next start says you
-quit, not that the session was interrupted. If Forerunner crashed while a session ran, or you
+quit, not that the session was interrupted. If Forerunner's background
+service crashes, the app starts it again by itself and says so ("Forerunner stopped unexpectedly. Starting it
+again…"). When it does not stay up after two tries, the app says "Forerunner keeps stopping" and leaves it;
+**Open Forerunner** in the tray tries again. What agents finished is kept, and so is what one was in the
+middle of: the task's next run is told which files were half done and goes on from them. No work starts by
+itself after a crash. If Forerunner crashed while a session ran, or you
 chose Quit now, the next start of Forerunner ends that session ("Interrupted:
 Forerunner closed"), puts its task back to Ready ("Forerunner closed while it ran") and posts one
-line in the Inbox ('Your last session was interrupted when Forerunner closed. "X" is ready
-again.') with **Continue** ("Opens Start with the rest of your last session and the $4.20 left
-of its budget."): it opens the Start dialog, whose Start goes on with that session and what is left
-of its budget, never more; Continue is offered while one of its tasks is still ready, no
-session of the project runs and none began since (once one did, it went on with the work, and the
-line keeps only Mark read); pressing it marks the line read. The next Start works at once too. Its page still says what it finished and what it
+line in the Inbox ('Your last session was interrupted when Forerunner closed. On Garden club, "X" is
+ready again: its work so far is kept.') with **Continue** ("Opens Start with the rest of your last session
+and the $4.20 left of its budget."): it opens the Start dialog, whose Start goes on with that session's own
+tasks and what is left of its budget, or another amount you type; the session's own page and the project's row
+on Home have the same **Continue**. Continue is offered while one of
+the tasks that session was to do is ready, no session of the project runs and none began since (once one
+did, it went on with the work, and the line keeps only Mark read); pressing it marks the line read. When a
+session of another project works, Continue waits for it: the page says 'Goes on with "X" after the session
+on "Y".' with **Cancel**, and pressing Continue again starts nothing twice. The next Start works at once too. Its page still says what it finished and what it
 spent before Forerunner closed ("Interrupted: Forerunner closed: 1 done. $0.01."), with the same
 amount in "Spent of this session's budget", and the Overview shows it as the last session. Stop on a session that nothing runs any more
 ends it the same way. A task the critic was reviewing when Forerunner closed keeps its finished
@@ -1378,13 +1390,14 @@ on a suggestion card, it finishes them once when it starts again; the card never
 
 Only real evidence starts a check: a report's "For the task list:" lines or a problem the critic
 measured that the task did not cause; an ordinary note of the critic's about the task's own work
-starts none. The check's line is in the session log with its cost beside it, so the lines add up
-to what the session spent. When a line it was given reads like an instruction, the check leaves
+starts none. The check's line is in the session log with its cost beside it. When a line it was given reads like an instruction, the check leaves
 it out and quotes it there, even when it changes nothing ('Checked the task list after "Create
 the page": no change; a line of the report reads like an instruction and was left out ("…")
 ($0.01).'); in chat the line under the reply quotes it. The suggestion card says who wrote
 what it quotes (a line of the coder's report, a note of the critic's, or what the agent's check
-noted in its own words) and quotes the part that asks for something; a change to a task says to
+noted in its own words) and quotes the part that asks for something. It starts with the agent's own
+reason. If an agent has started on that task before you answer, the card says "Too late" and nothing
+changes. A change to a task says to
 what ('Change "Write the FAQ": what done looks like to "…" and the criteria to "…".').
 
 Budgets exist per month, per project, per session, per task and per run. The runtime refuses a
@@ -1689,9 +1702,8 @@ line and the Start dialog price a task as its budget counts it; with reviews in,
 one session's budget than before. A task you **Redo** or **Try again** teaches nothing until it
 finishes again, so the Start dialog, a plan card and the session read the same figures before and
 after Forerunner starts again (2026-12-03; before, after a Redo they could differ until a restart). The session review sets what the planned tasks cost, their
-work, reviews and fixes, against that estimate, and names the session's own checks apart ("cost
-$0.28 (the planned tasks $0.20 against an estimate of $0.19, the session's own checks
-$0.02)"); a session planned before this reads as it did. That estimate is
+work, reviews and fixes, against that estimate, and names the session's own checks apart ("the planned tasks
+cost $0.20 against an estimate of $0.19, the session's own checks $0.02"); a session planned before this reads as it did. That estimate is
 the one the plan line and the Start dialog showed you: a task the critic sent back and the
 session did again counts once, and when the second try makes the work cost much more than
 planned, the review says so ("with one task tried twice", "with 2 tasks tried again").
@@ -1740,9 +1752,10 @@ $0.02 of $0.15, and its next step could take it past $0.07."). Each step sends w
 run has read so far, so a run that reads many pages has dearer steps near its end: the reserve
 grows to two steps of the run's size then, so the wrap-up comes earlier and the run usually still
 has the money to write its answer (one step that reads several times more than all before it, on
-a small budget, can still stop it at its budget), and the log says the reserve it kept ("Told the researcher to
-wrap up: it spent $0.16 of $0.37, and its next step could take it past $0.21, keeping
-$0.15 to finish."). A reply cut off at its
+a small budget, can still stop it at its budget), and the log says why and what it keeps ("Told the researcher to
+wrap up: it spent $0.16 of $0.37. Its steps cost more now that it has read more, so it keeps
+$0.15 to finish."). When one step cost more than could be expected, the log says that instead
+("Its last step cost more than expected and took it past $0.32."). A reply cut off at its
 length limit is paid for and has a line of its own ("The writer's reply was cut off at its length
 limit, so nothing of it could be used ($0.05); it was asked again."), and an agent that writes
 files is then asked to write one file per reply. When that run then pauses at a budget, its card
@@ -1947,8 +1960,10 @@ set to fable runs fable only in a project whose highest model is fable.
 
 ## Changes and undo
 
-**Changes** lists every change made in the app, in chat, by voice or by email: who asked, the
-words used, what changed, and **Undo** while it can still be taken back. An undo needs the same
+**Changes** lists the changes to projects, tasks, settings and limits, made in the app, in chat, by voice
+or by email: who asked, the words used, what changed, and **Undo** while it can still be taken back. Work
+you took out or put back is listed too, and its way back is on the task. A setting for all your projects,
+such as the monthly cap, names no project. An undo needs the same
 confirmation as the change it makes: undoing a lowered monthly cap raises it, so it waits for
 your confirmation on this PC (or the phone with biometric), and so does putting back a wider
 email mode; undoing a raise acts at once. An undo that waits for your yes asks one question,
@@ -2465,7 +2480,7 @@ asks you anything.
   says. On a computer without Docker a helper cannot run its checks: its line then ends "; it
   could not run checks here: no container sandbox." and the drawer says the same. When there
   was no room in the budget for a helper, the log says so and nothing was spent. What each
-  helper spent is on its own line, so the lines still add up to the session's spent figure.
+  helper spent is on its own line.
 - **In the task drawer.** A Helpers section below Skills lists each helper: what it was asked,
   how it ended, what it spent, whether it checked its draft, what the specialist kept, and "What
   it returned". A web page a helper read is marked "(read by its helper)".
@@ -2484,10 +2499,8 @@ app, notifications, the agent's commits and its email signature use it at once, 
 
 Every amount of money the app shows is to the nearest cent, and an amount above zero under a cent
 reads "less than $0.01", wherever it is said: the session log's review line, the task's drawer,
-chat, a notice, your phone and the email's "Cost:". What is left of a budget is cut to whole
-cents ($4.986712 left reads $4.98), so it is never more than there is. Your limits are enforced on
-the exact amounts, never on the figure shown. Where a total is said in parts, such as a session
-review's work and reviews, the parts add up to the total said beside them. Continue after
+chat, a notice, your phone, the email's "Cost:" and what is left of a budget. Your limits are
+enforced on the exact amounts, never on the figure shown. Continue after
 Forerunner closed, or after a wait for Claude, starts with exactly the amount its line names, on
 your computer and on your phone. A session that goes on by itself after a wait for Claude goes on
 with the amount its page names: its budget less everything it spent, the critic's reviews
@@ -2501,9 +2514,7 @@ allowance question in `fr setup` (the default, $40.00 a month, applies until you
 Settings) and `fr setup --plan-usd-monthly`, chat on your computer, and on your phone the amount
 field on Remote, a sentence you type or say there ("set the project budget to 0.015") and phone
 chat. In these fields and on your phone a comma works as the decimal point: 1,50 is $1.50.
-What a session or a task spent reads the same on your phone as on your computer. On a session's page, each
-task's figure under **Tasks in this session** is the one its own lines in the log add up to, and
-it stays the same when you tick **Details**. A plan card's total is its tasks' figures added up as
+What a session or a task spent reads the same on your phone as on your computer. A plan card's total is its tasks' figures added up as
 they read, and the session you start from it says the same total ("It promised 2 tasks, about 
 $0.25."), as does its review's "against an estimate of".
 
@@ -2770,8 +2781,8 @@ for the project is closed with one line.
 When a session ends because the project's budget, this month's cap or your subscription's share
 had too little room for the next step, it says "Ended before the project's budget ran out", and
 the task that paused says "paused before the project's budget ran out" on its card, its row and
-the session's result. Only if a step cost more than it was checked for and went past the limit
-do they say "paused at" and "Stopped at" it. A task whose work is done and whose review waits
+the session's result. Only if a step cost more than it was checked for and went past the limit (or you lowered it meanwhile) do they say "paused at" and "Stopped at" it, with what is
+spent of it ("This month's cap is $0.65, and $0.69 is spent."). A task whose work is done and whose review waits
 for room says so on its row, its card, the session page and the Sessions list ("1 review waits
 for room"). A task with its own budget that has spent nothing shows its budget alone ("$0.01
 budget"). When the critic's review of a task reaches
@@ -3107,8 +3118,10 @@ is ready)."
 - A test that failed before a task began is no longer held against that task. "See what was checked"
   says "failed, as it did before this task began"; the task is done, and the old failure stays
   visible until a task of its own repairs it. A test the task breaks still sends it back.
-- **Take this work out**, when later work changed the same lines, asks in the Inbox if an agent should
-  do it by hand.
+- **Take this work out** says first what it will do, takes a redone task out completely, and offers an
+  agent's task where later work changed the same lines. **Put it back** works on GitHub too.
+- With **You press Merge**, the Inbox says under **Needs you** which projects have finished work that
+  waits for your Merge.
 
 ### US dollars everywhere (2026-12-22)
 
@@ -3130,8 +3143,7 @@ dollars: you read "Forerunner counts in US dollars. Give the amount in dollars, 
 could be $1,250 or $1.25, so both are named and you type the one you mean. On the phone you can also
 say "50 cents", "5 bucks" or "2k".
 
-Every figure is rounded to the cent. In Costs, where many small figures stand under one total, a line
-says so when they add up to a few cents more or less.
+Every figure is rounded to the cent. In Costs and on a session's page, where many small figures stand under one total, a line says so when they add up to a few cents more or less.
 
 **Undo** on a budget or a limit works while it is still what that change made it. If it was changed
 again since, Undo says what it is now and leaves it alone. Undoing the first budget of a project asks

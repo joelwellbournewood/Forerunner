@@ -320,7 +320,7 @@ describe("Take this work out, in the project's folder (W1)", () => {
     expect(read(w, "index.html")).toBe(page([...top, "<footer/>"]));
   });
 
-  it("where the same line changed since, the file stays as it is and the earlier version is beside it", async () => {
+  it("where the same line changed since, the file stays as it is, and no copy is left among the person's files (the walk of 2026-12-23)", async () => {
     const w = await world();
     const t = await w.task('Say: "hello"?');
     await w.work(t, (dir) =>
@@ -330,14 +330,14 @@ describe("Take this work out, in the project's folder (W1)", () => {
     expect(await executorOf(w).takeOutOfFolder(t)).toEqual({
       result: "moved",
       files: [],
-      kept: [{ file: "index.html", why: "lines", beside: "index (before Say hello).html", by: [] }],
+      kept: [{ file: "index.html", why: "lines", beside: null, by: [] }],
       later: [],
       left: [],
     });
     // Nothing left the folder, so nothing says it did.
     expect(await where(w, t)).toBe("in");
     expect(read(w, "index.html")).toBe("<h1>Ada's own title</h1>\n");
-    expect(read(w, "index (before Say hello).html")).toBe("<h1>Shop</h1>\n");
+    expect(readdirSync(w.folder).filter((f) => f.includes("before"))).toEqual([]);
   });
 
   it("gives back a file's exact bytes: line ends, another encoding and a picture, whatever .gitattributes say", async () => {
@@ -556,13 +556,13 @@ describe("Take this work out and Put it back, as the app answers them (W1)", () 
     );
   });
 
-  it("where the person changed the same line since, it says what stays and where the earlier version is", async () => {
+  it("where the person changed the same line since, it says what stays", async () => {
     const a = await app();
     writeFileSync(join(a.folder, "index.html"), "Ada's own page\n");
     expect(await a.service.takeOut(a.first.id)).toMatchObject({
       state: "conflict",
       sentence:
-        '"Add a menu" could not be taken out by itself. index.html changed again since on the same lines, so it stays as it is; how it was before is in "index (before Add a menu).html".',
+        '"Add a menu" could not be taken out by itself. index.html changed again since on the same lines, so it stays as it is.',
     });
     expect((await a.display(a.first))[1]).toBe("offered");
   });
@@ -790,7 +790,7 @@ describe("what the person changes in the folder while a task runs stays theirs (
     expect(readFileSync(file, "utf8")).toBe(adas);
   });
 
-  it("where the person wrote over all the run had changed, their page stays, and the earlier one is put beside it", async () => {
+  it("where the person wrote over all the run had changed, their page stays, with nothing put beside it", async () => {
     for (const how of ["take out", "cancel"]) {
       const { w, t, result, file } = await together(async (p) => {
         await p.write("<h1>Neu</h1>\n");
@@ -808,9 +808,9 @@ describe("what the person changes in the folder while a task runs stays theirs (
       else {
         expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({
           files: [],
-          kept: [{ file: "index.html", why: "lines", beside: "index (before Add a menu).html" }],
+          kept: [{ file: "index.html", why: "lines", beside: null }],
         });
-        expect(read(w, "index (before Add a menu).html")).toBe(PAGE);
+        expect(readdirSync(w.folder).filter((f) => f.includes("before"))).toEqual([]);
       }
       expect(readFileSync(file, "utf8"), how).toBe("<h1>Neu, von Ada</h1>\n");
     }

@@ -142,7 +142,7 @@ describe("the UI client against the real daemon: Quit during 'Being reviewed', t
       // (W8h-ghwd-recovery), and the Update says what the next Start does with it (before:
       // '... is ready again.', which said nothing of it).
       expect(updates).toContain(
-        'Your last session was interrupted when Forerunner closed. "Contact page in contact.html" keeps its work on this computer; your next Start reviews it without running it again.',
+        'Your last session was interrupted when Forerunner closed. On Garden club, "Contact page in contact.html" keeps its work on this computer; your next Start reviews it without running it again.',
       );
       expect(updates.join("\n")).not.toContain("Nothing was left half done.");
       const check = await second.client.startCheck(projectId);
@@ -1170,7 +1170,7 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
       // sk-carried-nc (W8j-rvcr-mergequit, never cut): the app's own record says what GitHub
       // answered before the process ends: merged, and the task's reason says so. Before, Quit's
       // stop revoked the merge's token while GitHub merged, the merge's audit step threw
-      // "capability token revoked", and the record read "#N merges when its checks pass." with
+      // "capability token revoked", and the record read "#N merges once GitHub's checks pass." with
       // the task's reason "PR left open for you" until the next start's first watcher poll.
       expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
       expect((await client.task(task.id)).task.reason).toContain(`merged ${pr.htmlUrl} as `);
@@ -1297,7 +1297,7 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
       const waiting = await rt.store.mergeRecord.forTask(task.id);
       expect(waiting).toMatchObject({
         state: "waiting_checks",
-        sentence: `#${pr.number} merges when its checks pass.`,
+        sentence: `#${pr.number} merges once GitHub's checks pass.`,
       });
       expect(JSON.stringify(waiting)).not.toMatch(/changed after the review|host_updating/);
       await rt.close();

@@ -25,6 +25,7 @@ import {
   goneComputerWhat,
   runsElsewhereSentence,
 } from "../session/recovery.ts";
+import { INTERRUPTED_UPDATE_LEAD, READY_AGAIN_PART } from "../session/recovery-words.ts";
 import { keptThereOf } from "../session/review-pending.ts";
 import { keptContinuationOf, keptStartOf } from "../wiring/billing-pick.ts";
 import type { RunningHealth, RunningView } from "./api-types.ts";
@@ -103,10 +104,25 @@ export async function resultAfterWait(
   here?: { deviceId: string | null },
 ): Promise<string> {
   if (!projectId || !since) return text;
+  if (text.startsWith(INTERRUPTED_UPDATE_LEAD))
+    return interruptedNow(store, projectId, text).catch(() => text);
   const asked = await askFormAfterAnswer(store, projectId, since, text).catch(() => text);
   const now = await keptWorkGoneNow(store, projectId, asked, here).catch(() => asked);
   if (!now.includes(GOES_ON_CLAUSE)) return now;
   return (await waitPromiseHolds(store, projectId, since)) ? now : summaryAfterWait(now);
+}
+
+/**
+ * A restart's Update once the tasks it named are done (the walk of 2026-12-23): "X" is done now.
+ * Before, it went on saying that they are ready again.
+ */
+async function interruptedNow(store: StateStore, projectId: string, text: string): Promise<string> {
+  if (!READY_AGAIN_PART.test(text)) return text;
+  const named = (await store.task.forProject(projectId, {}, { limit: 10_000 })).filter((t) =>
+    text.includes(`"${t.title}"`),
+  );
+  if (!named.length || named.some((t) => t.status !== "done")) return text;
+  return text.replace(READY_AGAIN_PART, "$1 done now.");
 }
 
 /**

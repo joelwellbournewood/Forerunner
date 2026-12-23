@@ -320,7 +320,9 @@ describe("the words of a task's status (design §2, §5)", () => {
     });
     const label = (id: string, pageState: string) =>
       taskDisplay(tasks.get(id) as never, ctx(pageState));
-    expect(label("page", "waiting_checks").label).toBe("Accepted · merges when its checks pass");
+    expect(label("page", "waiting_checks").label).toBe(
+      "Accepted · merges once GitHub's checks pass",
+    );
     expect(label("footer", "waiting_checks")).toMatchObject({
       label: "Accepted · merges after #5",
       detail: "#6 merges after #5, once #5's checks pass.",
