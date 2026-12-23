@@ -69,8 +69,8 @@ export interface ChatCacheTurn {
   usd: number;
 }
 
-/** D.9: the chat answers on Haiku at effort low (the text_chat mode's defaults). */
-export const CHAT_EFFORT = "low";
+/** D.9: the chat answers on Haiku at effort medium (the text_chat mode's defaults, ADR 0129). */
+export const CHAT_EFFORT = "medium";
 
 export interface ChatCacheSummary {
   warmTurns: number;
@@ -160,7 +160,7 @@ function expectWarmCache(turns: ChatCacheTurn[], summary: ChatCacheSummary): voi
     expect(t.reply.trim().length, `turn ${t.turn} answered`).toBeGreaterThan(0);
     expect(t.modelCalls, `turn ${t.turn} went to the model`).toBeGreaterThanOrEqual(1);
     expect(t.ttftMs, `turn ${t.turn} measured a first token`).not.toBeNull();
-    // D.9: "Haiku, effort low". The recorded effort is what the request asked for.
+    // D.9: "Haiku 5.5, effort medium". The recorded effort is what the request asked for.
     expect(t.efforts, `turn ${t.turn} ran at effort ${CHAT_EFFORT}`).toEqual(
       t.efforts.map(() => CHAT_EFFORT),
     );
@@ -328,7 +328,7 @@ describe("text chat cache measure, dry run (scripted provider, prefix-cache stan
     expect(turns[3]?.modelCalls).toBe(1);
     expect(lines).toHaveLength(WARM_TURNS + 2);
     expect(lines[1]).toMatch(
-      /^chat turn 1: first token [^,]+, first call input \d+, cache read [1-9]\d*, cache write 0, calls 1, effort low, USD /,
+      /^chat turn 1: first token [^,]+, first call input \d+, cache read [1-9]\d*, cache write 0, calls 1, effort medium, USD /,
     );
     expect(lines.at(-1)).toMatch(/^chat cache summary: warm n=6 first token median/);
     expect(turns[0]?.cacheWrite).toBeGreaterThan(0);
