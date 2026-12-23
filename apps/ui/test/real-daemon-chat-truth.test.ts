@@ -287,6 +287,47 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       await a.rt.close();
     }
   });
+  // The installed app, 2026-12-23: "The concert details are now in the task, and it no longer waits
+  // on the cancelled question." stood above the app's own question, before any yes.
+  it("POST /chat: words that tell a change as made stand above 'Not done yet:' while it waits for the yes; after the yes that goes", async () => {
+    const claim = "The phone task is now off your list, and nothing waits on it.";
+    const TASK = "Check the page on a phone";
+    const a = await open({
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "off my list": {
+          tools: [{ name: "task_transition", input: { task: TASK, to: "cancelled" } }],
+          say: claim,
+        },
+      }),
+    });
+    const label = async () =>
+      (await a.client.tasks(a.seeded.quote)).find((t) => t.title === TASK)?.display?.label;
+    const last = async () => (await a.client.conversation(a.seeded.quote)).turns;
+    try {
+      const before = await label();
+      const r = await a.chat(`can you take "${TASK}" off my list`);
+      const readback = r.pendingConfirmation?.readback ?? "";
+      expect(readback).toContain(`Cancel "${TASK}"?`);
+      expect(await label()).toBe(before);
+      expect(r.reply).toBe(`[stand-in model] ${claim}\n\nNot done yet: ${readback}`);
+      // The page: the words, "Not done yet:" and the question with its Yes and No right under it.
+      expect((await last()).at(-1)?.reply).toMatchObject({
+        text: `[stand-in model] ${claim}\n\nNot done yet:`,
+        readback,
+        card: "waiting",
+      });
+      await a.chat("yes");
+      expect(await label()).toBe("Cancelled");
+      expect((await last()).at(-2)?.reply).toMatchObject({
+        text: `[stand-in model] ${claim}`,
+        readback,
+        card: "yes",
+      });
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
   // W8j-lce-recallkind (live E3, never cut): "review the decisions for conflicts" got "Nothing
   // matched, so there are no recorded decisions to check" though Quote Page has 4 and two
   // conflict (Inter, then system fonts): the live model called recall with the word "decision",

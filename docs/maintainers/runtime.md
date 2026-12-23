@@ -5382,7 +5382,9 @@ What a line goes through, in `ConversationAgent.chat`:
    a claim of another kind of change (`unmadeClaim`) gets `NOTHING_ELSE_CHANGED_LINE`, and a yes it
    says it waits for but never asked gets `NOTHING_ASKED_LINE` or `NOTHING_WAITS_LINE`. Lines only the app may write
    ("The app did: …") and tool names are taken out (`withoutAppMarkers`, `withoutToolNames`). A card
-   read back in the turn ends the reply with its one question. An answer that broke off keeps what was written and ends in `UNFINISHED_LINE`; when it had changed something, Ask again is not
+   read back in the turn ends the reply with its one question, after `NOT_DONE_LEAD` ("Not done yet: ")
+   when words of the model stand above it (ADR 0132 item 10); `GET /projects/:id/conversation` leaves
+   that out once the card is answered yes. An answer that broke off keeps what was written and ends in `UNFINISHED_LINE`; when it had changed something, Ask again is not
    offered, because the line would make the change twice.
 
 *The facts* (`facts`) are the screens' own words, made by the functions the screens call. The stable

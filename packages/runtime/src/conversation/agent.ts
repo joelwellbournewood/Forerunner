@@ -70,6 +70,7 @@ import {
   FAILED_WORDS,
   failureReply,
   footerWords,
+  NOT_DONE_LEAD,
   stoppedWords,
   THINK_WHAT_REPLY,
   THINKING_STEP,
@@ -1858,17 +1859,18 @@ export class ConversationAgent {
       );
       pendingCard = now.card;
       // L4-selftasks-126: the card says the change once; the model's sentences about it go.
+      const told = withoutCardTalk(reply, pendingCard.readback);
       const said = [
-        withoutCardTalk(reply, pendingCard.readback),
+        told,
         failed ? UNFINISHED_LINE : "",
         next.length ? oneAfterTheOther(cards.length) : "",
-        `${now.lead}${pendingCard.readback}`,
+        `${now.lead}${told ? NOT_DONE_LEAD : ""}${pendingCard.readback}`,
       ];
       reply = said.filter(Boolean).join("\n\n").trim();
     } else if (pending && answeredHere) {
       // The person's longer line answered the question that waited; the one after it is asked.
       pendingCard = pending;
-      reply = `${reply}\n\n${pending.readback}`.trim();
+      reply = reply ? `${reply}\n\n${NOT_DONE_LEAD}${pending.readback}` : pending.readback;
     }
     // Commands ran and the model wrote nothing, or "Done.": the app's own sentences are the answer.
     if (results.length && !card && reply.split(/\s+/).length <= 2)

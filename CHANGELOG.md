@@ -32,8 +32,10 @@ Problems and their status, released or not, are tracked in
   (U-123, ADR 0129).
 - **Choose folder...** in New project, instead of typing the folder's path (U-124, ADR 0132).
 - **What is already in your project's folder is read**: the plan is made with your notes and pages in view and
-  asks less, and Chat can open a file and say what is in it. Files that hold passwords or keys are never
-  opened (U-124, ADR 0132).
+  asks less, and Chat can open a file and say what is in it. For neither is a file opened whose name says it
+  holds passwords or keys (U-124, ADR 0132).
+- **Chat says "Not done yet:"** before a change that still waits for your Yes, under whatever else it wrote
+  (U-124, ADR 0132).
 - **Back after a crash**: when Forerunner's background service stops by itself, the app starts it again
   and says so; the session it cut waits for your **Continue**, also on its own page, and its Docker
   sandboxes are ended (U-122, ADR 0131).

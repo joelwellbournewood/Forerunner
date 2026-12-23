@@ -8,6 +8,7 @@ import {
   type ConversationDeps,
   withoutCardTalk,
 } from "../src/conversation/agent.ts";
+import { NOT_DONE_LEAD } from "../src/conversation/answer-words.ts";
 import { FIX_TASKS_DESCRIPTION, fixTasksTool } from "../src/conversation/task-fix-tool.ts";
 import { changeRowViews } from "../src/daemon/change-rows.ts";
 import { EnforcementHooks } from "../src/enforcement/hooks.ts";
@@ -879,7 +880,7 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
       ? last.map((b) => ("content" in b ? String(b.content) : "")).join("")
       : String(last);
     expect(toolResult).toBe(
-      `Needs confirmation. The person is asked: ${readback} The app shows this question under your reply with Yes and No. Write nothing about it: no restating, no asking for a yes, no 'press Yes'; answer only what else was asked.`,
+      `Needs confirmation. The person is asked: ${readback} The app shows this question under your reply with Yes and No. Nothing is changed until they say yes, and they may say no. Write nothing about it: no telling it as done, no restating, no asking for a yes, no 'press Yes'; answer only what else was asked.`,
     );
     const yes = await w.chat("yes");
     expect(yes.actions).toHaveLength(1);
@@ -1168,7 +1169,9 @@ describe("fixup-l4-selftasks-chat: the card says the change once, and the model'
     const r = await w.chat("did the README finish, and give Publish the page two dollars");
     const readback = RAISE_ASKED;
     expect(r.pendingConfirmation?.readback).toBe(readback);
-    expect(r.reply).toBe(`I can confirm that the README task finished yesterday.\n\n${readback}`);
+    expect(r.reply).toBe(
+      `I can confirm that the README task finished yesterday.\n\n${NOT_DONE_LEAD}${readback}`,
+    );
   });
 });
 

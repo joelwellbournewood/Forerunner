@@ -33,7 +33,7 @@ import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ZodType, z } from "zod";
 import { agentLines, agentMessages, messageOf } from "../conversation/agent-messages.ts";
-import { WRAP_UP_STEP } from "../conversation/answer-words.ts";
+import { NOT_DONE_LEAD, WRAP_UP_STEP } from "../conversation/answer-words.ts";
 import { cardFate } from "../conversation/card-fate.ts";
 import { sessionLines } from "../conversation/session-lines.ts";
 import {
@@ -3990,10 +3990,16 @@ export function createDaemonApp(
         const newest = i === turns.length - 1;
         const answeringNow = inFlight?.turnId === t.transcriptId;
         // The reply's text ends with the read-back the card shows: it is shown once, there.
-        const text =
+        const above =
           r?.readback && r.text.endsWith(r.readback)
             ? r.text.slice(0, -r.readback.length).trim()
             : (r?.text ?? "");
+        // "Not done yet:" went with the person's yes; the reply to that yes says what was done.
+        const lead = NOT_DONE_LEAD.trim();
+        const text =
+          r?.pendingId && cardStates.get(r.pendingId) === "yes" && above.endsWith(lead)
+            ? above.slice(0, -lead.length).trim()
+            : above;
         return {
           id: t.transcriptId,
           at: t.at,

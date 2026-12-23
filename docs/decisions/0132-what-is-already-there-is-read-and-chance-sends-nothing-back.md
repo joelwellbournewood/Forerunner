@@ -72,6 +72,10 @@ showed faults no test had, because each test knew what the app was meant to do:
 9. **"Add a task" with settings of its own goes to Chat's agent.** The fast path knows a title and a priority. A
    line that also names the review, a sign-off, the risk, a budget, a draft or what the task comes after was
    added without them.
+10. **A question in Chat that stands under other words begins with "Not done yet:".** The model said "The concert
+   details are now in the task" above the app's own question, before any yes, although its tool had told it to
+   write nothing about it. No list of phrases finds every such sentence, and this one is true under any. After
+   the yes it is gone. This completes ADR 0129 item 4.
 
 ## Consequences
 
@@ -88,4 +92,6 @@ showed faults no test had, because each test knew what the app was meant to do:
   lost. All are fixed.
 - What the project had now and then before and this task makes more frequent can still pass as the project's own:
   the runs tell that it happens, not how often.
-- A folder's text goes to the model provider with the plan, as every task's already did.
+- A folder's text goes to the model provider with the plan, as every task's already did. An agent at work on a
+  task can open any file of the folder, and the folder's history (ADR 0127) keeps a copy of each on this
+  computer, those with passwords included. The user guide says so.

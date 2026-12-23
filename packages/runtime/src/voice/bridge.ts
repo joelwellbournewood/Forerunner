@@ -1047,6 +1047,11 @@ export function unstreamedPart(reply: ChatReply, streamed: string): string {
   const prefix = streamed.trimEnd();
   if (reply.reply.startsWith(prefix)) return reply.reply.slice(prefix.length);
   const readback = reply.pendingConfirmation?.readback ?? "";
-  if (readback && reply.reply.endsWith(readback) && !streamed.includes(readback)) return readback;
+  if (readback && reply.reply.endsWith(readback) && !streamed.includes(readback)) {
+    // With the app's words before the question ("Not done yet: "), which stand in its paragraph.
+    const before = reply.reply.slice(0, -readback.length);
+    const paragraph = before.lastIndexOf("\n\n");
+    return `${paragraph < 0 ? "" : before.slice(paragraph + 2)}${readback}`;
+  }
   return "";
 }
