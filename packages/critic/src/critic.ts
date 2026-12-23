@@ -1198,10 +1198,15 @@ export class CriticService {
       }
       evidence.push(...submitted.evidence, ...submitted.checks_run.map((c) => `ran: ${c}`));
       if (submitted.doc_drift && !noDocDrift(submitted.doc_drift)) {
+        // ADR 0132: told, and nothing goes back for it, when the critic accepts the work and says
+        // itself that what is out of date is older than the task.
+        const older = submitted.verdict === "accept" && olderDrift(submitted.doc_drift);
         add({
-          severity: "medium",
+          severity: older ? "low" : "medium",
           description: `${DOC_DRIFT}${submitted.doc_drift}`,
-          requiredAction: "Bring the maintainer doc back in line with the change",
+          requiredAction: older
+            ? "Not this task's to fix: it was out of date before this task began"
+            : "Bring the maintainer doc back in line with the change",
         });
       }
     }
@@ -1735,6 +1740,18 @@ export function ruledSummary(
  */
 export function noDocDrift(text: string): boolean {
   return /^\s*(?:none|no(?:\s+doc(?:s|umentation)?)?\s+drift|n\/a|not applicable)\b/i.test(text);
+}
+
+/**
+ * Whether the model's `doc_drift` says that what is out of date is older than the task. Live
+ * (2026-12-23): work graded 92 and "ready to merge" went back for "One sentence from before this
+ * task is still out of date".
+ */
+export function olderDrift(text: string): boolean {
+  if (/\b(?:not|n't|nor|never) (?:\w+ ){0,3}(?:before|predat|pre-?exist)/i.test(text)) return false;
+  return /\b(?:from |(?:already|was|were|been|stood|there|out of date|outdated|stale|wrong) (?:\w+ ){0,3})before (?:this|the) (?:task|change|work)\b|\bpre-?dat(?:es|ed|ing) (?:this|the) (?:task|change|work)\b|\bpre-?existing\b/i.test(
+    text,
+  );
 }
 
 export type { RuleAdjustment };

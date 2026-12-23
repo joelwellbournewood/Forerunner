@@ -807,6 +807,39 @@ describe("CriticService: rules in code", () => {
   });
 });
 
+describe("CriticService: a doc that was out of date before the task (ADR 0132)", () => {
+  const LIVE =
+    "docs/testing.md was updated for the new script and its tests. One sentence from before this task is still out of date: it says `node --test` runs only the kite tests.";
+
+  it("work the critic calls ready is accepted, and the old sentence is told", async () => {
+    const w = await world({ replies: [submitReply({ doc_drift: LIVE }), closingReply()] });
+    try {
+      const r = await w.critic.review(taskInput(w.ids.task, 2, baseEvidence()), w.ctx());
+      expect(r.verdict).toBe("accept");
+      const drift = r.findings.find((f) => f.description.startsWith("Doc drift: "));
+      expect(drift?.severity).toBe("low");
+      expect(drift?.requiredAction).toContain("before this task began");
+    } finally {
+      await w.close();
+    }
+  });
+
+  it("a doc this task left out of date still goes back, and so does one the critic does not call old", async () => {
+    for (const doc_drift of [
+      "docs/testing.md does not mention the new script",
+      "docs/testing.md is out of date; it was not out of date before this task",
+    ]) {
+      const w = await world({ replies: [submitReply({ doc_drift }), closingReply()] });
+      try {
+        const r = await w.critic.review(taskInput(w.ids.task, 2, baseEvidence()), w.ctx());
+        expect(r.verdict, doc_drift).toBe("revise");
+      } finally {
+        await w.close();
+      }
+    }
+  });
+});
+
 describe("CriticService: doc drift at tier 2+ (P.14)", () => {
   const drifting = () =>
     baseEvidence({
