@@ -58,6 +58,23 @@ stopped answer cost only what it had read (F95). A limit that had been passed wa
    goes on with the session it paused in: the task, the rest of what that session had promised, on what
    it had left and the amount on the button. Other ready work waits for a Start of its own.
 
+### Amended 2026-12-23: what the person is told, after the walk through the app
+
+A second walk with the real model, crashes included, found 20 points. The ones that change a rule:
+
+10. **What waits for the person's Merge is said where they look for what waits.** The Inbox says it under
+    **Needs you**, one line per project, and never "Nothing needs you" beside it. It is no card and is not
+    counted: a Merge has no hurry. The session's Update and its page say it too.
+11. **A suggestion says the agent's own reason first**, and what its check noted apart from that. An answer
+    that came too late says so and why ("Too late: an agent has started on ..."), and is no decision.
+12. **Switching a project to automatic merging takes along what already waits** for the person's Merge, and
+    the question before it names those pull requests. Work with a failed check, a conflict or a change after
+    its review stays the person's.
+13. **Changes lists a take-out and a put-back**, and files a setting that is for all projects under none.
+    Merges are the Overview's and the Timeline's.
+14. **A Continue with nothing of its session left says so** and names the work that is ready for a new
+    session.
+
 ## Consequences
 
 - A list can differ from its total by a cent or two, and says so. Before, every figure added up and none

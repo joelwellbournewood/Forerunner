@@ -133,6 +133,8 @@ import {
   ProjectSessionsView as ProjectSessionsViewSchema,
   type ProjectSummary,
   ProjectSummary as ProjectSummarySchema,
+  type ProjectTimelineView,
+  ProjectTimelineView as ProjectTimelineViewSchema,
   type PullRequestCloseAnswer,
   PullRequestCloseAnswer as PullRequestCloseAnswerSchema,
   type PullRequestMergeAnswer,
@@ -381,6 +383,7 @@ export type {
   ProjectSessionsView,
   ProjectSettingsView,
   ProjectSummary,
+  ProjectTimelineView,
   PullRequestCloseAnswer,
   PullRequestMergeAnswer,
   PullRequestPreviewAnswer,
@@ -712,6 +715,8 @@ export interface DaemonClient {
     signal?: AbortSignal,
   ): Promise<StartCheckView>;
   runs(projectId: string, filter?: { limit?: number }, signal?: AbortSignal): Promise<RunView[]>;
+  /** The project's story for the Timeline tab (ADR 0129). */
+  timeline(projectId: string, signal?: AbortSignal): Promise<ProjectTimelineView>;
   /** Current decisions of a project (answered questions the agent never asks again). */
   decisions(projectId: string, signal?: AbortSignal): Promise<DecisionView[]>;
   /** What the other agents on the project are doing. */
@@ -1265,6 +1270,8 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
       ),
     runs: (projectId, filter, signal) =>
       get(routePath("runs", { id: projectId }), RunList, { limit: filter?.limit }, signal),
+    timeline: (projectId, signal) =>
+      get(routePath("timeline", { id: projectId }), ProjectTimelineViewSchema, undefined, signal),
     decisions: (projectId, signal) =>
       get(routePath("decisions", { id: projectId }), DecisionList, undefined, signal),
     peers: (projectId, signal) =>

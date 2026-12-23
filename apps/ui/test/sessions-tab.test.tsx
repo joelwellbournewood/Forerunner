@@ -164,7 +164,7 @@ describe("d1109-sessions, run C: the Sessions tab (SL-7)", () => {
       within(more)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Sessions", "Plan", "Docs", "Reviews", "Costs", "Data"]);
+    ).toEqual(["Sessions", "Docs", "Reviews", "Costs", "Data"]);
     // From the Overview, More then Sessions.
     await user.click(screen.getByTestId("tab-summary"));
     await screen.findByTestId("summary-tab");

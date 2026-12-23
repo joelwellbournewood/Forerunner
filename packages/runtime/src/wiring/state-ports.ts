@@ -232,7 +232,7 @@ export interface DecisionPair {
 export const NO_ANSWER_CHOSEN = "No answer: the specialist decides and says what it assumed.";
 
 /** The first sentence of a card's text, without ids: the question a card with no steps asked. */
-function cardQuestion(why: string): string {
+export function cardQuestion(why: string): string {
   const t = why
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
     .replace(/\s+/g, " ")
@@ -242,7 +242,7 @@ function cardQuestion(why: string): string {
 }
 
 /** An answer as the person gave it, in words: a choice's label, a text; never JSON. */
-function answerText(answer: unknown): string | null {
+export function answerText(answer: unknown): string | null {
   if (typeof answer === "string") return answer.trim() || null;
   if (answer && typeof answer === "object" && !Array.isArray(answer)) {
     const o = answer as Record<string, unknown>;

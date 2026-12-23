@@ -1585,3 +1585,12 @@ the"' before), nothing is said as removed; the words are compared without end ma
 "U-105 (F6), join review: an outcome whose words only move ..." in
 `apps/ui/test/real-daemon-tasks.test.ts` (`PUT /tasks/:id`) and its fake twin in
 `apps/ui/test/fake-drift-w8i.test.tsx`.
+
+## Switching a project to automatic merging takes along what waits (ADR 0131, 2026-12-23)
+
+`settings.set merge_mode` to `after_review` reads the project's merge records that wait only for the mode
+(`waitsOnMode` in `packages/runtime/src/loop/merge-mode.ts`: queued, or left to the person with no other
+reason). The question names them (`mergeModeEffect(mode, waiting)`: "..., starting with #4 and #5, which
+wait for your Merge"), and after the change, or an Undo that comes to the same, `mergeWhatWaited` queues
+them for the watcher's retry pass. A failed check, a conflict or a commit after the review keeps its
+pull request with the person. Tests: `polish-screens.test.ts`, `apps/ui/test/real-daemon-merge.test.ts`.

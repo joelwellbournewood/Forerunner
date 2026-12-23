@@ -328,6 +328,13 @@ writes it without raising the version, since it follows the branch and is no edi
 fill: the branch of a task stored before 0019 holds the tasks in `depends_on` alone. Tests:
 `packages/state/test/task-builds-on.test.ts`.
 
+## 0020 take-out-whole (2026-12-23, W4 and W6, [ADR 0130](../decisions/0130-accepted-work-joins-and-each-task-starts-from-it.md))
+Adds `merge_record.earlier_merges` (json), `put_back_pr_number` and `put_back_pr_url`, and
+`task.folder_left` (json) and `task.taken_out_by`, all nullable: what a take-out needs to take a redone
+task out whole, to say what stayed, to know the task that does it by hand, and to put it back on GitHub.
+No fill: a task redone before 0020 has no `earlier_merges`, so its take-out reverts its last merge only.
+Tests: `packages/state/test/suite.ts`, `packages/runtime/test/take-out.test.ts`.
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

@@ -1,7 +1,7 @@
 # 0119 — The agent keeps its task list right
 
 Date: 2026-11-16
-Status: accepted
+Status: accepted; amended by 0131: a suggestion card starts with the agent's own reason, and says when the answer came too late
 
 ## Context
 

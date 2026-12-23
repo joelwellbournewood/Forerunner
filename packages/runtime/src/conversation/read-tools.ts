@@ -367,6 +367,7 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
         project,
         nowMs: rd?.nowMs ?? Date.now(),
         humanId: deps.humanId,
+        timeZone: rd?.timeZone ?? null,
       });
       const newest = timelineSlice(entries, { kinds: ["sessions"] })
         .sort((a, b) => a.at.localeCompare(b.at))

@@ -12,6 +12,7 @@ import { TaskTakeOut } from "../src/loop/take-out.ts";
  * so the row says it after a restart. The git step itself is tested on the fake GitHub
  * (capabilities `take-out.test.ts`), the route and the screens in apps/ui.
  */
+const PUT_BACK = (task: string) => [{ name: "task.put_back", params: { task } }];
 /** A later merge on main. */
 const L = "l".repeat(40);
 
@@ -303,12 +304,25 @@ describe("Put it back on GitHub", () => {
     await w.takeOut.settle(w.project.id, []);
     // The stand-in host says merged: the work is in again.
     expect(await w.record()).toEqual([null, null, null]);
+    // The Changes page and the project's story end with where the work is now, once.
+    const log = await w.store.changeLog.list({ project_id: w.project.id } as never);
+    expect(log.map((c) => [c.sentence, c.commands, c.author_human !== null])).toEqual([
+      [expect.stringMatching(/^Opened #10 to put "Set the size" back/), PUT_BACK(w.task.id), true],
+      [
+        'The work of "Set the size" is back in the project: #10 was merged.',
+        PUT_BACK(w.task.id),
+        // Merged on GitHub: nobody pressed it here.
+        false,
+      ],
+    ]);
 
     const c = await world();
     await c.takeOut.putBack(c.task.id);
     c.state.merged = false;
     await c.takeOut.settle(c.project.id, []);
     expect(await c.record()).toEqual([9, "merged", null]);
+    // Closed, not merged: nothing came back, and nothing says it did.
+    expect(await c.store.changeLog.count({ project_id: c.project.id } as never)).toBe(1);
     c.state.git = { kind: "conflict", files: ["size.ts"], later: [] };
     expect(await c.takeOut.putBack(c.task.id)).toMatchObject({
       state: "conflict",
@@ -345,6 +359,15 @@ describe("Put it back on GitHub", () => {
       [null, null, null],
       [12, "merged", null],
     ]);
+    // Each task's story says every time where its work went, and in which pull request.
+    const log = await w.store.changeLog.list({ project_id: w.project.id } as never);
+    const story = (id: string) =>
+      log
+        .filter((c) => /was merged/.test(c.sentence))
+        .filter((c) => JSON.stringify(c.commands).includes(id))
+        .map((c) => /(out of|back in).*#(\d+)/.exec(c.sentence)?.slice(1).join(" "));
+    expect(story(w.task.id)).toEqual(["out of 9", "back in 10", "out of 11", "back in 12"]);
+    expect(story(hand)).toEqual(["out of 10", "back in 11", "out of 12"]);
   });
 });
 

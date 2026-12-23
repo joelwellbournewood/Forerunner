@@ -697,7 +697,7 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
         riskTier: 1,
         specialist: "coder",
       });
-      await startAndSettle(site.id);
+      const wrote = await startAndSettle(site.id);
       const offline = await client.createTask(site.id, {
         title: OFFLINE,
         outcome: "offline.md holds one line",
@@ -790,14 +790,14 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       expect(inbox.mergesWaiting).toEqual([
         {
           projectId: site.id,
-          projectName: "Team site",
+          projectName: "Kept site",
           words: "2 pull requests and the docs one wait for you to merge.",
         },
       ]);
       expect(inbox.messages.map((m) => m.body)).toContainEqual(
         expect.stringContaining("This session left 1 reviewed pull request for you to merge."),
       );
-      expect((await client.sessionTasks(opened)).tasks.map((t) => [t.here, t.now])).toEqual([
+      expect((await client.sessionTasks(wrote)).tasks.map((t) => [t.here, t.now])).toEqual([
         ["Done", "Accepted · waiting for you to merge"],
       ]);
       expect(lastResult).not.toMatch(/(?:^|\s)Left \d/);

@@ -348,7 +348,7 @@ soon as the service answers, each place says what is true again.
 The project's page starts with its name and its status in one sentence with its button (as on
 Home, except a start: **Start session** beside it is the page's one start button).
 **Start session** reads **Open running session** while a session works on it. The tabs
-are **Overview**, **Tasks**, **Chat** and **Files**; **More** holds **Sessions**, **Plan**,
+are **Overview**, **Tasks**, **Timeline**, **Chat** and **Files**; **More** holds **Sessions**,
 **Docs**, **Reviews**, **Costs** and **Data**. A tab keeps the Tasks tab's filters, so you find
 them as you left them; an open file or task stays on its own tab.
 
@@ -422,7 +422,22 @@ them as you left them; an open file or task stays on its own tab.
   of your files there is lost: they stay on this computer and are never uploaded, a file of yours
   with the same name as one of the repository's is renamed "notes (yours).txt", and Files says
   which. Agents no longer get them then.
-- **Plan** (under More): milestones and their dependencies.
+- **Timeline**: the whole project from its first day to its last planned step. The line on top says
+  how much is done, what it cost, what goes on now and what waits for you. The map has a row for each
+  stage; press one to see its tasks. Done work stands left of **Now**, in the days it was done (days
+  without work are left out); planned work stands right of it, in its order. It has no date, because
+  none was set: a stage shows one only when the plan or you gave it one. A diamond is a decision:
+  press it to read it. **Time** shows the whole project, the
+  last seven days or today; **Show** keeps only the decisions, the problems or the money.
+  Below the map is the story in words, newest first: each try, what the review said of it, what was
+  decided, asked, changed and merged. Press an entry to see the files it changed and the agent's report, or
+  all that a review found.
+  Press a task to see its story alone, with **Answer the question** when it waits for you, **Ask
+  about this** (opens Chat with the task named; you finish the sentence), **Open the task** and
+  **Take this work out**. Press a stage to see what it is for, and **Change this stage** for its
+  name, date, state and what done means. A stage you take off the plan stands at the bottom of the page,
+  and **Change this stage** puts it back; its tasks stay, under **Other work**. **What waits for what** draws which task
+  waits for which. Chat answers from the same story, so the two never disagree.
 - **Tasks**: every task, in the order a session runs them (a task after the tasks it waits for,
   then by priority), with its status in words, who does it, its cost and the critic's call. The
   status says what is going on: **Ready**, **Waiting for "Write the README"**, **Stuck: "X"
@@ -789,6 +804,9 @@ a project made before this was so, one Inbox card says it once ("Accepted work n
 itself"). Work that builds on work still waiting says "#5 merges after #4." and follows it; if something
 it builds on was taken out of the project since, it waits for your **Merge**.
 
+When you switch a project from **You press Merge** to automatic, the question names the finished work
+that waits for you, and that work merges by itself then.
+
 With **You press Merge**, each task's pull request waits
 on the Overview under **Waiting for you to merge**, and the task's row on the Tasks tab says
 "Accepted · waiting for you to merge". Press **Merge** on a row: the answer comes at once
@@ -847,7 +865,10 @@ one such folder at a time (the next Open this version replaces it), and it is re
 pull request is merged or closed.
 
 **Take this work out** on a merged task (its row says **Merged**; the button is on the row and
-in the task's drawer) opens a pull request "Take out: <task>" that takes that task's changes out
+in the task's drawer) first tells you what will happen, before anything does: that all of it comes out, or
+that it does not come out by itself because later work changed the same lines. For the second it offers
+**an agent's task** that takes it out by hand, with about what that costs. A task you had redone comes out
+with its first version too. Then it opens a pull request "Take out: <task>" that takes that task's changes out
 of main: on a branch of its own, so nothing changes in main until you merge it. It undoes the
 merge the way it was made: a merge commit, a squash or a rebase you did on GitHub. The dialog,
 the answer and the pull request name the finished tasks that built on it, in one sentence:
@@ -863,7 +884,8 @@ basket" to Shop?'). With **Yes** that task is added; it removes the work and kee
 refused with one sentence ("#4 was merged in a way Forerunner cannot undo safely; undo it on
 GitHub."). A pull request of one commit looks the same squash-merged or rebase-merged, so the
 take-out says only that it was merged. Merging or closing the take-out pull request on GitHub is
-seen within about a minute; closing it without merging offers the button again.
+seen within about a minute; closing it without merging offers the button again. **Put it back** on work
+that is out opens a pull request that brings it back in the same way.
 
 **How Forerunner merges** (on your Merge, or by itself in the automatic mode). It merges exactly the version
 the critic accepted: a commit pushed to the branch afterwards is never merged by Forerunner, and
@@ -903,7 +925,9 @@ see their changes there as they make them, and nothing goes to GitHub.
   keeps what came later: 'Took "Add a menu" out of the folder (1 file).' Where you changed the same
   lines since, your version stays and the earlier one is put beside it, as "index (before Add a
   menu).html". When a later task changed those lines, the app names it: take that one out first.
-  Folders its commands made, such as `node_modules`, stay, and the app names them. **Put it back** brings the work back. Neither works while another task is working in
+  Folders its commands made, such as `node_modules`, stay, and the app names them. Before you say yes, the
+  question names what will stay; where some of it does, the task's row says "Partly taken out of the
+  folder". **Put it back** brings the work back. Neither works while another task is working in
   the folder, or while a file is open in a program that locks it; the app then says so and changes
   nothing.
 - Some folders are not taken, and the app says why: a whole drive, your home folder, a folder of
@@ -1386,7 +1410,9 @@ it out and quotes it there, even when it changes nothing ('Checked the task list
 the page": no change; a line of the report reads like an instruction and was left out ("…")
 ($0.01).'); in chat the line under the reply quotes it. The suggestion card says who wrote
 what it quotes (a line of the coder's report, a note of the critic's, or what the agent's check
-noted in its own words) and quotes the part that asks for something; a change to a task says to
+noted in its own words) and quotes the part that asks for something. It starts with the agent's own
+reason. If an agent has started on that task before you answer, the card says "Too late" and nothing
+changes. A change to a task says to
 what ('Change "Write the FAQ": what done looks like to "…" and the criteria to "…".').
 
 Budgets exist per month, per project, per session, per task and per run. The runtime refuses a
@@ -1949,8 +1975,10 @@ set to fable runs fable only in a project whose highest model is fable.
 
 ## Changes and undo
 
-**Changes** lists every change made in the app, in chat, by voice or by email: who asked, the
-words used, what changed, and **Undo** while it can still be taken back. An undo needs the same
+**Changes** lists the changes to projects, tasks, settings and limits, made in the app, in chat, by voice
+or by email: who asked, the words used, what changed, and **Undo** while it can still be taken back. Work
+you took out or put back is listed too, and its way back is on the task. A setting for all your projects,
+such as the monthly cap, names no project. An undo needs the same
 confirmation as the change it makes: undoing a lowered monthly cap raises it, so it waits for
 your confirmation on this PC (or the phone with biometric), and so does putting back a wider
 email mode; undoing a raise acts at once. An undo that waits for your yes asks one question,
@@ -3105,8 +3133,10 @@ is ready)."
 - A test that failed before a task began is no longer held against that task. "See what was checked"
   says "failed, as it did before this task began"; the task is done, and the old failure stays
   visible until a task of its own repairs it. A test the task breaks still sends it back.
-- **Take this work out**, when later work changed the same lines, asks in the Inbox if an agent should
-  do it by hand.
+- **Take this work out** says first what it will do, takes a redone task out completely, and offers an
+  agent's task where later work changed the same lines. **Put it back** works on GitHub too.
+- With **You press Merge**, the Inbox says under **Needs you** which projects have finished work that
+  waits for your Merge.
 
 ### US dollars everywhere (2026-12-22)
 

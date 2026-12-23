@@ -3,8 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
 import { acceptedWords } from "../src/pages/project/CostsTab.tsx";
-import { milestonesFromTasks } from "../src/pages/project/PlanTab.tsx";
-import { money, PROJECTS, SUMMARIES, TASKS } from "./fixtures.ts";
+import { money, SUMMARIES } from "./fixtures.ts";
 import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.tsx";
 
 /** An `/events` EventSource wired to the fake daemon's listeners, open at once. */
@@ -37,7 +36,7 @@ function liveEvents(harness: Harness): StreamOptions {
 }
 
 describe("Project page", () => {
-  it("opens on the Overview: the tabs are Overview, Tasks, Chat, Files and More; Last result, Next computed now, Your files (design §3.4, §6)", async () => {
+  it("opens on the Overview: the tabs are Overview, Tasks, Timeline, Chat, Files and More; Last result, Next computed now, Your files (design §3.4, §6)", async () => {
     renderApp("/projects/proj_atlas");
     const summary = await screen.findByTestId("summary");
     expect(summary).toHaveTextContent("Indexed the docs and opened a PR for the search box.");
@@ -58,12 +57,12 @@ describe("Project page", () => {
       .getAllByRole("link")
       .filter((l) => !l.closest("details"))
       .map((l) => l.textContent);
-    expect(primary).toEqual(["Overview", "Tasks", "Chat", "Files"]);
+    expect(primary).toEqual(["Overview", "Tasks", "Timeline", "Chat", "Files"]);
     expect(
       within(screen.getByTestId("tab-more"))
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Sessions", "Plan", "Docs", "Reviews", "Costs", "Data"]);
+    ).toEqual(["Sessions", "Docs", "Reviews", "Costs", "Data"]);
     // The Overview's own cards: this project's open ones, each with Answer.
     expect(await screen.findAllByTestId("overview-card")).toHaveLength(2);
     expect(screen.getByTestId("read-aloud")).toBeEnabled();
@@ -112,14 +111,6 @@ describe("Project page", () => {
     expect(notice).toHaveTextContent("Voice unavailable: no TTS provider available");
     expect(screen.queryByTestId("read-aloud-text")).not.toBeInTheDocument();
     expect(screen.getByTestId("read-aloud")).toHaveTextContent("Read aloud");
-  });
-
-  it("derives milestones from the card and the tasks (the fallback without a milestones route)", () => {
-    const rows = milestonesFromTasks(PROJECTS[0] as (typeof PROJECTS)[number], TASKS.slice(0, 3));
-    expect(rows.map((r) => [r.id, r.tasks.length, r.done])).toEqual([
-      ["ms_search", 2, 1],
-      ["__none", 1, 0],
-    ]);
   });
 
   it("shows costs by model, specialist and task with savings apart", async () => {

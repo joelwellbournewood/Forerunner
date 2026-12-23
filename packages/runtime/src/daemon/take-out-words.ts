@@ -198,6 +198,11 @@ export function putBackOpenedSentence(title: string, number: number): string {
   return `Opened #${number} to put ${quoted(title)} back: merge it to have the work again, or close it to leave the work out.`;
 }
 
+/** Once that pull request is merged: in the story and on the Changes page. */
+export function takeOutMergedSentence(title: string, number: number, back: boolean): string {
+  return `The work of ${quoted(title)} is ${back ? "back in" : "out of"} the project: #${number} was merged.`;
+}
+
 /** Put it back where later work changed the same lines: nothing changed. */
 export function putBackConflictSentence(
   title: string,

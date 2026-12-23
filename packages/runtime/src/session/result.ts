@@ -1275,7 +1275,12 @@ export function sessionUpdateLine(
     .map((s) => s.trim())
     .filter((s) => s && !gist.includes(s) && lines.some((l) => l.includes(s)));
   if (left.length) {
-    const tail = cutGist(left.join(" "), UPDATE_GIST_MAX - 40);
+    // The first may shorten the gist; one after it stands only where both are whole, so the line
+    // never ends in half a sentence ('... "B" waits for GitHub. This session left…').
+    let said = left[0] ?? "";
+    for (const s of left.slice(1))
+      if (gist.length + said.length + s.length + 2 <= UPDATE_GIST_MAX) said = `${said} ${s}`;
+    const tail = cutGist(said, UPDATE_GIST_MAX - 40);
     gist = `${cutGist(gist, Math.max(40, UPDATE_GIST_MAX - tail.length - 1))} ${tail}`;
   }
   return projectName ? `${projectName}: ${lowerFirstIfDid(gist)}` : gist;

@@ -15,19 +15,20 @@ import { DataTab } from "./project/DataTab.tsx";
 import { DocsTab } from "./project/DocsTab.tsx";
 import { FilesTab } from "./project/FilesTab.tsx";
 import { IntakeBanner, useIntakeStatus } from "./project/IntakeBanner.tsx";
-import { PlanTab } from "./project/PlanTab.tsx";
 import { ReviewsTab } from "./project/ReviewsTab.tsx";
 import { SessionsTab } from "./project/SessionsTab.tsx";
 import { StartSessionDialog } from "./project/StartSessionDialog.tsx";
 import { SummaryTab } from "./project/SummaryTab.tsx";
 import { TasksTab } from "./project/TasksTab.tsx";
+import { TimelineTab } from "./project/TimelineTab.tsx";
 
 /** W15B-02, OJ-06: a removed project's Tasks tab with no task (its Chat: `closedChatOf`). */
 const REMOVED_TASKS = "No tasks: this project was removed.";
 
 /**
- * The project's tabs (design §6): Overview, Tasks, Chat and Files in the bar; Sessions, Plan,
- * Docs, Reviews, Costs and Data behind More (same routes, one click away). Sessions is first
+ * The project's tabs (design §6): Overview, Tasks, Timeline, Chat and Files in the bar; Sessions,
+ * Docs, Reviews, Costs and Data behind More (same routes, one click away). The Timeline (the
+ * owner's decision D11 of 2026-12-22, ADR 0129) took the place of Plan, whose address leads to it. Sessions is first
  * behind More (the owner's decision D2 of 2026-11-09, ADR 0116): the list is looked back on, so
  * it is one click from the Overview's "All N sessions" and every session page's "All sessions",
  * not a fifth tab in the bar. The Overview keeps the address `summary` it had as the Summary
@@ -36,10 +37,10 @@ const REMOVED_TASKS = "No tasks: this project was removed.";
 export const PROJECT_TABS = [
   { id: "summary", label: "Overview", more: false },
   { id: "tasks", label: "Tasks", more: false },
+  { id: "timeline", label: "Timeline", more: false },
   { id: "chat", label: "Chat", more: false },
   { id: "files", label: "Files", more: false },
   { id: "sessions", label: "Sessions", more: true },
-  { id: "plan", label: "Plan", more: true },
   { id: "docs", label: "Docs", more: true },
   { id: "reviews", label: "Reviews", more: true },
   { id: "costs", label: "Costs", more: true },
@@ -107,6 +108,8 @@ export function ProjectPage() {
     return (
       <Navigate to={`/projects/${encodeURIComponent(id)}/summary${location.search}`} replace />
     );
+  if (tab === "plan")
+    return <Navigate to={`/projects/${encodeURIComponent(id)}/timeline`} replace />;
   if (!isTab(tab)) return <Navigate to={`/projects/${encodeURIComponent(id)}/summary`} replace />;
 
   // The live copy first: the page's own read is only for a project the list does not have yet.
@@ -304,7 +307,7 @@ export function ProjectPage() {
           />
         ) : null}
         {tab === "sessions" ? <SessionsTab projectId={id} project={view} /> : null}
-        {tab === "plan" ? <PlanTab projectId={id} project={view} /> : null}
+        {tab === "timeline" ? <TimelineTab projectId={id} project={view} /> : null}
         {tab === "tasks" ? (
           <TasksTab projectId={id} defaultRiskTier={view.defaultRiskTier} closed={closedTasks} />
         ) : null}

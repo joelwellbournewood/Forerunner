@@ -401,8 +401,8 @@ dialogs, errors, and the status texts given to the chat model.
 
 Primary navigation: **Home, Inbox**, the gear for **Settings**, and **Talk**. Behind **More ▾**
 (same routes and screens, hidden from the bar): **Memory, Extensions, Changes, Performance,
-Updates**. Project tabs: **Overview, Tasks, Chat, Files**; behind **More ▾**: **Plan, Docs,
-Reviews, Costs, Data**.
+Updates**. Project tabs: **Overview, Tasks, Timeline, Chat, Files**; behind **More ▾**: **Sessions,
+Docs, Reviews, Costs, Data** (the Timeline took the Plan tab's place on 2026-12-23, ADR 0129).
 
 Settings opens on **Basics**: your name and the agent's name, Claude, GitHub, budget per
 session, monthly cap, default autonomy (by name), quiet hours, Docker status. Everything else

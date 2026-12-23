@@ -80,6 +80,7 @@ import {
   applyProjectPlan,
   describeMilestoneChange,
   MILESTONE_AUDIT_TOOL,
+  milestoneChangeSentence,
   ProjectPlanBody,
 } from "../session/project-plan.ts";
 import {
@@ -111,6 +112,7 @@ import { namedSkillsNow, taskSkillsNow } from "../skills/plan.ts";
 import { createSkillsRoutes } from "../skills/routes.ts";
 import { isLinkRefusal, isLinkRefusalCause, type LinkCheck } from "../sources/repository-use.ts";
 import { createSourcesRoutes } from "../sources/routes.ts";
+import { projectTimeline } from "../timeline/timeline.ts";
 import { createUpdateRoutes } from "../update/screen.ts";
 import type { SchemaSyncStatus } from "../update/sync.ts";
 import type { VoiceBridgeEntry } from "../voice/bridge.ts";
@@ -187,6 +189,7 @@ import {
   type PendingChangeView,
   PinLessonBody,
   type PlanProjectView,
+  type ProjectTimelineView,
   RenameAgentBody,
   type RunningView,
   type SessionView,
@@ -2090,6 +2093,20 @@ export function createDaemonApp(
         input_summary: redact(describeMilestoneChange(before, after)),
         result_summary: redact(`reason: ${after.reason}`),
       });
+      const sentence = milestoneChangeSentence(before, after);
+      if (sentence)
+        // Undone by changing the stage again: the page keeps it, a stage off the plan too.
+        await tx.changeLog.record({
+          human_id: rt.human.id,
+          agent_id: rt.agent.id,
+          commands: [{ name: MILESTONE_AUDIT_TOOL, params: { stage: after.id } }],
+          scope: "project",
+          project_id: after.project_id,
+          undo_state: "irreversible",
+          source: "ui",
+          sentence,
+          author_human: rt.human.id,
+        });
       return after;
     });
     rt.events.emit("project", { id: m.project_id });
@@ -3700,6 +3717,27 @@ export function createDaemonApp(
       schemaSync: rt.schemaSync,
     });
     return c.json(feed satisfies PeerFeedView);
+  });
+
+  app.get("/projects/:id/timeline", async (c) => {
+    // ADR 0129 (W3b): the one list Chat and the agents read too (`timeline/timeline.ts`).
+    const project = await rt.store.project.mustGet(c.req.param("id"));
+    const here = await runHereNow();
+    const [story, spent] = await Promise.all([
+      projectTimeline({
+        store: rt.store,
+        project,
+        nowMs: rt.clock.now(),
+        humanId: rt.human.id,
+        timeZone: (await rt.store.human.get(rt.human.id))?.timezone ?? null,
+        ...(here ? { here } : {}),
+        waits: { sandboxReady: sandboxReady(), moneyLine: await moneyLineOf(project.id) },
+        docsDirs: rt.docs.docsDirsFor(project),
+      }),
+      rt.store.costLedger.sum({ projectId: project.id }),
+    ]);
+    const view: ProjectTimelineView = { ...story, spentUsdMicro: spent.usd_micro };
+    return c.json(view);
   });
 
   app.get("/projects/:id/decisions", async (c) => {

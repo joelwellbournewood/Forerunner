@@ -2542,7 +2542,7 @@ in `packages/capabilities` does the same, capabilities.md); and the daemon, whic
 `GET /projects/:id/milestones` (`MilestoneView[]` with `reason`, `authorAgent`, `authorHuman`,
 `updatedAt`, `version`) and `POST /milestones/:id` (`ChangeMilestoneBody`: `version`, a
 required `reason` of at most 500 characters, and any of `name`, `successCriteria`,
-`targetDate` as a calendar date or null, `status`) for the app's Plan tab, recording the
+`targetDate` as a calendar date or null, `status`) for the app's Timeline tab, recording the
 human as author. Each change made there also leaves its history: one `milestone.change`
 audit row (`MILESTONE_AUDIT_TOOL`) written in the same transaction, `input_summary` from
 `describeMilestoneChange(before, after)` (the version step and each field that moved,
@@ -4079,6 +4079,15 @@ waits on you" while 4 tasks waited on it).
   C leftover C-29, before every one read "Answered."): a yes its done sentence ("Raised the
   monthly cap from $100 to $900."), a no "You said no; nothing changed.", a yes the
   registry refused "Not changed: <why>.".
+- **GET /inbox** also says what waits for the person's Merge (`mergesWaiting`, `daemon/merges-waiting.ts`,
+  ADR 0131 item 10): one line per project from the merge records (`waitsOnMode`, or `not_allowed` by the
+  repository's rules), the open take-outs and put-backs and the last listing's docs count, in the header's
+  words (`mergeWaitsWords`). No GitHub read, and no part of the counts. A pull request with a card of its
+  own is that card's. The session's Update adds `leftToMergeSentence`, and `GET /sessions/:id/tasks` says
+  what a done task's work became (`now: Merged`, `now: Accepted · waiting for you to merge`). Test:
+  `real-daemon-github-waits.test.ts`.
+- **GET /changes** files a change of global scope under no project (`changeRowViews`: the monthly cap set
+  from a project's page), but for a project's own creation, removal and their Undo; `projectId` filters on that.
 - **GET /inbox** returns the open cards, then the last `INBOX_ANSWERED_KEPT` (20) answered or
   withdrawn ones for the Inbox's Answered list (an open plan card with `planTasks`, U-078 and
   C-68: `planTaskViews` in `daemon/plan-tasks.ts`, each plan task's registry name or the
@@ -4373,6 +4382,17 @@ reads each open take-out the host no longer lists as open and marks it merged or
 git host watcher's `onDefaultBranchHead` (every repository project at every poll, whether main
 moved or not) calls `settle(project, null)` (each open take-out read from the host, only while
 one is open), so a take-out merged or closed on GitHub is read within a poll.
+
+**Whole, said first, and back again (ADR 0130, amended 2026-12-23).** `GET /tasks/:id/take-out`
+(`TaskTakeOut.look`, nothing changes) answers `result` `whole`, `partly`, `by_hand` or `refused` with the
+sentence of the question and, where git cannot do it, the agent's task with about what it costs;
+`POST /tasks/:id/take-out` with `byHand` adds that task and `task.taken_out_by` keeps its id. A redone task
+goes with `merge_record.earlier_merges`. `POST /tasks/:id/put-back` brings work back: in a folder at once,
+on GitHub by a pull request "Put back: <title>" (`put_back_pr_number`) that reverts the take-out; when it
+merges, `ended()` also marks what the by-hand task had taken out. In a folder `task.folder_left` names the
+files that still hold some of it (`folderWorkNow`). `takeOut` and `putBack` write a change log row
+(`task.take_out`, `task.put_back`, no Undo of its own; a by-hand task is a `task.create` row). Tests:
+`take-out.test.ts`, `real-daemon-takeout.test.ts`, `real-daemon-folder.test.ts`.
 One take-out runs per task at a time (a second press: "Its work is being taken out now: the
 answer comes in a moment."; `packages/runtime/test/take-out.test.ts`). Tests:
 `packages/capabilities/test/take-out.test.ts` (merge, squash and rebase merges on the fake
@@ -5430,7 +5450,17 @@ under their stages with their tries as spans. Planned work has an order and no d
 that nothing happened before that. On a store two people share, what the other one did stands under
 their name. `timelineSlice` takes a
 period and kinds; `timelineText` writes it day by day for a model. Chat's facts, its `history` tool
-and the Timeline tab read this one list; no model writes any of it.
+and the Timeline tab (`GET /projects/:id/timeline`, `ProjectTimelineView`: the list with the project's
+booked spend, `spentUsdMicro`) read this one list; no model writes any of it. A decision record names a
+day alone: its entry is `dayOnly`, `at` is that day's first moment in the reader's zone (`deps.timeZone`), and no
+time is said. A task's `look` is `taskDisplay`'s state, with the port's `here` and `waits` as the Tasks
+tab has them; a review's entry carries the cost of the critic's runs since the review before it; a try
+without a length (a crash) ends at its session's last `task.*` event of it (`lastSign`); a session's words
+are `planningGist`, or `sessionGist` where it finished nothing. `POST /milestones/:id` and a merged
+take-out or put-back write a change log row, so both are in the story and on the Changes page; a
+stage's change names its stage (`stageId`). `closed` is a stage the person closed; one the app closed
+because its tasks were done follows its tasks. The tasks of a cancelled
+stage come under "Other work".
 
 **A message to one task's agent (ADR 0129).** `note.add` with a task stores the person's words for
 that task alone (`queue_item.task_id`, migration 0018). The run asks for new ones between two steps

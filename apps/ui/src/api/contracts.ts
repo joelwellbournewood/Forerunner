@@ -440,7 +440,7 @@ export const QueueList = z.array(QueueItemView);
 export type EnqueueInput = z.input<typeof EnqueueBody>;
 
 // ---------------------------------------------------------------------------------------
-// Milestones (spec B, K.2 Plan tab; B.5 reasons): a mirror of the daemon's MilestoneView
+// Milestones (spec B, K.2: the Timeline tab's stages; B.5 reasons): a mirror of the daemon's MilestoneView
 // ---------------------------------------------------------------------------------------
 
 export const MILESTONE_STATUSES = ["planned", "active", "done", "cancelled"] as const;

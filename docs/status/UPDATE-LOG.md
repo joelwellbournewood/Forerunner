@@ -143,6 +143,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-120 | 2026-12-22, step 4's walk with the real model (F76 to F81, F84, F99, F100, F105, F134 to F139, F148, F149, F159) and the owner | Chat gives wrong counts, says a decision does not exist, claims a note it did not keep, shows an answer and takes it back, talks about its own tools, and refuses a plain sentence because no title holds its words. | One capable model, given what the screens show, everything decided and what happened day by day; every tool in one go; only the app says what was changed; small changes at once with Undo; a message to a task's agent, with its answer brought back; true signs of what it does, and a notice when the answer is there (ADR 0129). | open |
 | U-121 | 2026-12-22, step 4's walk with the real model (F74, F82, F87, F90, F93, F106, F107, F109, F110, F111) and the owner | Seven finished tasks waited in seven pull requests that all clashed with each other; a reviewer task saw none of the pages it had to read; a redo rewrote other tasks' work without a word; Take this work out gave up. | Finished work joins the project by itself and each task starts from all of it; a redo asks and leaves the rest alone until it is accepted; an old failing check is told, not held against new work; a take-out names the later work and offers a task (ADR 0130). | open |
 | U-122 | 2026-12-22, step 4's walk with the real model (F25, F95, F101 to F103, F113, F120, F123, F124, F126 to F128, F152) | After a crash the app points to a way back that does nothing; the cut session's page offers nothing and its sandbox runs on; one amount reads differently on two screens; a task given more budget is promised at "about $0.01". | The app starts its service again by itself; Continue on the session's page; left sandboxes are ended; an amount reads the same everywhere; a passed limit, the limit that stops first and a stopped answer are told as they are (ADR 0131). | open |
+| U-123 | 2026-12-22, the owner (D11) | A project's story is spread over Tasks, Sessions, Changes, the Inbox and a Plan tab under More; nothing shows it from its start to what comes next. | The Timeline tab: a map of stages and tasks with what is done, goes on, waits and comes next, the story in words below it, and each step's files and review one press deeper; the list Chat and the agents read too. It takes the Plan tab's place (ADR 0129). | open |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1874,6 +1875,41 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   folder. Click **Put it back**: they return. New project with `C:\` as the link: it is refused, and
   says why.
 
+### U-123 One page shows a project's whole story
+
+- **Status:** open.
+- **Found:** 2026-12-22, by the owner: "I like the idea of a project timeline, and I think that should be
+  built out in great detail also as some kind of nice visualization that the user can look at, as well as
+  agents can pull information from."
+- **Cause:** the records were there, each on a page of its own. The Plan tab drew three dated milestones on
+  a line, with nothing of what had happened.
+- **Fix ([ADR 0129](../decisions/0129-chat-answers-from-the-records-and-one-timeline.md), items 10 to 14):**
+  the tab **Timeline** in the project's bar, built from `GET /projects/:id/timeline`, the list Chat and the
+  agents read. The Plan tab is gone; its stages, **Change this stage** and the drawing of what waits for
+  what are part of the new page, and its address leads there. The owner saw a picture of it first
+  (2026-12-23); they have not said yet whether it is right.
+- **Found on the trial project with real work, all fixed:** a day's work that had ended hours ago was
+  squeezed to the left of its column; a finished project of more than twelve tasks opened with every stage
+  closed; a long plan pushed the story out of sight; at a phone's width the days' names ran into each other;
+  a decision record that names a day was given the time 13:00; the work of a stage taken off the plan was
+  missing; what waits for what showed `in_review` and could not be read aloud.
+- **Its review (2026-12-23) found 14 faults, all fixed:** a stopped try said it had changed no files; a task
+  tried before and taken again was missing from what comes next; a stage taken off the plan could not be
+  brought back and the change stood nowhere; a task's costs left out its reviews; a decision of a day stood
+  at noon, sometimes in the future; the line on top said "is being worked on" of work that waited for an
+  answer; one answer stood there twice; an earlier review opened to nothing; a planning session "finished no
+  task"; a task's story lacked its start and its take-out; "(your date)" was said of the plan's date; a
+  budget that ran out was red like a failure; a try cut off by a crash had no length; **Ask about this**
+  piled up names, and a decision's mark led nowhere.
+- **Tests:** `packages/runtime/test/timeline.test.ts`; `apps/ui/test/timeline.test.tsx`,
+  `real-daemon-timeline.test.ts`, `small-project.test.tsx`, `project.test.tsx`;
+  `apps/ui/e2e/timeline.spec.ts`, `project.spec.ts`.
+- **Check in the app:** open a project with some finished work and press **Timeline**. The line on top has the
+  Tasks tab's count and the Costs tab's total. Press a task: its tries, reviews and costs stand below, and
+  **Ask about this** opens Chat with its name. Ask Chat "what happened today?": it names the same things.
+  Press a stage, **Change this stage**, Status **Off the plan**: it stands at the bottom of the page and the
+  change is in the story; put it back the same way.
+
 ### U-122 Forerunner comes back after a crash, and money reads the same everywhere
 
 - **Status:** open.
@@ -1896,11 +1932,24 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   person had lowered; a service the app had only attached to was not started again; an update's restarts and
   a crash's shared one count; two installs at the same path ended each other's containers; one refusal of
   Docker left them for good; a list under a cent had the line about rounding.
+- **The walk through the app (2026-12-23), with crashes and the real Claude, found 20 points; those of
+  this entry, all fixed:** half-done work was lost in a crash, or not mentioned; Continue dropped the amount
+  typed, ran other tasks too, and offered the project's budget instead of what was left, which read a cent
+  short; its window opened out of sight in a long list; a budget no step fits was not named, and one
+  sentence about it contradicted itself; an agent's suggestion gave the wrong reason, and an answer that
+  came too late read as a decision; switching to automatic merging said nothing of the work that waited, and
+  the Inbox said "Nothing needs you" beside it; "Since then: merged #116." stood above "Merged #116 and
+  #117."; **Change** beside Merging pushed the app's top bar off the screen; Changes left out what was taken
+  out and filed the monthly cap under a project; tool names and shell calls were shown as they are. Weak
+  estimates ("about $0.03" for $0.09) stay open for W7.
 - **Tests:** `apps/desktop/src-tauri/src/restart.rs`, `state.rs`;
   `packages/runtime/test/sandbox-container.test.ts`, `sandbox-left-over.test.ts`, `budget-pause.test.ts`,
   `session-status-words.test.ts`, `estimates.test.ts`, `loop.test.ts`; `packages/billing/test/money.test.ts`;
   `apps/ui/test/real-daemon-budgets.test.ts`, `real-daemon-sessions.test.ts`,
-  `real-daemon-session-log-money.test.ts`, `session-interrupted.test.tsx`, `words-fake-money.test.tsx`.
+  `real-daemon-session-log-money.test.ts`, `session-interrupted.test.tsx`, `words-fake-money.test.tsx`,
+  `real-daemon-crash.test.ts`, `real-daemon-merge.test.ts`, `real-daemon-tasks.test.ts`,
+  `real-daemon-github-waits.test.ts`, `real-daemon-folder.test.ts`, `real-daemon-core.test.ts`,
+  `project-overview.test.tsx`; `apps/ui/e2e/settings-links.spec.ts`, `inbox.spec.ts`.
 - **Check in the app:** while a session works, end the process "node" of Forerunner in the Task Manager:
   "Forerunner stopped unexpectedly. Starting it again…" shows, then the app. The session reads
   "Interrupted", its page has **Continue**, and the task is ready again. Compare a review's amount in the
@@ -1932,8 +1981,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   conflict. The sixth paused after $0.04 at a limit the planner had made up, and its review then sent it back three
   times for output of the paused run that the app had on record. The planner's own limits are dropped, and
   the reviewer and the next run get the commands that ran, with their answers.
+- **Found by the walk through the app (2026-12-23), all fixed:** a redone task's take-out took only the
+  redo's line out and the row said "Taken out"; there was no way back on GitHub; work an agent had taken out
+  by hand still read "Merged"; the question promised what did not happen; a folder kept half of a work
+  without a word, and copies of versions beside the person's files.
 - **Tests:** `packages/capabilities/test/pr-executor.test.ts`, `take-out.test.ts`;
-  `packages/critic/test/before-task.test.ts`;
+  `packages/critic/test/before-task.test.ts`; `packages/state/test/take-out-whole.test.ts`;
   `packages/runtime/test/tasks-build-on-each-other-held.test.ts`, `ran-commands.test.ts`,
   `automatic-merging-notice.test.ts`, `intake.test.ts`,
   `packages/runtime/test/failed-before-task.test.ts`, `loop-merge.test.ts`, `take-out.test.ts`,

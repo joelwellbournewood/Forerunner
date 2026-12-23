@@ -97,7 +97,7 @@ export function DependencyPicker({
 }
 
 /**
- * How a task's dependencies read in a line (the Plan tab): by title, each one not done with its
+ * How a task's dependencies read in a line (the Timeline's "What waits for what"): by title, each one not done with its
  * state in words ("not done yet", "failed", "cancelled"), never a raw status or an id.
  */
 export function describeDependencies(

@@ -101,3 +101,36 @@ causes, seen in the answers:
   language, no replaced answer, at least 11 of 12 right, a sign within a second.
 - A project with thousands of records gives Chat the newest part of a period and says how much is
   missing; the search by words stays for that and for earlier conversation.
+
+## Amendment, 2026-12-23: the Timeline tab (W3b, D11)
+
+10. **The screen draws what the daemon built and works nothing out about the past.**
+    `GET /projects/:id/timeline` is `projectTimeline` and the project's booked spend; the tab, Chat's
+    `history` and the agents read the same list. It took the place of the Plan tab, whose stages, dates
+    and dependency drawing are part of it (`/projects/:id/plan` leads there), and it stands in the bar,
+    between Tasks and Chat.
+11. **Four layers, one page:** the project's line and its map (a row for each stage, days from left to
+    right, Now, and the planned order right of it); a stage opens to its tasks; a chosen task or stage has
+    its story alone, with what can be done about it; an entry opens to the files, the report and the review.
+12. **Every day with work has the same width, and days without work are left out**, with a line that says
+    so. On a true scale a project of three busy days in ten weeks is three dots. A bar never crosses Now,
+    planned work stands in its order without a date, and a stage has a date only when the plan or the
+    person set one. Work that was tried and is taken again has both: its tries, and its place in the order.
+13. **A record that names a day has no time.** A decision record gives a date; the entry says so
+    (`dayOnly`), and neither the tab nor Chat says a clock time nobody wrote down. The work of a stage
+    that was taken off the plan stays in the story, under "Other work".
+14. **Words carry it, the picture helps:** each row's button says its state, cost and dates, so the map
+    is no second stop for the keyboard and nothing is told by colour alone.
+
+15. **A colour and an entry say what the Tasks tab and the records say** (the screen's review,
+    2026-12-23). A task's colour comes from the same state its row in Tasks shows (`taskDisplay`), so work
+    that waits for the person is never "being worked on". A limit that stopped a try is no failure; a
+    question is amber only while it waits. A try that a crash cut off ends at the last sign of it. What a
+    review cost stands on the review, one that broke off included, so a task's entries add up to its
+    total. A try that ended early says that its files are not known, never "None".
+16. **What the person changes in the plan is in the story, and nothing they take off is lost.** A changed
+    stage and a merged take-out have a row in the change log. A stage taken off the plan is listed below
+    the map with **Change this stage**, which puts it back.
+
+Not in it: a filter by person or agent. One person uses the app; it comes with two people on one project
+(W4b).

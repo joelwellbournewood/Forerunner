@@ -489,17 +489,22 @@ faults (W7), the full Windows check) starts once the owner has tried Part 1.
 | 1. Agents work in the person's own folder (W1, W1b; ADR 0127, U-118) | done, pushed |
 | 2. US dollars everywhere (W2; ADR 0128, U-119) | done, pushed |
 | 3. Chat and the timeline's data (W3, W3b's record; ADR 0129, U-120) | done, pushed (`fc399c6`) |
-| 4. Tasks that build on each other (W4; ADR 0130, U-121) | done, in the commit that adds this table |
-| 5. Back after a crash, money and status words (W5, W6; ADR 0131, U-122) | coded; review, Rust checks and suites to do |
+| 4. Tasks that build on each other (W4; ADR 0130, U-121) | done, pushed (`2fa7438`) |
+| 5. Back after a crash, money and status words (W5, W6; ADR 0131, U-122) | done, pushed (`2bb8a4d`): a crash trial, a code review (9 faults) and a walk through the app with the real Claude (20 points), all fixed |
+| 5b. The Timeline screen (W3b; ADR 0129 items 10 to 16, U-123) | done, in the commit that adds this line: an independent review (14 faults, all fixed) |
 | 6. The installable build, tried on Linux with the real Claude, then on the owner's PC | to do |
 
-- The timeline's **screen** (W3b) waits for the owner's view on the mock-up they were given a link to.
+- The timeline's **screen** is built as in the mock-up the owner was
+  given a link to; they have not said yet whether it is right, so it may still change.
 - The owner asked to be asked again when real-Claude testing of Part 1 reaches USD 25; it stood at about
   USD 9 on 2026-12-23.
 - Left for Part 2. W4b: Home shows a second person's project of a shared store that Chat does not read.
   W7: a small limit a person sets can pause a task early, though the card knows what is left; a failed
   Bash command of a subscription run leaves no audit row; the phone's chat shows no agent and session
-  lines and keeps no draft; the phone page in a browser is refused as "bad signature" after a reload.
+  lines and keeps no draft; its Continue starts a new session with the amount left, not on with the cut
+  one; estimates are weak ("about $0.03" for work that took $0.09). For the owner: under automatic merging
+  Forerunner's own docs pull requests and the ones of "Take this work out" still wait for a press; the
+  plan-approved docs could join by themselves too.
 
 ## 7. Acceptance at the end (the owner's build check)
 

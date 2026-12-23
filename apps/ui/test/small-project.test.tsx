@@ -2,9 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { ProjectCard } from "../src/api/client.ts";
-import { PlanTab } from "../src/pages/project/PlanTab.tsx";
 import { PROJECTS } from "./fixtures.ts";
-import { createHarness, type Harness, postedCalls, renderApp, renderWith } from "./helpers.tsx";
+import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.tsx";
 
 const atlas = PROJECTS[0] as ProjectCard;
 
@@ -17,118 +16,22 @@ function smallAtlas(harness: Harness): ProjectCard {
 }
 
 describe("small-project mode (B.6)", () => {
-  it("Plan tab: the flat task list without milestone grouping or timeline, the one milestone named", async () => {
+  it("the Timeline says what a new task gets here, and shows its one stage open", async () => {
     const harness = createHarness();
     smallAtlas(harness);
-    renderApp("/projects/proj_atlas/plan", harness);
-    const flat = await screen.findByTestId("flat-task-list");
-    await waitFor(() => expect(within(flat).getAllByTestId("flat-task")).toHaveLength(3));
-    expect(
-      within(flat)
-        .getAllByTestId("flat-task")
-        .map((li) => li.getAttribute("data-task-id")),
-      // The daemon's run order (design §3.5): what a task waits for first, then priority.
-    ).toEqual(["task_3", "task_1", "task_2"]);
-    expect(flat).toHaveTextContent("Index the documentation pages");
-    // The review level in words, never "tier N" (design §2, §5 rule 6).
-    expect(flat).toHaveTextContent("light review");
-    expect(flat).not.toHaveTextContent(/tier \d/);
-    expect(screen.getByTestId("small-project-notice")).toHaveTextContent(/one milestone/i);
-    // ADR 0104: no task closes on automatic checks alone; the mode's tier is the light review.
-    expect(screen.getByTestId("small-project-notice")).toHaveTextContent(
-      /A new task gets the light review/,
+    renderApp("/projects/proj_atlas/timeline", harness);
+    const notice = await screen.findByTestId("small-project-notice");
+    // The review level in words, never "tier N" (design §2, §5 rule 6); ADR 0104: no task closes
+    // on automatic checks alone.
+    expect(notice).toHaveTextContent(
+      "A small project: a new task gets the light review unless you choose another.",
     );
-    expect(screen.getByTestId("small-project-notice")).not.toHaveTextContent(/checks only/i);
-    expect(screen.getByTestId("small-project-notice")).not.toHaveTextContent(/tier/);
-    const milestone = screen.getByTestId("small-project-milestone");
-    expect(milestone).toHaveTextContent("Search works");
-    expect(milestone).toHaveTextContent("Header search returns results under 200 ms");
-    expect(milestone).toHaveTextContent("1 / 3 tasks done");
-    // Neutral wording: a milestone listed here may predate the mode or be one the mode closed.
-    expect(screen.getByTestId("small-project-other-milestones")).toHaveTextContent(
-      "Other milestones on file: Docs indexed (done), Launch (planned)",
-    );
-    expect(screen.queryByTestId("milestone-list")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("milestone-timeline")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("milestone")).not.toBeInTheDocument();
-    expect(await screen.findByTestId("dependency-graph")).toBeInTheDocument();
+    expect(await screen.findAllByTestId("timeline-task")).toHaveLength(3);
   });
 
-  it("Plan tab: the one milestone's Edit dialog posts the version and the reason; the reason shows under it (B.5)", async () => {
-    const user = userEvent.setup();
-    const harness = createHarness();
-    smallAtlas(harness);
-    renderApp("/projects/proj_atlas/plan", harness);
-    const milestone = await screen.findByTestId("small-project-milestone");
-    // Edit appears once the route's row (with its version) replaces the card's derived one.
-    await user.click(await within(milestone).findByTestId("edit-milestone"));
-    expect(milestone).toHaveAttribute("data-milestone-id", "ms_search");
-    // The open milestone was never changed: no reason line under it yet.
-    expect(within(milestone).queryByTestId("milestone-reason")).not.toBeInTheDocument();
-    const dialog = await screen.findByTestId("milestone-dialog");
-    expect(within(dialog).getByTestId("milestone-name")).toHaveValue("Search works");
-    // The reason is optional (U-010); a typed one is sent as it is.
-    expect(within(dialog).getByTestId("confirm-milestone")).toBeEnabled();
-    await user.clear(within(dialog).getByTestId("milestone-target-date"));
-    await user.type(within(dialog).getByTestId("milestone-target-date"), "2026-11-12");
-    await user.type(within(dialog).getByTestId("milestone-change-reason"), "search slipped a week");
-    await user.click(within(dialog).getByTestId("confirm-milestone"));
-    await waitFor(() => expect(postedCalls(harness, "/milestones/ms_search")).toHaveLength(1));
-    expect(postedCalls(harness, "/milestones/ms_search")[0]?.body).toEqual({
-      version: 1,
-      reason: "search slipped a week",
-      name: "Search works",
-      successCriteria: ["Header search returns results under 200 ms"],
-      targetDate: "2026-11-12",
-      status: "active",
-    });
-    await waitFor(() => expect(screen.queryByTestId("milestone-dialog")).not.toBeInTheDocument());
-    // `replaceMilestone` reached the row `smallProjectMilestone` recomputes: the same open
-    // milestone, with the new date and the reason of the change under it.
-    const updated = screen.getByTestId("small-project-milestone");
-    expect(updated).toHaveAttribute("data-milestone-id", "ms_search");
-    await waitFor(() =>
-      expect(within(updated).getByTestId("milestone-reason")).toHaveTextContent(
-        "search slipped a week",
-      ),
-    );
-    expect(updated).toHaveTextContent("target 2026-11-12");
-    expect(screen.getByTestId("small-project-other-milestones")).toHaveTextContent(
-      "Docs indexed (done), Launch (planned)",
-    );
-  });
-
-  it("Plan tab: without the milestones route the one milestone comes from the card", async () => {
-    const harness = createHarness({ missingRoutes: ["/projects/proj_atlas/milestones"] });
-    const card = smallAtlas(harness);
-    renderWith(<PlanTab projectId="proj_atlas" project={card} />, harness);
-    const milestone = await screen.findByTestId("small-project-milestone");
-    expect(milestone).toHaveTextContent("Search works");
-    expect(milestone).toHaveTextContent("target 2026-11-05");
-    expect(await screen.findByTestId("flat-task-list")).toBeInTheDocument();
-    expect(screen.queryByTestId("small-project-other-milestones")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("milestone-list")).not.toBeInTheDocument();
-  });
-
-  it("Plan tab: a small project without a milestone yet says so and still lists the tasks flat", async () => {
-    const harness = createHarness({ missingRoutes: ["/projects/proj_beacon/milestones"] });
-    const beacon = {
-      ...(PROJECTS[1] as ProjectCard),
-      smallProjectMode: true,
-      defaultRiskTier: 0,
-    };
-    renderWith(<PlanTab projectId="proj_beacon" project={beacon} />, harness);
-    const flat = await screen.findByTestId("flat-task-list");
-    await waitFor(() => expect(within(flat).getAllByTestId("flat-task")).toHaveLength(1));
-    expect(screen.getByTestId("small-project-milestone")).toHaveTextContent(/No milestone yet/);
-  });
-
-  it("Plan tab: with the flag off the milestones stay grouped (unchanged)", async () => {
-    renderApp("/projects/proj_atlas/plan");
-    const list = await screen.findByTestId("milestone-list");
-    await waitFor(() => expect(within(list).getAllByTestId("milestone")).toHaveLength(4));
-    expect(await screen.findByTestId("milestone-timeline")).toBeInTheDocument();
-    expect(screen.queryByTestId("flat-task-list")).not.toBeInTheDocument();
+  it("with the mode off the Timeline has no such line", async () => {
+    renderApp("/projects/proj_atlas/timeline");
+    expect(await screen.findByTestId("timeline-map")).toBeInTheDocument();
     expect(screen.queryByTestId("small-project-notice")).not.toBeInTheDocument();
   });
 

@@ -552,7 +552,9 @@ describe("the UI client against the real daemon", () => {
     });
     await client.resume();
     // A budget above what is left this month is refused in words.
-    const tooMuch = (check.monthLeft?.usdMicro ?? 0) + 1_000_000;
+    // Whole cents, as a person types it: what is left can hold parts of one.
+    const leftUsdMicro = check.monthLeft?.usdMicro ?? 0;
+    const tooMuch = Math.ceil(leftUsdMicro / 10_000) * 10_000 + 1_000_000;
     const refused = await client
       .startSession({ agentId, projectId: project.id, trigger: "manual", budgetUsdMicro: tooMuch })
       .then(
@@ -6493,7 +6495,7 @@ describe("d1109-cred-screens, run C", () => {
     }
   }, 60_000);
 
-  it("C4b-left-5: GET /projects/:id/start-check names a task whose own budget may leave too little for its review; a roomy one is not named", async () => {
+  it("C4b-left-5: GET /projects/:id/start-check names a task whose own budget may leave too little for its review; a roomy one is not named; a budget no step fits is named as that", async () => {
     const { rt, client } = await composeCs();
     try {
       const project = await client.createProject({ name: "Club page", goal: "A club page" });
@@ -6504,11 +6506,11 @@ describe("d1109-cred-screens, run C", () => {
         priority: "high",
         status: "ready",
         dependsOn: [],
-        budgetUsdMicro: 90_000,
+        budgetUsdMicro: 450_000,
         specialist: "coder",
         riskTier: 1,
       });
-      await rt.store.task.patch(tight.id, { est_cost_usd_micro: 50_000 });
+      await rt.store.task.patch(tight.id, { est_cost_usd_micro: 400_000 });
       await addReady(client, project.id, "Write the about page");
       const check = await client.startCheck(project.id);
       expect(check.reviewMayWait.map((t) => [t.taskId, t.line])).toEqual([
@@ -6518,6 +6520,17 @@ describe("d1109-cred-screens, run C", () => {
             /^"Add a footer line with the club's name to index\.html": its budget of \$\d+\.\d\d may leave too little for its review, which then waits for Continue\.$/,
           ),
         ],
+      ]);
+      // The walk of 2026-12-23: with $0.09 it stopped before its first step, so the review is not
+      // what it lacks room for.
+      await client.updateTask(tight.id, {
+        version: (await client.task(tight.id)).task.version,
+        budgetUsdMicro: 90_000,
+      });
+      expect((await client.startCheck(project.id)).reviewMayWait.map((t) => t.line)).toEqual([
+        expect.stringMatching(
+          /^"Add a footer line with the club's name to index\.html": its budget of \$0\.09 is too small to start with\. It needs about \$\d+\.\d\d\.$/,
+        ),
       ]);
     } finally {
       await rt.close();

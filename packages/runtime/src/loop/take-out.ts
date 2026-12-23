@@ -35,6 +35,7 @@ import {
   quoted,
   type TakeOutTask,
   takeOutConflictSentence,
+  takeOutMergedSentence,
   takeOutOpenedSentence,
   takeOutTask,
   takeOutTitle,
@@ -280,24 +281,34 @@ export class TaskTakeOut {
     name: string,
     did: TaskTakeOutAnswer,
   ): Promise<TaskTakeOutAnswer> {
-    if (!["opened", "taken_out", "put_back"].includes(did.state)) return did;
+    if (["opened", "taken_out", "put_back"].includes(did.state))
+      await this.log(task, name, did.sentence, true);
+    return did;
+  }
+
+  /** One row of the change log; `yours`: the person pressed it, not somebody on GitHub. */
+  private async log(
+    task: Pick<TaskRow, "id" | "project_id">,
+    name: string,
+    sentence: string,
+    yours: boolean,
+  ): Promise<void> {
     const { store, humanId, agentId } = this.deps;
     try {
       await store.changeLog.record({
-        human_id: humanId,
+        human_id: yours ? humanId : null,
         agent_id: agentId,
         commands: [{ name, params: { task: task.id } }],
         scope: "project",
         project_id: task.project_id,
         undo_state: "irreversible",
         source: "ui",
-        sentence: did.sentence,
-        author_human: humanId,
+        sentence,
+        author_human: yours ? humanId : null,
       });
     } catch (e) {
       this.logger.warn("take-out not on the Changes page", { error: errorMessage(e) });
     }
-    return did;
   }
 
   /** "Put it back" on a task whose work is out: of the folder at once, on GitHub by a pull request. */
@@ -847,9 +858,14 @@ export class TaskTakeOut {
 
   /**
    * A task's pull request merged: when that task took another's work out by hand, that work reads
-   * as taken out in it, with Put it back.
+   * as taken out in it, with Put it back. `merged` is the pull request whose merge did it, when
+   * that is another one than the task's own.
    */
-  async doneByHand(task: TaskRow, pr: { number: number; url: string }): Promise<void> {
+  async doneByHand(
+    task: TaskRow,
+    pr: { number: number; url: string },
+    merged: number = pr.number,
+  ): Promise<void> {
     const { store } = this.deps;
     const others = await store.task.list({ project_id: task.project_id } as never, {
       limit: 10_000,
@@ -862,6 +878,8 @@ export class TaskTakeOut {
         take_out_pr_url: pr.url,
         take_out_state: "merged",
       });
+      if (record.take_out_state !== "merged" || record.take_out_pr_number !== pr.number)
+        await this.moved(t, merged, false, false);
       this.deps.changed?.(task.project_id);
     }
   }
@@ -880,7 +898,7 @@ export class TaskTakeOut {
       try {
         const pr = await this.deps.host.getPullRequest(ref.repo, ref.number);
         if (pr.state === "open" && !pr.merged) continue;
-        await this.ended(projectId, number, !!pr.merged);
+        await this.ended(projectId, number, !!pr.merged, false);
         moved = true;
       } catch (e) {
         this.logger.warn("take-out not read", { number, error: errorMessage(e) });
@@ -891,10 +909,34 @@ export class TaskTakeOut {
 
   /** A take-out or put-back pull request merged on the person's click (the Overview's Merge). */
   async merged(projectId: string, number: number): Promise<void> {
-    await this.ended(projectId, number, true);
+    await this.ended(projectId, number, true, true);
   }
 
-  private async ended(projectId: string, number: number, merged: boolean): Promise<void> {
+  /** A task's story ends with where its work is now, not with the press that asked for it. */
+  private moved(
+    task: Pick<TaskRow, "id" | "project_id" | "title">,
+    number: number,
+    back: boolean,
+    yours: boolean,
+  ): Promise<void> {
+    return this.log(
+      task,
+      back ? PUT_BACK_CHANGE : TAKE_OUT_CHANGE,
+      takeOutMergedSentence(task.title, number, back),
+      yours,
+    );
+  }
+
+  private async ended(
+    projectId: string,
+    number: number,
+    merged: boolean,
+    yours: boolean,
+  ): Promise<void> {
+    const said = async (taskId: string, back: boolean) => {
+      const task = merged ? await this.deps.store.task.get(taskId) : undefined;
+      if (task) await this.moved(task, number, back, yours);
+    };
     const { mergeRecord } = this.deps.store;
     const NOT_OUT = { take_out_pr_number: null, take_out_pr_url: null, take_out_state: null };
     const NOT_BACK = { put_back_pr_number: null, put_back_pr_url: null };
@@ -903,24 +945,30 @@ export class TaskTakeOut {
       if (r.put_back_pr_number === number) {
         // Back: its work is in main as before it was taken out, and can be taken out again.
         await mergeRecord.patch(r.id, { ...NOT_BACK, ...(merged ? NOT_OUT : {}) });
+        await said(r.task_id, true);
         if (!merged) continue;
         // It was taken out by hand: the work of the task that did that is out with it.
         for (const o of records)
-          if (o.id !== r.id && o.pr_number === r.take_out_pr_number)
+          if (o.id !== r.id && o.pr_number === r.take_out_pr_number) {
             await mergeRecord.patch(o.id, {
               take_out_pr_number: number,
               take_out_pr_url: r.put_back_pr_url,
               take_out_state: "merged",
             });
+            await said(o.task_id, false);
+          }
         // The other way round: the task that did it is back, so the work it took out is out again.
         const task = await this.deps.store.task.get(r.task_id);
-        if (task) await this.doneByHand(task, { number: r.pr_number, url: r.pr_url });
+        if (task) await this.doneByHand(task, { number: r.pr_number, url: r.pr_url }, number);
       } else if (r.take_out_pr_number === number && r.take_out_state === "open") {
         await mergeRecord.patch(r.id, { take_out_state: merged ? "merged" : "closed" });
+        await said(r.task_id, false);
         // The work of a task that took another's out by hand: that other work is back.
         for (const o of merged ? records : [])
-          if (o.id !== r.id && o.take_out_pr_number === r.pr_number)
+          if (o.id !== r.id && o.take_out_pr_number === r.pr_number) {
             await mergeRecord.patch(o.id, NOT_OUT);
+            await said(o.task_id, true);
+          }
       }
     }
   }
