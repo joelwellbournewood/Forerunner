@@ -1894,11 +1894,14 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   old test could be excused. Its second look found 4 of them closed only for its own examples and 6 new ones,
   the worst a failure of the task's own lost beside an old one; all fixed. GitHub's Windows run then showed
   that "See what was checked" cut a long output at its end, where "new since before this task: ..." stands;
-  it is cut in its middle now. Left for W7: a test file the coder puts beside a website's pages, and
+  it is cut in its middle now. The build with all of this was tried once more with the real Claude, on a reading
+  evening and a choir's concert in folders with notes: everything above held. Chat told a change as made
+  while its question still waited for a yes; it says "Not done yet:" before the question now. Left for W7: a test file the coder puts beside a website's pages, and
   estimates that are still too low or too high.
 - **Tests:** `packages/runtime/test/project-files-read.test.ts`, `start-owed.test.ts`,
   `intake-owner-content.test.ts`, `failed-before-task.test.ts`, `session-budget-card.test.ts`,
   `sandbox-waiting.test.ts`, `continuity-budget.test.ts`, `estimates.test.ts`;
+  `chat-review.test.ts`; `apps/ui/test/real-daemon-chat-truth.test.ts`;
   `packages/critic/test/critic.test.ts`, `before-task.test.ts`; `packages/commands/test/intent.test.ts`;
   `apps/ui/test/home.test.tsx`, `shell-commands.test.ts`; `apps/desktop/src-tauri/src/folder.rs`.
 - **Check in the app:** New project, **Choose folder...**, a folder with a text file that holds some facts. The

@@ -1166,7 +1166,8 @@ l4-money-pause, run L4 (2026-11-22, L4-money-109): `SETTING_SPECS.session_reserv
   the model passed is read back ('Note for its next brief: "..."'), said as "The note goes into
   its next brief." and queued with `author_agent`; "Your note" only for the person's own.
 - **The chat's tool result (L4-selftasks-126).** `ToolBinding.pendingNote` (the chat's
-  `CHAT_PENDING_NOTE`) follows "Needs confirmation. The person is asked: ...".
+  `CHAT_PENDING_NOTE`) follows "Needs confirmation. The person is asked: ...". It says that nothing is
+  changed yet and that the model writes nothing about it.
 - `CommandDef.undo` returns `Promise<unknown>` (noConfusingVoidType, L4-selftasks-125).
 
 ## l4-selftasks-carried (run L4, 2026-11-23): every close tells, fix sets judged per task

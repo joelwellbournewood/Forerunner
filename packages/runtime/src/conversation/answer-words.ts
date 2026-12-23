@@ -9,6 +9,13 @@ import { NO_MODEL_CHAT_LINK } from "../setup/no-model.ts";
 /** Under an answer that broke off after its first words: what stands above it is kept. */
 export const UNFINISHED_LINE = "This answer broke off here; ask again for the rest.";
 
+/**
+ * Before a question that stands under other words of the answer. The model may tell the change as
+ * made ("The concert details are now in the task"; the installed app, 2026-12-23), whatever its
+ * tool said; no list of phrases finds them all, and this is true under any.
+ */
+export const NOT_DONE_LEAD = "Not done yet: ";
+
 /** The first sign, shown at once, before the model is asked. */
 export const THINKING_STEP = "Thinking…";
 /** The step when the answer reached its limit of calls or money and is finished from what it has. */

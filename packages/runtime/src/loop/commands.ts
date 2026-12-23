@@ -97,7 +97,7 @@ export interface CommandLoopDeps {
  * needs your yes. Press Yes on the read-back ..."), so the person read each change twice.
  */
 export const CHAT_PENDING_NOTE =
-  "The app shows this question under your reply with Yes and No. Write nothing about it: no restating, no asking for a yes, no 'press Yes'; answer only what else was asked.";
+  "The app shows this question under your reply with Yes and No. Nothing is changed until they say yes, and they may say no. Write nothing about it: no telling it as done, no restating, no asking for a yes, no 'press Yes'; answer only what else was asked.";
 
 /** The daemon's view of a pending change card. */
 export interface PendingView extends PendingConfirmation {

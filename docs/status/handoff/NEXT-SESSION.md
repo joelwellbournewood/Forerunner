@@ -493,14 +493,17 @@ faults (W7), the full Windows check) starts once the owner has tried Part 1.
 | 5. Back after a crash, money and status words (W5, W6; ADR 0131, U-122) | done, pushed (`2bb8a4d`): a crash trial, a code review (9 faults) and a walk through the app with the real Claude (20 points), all fixed |
 | 5b. The Timeline screen (W3b; ADR 0129 items 10 to 16, U-123) | done, in the commit that adds this line: an independent review (14 faults, all fixed) |
 | 6a. The installable build, tried on Linux with the real Claude (ADR 0132, U-124) | tried on `daffc49`: 15 faults, 13 fixed in the commit that adds this line, one was the test screen's, one left for W7; the review of the fixes found 14 more, all fixed |
-| 6b. The build with those fixes, once more on Linux, then on the owner's PC | next |
+| 6b. The build with those fixes, once more on Linux with the real Claude | tried on `53649de`: all of it held; one fault in Chat's words, fixed in the commit that adds this line |
+| 6c. The build on the owner's PC, then the owner tries it | next |
 
 - The timeline's **screen** is built as in the mock-up the owner was
   given a link to; they have not said yet whether it is right, so it may still change.
 - The owner asked to be asked again when real-Claude testing of Part 1 reaches USD 25; it stood at about
-  USD 12.9 on 2026-12-23.
+  USD 13.1 on 2026-12-23.
 - Left for Part 2. W4b: Home shows a second person's project of a shared store that Chat does not read.
-  W7: a small limit a person sets can pause a task early, though the card knows what is left; a failed
+  W7: "add a task for later: ..." keeps "For later:" in the title; an agent is told of a decision record it
+  cannot open (it is kept in the app, not in the folder); a question's **Cancel task** names "the plan's other
+  work" also when there is none; a small limit a person sets can pause a task early, though the card knows what is left; a failed
   Bash command of a subscription run leaves no audit row; the phone's chat shows no agent and session
   lines and keeps no draft; its Continue starts a new session with the amount left, not on with the cut
   one; estimates are weak ("about $0.03" for work that took $0.09; on 33 real tasks a new project's first plan

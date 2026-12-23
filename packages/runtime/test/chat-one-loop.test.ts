@@ -134,7 +134,9 @@ describe("what changes at once and what is asked first", () => {
     const asked = await w.chat("do we have to write the guide?");
     expect(asked.pendingConfirmation?.readback).toBe('Add "Write the guide" to Quote Page?');
     expect(asked.actions).toEqual([]);
-    expect(asked.reply).toBe('There is no guide task yet.\n\nAdd "Write the guide" to Quote Page?');
+    expect(asked.reply).toBe(
+      'There is no guide task yet.\n\nNot done yet: Add "Write the guide" to Quote Page?',
+    );
     expect(await titles(w)).toEqual(["Write the FAQ"]);
     await w.store.close();
   });

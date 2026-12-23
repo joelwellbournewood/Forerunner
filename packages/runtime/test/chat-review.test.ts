@@ -6,10 +6,11 @@ import {
   SURE_THIS,
   YES_TO_WHAT_REPLY,
 } from "../src/conversation/agent.ts";
-import { UNFINISHED_LINE } from "../src/conversation/answer-words.ts";
+import { NOT_DONE_LEAD, UNFINISHED_LINE } from "../src/conversation/answer-words.ts";
 import { historyTool } from "../src/conversation/story-tools.ts";
 import { readTranscript } from "../src/conversation/transcript.ts";
 import { projectTimeline, TIMELINE_BOUNDS } from "../src/timeline/timeline.ts";
+import { unstreamedPart } from "../src/voice/bridge.ts";
 import { setup, task, type World } from "./chat-world.ts";
 
 /**
@@ -186,6 +187,39 @@ describe("what the answer says of what was changed", () => {
     const r = await ask(w, "we need an FAQ task");
     expect(r.reply).not.toContain(NOTHING_ELSE_CHANGED_LINE);
     await w.store.close();
+  });
+
+  it("a change that waits for a yes is said to be not done, right under words that tell it as done", async () => {
+    // The real model's words in the installed app (2026-12-23); the task was as before.
+    const said =
+      "The concert details are now in the task, and it no longer waits on the cancelled question.";
+    const w = await pc([
+      toolReply("task_transition", { task: "Take the photo", to: "cancelled" }),
+      textReply(said),
+    ]);
+    const photo = await task(w, "Take the photo", { status: "ready" });
+    const r = await ask(w, "the concert is on 16 April, and drop the photo task, can you");
+    expect(await status(w, photo.id)).toBe("ready");
+    const readback = r.pendingConfirmation?.readback ?? "";
+    expect(readback).toMatch(/^Cancel "Take the photo"\?/);
+    expect(r.reply).toBe(`${said}\n\n${NOT_DONE_LEAD}${readback}`);
+    // Said aloud: the words came as they were made, and the app's words stand before the question.
+    expect(unstreamedPart(r, "The concert details are now in the task, and it")).toBe(
+      r.reply.slice("The concert details are now in the task, and it".length),
+    );
+    expect(unstreamedPart(r, "Something the answer no longer holds.")).toBe(
+      `${NOT_DONE_LEAD}${readback}`,
+    );
+    // With no words above it the question speaks for itself.
+    const alone = await pc([
+      toolReply("task_transition", { task: "Take the photo", to: "cancelled" }),
+      textReply("It waits for your yes."),
+    ]);
+    await task(alone, "Take the photo", { status: "ready" });
+    const bare = await ask(alone, "drop the photo task, can you");
+    expect(bare.reply).toBe(bare.pendingConfirmation?.readback);
+    await w.store.close();
+    await alone.store.close();
   });
 
   it("words that ask for a yes to one thing while another waits name the one that waits", async () => {

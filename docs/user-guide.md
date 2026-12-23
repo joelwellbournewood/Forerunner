@@ -599,7 +599,8 @@ them as you left them; an open file or task stays on its own tab.
   - **Important changes ask first**, as one question with **Yes** and **No**: a higher limit or
     task budget, a lighter review, cancelling a task, redoing finished work, splitting a task,
     "start working now", and everything that leaves this computer (a repository, a pull request).
-    Nothing happens before your yes; under the question it says later what became of it. Two
+    Nothing happens before your yes: "Not done yet:" stands before the question when Chat has
+    also said something else. Under the question it says later what became of it. Two
     important changes in one line are asked one after the other. "Yes, go ahead", "no, leave it" or
     "undo that" do as well as Yes, No and Undo. A typed "yes" counts for the
     question that was on your screen when you typed it; after other talk the question is asked
@@ -912,8 +913,10 @@ waits for you always says why.
 full path under **Folder or GitHub repository** (such as `C:\Users\you\Documents\Bookshop`), and the
 agents work right in that folder: you see their changes there as they make them, and nothing goes to
 GitHub. The plan is made with what is already in the folder, so notes you keep there are read too. A file
-whose name says it holds passwords or keys, such as `My passwords.txt`, is never opened; one whose name does not
-say it is read like any other, so keep passwords out of this folder.
+whose name says it holds passwords or keys, such as `My passwords.txt`, is not opened for the plan or in Chat; one
+whose name does not say it is read like any other. Still keep passwords out of this folder: an agent at work on
+a task can open any file in it, and the history behind **Take this work out** keeps a copy of every file up to
+50 MB, on this computer only.
 
 - What goes in the folder is the work itself, and the documents of the plan you approved (under
   `docs`; the plan's card says so). Forerunner adds nothing of its own. If you use git there
