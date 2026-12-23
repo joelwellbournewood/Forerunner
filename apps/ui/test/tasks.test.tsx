@@ -1315,6 +1315,7 @@ describe("Tasks tab (design §3.5)", () => {
       checks: [
         { name: "node --test", passed: false, output: "season: 2027 != 2026", failedBefore: true },
         { name: "build", passed: false, output: "no such file" },
+        { name: "pytest", passed: true, output: "4 passed", unsteady: true },
       ],
       tried: [],
       notChecked: [],
@@ -1329,6 +1330,12 @@ describe("Tasks tab (design §3.5)", () => {
       within(evidence).getByText("node --test: failed, as it did before this task began"),
     ).toBeInTheDocument();
     expect(within(evidence).getByText("build: failed")).toBeInTheDocument();
+    // ADR 0132: one that comes and goes, with or without the task.
+    expect(
+      within(evidence).getByText(
+        "pytest: passed when run again; the run before it failed, as it does now and then without this task",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("a check whose run wrote into the project's files: 'See what was checked' names every file it wrote and what became of each, none cut (U-104)", async () => {
