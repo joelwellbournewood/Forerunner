@@ -1032,6 +1032,37 @@ describe("w15-run, wave 15: the result says what the person cancelled (W15-59)",
 });
 
 /**
+ * ADR 0132, the new build with the real Claude (2026-12-23): a session of $0.06 whose budget no
+ * first step fitted read "The session's budget is used. "Add the list of books to the home page"
+ * is ready to continue.", with nothing spent and that task waiting for Docker.
+ */
+describe("a session too small for a first step, with a task that waits for Docker (ADR 0132)", () => {
+  const books = { id: "b", title: "Add the list of books to the home page" };
+  it("says that nothing was spent, and calls no task that waits for Docker ready", () => {
+    const lines = sessionResultLines({
+      outcome: {
+        done: [],
+        failed: [],
+        needsYou: [],
+        leftOver: [books],
+        waiting: [],
+        waitingForDocker: [books],
+        stopReason: "budget_exceeded",
+        spentUsdMicro: 0,
+      },
+      inReview: [],
+      leftOutForBudget: [],
+      sessionCapUsdMicro: 60_000,
+      openTasks: 2,
+    }).join(" ");
+    expect(lines).toContain('Waiting for Docker: "Add the list of books to the home page".');
+    expect(lines).toContain("its budget was too small for a first step");
+    expect(lines).not.toContain("budget is used");
+    expect(lines).not.toContain("ready to continue");
+  });
+});
+
+/**
  * l4-starts-sessions, run L4 (L4-money-214, live check 4 L4-l3-8): a session whose only task the
  * person paused (Stop in its drawer while it ran) ended with the result "$0.01." and nothing
  * else, as W15-59's cancel did before.

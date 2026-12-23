@@ -14,7 +14,7 @@ import type { KillReport, KillScope } from "../enforcement/killswitch.ts";
 import type { InjectionReport } from "../injection/scan.ts";
 import { CANCEL_TASK_OPTION } from "../session/budget-card.ts";
 import { usdWords } from "../session/money-words.ts";
-import { isNewsLine, stopWords } from "../session/result.ts";
+import { isNewsLine, stopWords, TOO_SMALL_TO_START } from "../session/result.ts";
 import {
   isBudgetStopReason,
   lineLevelOf,
@@ -459,7 +459,8 @@ export function budgetStop(humanId: string, r: SessionEndFacts): Notification {
   const limit = stopLimitWords(r.stopReason);
   let text = (r.news ?? linesOf(r.summary))
     .join(" ")
-    .replace(/The session's budget is used\.\s*/g, "");
+    .replace(/The session's budget is used\.\s*/g, "")
+    .replaceAll(TOO_SMALL_TO_START, "");
   // The title says the limit: its sentence is not said again.
   if (limit) text = text.split(stopWords(r.stopReason, r)).join(" ");
   const said = text
@@ -482,7 +483,9 @@ export function budgetStop(humanId: string, r: SessionEndFacts): Notification {
           ? `stopped at ${limit}`
           : // The title has 60 characters: the share's shorter name keeps it whole.
             `ended before ${r.stopReason === PLAN_SHARE_STOP ? "your subscription's share" : limit} ran out`
-        : `stopped, the budget is used (${spent} spent)`,
+        : usd === 0
+          ? "stopped, its budget is too small to start"
+          : `stopped, the budget is used (${spent} spent)`,
     ),
     body: bodyOf(
       limit

@@ -509,6 +509,12 @@ function overLimitWords(o: StopFigures): string {
 }
 
 /**
+ * ADR 0132: a session whose budget no first step fits. Its result said "The session's budget is
+ * used." beside "Nothing was spent".
+ */
+export const TOO_SMALL_TO_START = "Nothing was spent: its budget was too small for a first step.";
+
+/**
  * How the session ended, in words, or "" when it simply ran out of work. A pause at an outer
  * limit names it, with its amount when known (`capUsdMicro`, ADR 0112).
  */
@@ -542,7 +548,7 @@ export function stopWords(stopReason: string, o: StopFigures = {}): string {
       return "Stopped after the task, as asked.";
     case "budget_exceeded":
     case "budget_finish_current":
-      return "The session's budget is used.";
+      return o.spentUsdMicro === 0 ? TOO_SMALL_TO_START : "The session's budget is used.";
     case "timeout":
       return "The session's time limit was reached.";
     default:
@@ -857,7 +863,11 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
         // U-111 (W8j-lce-stopkept-words): a task whose finished work is kept for its review says
         // so, as a restart's Update does; the rest are ready to continue.
         const kept = (o.reviewKept ?? []).filter((k) => o.leftOver.some((t) => t.id === k.id));
-        const rest = o.leftOver.filter((t) => !kept.some((k) => k.id === t.id));
+        // ADR 0132: nor is one that waits for Docker, which the first line says.
+        const docker = new Set(f.outcome.waitingForDocker.map((t) => t.id));
+        const rest = o.leftOver.filter(
+          (t) => !docker.has(t.id) && !kept.some((k) => k.id === t.id),
+        );
         // R0-16 (U-116): past an 80% line they wait for the raise the line before names, so
         // they are said not started, never "ready to continue".
         const notStarted = lineLevelOf(o.stopReason) !== null;
