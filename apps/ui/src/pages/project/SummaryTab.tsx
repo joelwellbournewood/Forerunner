@@ -1093,7 +1093,7 @@ function RepositoryFiles({
             Merging:{" "}
             {mode.key === "after_review" ? "automatically after review" : "you press Merge"} ·{" "}
             <Link
-              to="/settings#other-settings"
+              to={`/settings#setting-merge_mode-${projectId}`}
               className="text-blue-700 hover:underline dark:text-blue-300"
               data-testid="merge-mode-change"
             >

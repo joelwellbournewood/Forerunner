@@ -743,6 +743,10 @@ export function isBasicSetting(s: Pick<SettingView, "key">): boolean {
   return (BASIC_SETTING_KEYS as readonly string[]).includes(s.key);
 }
 
+/** The row's own address (`/settings#setting-merge_mode-<project>`): what a "Change" link names. */
+const settingRowId = (s: Pick<SettingView, "key" | "scope" | "scopeId">): string =>
+  `setting-${leafOf(s.key)}-${s.scopeId ?? s.scope}`;
+
 /** The Basics rows in the design's order (each project's budget per session first). */
 export function basicSettings(settings: SettingView[]): SettingView[] {
   return BASIC_SETTING_KEYS.flatMap((key) => settings.filter((s) => s.key === key));
@@ -792,7 +796,8 @@ function BasicSettingRow({
   const explain = BASIC_EXPLAIN[setting.key] ?? setting.description;
   return (
     <li
-      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2"
+      id={settingRowId(setting)}
+      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 data-targeted:bg-amber-50 dark:data-targeted:bg-amber-950/40"
       data-testid="setting-row"
       data-scope={setting.scope}
       data-key={setting.key}
@@ -1015,7 +1020,10 @@ export function SettingsPage() {
   const advancedRef = useRef<HTMLDetailsElement>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const { hash } = useLocation();
-  // A link to a section under Advanced opens it before the page scrolls there.
+  // A link to a section under Advanced opens it before the page scrolls there; a link to one row
+  // does so once the rows are there.
+  const rowsThere = settings.data !== null && settings.data !== undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `rowsThere` runs it again for a row.
   useLayoutEffect(() => {
     if (!hash || hash.length < 2) return;
     const el = document.getElementById(decodeURIComponent(hash.slice(1)));
@@ -1023,7 +1031,7 @@ export function SettingsPage() {
       advancedRef.current.open = true;
       setAdvancedOpen(true);
     }
-  }, [hash]);
+  }, [hash, rowsThere]);
   // "Set up Docker" (`/settings#sandbox`) and other in-app links land on their section, once
   // the rows are there (P7-12: scrolled before they loaded, the page stayed at its top).
   useScrollToHash(!settings.loading);
@@ -1269,7 +1277,6 @@ export function SettingsPage() {
             </ul>
           </div>
 
-          {/* The Overview's "Merging: ... · Change" lands here (merge-in-app). */}
           <div id="other-settings">
             <div className="flex flex-wrap items-baseline gap-3">
               <h2 className="font-semibold">Other settings</h2>
@@ -1307,7 +1314,8 @@ export function SettingsPage() {
                         return (
                           <tr
                             key={`${s.scope}:${s.scopeId ?? ""}:${s.key}`}
-                            className="border-t border-neutral-100 dark:border-neutral-800"
+                            id={settingRowId(s)}
+                            className="border-t border-neutral-100 data-targeted:bg-amber-50 dark:border-neutral-800 dark:data-targeted:bg-amber-950/40"
                             data-testid="setting-row"
                             data-scope={s.scope}
                             data-key={s.key}

@@ -518,7 +518,7 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
     );
     expect(within(files).getByTestId("merge-mode-change")).toHaveAttribute(
       "href",
-      "/settings#other-settings",
+      "/settings#setting-merge_mode-proj_atlas",
     );
     const rows = await within(files).findAllByTestId("pr-waiting");
     const last = rows[2] as HTMLElement;
