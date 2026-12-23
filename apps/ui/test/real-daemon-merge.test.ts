@@ -1721,7 +1721,7 @@ describe("w15-merge, wave 15", () => {
         await eventually(
           async () => {
             const all = await client.sessions({ projectId });
-            return all.length > before && all.every((s) => s.status !== "running");
+            return all.length > before && all.every((s) => s.endedAt);
           },
           `the session of ${title} to end`,
           async () =>

@@ -250,7 +250,8 @@ describe("the UI client against the real daemon: a task that waits for unmerged 
       (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", ");
     const sessionsEnded = async (count: number) => {
       const all = await client.sessions({ projectId: project.id });
-      return all.length >= count && all.every((s) => s.status !== "running");
+      // By its end, not by "not running": a session is planned before it runs.
+      return all.length >= count && all.every((s) => s.endedAt);
     };
     await eventually(
       () => sessionsEnded(planned + 1),

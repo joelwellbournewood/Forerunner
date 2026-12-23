@@ -842,6 +842,13 @@ describe("CriticService: a doc that was out of date before the task (ADR 0132)",
       "The pre-existing section does not mention the new script",
       "docs/x.md lists the flags there were before this change",
       "The pre-existing table should name the new option",
+      // The second review, the same day.
+      "docs/prices.md has a line from before this change that gives euros; the page now shows dollars",
+      "The pre-existing section describes the old command name, which this task renamed",
+      "docs/usage.md predates this change and describes the old flag",
+      "A paragraph from before the change is now wrong because the script was renamed",
+      "README.md: the entry from before this task lists three commands, and there are now four",
+      "A stale line from before the change names the script this task moved",
     ])
       expect(olderDrift(ours), ours).toBe(false);
   });

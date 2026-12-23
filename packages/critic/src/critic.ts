@@ -1745,26 +1745,43 @@ export function noDocDrift(text: string): boolean {
   return /^\s*(?:none|no(?:\s+doc(?:s|umentation)?)?\s+drift|n\/a|not applicable)\b/i.test(text);
 }
 
-/** The model says what is out of date is itself older: "one sentence from before this task". */
-const OLDER_DRIFT = [
-  /\b(?:sentence|line|paragraph|section|passage|entry|note|gap|drift|mismatch|error|mistake)s? (?:that (?:is|was|are|were) )?from before (?:this|the) (?:task|change|work)\b/i,
-  /\b(?:already|was|were|been) (?:\w+ ){0,2}?(?:out of date|out-of-date|outdated|wrong|stale|incorrect) (?:even |long |already )?before (?:this|the) (?:task|change|work)\b/i,
-  /\bpre-?dat(?:es|ed|ing) (?:this|the) (?:task|change|work)\b|\bpre-?existing\b/i,
-];
+const BEFORE_IT = "before (?:this|the) (?:task|change|work)";
+const OUT_OF_DATE =
+  "out of date|out-of-date|outdated|wrong|stale|incorrect|inaccurate|mismatch(?:es)?|errors?|mistakes?|drift";
+/** The model says that it was wrong then: "already out of date before this task". */
+const WRONG_BEFORE = new RegExp(
+  `\\b(?:already|was|were|been) (?:\\w+ ){0,2}?(?:${OUT_OF_DATE}) (?:even |long |already )?${BEFORE_IT}\\b`,
+  "i",
+);
+/** Only that it is older, and out of date: "one sentence from before this task is still wrong". */
+const OLDER = new RegExp(
+  `\\bfrom ${BEFORE_IT}\\b|\\bpre-?dat(?:es|ed|ing) (?:this|the) (?:task|change|work)\\b|\\bpre-?existing\\b`,
+  "i",
+);
+const IS_OUT_OF_DATE = new RegExp(`\\b(?:${OUT_OF_DATE})\\b`, "i");
 /**
  * Words that say a doc misses or contradicts the task's own change: "still describes the page as
- * it was before this task", "does not mention the new option", "the entry is missing".
+ * it was before this task", "does not mention the new option", "the entry is missing", "the page
+ * now shows dollars".
  */
 const NEW_DRIFT =
-  /\b(?:not|cannot|never|nor|no|none|without|miss(?:es|ing)|lacks?|lacking|omits?|omitted|fails?|needs?|should|must)\b|n't\b|\bstill (?!(?:is |are )?(?:out of date|out-of-date|outdated|wrong|stale|incorrect)\b)\w+/i;
+  /\b(?:not|cannot|never|nor|no|none|without|miss(?:es|ing)|lacks?|lacking|omits?|omitted|fails?|needs?|should|must|now)\b|n't\b|\bstill (?!(?:is |are )?(?:out of date|out-of-date|outdated|wrong|stale|incorrect)\b)\w+|\b(?:this|the) (?:task|change|work) (?:\w+ly )?(?!is\b|was\b|began\b|started\b)\w+(?:s|ed)\b|\b(?:because|since|due to)\b/i;
+/** In a sentence that only says it is older: what it describes is what the task changed. */
+const CHANGED = /\b(?:old|former|previous|renamed|moved|changed|removed|replaced|new)\b/i;
 
 /**
  * Whether the model's `doc_drift` says that what is out of date is older than the task. Live
  * (2026-12-23): work graded 92 and "ready to merge" went back for "One sentence from before this
- * task is still out of date". Any word of a gap the task itself left makes it the task's.
+ * task is still out of date". It has to say that it was wrong before, or that it is older and out
+ * of date; any word of a gap the task itself left makes it the task's.
  */
 export function olderDrift(text: string): boolean {
-  return OLDER_DRIFT.some((p) => p.test(text)) && !NEW_DRIFT.test(text);
+  if (NEW_DRIFT.test(text)) return false;
+  return text
+    .split(/(?<=[.;])\s+/)
+    .some(
+      (s) => WRONG_BEFORE.test(s) || (OLDER.test(s) && IS_OUT_OF_DATE.test(s) && !CHANGED.test(s)),
+    );
 }
 
 export type { RuleAdjustment };

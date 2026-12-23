@@ -311,6 +311,12 @@ describe("IntentParser: English and German phrases", () => {
       "add a task: write the opening page, budget $2",
       "add a task: write the opening page, max $2",
       "add a task: write the opening page (draft)",
+      "add a task: write the opening page, high risk",
+      "add a task: write the opening page and let me sign it off",
+      "add a task: write the opening page, critic review tier 3",
+      "add a task: write the opening page, spend no more than 2 dollars",
+      "add a task: write the opening page after the shop page",
+      "add a task: write the opening page, depends on the shop page",
       "add a task: write the opening page, no review",
       "add a task: write the opening page without a review",
       "add a task: write the opening page once the shop page is done",
@@ -319,10 +325,7 @@ describe("IntentParser: English and German phrases", () => {
       "neue Aufgabe: Startseite schreiben, mit voller Prüfung",
     ]) {
       const r = await parser.parse(line, ctx());
-      expect(
-        r.commands.filter((c) => c.name === "task.create"),
-        line,
-      ).toEqual([]);
+      expect(r.commands, line).toEqual([]);
     }
     // Words of the work itself that only look like a setting stay a task at once.
     for (const [line, title] of [

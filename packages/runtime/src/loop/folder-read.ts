@@ -56,18 +56,55 @@ const MADE_BY_TOOLS = new Set([
 const MAX_DEPTH = 8;
 const MAX_WALKED = 5_000;
 
-/** Files whose name says they hold a key or a password: listed, never opened. */
+/** Files that hold keys whatever is written in them: listed, never opened. */
 const KEY_FILE =
-  /^(?:(?:.+)?\.env(?!\.(?:example|sample|template)$)(?:\..+)?|\.envrc|\.git-credentials|\.npmrc|\.pypirc|\.netrc|_netrc|\.pgpass|\.my\.cnf|\.htpasswd|\.dockercfg|kubeconfig|wp-config\.php|id_(?:rsa|dsa|ecdsa|ed25519)(?!.*\.pub$).*|.+\.(?:key|gpg|tfstate)|.+\.(?:pem|p12|pfx|jks|keystore|kdbx|ovpn|tfvars)(?:\.\w+)?)$/i;
+  /^(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\..+)?|.+\.env(?:\.(?!(?:example|sample|template|dist|[cm]?[jt]s|md)$).+)?|(?:\.envrc|\.git-credentials|\.npmrc|\.pypirc|\.netrc|_netrc|\.pgpass|\.my\.cnf|\.htpasswd|\.dockercfg|kubeconfig)(?:\.\w+)?|wp-config\.php|id_(?:rsa|dsa|ecdsa|ed25519)(?!.*\.pub$).*|.+\.(?:key|gpg|tfstate)|.+\.(?:pem|p12|pfx|jks|keystore|kdbx|ovpn|tfvars)(?:\.\w+)?)$/i;
 /** Folders that hold keys, and files called only that, whatever kind they are. */
 const KEY_NAME =
   /^(?:secrets?|passwords?|passwd|passwörter|passwort|passwoerter|kennwörter|credentials?|zugangsdaten|api[-_ ]?keys?|\.ssh|\.aws|\.azure|\.gnupg|\.kube|\.docker)$/i;
-/** Words for a key or a password anywhere in a name: "My passwords.txt", "client_secret_1.json". */
-const KEY_WORD =
-  /pass(?:word|wort|wörter|woerter|wd|phrase|code)|kennw(?:ort|örter|oerter)|credential|zugangsdaten|secret(?!ar)|geheim|(?:api|access|auth|private|client|signing|licen[cs]e)[-_ .]?(?:key|token)|service[-_ .]?account|adminsdk|(?<![a-z])tokens?(?![a-z])/i;
 /** A page or code may be about passwords ("forgot-password.tsx"); keys in its text are covered. */
 const PAGE_OR_CODE =
   /\.(?:html?|css|scss|less|[cm]?jsx?|[cm]?tsx?|vue|svelte|php|py|rb|go|rs|java|kt|swift|c|h|cpp|cs|sh|ps1|bat|sql)$/i;
+
+/** Words that speak of a password wherever they stand: "My passwords", "Bankpasswort 2026". */
+const SPEAKS =
+  /^(?:\p{L}*(?:password(?!less)|passwd|passwort|passwört|passwoert|passphrase|kennwort|kennwört|kennwoert|zugangsdaten|zugangscode|anmeldedaten|logindaten)\p{L}*|pwds?|passcodes?|creds?|credentials?|secrets|logins|api(?:keys?|tokens?)|adminsdk)$/u;
+/** Words that do as the name's last one ("stripe-key", "WLAN-Schlüssel"), not before another. */
+const SPEAKS_LAST =
+  /^(?:keys?|(?:ssh|gpg|pgp|access|private|secret|master|auth|licen[cs]e|wifi|wlan)keys?|\p{L}*(?:schlüssel|schluessel|tokens?|auth)|secret|geheim|geheimzahl(?:en)?|pins?|puks?|tans?|pw|login|zugang|zugänge|zugaenge|otp|totp|2fa|mnemonic)$/u;
+const SPEAKS_IN_PAIR =
+  /(?:^| )(?:(?:api|access|auth|private|client|signing|secret|licen[cs]e|ssh|master) (?:key|token|secret)s?|service accounts?|(?:recovery|backup|security) codes?|wiederherstellungscodes?|seed (?:phrase|words?)|tan liste)(?= |$)/;
+/** About passwords, or tokens of another kind. */
+const ONLY_ABOUT =
+  /(?:^| )(?:(?:forgot(?:ten)?|lost|reset|vergessenes) pass\p{L}*|passwor[dt]s? (?:polic(?:y|ies)|reset|rules?|strength|page|form|flow|fields?|regeln?|richtlinien?|seite|formular|vergessen)|(?:design|colou?r|spacing|theme|style|brand|css|typography) tokens?)(?= |$)/u;
+/** What code that holds them, not a page about them, is called: "db-credentials.php". */
+const CODE_HOLDS =
+  /(?:^| )(?:credentials?|creds|secrets?|passwords|passwörter|kennwörter|zugangsdaten|(?:api|access|private|secret) ?keys?)$/;
+/** Ends of a name that say which copy it is. */
+const WHICH_COPY =
+  /^(?:\d+|prod(?:uction)?|dev(?:elopment)?|staging|test|live|local|old|new|alt|neu|backup|bak|copy|kopie|final|v)$/;
+
+/** The words of a file's or a folder's name, in small letters, without its kind and copy. */
+function wordsOf(name: string): string[] {
+  const words = name
+    .replace(/(?<=.)\.\w{1,10}$/, "")
+    .replace(/(?<=\p{Ll}|\d)(?=\p{Lu})|(?<=\p{L})(?=\d)|(?<=\p{Lu})(?=\p{Lu}\p{Ll})/gu, " ")
+    .toLowerCase()
+    .split(/[^\p{L}\d]+/u)
+    .filter(Boolean);
+  while (words.length > 1 && WHICH_COPY.test(words.at(-1) ?? "")) words.pop();
+  return words;
+}
+
+/** Whether a name speaks of a key or a password: "My passwords.txt", "client_secret_1.json". */
+function speaksOfKey(name: string): boolean {
+  const words = wordsOf(name);
+  return (
+    words.some((w) => SPEAKS.test(w)) ||
+    SPEAKS_LAST.test(words.at(-1) ?? "") ||
+    SPEAKS_IN_PAIR.test(words.join(" "))
+  );
+}
 
 /** The names of a path as they are meant: one form of "ö", no dots or spaces Windows drops. */
 const namesOf = (path: string) =>
@@ -76,20 +113,27 @@ const namesOf = (path: string) =>
     .split("/")
     .map((n) => (/^\.{1,2}$/.test(n) ? n : n.replace(/[. ]+$/, "")));
 
+/**
+ * Whether a file's name, or a folder's it lies in, says that it holds a key or a password. A name
+ * says little of a file called "notes.txt": what looks like a key in a text is covered too.
+ */
 export function isKeyFile(path: string): boolean {
-  const names = namesOf(path);
-  const name = names.pop() ?? "";
+  const folders = namesOf(path);
+  const name = folders.pop() ?? "";
+  const holds = (n: string) => speaksOfKey(n) && !ONLY_ABOUT.test(wordsOf(n).join(" "));
+  const codeHolds = (n: string) => CODE_HOLDS.test(wordsOf(n).join(" "));
   return (
     KEY_FILE.test(name) ||
-    names.some((n) => KEY_NAME.test(n)) ||
     KEY_NAME.test(name.replace(/(?<=.)\.\w+$/, "")) ||
-    (KEY_WORD.test(name) && !PAGE_OR_CODE.test(name))
+    folders.some((n) => KEY_NAME.test(n)) ||
+    (PAGE_OR_CODE.test(name)
+      ? [name, ...folders].some(codeHolds)
+      : holds(name) || folders.some((n) => holds(n) && !/^(?:auth|login|tokens?)$/i.test(n)))
   );
 }
 
 /** What the planning call gets without anyone asking for it: no name that speaks of a key at all. */
-const speaksOfKeys = (path: string) =>
-  isKeyFile(path) || namesOf(path).some((n) => KEY_WORD.test(n));
+const speaksOfKeys = (path: string) => isKeyFile(path) || namesOf(path).some(speaksOfKey);
 
 const notThePersons = (name: string) =>
   NOT_THE_PERSONS.has(name.replace(/[. ]+$/, "").toLowerCase());

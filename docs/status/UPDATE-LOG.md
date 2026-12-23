@@ -1891,11 +1891,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 - **Fix ([ADR 0132](../decisions/0132-what-is-already-there-is-read-and-chance-sends-nothing-back.md)):** all of the
   above. An independent review of the fixes found 14 faults in them, all fixed with a test: "My
   passwords.txt" was read, cancelling the last question started paid work, and a fault of the task's own in an
-  old test could be excused. Left for W7: a test file the coder puts beside a website's pages, and estimates that are still too
+  old test could be excused. Its second look found 4 of them closed only for its own examples and 6 new ones,
+  the worst a failure of the task's own lost beside an old one; all fixed. Left for W7: a test file the coder puts beside a website's pages, and estimates that are still too
   low or too high.
 - **Tests:** `packages/runtime/test/project-files-read.test.ts`, `start-owed.test.ts`,
-  `failed-before-task.test.ts`, `session-budget-card.test.ts`, `continuity-budget.test.ts`, `estimates.test.ts`;
-  `packages/critic/test/critic.test.ts`; `packages/commands/test/intent.test.ts`;
+  `intake-owner-content.test.ts`, `failed-before-task.test.ts`, `session-budget-card.test.ts`,
+  `sandbox-waiting.test.ts`, `continuity-budget.test.ts`, `estimates.test.ts`;
+  `packages/critic/test/critic.test.ts`, `before-task.test.ts`; `packages/commands/test/intent.test.ts`;
   `apps/ui/test/home.test.tsx`, `shell-commands.test.ts`; `apps/desktop/src-tauri/src/folder.rs`.
 - **Check in the app:** New project, **Choose folder...**, a folder with a text file that holds some facts. The
   plan uses them and does not ask for them. Approve it and answer its questions: the work starts with the
