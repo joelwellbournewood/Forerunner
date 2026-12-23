@@ -113,6 +113,7 @@ import { linkedFolderOf } from "./project-folder.ts";
 import { MAX_PAGES_TRIED, pagesToTry, type TryItPort } from "./try-it.ts";
 import { planTries, TRY_FOLDER, type TryPlan } from "./try-plan.ts";
 import { runTries } from "./try-run.ts";
+import { runAgainIfFailed, type SteadyFor } from "./unsteady-check.ts";
 import { outcomeCriterion, reviewFloorOf, reviewTierOf, signoffReasonOf } from "./verification.ts";
 
 /**
@@ -910,9 +911,18 @@ export class CriticLoop implements CriticPort {
             evidence.notChecked?.push(r.notRun);
             continue;
           }
+          // ADR 0132: does it fail every time, or did old tests fail this once?
+          const result = await runAgainIfFailed(
+            r.result,
+            async () => {
+              const next = await runMarkerCheck(m, execIn(root, held), root, { node, watch });
+              return "result" in next ? next.result : null;
+            },
+            { task, changedFiles },
+          );
           // ADR 0130 item 7: whose failure it is, from the same check on the project as it was
           // before the task (its own test files then).
-          await before?.compare(r.result, async (copy) => {
+          await before?.compare(result, async (copy) => {
             const then = markerChecks(copy.root).find((c) => c.name === m.name);
             if (!then) return null;
             const ran = await runMarkerCheck(then, execIn(copy.root, copy.lease), copy.root, {
@@ -920,7 +930,7 @@ export class CriticLoop implements CriticPort {
             });
             return "result" in ran ? ran.result : null;
           });
-          evidence.checkResults = [...(evidence.checkResults ?? []), r.result];
+          evidence.checkResults = [...(evidence.checkResults ?? []), result];
         }
         if (held && (plan.commands.length || plan.servers.length)) {
           const ran = await runTries(plan, {
@@ -953,7 +963,9 @@ export class CriticLoop implements CriticPort {
         (lease || watch
           ? new CriticService({
               ...this.serviceDeps(sessionContext?.pipeline),
-              checkRunner: watch ? watchedCheckRunner(inner, watch, before, runnerOn) : inner,
+              checkRunner: watch
+                ? watchedCheckRunner(inner, watch, before, runnerOn, { task, changedFiles })
+                : inner,
             })
           : criticService
         ).review(
@@ -1653,9 +1665,33 @@ export function watchedCheckRunner(
   watch: FolderWatch,
   before?: BeforeTask,
   runnerOn: (lease: RunSandboxLease | null) => CheckRunner = () => inner,
+  steadyFor?: SteadyFor,
 ): CheckRunner {
+  const compareIn = async (
+    cmd: Parameters<CheckRunner["run"]>[0],
+    opts: Parameters<CheckRunner["run"]>[1],
+    r: CheckResultEvidence,
+  ) =>
+    before?.compare(r, (copy) => {
+      // A check that names a folder of its own outside the project has none in the copy.
+      if (cmd.cwd && /^([a-zA-Z]:)?[\\/]/.test(cmd.cwd)) return Promise.resolve(null);
+      return watchedCheckRunner(runnerOn(copy.lease), new FolderWatch(copy.root)).run(cmd, {
+        ...opts,
+        cwd: copy.root,
+      });
+    });
   return {
     async run(cmd, opts) {
+      if (steadyFor) {
+        const once = watchedCheckRunner(inner, watch);
+        const r = await runAgainIfFailed(
+          await once.run(cmd, opts),
+          () => once.run(cmd, opts),
+          steadyFor,
+        );
+        await compareIn(cmd, opts, r);
+        return r;
+      }
       const held = await watch.hold({
         subject: writerOf(cmd.name),
         removeCreated: !reportOnlyCheck(cmd.name),
@@ -1670,14 +1706,7 @@ export function watchedCheckRunner(
           if (released.wrote) r.wrote = released.wrote;
         }
       }
-      await before?.compare(r, (copy) => {
-        // A check that names a folder of its own outside the project has none in the copy.
-        if (cmd.cwd && /^([a-zA-Z]:)?[\\/]/.test(cmd.cwd)) return Promise.resolve(null);
-        return watchedCheckRunner(runnerOn(copy.lease), new FolderWatch(copy.root)).run(cmd, {
-          ...opts,
-          cwd: copy.root,
-        });
-      });
+      await compareIn(cmd, opts, r);
       return r;
     },
   };

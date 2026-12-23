@@ -572,6 +572,29 @@ export function priorityPhrase(text: string): {
   return { text: text.slice(0, hit.index).trim(), priority };
 }
 
+/**
+ * ADR 0132: whether an "add a task" line's words set more than the work and its priority: how it
+ * is reviewed, a budget, a draft, what it comes after. This parser reads none of them, so such a
+ * line is the conversation agent's, whose task.create takes them all. On the installed app
+ * (2026-12-23) "Add a task with full review: a small Node script …" was added at the light review
+ * with the title "With full review: a small Node script …".
+ */
+export function saysTaskSettings(words: string): boolean {
+  return (
+    // "add a task with …:", "… under …:", "… after the shop page:": before the work itself.
+    /^(?:with|without|under|after|before|as|using|mit|ohne|nach|vor|als)\s[^:]{1,80}:\s/i.test(
+      words,
+    ) ||
+    /\b(?:full|light|thorough|proper)\s+(?:critic\s+)?reviews?\b|\bmy\s+sign-?\s?off\b|\b(?:volle[rnm]?|leichte[rnm]?|gründliche[rnm]?)\s+(?:prüfung|review)\b/i.test(
+      words,
+    ) ||
+    /\bwith\s+a\s+budget\s+of\b|\b(?:for\s+)?(?:at\s+most|no\s+more\s+than|up\s+to)\s+\$\s?\d|\bmit\s+(?:einem\s+)?budget\s+von\b/i.test(
+      words,
+    ) ||
+    /\bas\s+a\s+draft\b|\bals\s+entwurf\b/i.test(words)
+  );
+}
+
 /** The most characters of a task title made from a sentence (`taskTitleOf`). */
 export const TASK_TITLE_MAX = 80;
 
@@ -1015,6 +1038,7 @@ export class IntentParser {
     // "…, priority high", "… (high priority)", "…, Priorität hoch" (U-041): the level is a
     // parameter, not part of the title.
     const { text, priority } = priorityPhrase(words);
+    if (saysTaskSettings(text)) return null;
     const title = taskTitleOf(text);
     if (title.length < 3) return null;
     return {

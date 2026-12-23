@@ -373,6 +373,7 @@ export function verificationIn(evidence: readonly JsonValue[] | null | undefined
     passed: boolean;
     output: string;
     failedBefore?: true;
+    unsteady?: true;
     wrote?: FolderWrites;
   }[];
   tried: {
@@ -402,6 +403,7 @@ export function verificationIn(evidence: readonly JsonValue[] | null | undefined
           passed: c.passed === true,
           output: str(c.output),
           ...(c.failedBefore === true ? { failedBefore: true as const } : {}),
+          ...(c.unsteady === true ? { unsteady: true as const } : {}),
           ...(wrote ? { wrote } : {}),
         };
       }),

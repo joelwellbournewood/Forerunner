@@ -667,7 +667,9 @@ function ReviewEvidence({ taskId, evidence }: { taskId: string; evidence: TaskRe
               <p>
                 {c.name}:{" "}
                 {c.passed
-                  ? "passed"
+                  ? c.unsteady
+                    ? "passed when run again; the first run failed on older tests this task did not change"
+                    : "passed"
                   : c.failedBefore
                     ? "failed, as it did before this task began"
                     : "failed"}

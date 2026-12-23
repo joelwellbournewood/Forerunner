@@ -575,6 +575,8 @@ export const TaskReviewEvidence = z.object({
       output: z.string(),
       /** ADR 0130: it failed the same way before the task began, so it is not held against it. */
       failedBefore: z.literal(true).optional(),
+      /** ADR 0132: it passed, after a run on the same files that failed on old tests. */
+      unsteady: z.literal(true).optional(),
       /**
        * U-104 (F24): the files of the project the check's run wrote, every one, with what became
        * of it ("content changed, put back as it was", "rewritten with the same content", "new,

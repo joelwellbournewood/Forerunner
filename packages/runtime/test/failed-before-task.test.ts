@@ -256,6 +256,57 @@ const testOf = (name: string, body: string, from: string) =>
  * The code review of 2026-12-23: each of these is a test that passed before the task and that the
  * task broke, and each was let through as one that "failed the same way before this task began".
  */
+/**
+ * ADR 0132, the installed app of 2026-12-23: two of the kite club's old tests disturb each other
+ * now and then, so `node --test` failed in one run of three. A script that met its brief went
+ * back three times for it and cost $1.43 instead of $0.18.
+ */
+describe("a check that fails only now and then", { timeout: 180_000 }, () => {
+  /** A test that fails on its first run and passes after it, as a race may. */
+  const firstRunFails = (name: string) => {
+    const seen = join(mkdtempSync(join(tmpdir(), "fr now and then ")), "ran");
+    return `import test from "node:test";\nimport assert from "node:assert/strict";\nimport { existsSync, writeFileSync } from "node:fs";\ntest(${JSON.stringify(name)}, () => {\n  const ran = existsSync(${JSON.stringify(seen)});\n  writeFileSync(${JSON.stringify(seen)}, "");\n  assert.ok(ran, "the calendar was being written");\n});\n`;
+  };
+
+  it("on old tests the task did not change: it runs again, the work is accepted, and the critic and the person read which test it was", async () => {
+    const root = await repository(
+      { "kite/calendar.test.mjs": firstRunFails("the calendar has every club day") },
+      SWAP,
+    );
+    const r = await review(root, SWAP_FILES);
+    expect(r).toMatchObject({ verdict: "accept", status: "done" });
+    expect(r.findings.filter((f) => f.description.startsWith("Check failed"))).toEqual([]);
+    const check = r.checks.find((c) => c.name === "node --test");
+    expect(check).toMatchObject({ passed: true, unsteady: true });
+    expect(check?.output).toContain("the calendar has every club day");
+    expect(r.shown).toContain("failed on an earlier run of the same files");
+  });
+
+  it("on a test of the task's own: it goes back, asked to make it pass every time", async () => {
+    const root = await repository(
+      { "kite/season.txt": "2027\n" },
+      { ...SWAP, "swap/list.test.mjs": firstRunFails("a book is added") },
+    );
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict).toBe("revise");
+    const finding = r.findings.find((f) => f.description === "Check failed: node --test");
+    expect(finding?.severity).toBe("high");
+    expect(finding?.action).toContain("pass every time");
+  });
+
+  it("on the very test the task is there to make steady: it goes back", async () => {
+    const root = await repository(
+      { "kite/calendar.test.mjs": firstRunFails("the calendar has every club day") },
+      SWAP,
+    );
+    const r = await review(root, SWAP_FILES, {
+      title: "Make the flaky calendar test steady",
+      outcome: "the calendar test passes every time",
+    });
+    expect(r.verdict).toBe("revise");
+  });
+});
+
 describe("a test the task broke is never one that failed before", { timeout: 180_000 }, () => {
   /** The work's one file, committed on top of what `repository` made. */
   const work = async (root: string, files: Files) => {

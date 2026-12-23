@@ -1754,6 +1754,7 @@ export function verificationOf(e: ReviewEvidence): VerificationRecord {
       // U-104: the files the run wrote, whole (the output above is cut).
       ...(wroteAny(c.wrote) ? { wrote: structuredClone(c.wrote) } : {}),
       ...(failedBeforeToo(c) ? { failedBefore: true as const } : {}),
+      ...(c.passed && c.unsteady ? { unsteady: true as const } : {}),
     })),
     tried: (e.tried ?? []).map((t) => ({ ...t, output: stripAnsi(t.output).slice(0, 2000) })),
     notChecked: [...(e.notChecked ?? [])],

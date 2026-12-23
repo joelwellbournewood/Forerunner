@@ -136,6 +136,15 @@ export function findingForFailedCheck(r: CheckResultEvidence): ReviewFinding {
     };
   }
   const description = `Check failed: ${r.name}`;
+  // ADR 0132: it passes on some runs, so a run that passes proves nothing yet.
+  if (r.comesAndGoes)
+    return {
+      severity: required ? "high" : "low",
+      description,
+      requiredAction: `Make the check "${r.name}" pass every time: it failed, then passed on the same files. Find what comes and goes (a race, a time, an order) and run it several times; ${NOT_YOUR_FAILURE}`,
+      fingerprint: fingerprintOf(description),
+      where: firstLine(r.output),
+    };
   // ADR 0130 item 7: when the check failed before too, only what is new is asked for.
   const fresh = r.before?.newFailures;
   if (fresh?.length)

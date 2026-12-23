@@ -377,6 +377,9 @@ export function renderEvidence(
           (c) =>
             `- [${c.passed ? "pass" : "FAIL"}]${c.required === false ? " (optional)" : ""} ${c.name}` +
             (failedBeforeToo(c) ? " (failed the same way before this task)" : "") +
+            (c.unsteady
+              ? " (failed on an earlier run of the same files, on old tests this task did not change; hold it against the work only if what it changed can explain it)"
+              : "") +
             (c.output
               ? `\n${fence("text", block(`check output of ${c.name}`, stripAnsi(c.output), maxOut))}`
               : ""),
