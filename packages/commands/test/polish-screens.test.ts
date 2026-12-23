@@ -90,23 +90,21 @@ describe("money fields and 0 (later #43; design §6)", () => {
       r.status === "pending"
         ? done(await w.executor.confirmByText(r.pendingId, "yes", human))
         : done(r);
-    // Game starts without a budget: "no budget", never "CHF 0.00".
+    // Game starts without a budget: "no budget", never "$0.00".
     const first = await w.executor.plan(
-      { name: "budget.set", params: { scope: "project", amountChf: 12, project: "game" } },
+      { name: "budget.set", params: { scope: "project", amountUsd: 12, project: "game" } },
       w.ctx(),
     );
     expect(first.oldValue).toBe("no budget");
-    expect(first.sentence).toBe(
-      "Set the project budget for Game from no budget to CHF 12.00. Undo.",
-    );
+    expect(first.sentence).toBe("Set the project budget for Game from no budget to $12.00. Undo.");
     await yes(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "project", amountChf: 12, project: "game" },
+        params: { scope: "project", amountUsd: 12, project: "game" },
         ctx: w.ctx(),
       }),
     );
-    const params = { scope: "project", amountChf: 0, project: "game" };
+    const params = { scope: "project", amountUsd: 0, project: "game" };
     const card = await w.executor.plan({ name: "budget.set", params }, w.ctx());
     expect(card.newValue).toBe("no budget");
     expect(card.ask).toBe(
@@ -114,7 +112,7 @@ describe("money fields and 0 (later #43; design §6)", () => {
     );
     const d = await yes(await w.executor.execute({ name: "budget.set", params, ctx: w.ctx() }));
     expect(d.sentence).toBe(
-      "Set the project budget for Game from CHF 12.00 to no budget: only the monthly cap limits its spending. Undo.",
+      "Set the project budget for Game from $12.00 to no budget: only the monthly cap limits its spending. Undo.",
     );
     expect((await w.store.project.mustGet(w.game.id)).budget_usd_micro).toBe(0);
   });
@@ -122,14 +120,11 @@ describe("money fields and 0 (later #43; design §6)", () => {
   it("the monthly cap's 0 is refused in words saying why; a session's too", async () => {
     const w = await world();
     for (const [scope, said] of [
-      [
-        "month",
-        "The monthly cap must be more than CHF 0.00: it is the limit that stops all spending",
-      ],
-      ["session", "The budget per session must be more than CHF 0"],
+      ["month", "The monthly cap must be more than $0.00: it is the limit that stops all spending"],
+      ["session", "The budget per session must be more than $0"],
     ] as const) {
       const r = await w.executor
-        .plan({ name: "budget.set", params: { scope, amountChf: 0, project: "game" } }, w.ctx())
+        .plan({ name: "budget.set", params: { scope, amountUsd: 0, project: "game" } }, w.ctx())
         .then(
           () => null,
           (e: unknown) => e,

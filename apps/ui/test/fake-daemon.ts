@@ -344,11 +344,7 @@ import { serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
-import {
-  DEFAULT_SESSION_CAP_CHF,
-  defaultSessionCapUsdMicro,
-} from "../../../packages/billing/src/defaults.ts";
-import { chfMicro } from "../../../packages/billing/src/money.ts";
+import { defaultSessionCapUsdMicro } from "../../../packages/billing/src/defaults.ts";
 import {
   SETTING_SPECS,
   startByItselfDescription,
@@ -400,10 +396,11 @@ import type {
   QueueItemView,
 } from "../src/api/contracts.ts";
 import {
-  CHF_TWO_DECIMALS,
   floorToCents,
-  formatChf,
+  formatUsd,
   hasMoreThanTwoDecimals,
+  TWO_DECIMALS,
+  usdWords,
 } from "../src/lib/money.ts";
 import { FULL_REVIEW_SPECIALISTS, FULL_REVIEW_TIER } from "../src/lib/task-actions.ts";
 import { TASK_TRANSITIONS } from "../src/lib/task-transitions.ts";
@@ -491,8 +488,8 @@ export interface RecordedCall {
 
 export interface FakeDaemonOptions {
   /**
-   * w8f-start-money (W8e-left-8): what is left of the month's cap, in USD micro (default
-   * `FAKE_MONTH_LEFT_USD_MICRO`). Below the project's session budget, a start that names no
+   * w8f-start-money (W8e-left-8): what is left of the month's cap, in USD micro (default: the
+   * fixture's cap less `FAKE_MONTH_SPENT_USD_MICRO`). Below the project's session budget, a start that names no
    * budget is told the cap pauses its work (`monthPause`), as the daemon's one start check says.
    */
   monthLeftUsdMicro?: number;
@@ -947,9 +944,8 @@ export interface FakeDaemonState {
   /**
    * w8g-start-money (W8f-left-27), as the daemon's project session budget (`sessionCapOf`, set by
    * budget.set with the session scope), by project; absent: the default
-   * (`fakeSessionCapUsd`, CHF 5.00 at the rate). The start check, POST /sessions' monthPause and GET /kill read it.
-   * w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure the person set (micro-francs); its
-   * USD is that figure at the fake's rate each time it is read (`sessionBudgetUsdNow`).
+   * (`FAKE_SESSION_CAP_USD_MICRO`, $5.00). The start check, POST /sessions' monthPause and
+   * GET /kill read it. The figure the person set, in micro-dollars.
    */
   sessionBudgets: Record<string, number>;
   /**
@@ -964,11 +960,8 @@ export interface FakeDaemonState {
    * seeds them.
    */
   projectSessions: Record<string, ProjectSessionRowView[]>;
-  /** "Chat about this project: CHF 0.03." by project, when chat about it cost anything. */
-  projectSessionsChat: Record<
-    string,
-    { spent: { usdMicro: number; chfMicro: number }; words: string }
-  >;
+  /** "Chat about this project: $0.03." by project, when chat about it cost anything. */
+  projectSessionsChat: Record<string, { spent: { usdMicro: number }; words: string }>;
   /** `GET /sessions/:id/tasks` by session: the session page's "Tasks in this session". */
   sessionTasks: Record<string, SessionTaskView[]>;
   events: EventView[];
@@ -1516,12 +1509,6 @@ export interface FakeDaemonState {
    * Absent: 1 (nothing learned).
    */
   planEstimateRatio?: number;
-  /**
-   * w8g-start-tail (W8g-sm2-rate): the daemon's CHF per USD (FORERUNNER_CHF_PER_USD, or the day's
-   * rate): as the daemon, `GET /inbox` gives each plan task its figure as Money at it. Absent:
-   * the fake's rate of 0.8.
-   */
-  chfPerUsd?: number;
 }
 
 const DESKTOP_OFF: DesktopControlView = {
@@ -1709,14 +1696,11 @@ function checkFakeDependencies(
 }
 
 /**
- * The daemon's session cap for a start without a budget: CHF 5.00, its USD at the rate (compose's
- * `sessionCapNow` with billing's `defaultSessionCapUsdMicro`; w8i-redo-words,
- * W8i-chf-sessiondefault: before, USD 6.25 whatever the rate). fixup2 live-early (N6): billing's
- * own constant and helper, so the fake's default cannot drift from the daemon's either (before, a
- * copy: 5_000_000).
+ * The daemon's session cap for a start without a budget: $5.00 (compose's `sessionCapNow`).
+ * fixup2 live-early (N6): billing's own helper, so the fake's default cannot drift from the
+ * daemon's (before, a copy: 5_000_000).
  */
-const FAKE_SESSION_CAP_CHF_MICRO = chfMicro(DEFAULT_SESSION_CAP_CHF);
-const fakeSessionCapUsd = (chfPerUsd = 0.8): number => defaultSessionCapUsdMicro(chfPerUsd);
+const FAKE_SESSION_CAP_USD_MICRO = defaultSessionCapUsdMicro();
 
 /**
  * The daemon's start check (U-040) over the fake's tasks: ready tasks by priority, those whose
@@ -1747,14 +1731,8 @@ function fakeNamesList(titles: readonly string[]): string {
     : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
 }
 
-/** What is left of the fixture human's monthly cap (CHF 120 at the fake's rate of 0.8). */
-const FAKE_MONTH_LEFT_USD_MICRO = 150_000_000;
-/**
- * w8i-fake-drift (W8i-chf-anchor): what the fixture human spent this month, USD 37.50: the
- * fixture's CHF 150 cap is USD 187.50 at 0.80, so USD 150 is left, as before; at another rate the
- * cap's USD follows the rate and what is left with it, as the daemon's.
- */
-const FAKE_MONTH_SPENT_USD_MICRO = 37_500_000;
+/** What the fixture human spent this month: $30.00, so $120.00 of the fixture's $150 cap is left. */
+const FAKE_MONTH_SPENT_USD_MICRO = 30_000_000;
 
 /**
  * A task's price as the daemon's planner gives it: its estimate, else its budget, else the
@@ -1779,7 +1757,7 @@ function fakePrice(t: TaskView): number {
 /** d1116-budget-all (BA-10): a task's one figure, its work, reviews and fixes (as the ledger). */
 /**
  * C4b-left-5: one critic call's worst case at a light review, as the daemon's critic prices it
- * (`reviewCallUsdMicro`) for the stand-in model (USD 0.018).
+ * (`reviewCallUsdMicro`) for the stand-in model ($0.018).
  */
 const FAKE_REVIEW_CALL_WORST_USD_MICRO = 18_000;
 
@@ -1875,12 +1853,10 @@ function fakeMonthPause(
   budgetUsdMicro: number | undefined,
   sessionBudgetUsdMicro: number,
   monthLeftUsdMicro: number,
-  /** W8h-wf6-fakerate: the daemon's rate (`state.chfPerUsd`), else the fixtures' 0.80. */
-  chfPerUsd = 0.8,
 ): string | null {
   if (budgetUsdMicro !== undefined && budgetUsdMicro > 0) return null;
   if (sessionBudgetUsdMicro <= monthLeftUsdMicro) return null;
-  return monthPauseSentence(formatChf(Math.round(monthLeftUsdMicro * chfPerUsd)));
+  return monthPauseSentence(formatUsd(monthLeftUsdMicro));
 }
 
 function fakeStartCheck(
@@ -1905,11 +1881,6 @@ function fakeStartCheck(
     /** W8f-left-27: the project's own session budget (USD micro), as the daemon's `sessionCapOf`. */
     sessionBudgetUsdMicro?: number;
     /**
-     * w8g-start-tail (W8g-sm2-rate's sibling): the daemon's rate (`state.chfPerUsd`): the session
-     * and work budgets are Money at it, as the daemon's. Absent: the fake's rate of 0.8.
-     */
-    chfPerUsd?: number;
-    /**
      * helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`: the sentence for a
      * specialist that may use helpers here, or null. Absent: none (helpers not offered).
      */
@@ -1930,12 +1901,8 @@ function fakeStartCheck(
         (t.status === "ready" || (t.status === "needs_human" && !!opts.continuing?.has(t.id))),
     )
     .sort((a, b) => rank[b.priority] - rank[a.priority]);
-  const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? fakeSessionCapUsd(opts.chfPerUsd);
+  const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? FAKE_SESSION_CAP_USD_MICRO;
   const work = Math.floor(cap * 0.8);
-  const atRate = (usd: number) =>
-    opts.chfPerUsd === undefined
-      ? money(usd)
-      : { usdMicro: usd, chfMicro: Math.round(usd * opts.chfPerUsd) };
   const runnable: StartCheckView["runnable"] = [];
   const overBudget: (StartCheckView["overBudget"][number] & { at: number })[] = [];
   const waiting: StartCheckView["waiting"] = [];
@@ -2024,7 +1991,7 @@ function fakeStartCheck(
   }
   // D4 (OP-0): the larger task gets what the tasks before it in the plan's order leave; the
   // tasks after it (ready now or later) run only if it leaves budget.
-  const chf = (m: { chfMicro: number }) => ({ chfMicro: m.chfMicro, text: formatChf(m.chfMicro) });
+  const usd = (m: { usdMicro: number }) => ({ usdMicro: m.usdMicro, text: formatUsd(m.usdMicro) });
   let oversized: StartCheckView["oversized"] = null;
   if (larger) {
     const { at, aheadUsd, roomUsd, ...named } = larger;
@@ -2038,9 +2005,9 @@ function fakeStartCheck(
       after: runnable.length > 0,
       sentence: oversizedSentence({
         title: named.title,
-        estimate: chf(named.estimate),
-        workBudget: chf(money(work)),
-        room: runnable.length > 0 ? chf(money(roomUsd)) : null,
+        estimate: usd(named.estimate),
+        workBudget: usd(money(work)),
+        room: runnable.length > 0 ? usd(money(roomUsd)) : null,
         before: runnable.map((r) => r.title),
       }),
       comesAfter,
@@ -2058,9 +2025,9 @@ function fakeStartCheck(
             o.why === "oversized" || o.why === "one_large" || !o.why ? "after_others" : o.why,
             {
               title: o.title,
-              estimate: chf(o.estimate),
-              workBudget: chf(money(work)),
-              ahead: chf(o.ahead ?? money(0)),
+              estimate: usd(o.estimate),
+              workBudget: usd(money(work)),
+              ahead: usd(o.ahead ?? money(0)),
               after: oversized?.title ?? null,
             },
           ),
@@ -2152,8 +2119,8 @@ function fakeStartCheck(
                 };
   return {
     projectId,
-    sessionBudget: atRate(cap),
-    workBudget: atRate(work),
+    sessionBudget: money(cap),
+    workBudget: money(work),
     ready: ready.length,
     runnable,
     overBudget: overBudgetView,
@@ -2171,10 +2138,11 @@ function fakeStartCheck(
       if (!t || !(t.budget.usdMicro > 0)) return [];
       const left = Math.max(0, t.budget.usdMicro - fakeTotal(t));
       if (r.estimate.usdMicro + FAKE_REVIEW_CALL_WORST_USD_MICRO <= left) return [];
-      return [{ taskId: t.id, title: t.title, line: reviewMayWaitLine(t.title, chf(t.budget)) }];
+      return [{ taskId: t.id, title: t.title, line: reviewMayWaitLine(t.title, usd(t.budget)) }];
     }),
-    monthLeft: money(FAKE_MONTH_LEFT_USD_MICRO),
-    // w8f-start-money (W8e-left-8): set by the route, which knows whether a budget was asked.
+    // Both set by the route: what is left of the month's cap, and (w8f-start-money, W8e-left-8)
+    // whether that pauses a start that names no budget.
+    monthLeft: null,
     monthPause: null,
     pullRequestsWaiting,
     // helpers-core (HL-8), as the daemon: each specialist of the tasks the session takes once,
@@ -2401,28 +2369,26 @@ function heldByFor(state: FakeDaemonState, projectId: string): Record<string, st
 }
 
 /**
- * A01 (W8j-lce-budgetround), as the daemon's `parse`: a body whose CHF budget has more than two
+ * A01 (W8j-lce-budgetround), as the daemon's `parse`: a body whose dollar budget has more than two
  * decimals is refused in that one sentence; any other body problem as zod says it.
  */
 function bodyWords(error: { message: string; issues: Array<{ message: string }> }): string {
-  return error.issues.some((i) => i.message === CHF_TWO_DECIMALS)
-    ? CHF_TWO_DECIMALS
-    : error.message;
+  return error.issues.some((i) => i.message === TWO_DECIMALS) ? TWO_DECIMALS : error.message;
 }
 
 /**
- * A01 fixup1: a body the schema refused, answered as the daemon answers it. A CHF with more than
- * two decimals is the daemon's `validation` with `details.reason` "chf_decimals", which its error
+ * A01 fixup1: a body the schema refused, answered as the daemon answers it. An amount with
+ * more than two decimals is the daemon's `validation` with `details.reason` "usd_decimals", which its error
  * mapping sends as 409 "conflict" with the cause in the details (before, the fake said 400
  * "validation" with no details); any other body problem as the fake said it before.
  */
 function bodyRefused(c: Context, error: { message: string; issues: Array<{ message: string }> }) {
-  if (bodyWords(error) === CHF_TWO_DECIMALS)
+  if (bodyWords(error) === TWO_DECIMALS)
     return c.json(
       {
         code: "conflict",
-        message: CHF_TWO_DECIMALS,
-        details: { reason: "chf_decimals", cause: "validation" },
+        message: TWO_DECIMALS,
+        details: { reason: "usd_decimals", cause: "validation" },
       },
       409,
     );
@@ -2430,27 +2396,27 @@ function bodyRefused(c: Context, error: { message: string; issues: Array<{ messa
 }
 
 /**
- * A01 fixup1, as the commands' schemas (`budget.set` amountChf, `session.start` budgetChf, a
- * task's `budget_chf_micro`, a monthly job's `budget_chf`, `chat_ask_above`): a CHF with more than
+ * A01 fixup1, as the commands' schemas (`budget.set` amountUsd, `session.start` budgetUsd, a
+ * task's `budget_usd_micro`, a monthly job's `budget_usd`, `chat_ask_above`): an amount with more than
  * two decimals is refused in the one sentence before anything else is read. Before, the fake
  * refused it only for chat_ask_above, so a screen could pass against the fake with a 0.015 the
  * daemon refuses.
  */
-function commandChfProblem(name: string, params: Record<string, unknown>): string | null {
+function commandUsdProblem(name: string, params: Record<string, unknown>): string | null {
   const off = (v: unknown) => typeof v === "number" && numberHasMoreThanTwoDecimals(v);
-  if (name === "budget.set" && off(params.amountChf)) return CHF_TWO_DECIMALS;
-  if (name === "session.start" && off(params.budgetChf)) return CHF_TWO_DECIMALS;
+  if (name === "budget.set" && off(params.amountUsd)) return TWO_DECIMALS;
+  if (name === "session.start" && off(params.budgetUsd)) return TWO_DECIMALS;
   if (
     (name === "task.create" || name === "task.update") &&
-    typeof params.budget_chf_micro === "number" &&
-    !isWholeCents(params.budget_chf_micro)
+    typeof params.budget_usd_micro === "number" &&
+    !isWholeCents(params.budget_usd_micro)
   )
-    return CHF_TWO_DECIMALS;
+    return TWO_DECIMALS;
   if (name === "settings.set") {
-    const v = params.value as { budget_chf?: unknown } | null | undefined;
-    if ((params.key === "calibration" || params.key === "handover") && off(v?.budget_chf))
-      return CHF_TWO_DECIMALS;
-    if (params.key === "chat_ask_above" && off(params.value)) return CHF_TWO_DECIMALS;
+    const v = params.value as { budget_usd?: unknown } | null | undefined;
+    if ((params.key === "calibration" || params.key === "handover") && off(v?.budget_usd))
+      return TWO_DECIMALS;
+    if (params.key === "chat_ask_above" && off(params.value)) return TWO_DECIMALS;
   }
   return null;
 }
@@ -2469,55 +2435,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // fake has is the fixture's own desktop (`ME.desktopDeviceId`, ADR 0030), the only id a
   // device confirmation may name, whatever `/me` said.
   const me: HumanView = { ...ME, ...options.me };
+  /** As the daemon's `sessionCapFromSettings`: the session budget the person set for the project. */
+  const sessionBudgetUsdNow = (projectId: string): number | undefined =>
+    state.sessionBudgets[projectId] || undefined;
   /**
-   * w8i-fake-drift (W8h-wf6-fakerate): the daemon's CHF per USD (`state.chfPerUsd`, as
-   * FORERUNNER_CHF_PER_USD sets it), else the fixtures' 0.80; `chfAt` says a USD amount at it.
+   * What is left of the month's cap now, as the daemon's start gate (`leftMoney`, A01
+   * W8j-mgsk-leftcent): the cap less what this month spent, cut to whole cents, so a budget is
+   * refused where "Left this month" says. A test that names what is left (`monthLeftUsdMicro`)
+   * gets that, cut the same.
    */
-  const rateNow = () => state.chfPerUsd ?? 0.8;
-  const chfAt = (usdMicro: number) => Math.round(usdMicro * rateNow());
-  /**
-   * W8i-chf-anchor's sibling, as the daemon's `sessionCapFromSettings` with the day's rate: the
-   * project's session budget is the CHF figure set, its USD at the fake's rate now.
-   */
-  const sessionBudgetUsdNow = (projectId: string): number | undefined => {
-    const chf = state.sessionBudgets[projectId];
-    return chf ? Math.round(chf / rateNow()) : undefined;
-  };
-  /**
-   * W8i-chf-anchor, as the daemon's `monthlyCapAt`: the monthly cap is its CHF figure (the one the
-   * person set); the USD it allows is that figure at the day's rate.
-   */
-  const monthlyCapNow = () => ({
-    usdMicro: Math.round(me.monthlyCap.chfMicro / rateNow()),
-    chfMicro: me.monthlyCap.chfMicro,
-  });
-  /**
-   * sk-carried-nc (W8j-mg4-loglines), as the daemon's `monthLeftMoney`: the CHF set less the CHF
-   * booked this month. The fixtures' month spend was booked at 0.80, so its CHF does not move
-   * with the rate.
-   */
-  const monthLeftChfNow = () =>
-    // A01 (W8j-mgsk-leftcent), as the daemon's `leftMoney`: cut to whole centimes.
+  const monthLeftNow = () =>
     floorToCents(
-      Math.max(0, monthlyCapNow().chfMicro - Math.round(FAKE_MONTH_SPENT_USD_MICRO * 0.8)),
+      options.monthLeftUsdMicro ?? Math.max(0, me.monthlyCap.usdMicro - FAKE_MONTH_SPENT_USD_MICRO),
     );
-  /**
-   * What is left of the month's cap now in USD, as the daemon's start gate: the CHF left at the
-   * day's rate, so a budget is refused where "Left this month" says. A test that names what is
-   * left (`monthLeftUsdMicro`) gets that.
-   */
-  const monthLeftNow = () => options.monthLeftUsdMicro ?? Math.round(monthLeftChfNow() / rateNow());
-  /** Both halves; a test that names what is left (`monthLeftUsdMicro`) reads it at the rate now. */
-  const monthLeftMoneyNow = () => {
-    if (options.monthLeftUsdMicro === undefined)
-      return { usdMicro: monthLeftNow(), chfMicro: monthLeftChfNow() };
-    // A01 (W8j-mgsk-leftcent): the CHF of what is left cut to whole centimes, its USD that CHF.
-    const named = moneyAtRate(options.monthLeftUsdMicro);
-    const chfMicro = floorToCents(named.chfMicro);
-    return chfMicro === named.chfMicro
-      ? named
-      : { chfMicro, usdMicro: Math.round(chfMicro / rateNow()) };
-  };
   let counter = 100;
   const nextId = (prefix: string) => `${prefix}_${++counter}`;
 
@@ -3204,14 +3134,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/me", (c) =>
     c.json({
       ...me,
-      // W8i-chf-anchor: the CHF figure the person set, its USD at the day's rate.
-      monthlyCap: monthlyCapNow(),
       // fixup2 live-early (N6), as the daemon: the budget a new project's session starts with
-      // (billing's DEFAULT_SESSION_CAP_CHF at the rate), unless `options.me` names one.
-      sessionCapDefault: me.sessionCapDefault ?? {
-        usdMicro: fakeSessionCapUsd(rateNow()),
-        chfMicro: FAKE_SESSION_CAP_CHF_MICRO,
-      },
+      // (billing's DEFAULT_SESSION_CAP_USD), unless `options.me` names one.
+      sessionCapDefault: me.sessionCapDefault ?? money(FAKE_SESSION_CAP_USD_MICRO),
       activeProjectId: state.projects.find((p) => p.active)?.id ?? null,
     }),
   );
@@ -3443,35 +3368,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const missed = state.startMissed[projectId];
     if (!missed) return null;
     const left = monthLeftNow();
-    const chfOf = (usd: number) => formatChf(chfAt(usd));
     return startMissedWords({
       continuation: missed.continuation,
       at: clockTime(missed.at, me.timezone ?? undefined, Date.now()),
-      leftChf: missed.budgetUsdMicro > left ? chfOf(left) : null,
-      budgetChf: chfOf(missed.budgetUsdMicro),
+      leftUsd: missed.budgetUsdMicro > left ? usdWords(left) : null,
+      budgetUsd: usdWords(missed.budgetUsdMicro),
     });
   };
-  /**
-   * W8h-st2-typedbudget: a Money pair at the daemon's rate, as the daemon's `money(usd, rate)`:
-   * `state.chfPerUsd` when a test sets one (FORERUNNER_CHF_PER_USD), else the fixtures' 0.80.
-   */
-  const moneyAtRate = (usdMicro: number) =>
-    state.chfPerUsd === undefined
-      ? money(usdMicro)
-      : { usdMicro, chfMicro: Math.round(usdMicro * state.chfPerUsd) };
-  /**
-   * w8j-chf-budgets, as the daemon's `budgetAt`: a budget the person set is the CHF set, and the
-   * USD it allows at the day's rate (ADR 0008's amendment of 2026-12-03).
-   */
-  const budgetOfChf = (chfMicro: number) => ({
-    usdMicro: chfMicro > 0 ? Math.round(chfMicro / rateNow()) : 0,
-    chfMicro,
-  });
-  /** A body's task budget: the CHF typed (`budgetChfMicro`), else an older caller's USD. */
-  const taskBudgetOf = (b: { budgetChfMicro?: number; budgetUsdMicro?: number }) =>
-    b.budgetChfMicro !== undefined
-      ? budgetOfChf(b.budgetChfMicro)
-      : moneyAtRate(b.budgetUsdMicro ?? 0);
   const projectCardOf = (p: ProjectCard): ProjectCard => {
     const tasks = projectTaskViews(
       state.tasks,
@@ -3607,8 +3510,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       includesWorkOf: includes.length
         ? { text: includesWorkSentence(includes.map((x) => x.name)), projects: includes }
         : null,
-      // W8h-st2-typedbudget, as the daemon's card: one US dollar at its rate (`state.chfPerUsd`).
-      rate: moneyAtRate(1_000_000),
     };
   };
   app.get("/projects", (c) => {
@@ -3716,7 +3617,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       nextMilestone: null,
       health: "idle",
       spend: money(0),
-      budget: money(parsed.data.budgetUsdMicro ?? 62_500_000),
+      budget: money(parsed.data.budgetUsdMicro ?? 50_000_000),
       waitingOnYou: 0,
       latestCriticGrade: null,
       lastSessionAt: null,
@@ -4355,7 +4256,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const project = state.projects.find((p) => p.id === task.projectId);
       const limit =
         card.source === "month"
-          ? monthlyCapNow().usdMicro
+          ? me.monthlyCap.usdMicro
           : (project?.budget.usdMicro ?? 0) > 0
             ? (project?.budget.usdMicro ?? 0)
             : Number.POSITIVE_INFINITY;
@@ -4531,16 +4432,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       claimedBy: null,
       claimExpires: null,
       dependsOn: deps.ids,
-      // W8h-st2-typedbudget, w8j-chf-budgets, as the daemon: the CHF typed, and the USD it allows
-      // at the daemon's rate.
-      budget: taskBudgetOf(parsed.data),
+      budget: money(parsed.data.budgetUsdMicro ?? 0),
       estimate: money(0),
       actual: money(0),
       spent: money(0),
       // Like the daemon (U-042): the task's budget caps its runs; without one, the per-run
-      // limit of the default specialist (the registry's coder: USD 3).
-      ...(taskBudgetOf(parsed.data).usdMicro > 0
-        ? { cap: taskBudgetOf(parsed.data), capSource: "task_budget" as const }
+      // limit of the default specialist (the registry's coder: $3).
+      ...((parsed.data.budgetUsdMicro ?? 0) > 0
+        ? {
+            cap: money(parsed.data.budgetUsdMicro as number),
+            capSource: "task_budget" as const,
+          }
         : { cap: money(3_000_000), capSource: "specialist_limit" as const }),
       specialist: parsed.data.specialist ?? null,
       attempt: 0,
@@ -4703,19 +4605,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         `review level to ${["Light review", "Light review", "Full review", "Full review and your sign-off"][b.riskTier]}`,
       );
     }
-    // w8j-chf-budgets, as the daemon: the CHF typed is the budget (a change when it differs from
-    // the CHF set); an older caller's USD alone, at the day's rate.
-    const budgetChanged =
-      b.budgetChfMicro !== undefined
-        ? b.budgetChfMicro !== task.budget.chfMicro
-        : b.budgetUsdMicro !== undefined && b.budgetUsdMicro !== task.budget.usdMicro;
-    if (budgetChanged) {
-      before.budgetChfMicro = task.budget.chfMicro;
-      task.budget = taskBudgetOf(b);
+    // As the daemon: the amount typed is the budget, a change when it differs from the one set.
+    if (b.budgetUsdMicro !== undefined && b.budgetUsdMicro !== task.budget.usdMicro) {
+      before.budgetUsdMicro = task.budget.usdMicro;
+      task.budget = money(b.budgetUsdMicro);
       words.push(
-        task.budget.chfMicro > 0
-          ? // w8h-words-redo (W8h-st5-chftwo), as the daemon: two decimals ("CHF 2.00").
-            `budget to CHF ${(task.budget.chfMicro / 1_000_000).toFixed(2)}`
+        task.budget.usdMicro > 0
+          ? // As the daemon: two decimals ("$2.00").
+            `budget to ${formatUsd(task.budget.usdMicro)}`
           : "no budget of its own",
       );
     }
@@ -5168,17 +5065,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (!state.projects.some((p) => p.id === id)) {
       return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
-    // W8f-left-39, as the daemon's start check: a limit raised (or a cap whose USD the day's rate
-    // moved) wakes its paused tasks before the tasks are read, so the dialog never reads a card the
-    // raise already answered.
+    // W8f-left-39, as the daemon's start check: a limit raised wakes its paused tasks before
+    // the tasks are read, so the dialog never reads a card the raise already answered.
     wakeLimitWaitsFake();
-    // w8j-start-truth (W8j-chf-queuedstart), as the daemon: the dialog asks with the CHF typed,
-    // its USD built at the day's rate; an older caller's USD reads as before.
-    const rawChf = Number(c.req.query("budgetChfMicro") ?? "");
-    const raw =
-      Number.isInteger(rawChf) && rawChf > 0
-        ? budgetOfChf(rawChf).usdMicro
-        : Number(c.req.query("budgetUsdMicro") ?? "");
+    // As the daemon: the dialog asks with the amount typed.
+    const raw = Number(c.req.query("budgetUsdMicro") ?? "");
     const monthLeftUsd = monthLeftNow();
     const view = fakeStartCheck(
       state.tasks,
@@ -5192,7 +5083,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
         ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: sessionBudgetUsdNow(id) } : {}),
-        ...(state.chfPerUsd !== undefined ? { chfPerUsd: state.chfPerUsd } : {}),
         helpersLine: helpersLineNow,
       },
     );
@@ -5239,13 +5129,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     // w8f-start-money (W8e-left-8), as the daemon: asked without a budget, a start runs with the
     // project's and the month's cap pauses its work when that is above what is left.
-    // w8f-words-fake (W8h-st5-capshown), as the daemon: what is left at its rate.
-    view.monthLeft = monthLeftMoneyNow();
+    view.monthLeft = money(monthLeftUsd);
     view.monthPause = fakeMonthPause(
       Number.isInteger(raw) && raw > 0 ? raw : undefined,
       view.sessionBudget.usdMicro,
       monthLeftUsd,
-      rateNow(),
     );
     // leftovers7-tailrun TR-12: a planning call holds the agent, as the daemon says it.
     if (options.agentPlanning) {
@@ -5532,15 +5420,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/sessions", async (c) => {
     const parsed = StartSessionBody.safeParse(await c.req.json());
     if (!parsed.success) return bodyRefused(c, parsed.error);
-    // w8j-start-truth (W8j-chf-queuedstart), as the daemon's `startBudgetAt`: the CHF typed is
-    // the budget; its USD is built at the day's rate (a CHF figure wins over a USD one, unless
-    // that USD is the CHF's at the rate already: fixup2 of helpers-visible).
-    if ((parsed.data.budgetChfMicro ?? 0) > 0) {
-      const usd = parsed.data.budgetUsdMicro ?? 0;
-      if (!(usd > 0 && chfAt(usd) === parsed.data.budgetChfMicro))
-        parsed.data.budgetUsdMicro = budgetOfChf(parsed.data.budgetChfMicro as number).usdMicro;
-    } else if ((parsed.data.budgetUsdMicro ?? 0) > 0)
-      parsed.data.budgetChfMicro = chfAt(parsed.data.budgetUsdMicro as number);
     // w8f-own-devices (W8e-left-28), as the daemon: another person's or an unknown agent id is
     // 403 in the same words, before every other answer of this route.
     const agent = AGENTS.find((a) => a.id === parsed.data.agentId);
@@ -5612,13 +5491,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (parsed.data.continues) {
       const earlier = state.sessions.find((x) => x.id === parsed.data.continues);
       if (!earlier) return errorBody(c, 404, "not_found", "no such session");
-      // A01 (W8j-mgsk-leftcent), as the daemon's `leftMoney`: the CHF set less the CHF spent and
-      // taken, cut to whole centimes, and its USD at the day's rate.
+      // A01 (W8j-mgsk-leftcent), as the daemon's `leftMoney`: the amount set less the amount
+      // spent and taken, cut to whole cents.
       const taken = state.sessions
         .filter((x) => x.id !== earlier.id && state.continuesOf[x.id] === earlier.id)
-        .reduce((n, x) => n + (x.endedAt ? x.spent.chfMicro : x.budgetCap.chfMicro), 0);
+        .reduce((n, x) => n + (x.endedAt ? x.spent.usdMicro : x.budgetCap.usdMicro), 0);
       const left = floorToCents(
-        Math.max(0, earlier.budgetCap.chfMicro - earlier.spent.chfMicro - taken),
+        Math.max(0, earlier.budgetCap.usdMicro - earlier.spent.usdMicro - taken),
       );
       if (left <= 0)
         return errorBody(
@@ -5628,8 +5507,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           "That session used its whole budget: start a new one to go on.",
         );
       parsed.data.projectId ??= earlier.projectId ?? undefined;
-      parsed.data.budgetUsdMicro = Math.round(left / rateNow());
-      parsed.data.budgetChfMicro = left;
+      parsed.data.budgetUsdMicro = left;
     }
     // W15B-02, as the daemon: a removed project (its creation undone) starts nothing, refused in
     // one sentence with its name before the removal (the daemon keeps it in the settings; the
@@ -5674,8 +5552,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return c.json(
         {
           code: "conflict",
-          // W8h-wf6-fakerate: at the daemon's rate (before, at 0.80 whatever it was).
-          message: monthRefusalSentence(formatChf(chfAt(monthLeftUsd))),
+          message: monthRefusalSentence(formatUsd(monthLeftUsd)),
           details: { cause: "validation", leftUsdMicro: monthLeftUsd },
         },
         409,
@@ -5685,13 +5562,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8g-start-money (W8f-left-27), as the daemon's `budgetOf`: the project's session budget.
     const projectBudgetUsd =
       (parsed.data.projectId ? sessionBudgetUsdNow(parsed.data.projectId) : undefined) ??
-      fakeSessionCapUsd(rateNow());
-    const monthPause = fakeMonthPause(
-      parsed.data.budgetUsdMicro,
-      projectBudgetUsd,
-      monthLeftUsd,
-      rateNow(),
-    );
+      FAKE_SESSION_CAP_USD_MICRO;
+    const monthPause = fakeMonthPause(parsed.data.budgetUsdMicro, projectBudgetUsd, monthLeftUsd);
     const pause = monthPause ? { monthPause } : {};
     const at = resting?.startable ? fakeResetAt(resting.text) : null;
     if (parsed.data.projectId && resting && at) {
@@ -5712,10 +5584,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // at its time, so its answer says it starts then only if the cap covers its budget.
           ...(monthPause
             ? {
-                monthPause: monthKeptSentence(
-                  formatChf(chfAt(projectBudgetUsd)),
-                  formatChf(chfAt(monthLeftUsd)),
-                ),
+                monthPause: monthKeptSentence(formatUsd(projectBudgetUsd), formatUsd(monthLeftUsd)),
               }
             : {}),
         }),
@@ -5764,8 +5633,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       projectId: parsed.data.projectId ?? null,
       trigger: parsed.data.trigger,
       // W8f-left-27, as the daemon: a start that names no budget runs with the project's.
-      budgetUsdMicro: parsed.data.budgetUsdMicro ?? projectBudgetUsd,
-      budgetChfMicro: parsed.data.budgetChfMicro,
+      budgetUsdMicro: parsed.data.budgetUsdMicro || projectBudgetUsd,
       note: parsed.data.note,
     });
     if (parsed.data.continues) state.continuesOf[session.id] = parsed.data.continues;
@@ -6014,14 +5882,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           monthPause = monthKeptAtSentence(
             state.projects.find((p) => p.id === id)?.name ?? "the project",
             `at ${at}`,
-            formatChf(chfAt(budget)),
-            formatChf(chfAt(monthLeftUsd)),
+            formatUsd(budget),
+            formatUsd(monthLeftUsd),
           );
         if (monthPause) break;
         continue;
       }
       if (resting) continue;
-      monthPause = fakeMonthPause(undefined, view.sessionBudget.usdMicro, monthLeftUsd, rateNow());
+      monthPause = fakeMonthPause(undefined, view.sessionBudget.usdMicro, monthLeftUsd);
       if (monthPause) break;
     }
     return c.json({ killActive: state.killActive, stoppedProjects, monthPause });
@@ -6110,8 +5978,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // skills-agents (SK-26, SK-32), as the daemon: each task's skills within those on for
           // its specialist in the project (the Skills group's rows and their Use in).
           skillsOn: (projectId, specialist) => skillsOnNow(projectId, specialist),
-          // w8g-start-tail (W8g-sm2-rate), as the daemon: each figure as Money at its rate.
-          chfPerUsd: state.chfPerUsd ?? 0.8,
           // W15B-07, as the daemon: who reads web pages, from the registry entry.
           readsWeb: (name) => (FAKE_REGISTRY_TOOLS[name] ?? []).includes("cc:WebFetch"),
           // As the daemon: the figure the Start dialog will show (leftovers7-session), and the
@@ -6129,8 +5995,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // D4 (d1109-oversize-start), as the daemon: the project's session work budget (the
           // fake's default session cap less the fifth kept for reviews).
           workBudget: {
-            usdMicro: async () => Math.floor(fakeSessionCapUsd(state.chfPerUsd ?? 0.8) * 0.8),
-            chfPerUsd: state.chfPerUsd ?? 0.8,
+            usdMicro: async () => Math.floor(FAKE_SESSION_CAP_USD_MICRO * 0.8),
           },
         },
       );
@@ -6153,7 +6018,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
                   budgetUsdMicro: t.budget_usd_micro,
                   spentUsdMicro: t.actual_cost_usd_micro,
                 })),
-                Math.floor(fakeSessionCapUsd(state.chfPerUsd ?? 0.8) * 0.8),
+                Math.floor(FAKE_SESSION_CAP_USD_MICRO * 0.8),
               ),
           },
         );
@@ -6178,9 +6043,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         const ended = state.sessions.find(
           (s) => s.projectId === m.projectId && s.stopReason === "interrupted",
         );
-        // A01 (W8j-mgsk-leftcent): cut to whole centimes, as the daemon's `leftMoney`.
+        // A01 (W8j-mgsk-leftcent): cut to whole cents, as the daemon's `leftMoney`.
         const left = ended
-          ? floorToCents(Math.max(0, ended.budgetCap.chfMicro - ended.spent.chfMicro))
+          ? floorToCents(Math.max(0, ended.budgetCap.usdMicro - ended.spent.usdMicro))
           : 0;
         const ready = state.tasks.some((t) => t.projectId === m.projectId && t.status === "ready");
         const later = state.sessions.some(
@@ -6190,13 +6055,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             (s.startedAt ?? "") > (ended?.endedAt ?? ""),
         );
         if (!ended || left <= 0 || !ready || later) return m;
-        const budgetLeft = { usdMicro: Math.round(left / rateNow()), chfMicro: left };
+        const budgetLeft = { usdMicro: left };
         return {
           ...m,
           action: {
             kind: "continue" as const,
             label: "Continue",
-            explain: `Opens Start with the rest of your last session and the ${formatChf(left)} left of its budget.`,
+            explain: `Opens Start with the rest of your last session and the ${formatUsd(left)} left of its budget.`,
             projectId: m.projectId,
             sessionId: ended.id,
             budgetLeft,
@@ -6562,8 +6427,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ...(read === "revise" || (read === "accept" && runnable) ? { start: "waits_start" } : {}),
       };
     }
-    // As the daemon's `syncBudgetStopAnswers` (budget-resume, ADR 0112 amended): Continue (CHF
-    // N more) gives it that much more (its budget, or the session that continues it for a stop at
+    // As the daemon's `syncBudgetStopAnswers` (budget-resume, ADR 0112 amended): Continue ($N
+    // more) gives it that much more (its budget, or the session that continues it for a stop at
     // the session's budget) and a session starts at once; Cancel task cancels it and sets its work
     // aside. A card of before budget-resume ("Raise the budget") sets the budget it named.
     const budgetCard = r.changeCard as {
@@ -6594,7 +6459,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         task.cap = money(Math.max(0, budget - fakeTotal(task)));
         if (!session) task.capSource = "task_budget";
         task.status = "ready";
-        task.reason = `you gave it CHF ${(money(more).chfMicro / 1e6).toFixed(2)} more in the Inbox: it continues from where it stopped`;
+        task.reason = `you gave it ${formatUsd(more)} more in the Inbox: it continues from where it stopped`;
         touch(task);
       } else if (task && !moved && read === "cancel") {
         task.status = "cancelled";
@@ -6746,7 +6611,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       pendingConfirmation: null as ChatReplyView["pendingConfirmation"],
       question: null as ChatReplyView["question"],
       ttftMs: 420,
-      cost: money(12_000),
+      cost: money(9_600),
       transcriptId: nextId("tr"),
       activeProjectId: active() ?? (projectTab ? null : (projectId ?? null)),
     };
@@ -6947,11 +6812,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           agent,
           projectId: turnProject,
           trigger: "manual",
-          budgetUsdMicro: 6_250_000,
+          budgetUsdMicro: FAKE_SESSION_CAP_USD_MICRO,
         });
         startedSessions.set(confirmed.id, session.id);
       }
-      const sentence = `Started a session on ${target?.name ?? "this project"} (up to CHF 5.00).`;
+      const sentence = `Started a session on ${target?.name ?? "this project"} (up to $5.00).`;
       return {
         ...base,
         reply: sentence,
@@ -7060,8 +6925,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const resting = state.credentialWaitNow[turnProject];
       const keptAt = resting?.startable ? fakeResetAt(resting.text) : null;
       const readback = keptAt
-        ? `Start a session on ${name} at ${keptAt} (up to CHF 5.00)?`
-        : `Start a session on ${name} (up to CHF 5.00)?`;
+        ? `Start a session on ${name} at ${keptAt} (up to $5.00)?`
+        : `Start a session on ${name} (up to $5.00)?`;
       state.pendingConfirmation = { id, readback, words: line, ...(keptAt ? { keptAt } : {}) };
       return {
         ...base,
@@ -7069,7 +6934,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         pendingConfirmation: {
           id,
           readback,
-          estimate: money(6_250_000),
+          estimate: money(5_000_000),
           commands: ["session.start"],
           decision: "needs_yes",
         },
@@ -7085,11 +6950,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // d1109-oversize-pause (OP-0): then the tasks after it in the plan's order.
       const warning = big?.oversized
         ? ` ${oversizedAsk(big.oversized.title, {
-            chfMicro: big.workBudget.chfMicro,
-            text: formatChf(big.workBudget.chfMicro),
+            usdMicro: big.workBudget.usdMicro,
+            text: formatUsd(big.workBudget.usdMicro),
           })}${big.oversized.afterSentence ? ` ${big.oversized.afterSentence}` : ""}`
         : "";
-      const readback = `You want to start a session with a budget of CHF 4.00.${warning}`;
+      const readback = `You want to start a session with a budget of $4.00.${warning}`;
       state.pendingConfirmation = { id, readback };
       return {
         ...base,
@@ -7097,7 +6962,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         pendingConfirmation: {
           id,
           readback,
-          estimate: money(5_000_000),
+          estimate: money(4_000_000),
           commands: ["session.start"],
           decision: "needs_yes",
         },
@@ -7268,7 +7133,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           ? {
               id: state.pendingConfirmation.id,
               readback: state.pendingConfirmation.readback,
-              estimate: money(5_000_000),
+              estimate: money(4_000_000),
               commands: ["session.start"],
               decision: "needs_yes",
             }
@@ -7412,9 +7277,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         oneOff: stopped ? null : (extra?.oneOff ?? null),
         link: stopped ? null : (extra?.link ?? base.link ?? null),
         depth: extra?.depth ?? "quick",
-        footer: stopped
-          ? "You stopped this answer: under CHF 0.01 spent."
-          : (extra?.footer ?? null),
+        footer: stopped ? "You stopped this answer: under $0.01 spent." : (extra?.footer ?? null),
         offer: stopped ? null : (extra?.offer ?? null),
       };
       if (extra?.hold) {
@@ -9485,8 +9348,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     "shared_with",
   ]);
   const plan = (name: string, params: Record<string, unknown>): PlanOutcome => {
-    const chfProblem = commandChfProblem(name, params);
-    if (chfProblem) return refuse(chfProblem);
+    const usdProblem = commandUsdProblem(name, params);
+    if (usdProblem) return refuse(usdProblem);
     const projectRef = typeof params.project === "string" ? params.project : undefined;
     if (name === "email.mode.set") {
       // As the daemon's command (spec S.15, Q high risk; ADR 0066 amended): the agent must be
@@ -9842,31 +9705,31 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     if (name === "budget.set") {
       const scope = typeof params.scope === "string" ? params.scope : "session";
-      const amountChf = Number(params.amountChf);
+      const amountUsd = Number(params.amountUsd);
       if (
-        !Number.isFinite(amountChf) ||
-        amountChf < 0 ||
-        (amountChf === 0 && scope !== "project")
+        !Number.isFinite(amountUsd) ||
+        amountUsd < 0 ||
+        (amountUsd === 0 && scope !== "project")
       ) {
         return refuse(
           scope === "month"
-            ? "The monthly cap must be more than CHF 0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you want to spend in a month."
+            ? "The monthly cap must be more than $0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you want to spend in a month."
             : scope === "project"
-              ? "budget.set: amountChf must be a number"
+              ? "budget.set: amountUsd must be a number"
               : // The daemon's `ZERO_REFUSED.session` (W15B-16).
-                "The budget per session must be more than CHF 0.00: a session plans its work within it. Enter the most a session may spend.",
+                "The budget per session must be more than $0.00: a session plans its work within it. Enter the most a session may spend.",
         );
       }
-      // The daemon's amounts (`chfExact`) and verbs (budget.ts `describe`, W15B-16): "CHF 150.00",
+      // The daemon's amounts (`formatUsd`) and verbs (budget.ts `describe`, W15B-16): "$150.00",
       // "Raised" up, "Lowered" down.
-      const chf2 = (n: number) => `CHF ${n.toFixed(2)}`;
+      const usd2 = (n: number) => formatUsd(Math.round(n * 1_000_000));
       const verbOf = (from: number, to: number) =>
         to > from ? "Raised" : to < from ? "Lowered" : "Set";
       const askVerbOf = (from: number, to: number) =>
         to > from ? "Raise" : to < from ? "Lower" : "Set";
       if (scope === "month") {
-        const fromChf = me.monthlyCap.chfMicro / 1_000_000;
-        const raise = amountChf > fromChf;
+        const fromUsd = me.monthlyCap.usdMicro / 1_000_000;
+        const raise = amountUsd > fromUsd;
         const monthRisk: Risk = raise ? "high" : "medium";
         return {
           name,
@@ -9876,23 +9739,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             {
               command: name,
               what: "the monthly cap",
-              oldValue: chf2(fromChf),
-              newValue: chf2(amountChf),
+              oldValue: usd2(fromUsd),
+              newValue: usd2(amountUsd),
               scope: "global",
-              ask: `${askVerbOf(fromChf, amountChf)} the monthly cap to ${chf2(amountChf)}?`,
-              sentence: `${verbOf(fromChf, amountChf)} the monthly cap from ${chf2(fromChf)} to ${chf2(amountChf)}. Undo.`,
+              ask: `${askVerbOf(fromUsd, amountUsd)} the monthly cap to ${usd2(amountUsd)}?`,
+              sentence: `${verbOf(fromUsd, amountUsd)} the monthly cap from ${usd2(fromUsd)} to ${usd2(amountUsd)}. Undo.`,
             },
             monthRisk,
           ),
           apply: () => {
-            // W8i-chf-anchor: the figure the person set; its USD at the day's rate.
-            me.monthlyCap = {
-              usdMicro: Math.round((amountChf * 1_000_000) / rateNow()),
-              chfMicro: Math.round(amountChf * 1_000_000),
-            };
+            me.monthlyCap = money(Math.round(amountUsd * 1_000_000));
             return {
-              before: { monthlyCapChf: fromChf },
-              after: { monthlyCapChf: amountChf },
+              before: { monthlyCapUsd: fromUsd },
+              after: { monthlyCapUsd: amountUsd },
               // W8f-left-39, as the daemon's `limitChanged` port: the tasks paused at the month's
               // cap that have room now go on.
               woken: wakeLimitWaitsFake(),
@@ -9904,10 +9763,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       if (!resolved.project) return resolved.refusal;
       const project = resolved.project;
       if (scope === "project") {
-        const fromChf = project.budget.chfMicro / 1_000_000;
+        const fromUsd = project.budget.usdMicro / 1_000_000;
         // later #43: 0 is no budget, said so.
-        const words = (chf: number) => (chf <= 0 ? "no budget" : chf2(chf));
-        const verb = fromChf <= 0 || amountChf <= 0 ? "Set" : verbOf(fromChf, amountChf);
+        const words = (usd: number) => (usd <= 0 ? "no budget" : usd2(usd));
+        const verb = fromUsd <= 0 || amountUsd <= 0 ? "Set" : verbOf(fromUsd, amountUsd);
         return {
           name,
           params,
@@ -9916,11 +9775,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             {
               command: name,
               what: `the project budget for ${project.name}`,
-              oldValue: words(fromChf),
-              newValue: words(amountChf),
+              oldValue: words(fromUsd),
+              newValue: words(amountUsd),
               scope: "project",
-              sentence: `${verb} the project budget for ${project.name} from ${words(fromChf)} to ${words(amountChf)}${amountChf <= 0 ? ": only the monthly cap limits its spending" : ""}. Undo.`,
-              ...(amountChf <= 0
+              sentence: `${verb} the project budget for ${project.name} from ${words(fromUsd)} to ${words(amountUsd)}${amountUsd <= 0 ? ": only the monthly cap limits its spending" : ""}. Undo.`,
+              ...(amountUsd <= 0
                 ? {
                     ask: `Remove the project budget for ${project.name}? Only the monthly cap limits its spending then.`,
                   }
@@ -9932,12 +9791,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             "medium",
           ),
           apply: () => {
-            // w8j-chf-budgets, as the daemon: the CHF set; its USD at the day's rate.
-            project.budget = budgetOfChf(Math.round(amountChf * 1_000_000));
+            project.budget = money(Math.round(amountUsd * 1_000_000));
             emit("project.changed", { id: project.id });
             return {
-              before: { budgetChf: fromChf },
-              after: { budgetChf: amountChf },
+              before: { budgetUsd: fromUsd },
+              after: { budgetUsd: amountUsd },
               // W8f-left-39: the tasks paused at this project's budget that have room now go on.
               woken: wakeLimitWaitsFake(),
             };
@@ -9945,7 +9803,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         };
       }
       const until = typeof params.until === "string" ? params.until : null;
-      const risk: Risk = amountChf > 1.6 ? "medium" : "low";
+      const risk: Risk = amountUsd > 1.6 ? "medium" : "low";
       return {
         name,
         params,
@@ -9954,10 +9812,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           {
             command: name,
             what: `${until ? "tonight's" : "the"} session budget for ${project.name}`,
-            oldValue: chf2(5),
-            newValue: chf2(amountChf),
+            oldValue: usd2(5),
+            newValue: usd2(amountUsd),
             scope: "session",
-            sentence: `${verbOf(5, amountChf)} the session budget for ${project.name} from ${chf2(5)} to ${chf2(amountChf)}${until ? `, until ${until}` : ""}. Undo.`,
+            sentence: `${verbOf(5, amountUsd)} the session budget for ${project.name} from ${usd2(5)} to ${usd2(amountUsd)}${until ? `, until ${until}` : ""}. Undo.`,
             projectId: project.id,
             projectName: project.name,
             usesActiveProject: projectRef === undefined,
@@ -9967,9 +9825,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ),
         apply: () => {
           // w8g-start-money (W8f-left-27): the project's session budget, as the daemon keeps it.
-          // w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure, read at the rate.
-          state.sessionBudgets[project.id] = Math.round(amountChf * 1_000_000);
-          return { before: { sessionBudgetChf: 5 }, after: { sessionBudgetChf: amountChf } };
+          state.sessionBudgets[project.id] = Math.round(amountUsd * 1_000_000);
+          return { before: { sessionBudgetUsd: 5 }, after: { sessionBudgetUsd: amountUsd } };
         },
       };
     }
@@ -10258,7 +10115,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         const labels = { on: "Start a session by itself", off: "Wait for my Start" };
         const effect = startByItselfEffect(on, {
           name: project.name,
-          sessionCapChfMicro: FAKE_SESSION_CAP_CHF_MICRO,
+          sessionCapUsdMicro: FAKE_SESSION_CAP_USD_MICRO,
         });
         const slot = settingSlot(key, project.id);
         const before = state.settingValues[slot] === true ? labels.on : labels.off;
@@ -10343,14 +10200,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         const value = params.value;
         if (!Number.isFinite(value) || value < 0)
           return refuse(
-            "The amount is in CHF, 0 or more: 0 makes chat ask before every longer answer.",
+            "The amount is in dollars, 0 or more: 0 makes chat ask before every longer answer.",
           );
         // A01 (W8j-lce-budgetround), as SETTING_SPECS.chat_ask_above: at most two decimals.
-        if (hasMoreThanTwoDecimals(String(value))) return refuse(CHF_TWO_DECIMALS);
+        if (hasMoreThanTwoDecimals(String(value))) return refuse(TWO_DECIMALS);
         const had = state.settingValues.chat_ask_above;
         const before = typeof had === "number" ? had : 0.1;
         // l4-chat-depth (L4-chat-211): the amount alone; what 0 means after the amounts.
-        const words = (v: number) => `CHF ${Math.max(0, v).toFixed(2)}`;
+        const words = (v: number) => `$${Math.max(0, v).toFixed(2)}`;
         const means = value <= 0 ? ": chat asks before every longer answer" : "";
         const what = "the amount above which chat asks first";
         if (before === value && had !== undefined)
@@ -11049,10 +10906,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const after = (ch.after ?? {}) as Record<string, unknown>;
     if (
       name === "budget.set" &&
-      typeof before.monthlyCapChf === "number" &&
-      typeof after.monthlyCapChf === "number"
+      typeof before.monthlyCapUsd === "number" &&
+      typeof after.monthlyCapUsd === "number"
     ) {
-      return before.monthlyCapChf > after.monthlyCapChf ? "high" : "low";
+      return before.monthlyCapUsd > after.monthlyCapUsd ? "high" : "low";
     }
     if (name === "email.mode.set" && typeof before.mode === "string") {
       const now = emailOf(String(before.agent_id ?? "agent_alice")).settings.mode;
@@ -11274,15 +11131,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         cfg.commands.enabled = true;
       }
     }
-    if (first?.name === "budget.set" && project && typeof before?.budgetChf === "number") {
-      project.budget = budgetOfChf(Math.round(before.budgetChf * 1_000_000));
+    if (first?.name === "budget.set" && project && typeof before?.budgetUsd === "number") {
+      project.budget = money(Math.round(before.budgetUsd * 1_000_000));
       emit("project.changed", { id: project.id });
     }
-    if (first?.name === "budget.set" && typeof before?.monthlyCapChf === "number") {
-      me.monthlyCap = {
-        usdMicro: Math.round((before.monthlyCapChf * 1_000_000) / rateNow()),
-        chfMicro: Math.round(before.monthlyCapChf * 1_000_000),
-      };
+    if (first?.name === "budget.set" && typeof before?.monthlyCapUsd === "number") {
+      me.monthlyCap = money(Math.round(before.monthlyCapUsd * 1_000_000));
     }
     if (first?.name === "settings.set" && typeof before?.key === "string") {
       const slot = settingSlot(
@@ -11391,12 +11245,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     if (first?.name === "task.update" && task) {
       const fields = ((before as { fields?: Record<string, unknown> } | null)?.fields ??
-        {}) as Partial<TaskView> & { budgetUsdMicro?: number; budgetChfMicro?: number };
-      const { budgetUsdMicro, budgetChfMicro, ...rest } = fields;
+        {}) as Partial<TaskView> & { budgetUsdMicro?: number };
+      const { budgetUsdMicro, ...rest } = fields;
       Object.assign(task, rest);
-      // w8j-chf-budgets: the CHF it had, its USD at the day's rate.
-      if (budgetChfMicro !== undefined) task.budget = budgetOfChf(budgetChfMicro);
-      else if (budgetUsdMicro !== undefined) task.budget = money(budgetUsdMicro);
+      if (budgetUsdMicro !== undefined) task.budget = money(budgetUsdMicro);
       task.version += 1;
       sentence = `Undone: "${task.title}" is as it was.`;
     }
@@ -11769,47 +11621,40 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     });
   });
   // Settings -> Claude subscription allowance (U-052), mirroring
-  // packages/runtime/src/setup/plan-allowance-routes.ts: the CHF typed is kept (w8j-chf-budgets,
-  // ADR 0008's amendment of 2026-12-03) and its USD is the day's rate's. The default is CHF 40.00
-  // at every rate too (sk-carried-nc, W8j-rvcr-allowdefault), its USD at the day's rate.
+  // packages/runtime/src/setup/plan-allowance-routes.ts: the amount typed is kept; the default is
+  // $40.00 (sk-carried-nc, W8j-rvcr-allowdefault).
   const allowance: {
-    chfMonthly: number | null;
+    usdMonthly: number | null;
     origin: string;
     overridden: boolean;
   } = {
-    chfMonthly: null,
+    usdMonthly: null,
     origin: "default",
     overridden: options.planAllowanceOverridden ?? false,
   };
-  const allowanceView = () => {
-    const rate = rateNow();
-    const chf = allowance.chfMonthly ?? 40;
-    return {
-      subscription: setup.credentials.subscription,
-      usdMonthly: Math.round((chf / rate) * 100) / 100,
-      chfMonthly: chf,
-      chfPerUsd: rate,
-      origin: allowance.overridden ? "env" : allowance.origin,
-      overridden: allowance.overridden,
-      stopShare: 0.95,
-    };
-  };
+  const allowanceView = () => ({
+    subscription: setup.credentials.subscription,
+    usdMonthly: allowance.usdMonthly ?? 40,
+    origin: allowance.overridden ? "env" : allowance.origin,
+    overridden: allowance.overridden,
+    stopShare: 0.95,
+  });
   app.get("/settings/plan-allowance", (c) => c.json(allowanceView()));
   app.post("/settings/plan-allowance", async (c) => {
-    const { chfMonthly } = (await c.req.json().catch(() => ({}))) as { chfMonthly?: unknown };
+    const { usdMonthly } = (await c.req.json().catch(() => ({}))) as { usdMonthly?: unknown };
     // A01 fixup1, as the daemon's PlanAllowanceBody: more than two decimals in the one sentence.
-    if (typeof chfMonthly === "number" && numberHasMoreThanTwoDecimals(chfMonthly)) {
+    if (typeof usdMonthly === "number" && numberHasMoreThanTwoDecimals(usdMonthly)) {
       return c.json(
-        { code: "validation", message: CHF_TWO_DECIMALS, details: { reason: "chf_decimals" } },
+        { code: "validation", message: TWO_DECIMALS, details: { reason: "usd_decimals" } },
         400,
       );
     }
-    if (typeof chfMonthly !== "number" || !(chfMonthly > 0) || chfMonthly > 100_000) {
+    if (typeof usdMonthly !== "number" || !(usdMonthly > 0) || usdMonthly > 100_000) {
       return errorBody(
         c,
         400,
         "validation",
-        "Enter the allowance as a positive amount of CHF per month, e.g. 160.",
+        "Enter the allowance as a positive amount of dollars per month, e.g. 160.",
       );
     }
     if (allowance.overridden) {
@@ -11820,7 +11665,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         "FORERUNNER_PLAN_USD_MONTHLY is set on this computer and decides the allowance; remove it to set the allowance here.",
       );
     }
-    allowance.chfMonthly = Math.round(chfMonthly * 100) / 100;
+    allowance.usdMonthly = Math.round(usdMonthly * 100) / 100;
     allowance.origin = "config";
     // l4-cred-engine, run L4 (L4-creds-1): what the work that waited for the share does now.
     return c.json({ ...allowanceView(), changeLine: options.planAllowanceChangeLine ?? null });
@@ -11855,7 +11700,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       restingUntil: null,
       planShare: kind === "subscription" ? 0 : null,
       planShareCap: kind === "subscription" ? 0.95 : null,
-      monthSpent: { usdMicro: 0, chfMicro: 0 },
+      monthSpent: { usdMicro: 0 },
       monthlyCap: null,
       ...s,
     };
@@ -12016,7 +11861,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         enabled: s.blocked !== "disabled",
         stop,
         planShare: s.planShare,
-        monthChfMicro: s.monthSpent.chfMicro,
+        monthUsdMicro: s.monthSpent.usdMicro,
         grant:
           credentialGrant && stop && s.kind === "subscription"
             ? { to: "api_key" as const, stopKey: stop.stopKey }
@@ -13029,7 +12874,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         : {};
     const lineUsdMicro = lineCostUsdMicro(type, fields, costUsdMicro);
     // fixup live-early (B2), as the daemon's `eventView`: a line that names a review whose own
-    // "Critic review" line is in the log shows under Details only what is beyond that review's CHF.
+    // "Critic review" line is in the log shows under Details only what is beyond that review's amount.
     const reviewed = new Map<string, number>();
     for (const e of state.events) {
       const id =
@@ -13040,13 +12885,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // fixup2 live-early (N5), as the daemon's `eventView`: the words the text says its own cost
     // in, and where they start (fixup3, R3: a paused run's "it spent"), which the session page
     // says the line's part of the spend in.
-    const quote = costQuoteOf(
-      type,
-      fields,
-      costUsdMicro,
-      formatChf(money(costUsdMicro).chfMicro),
-      text,
-    );
+    const quote = costQuoteOf(type, fields, costUsdMicro, formatUsd(costUsdMicro), text);
     const event: EventView = {
       id: nextId("ev"),
       sessionId: session.id,
@@ -13056,7 +12895,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       payload,
       cost: money(costUsdMicro),
       // live-early (W8j-lce-retrylogcost), as the daemon's `eventView`: a critic's line that
-      // tells a run that could not do the work also shows that run's CHF.
+      // tells a run that could not do the work also shows that run's amount.
       ...(lineUsdMicro !== costUsdMicro ? { lineCost: money(lineUsdMicro) } : {}),
       ...(detailUsdMicro !== costUsdMicro ? { detailCost: money(detailUsdMicro) } : {}),
       ...(quote ?? {}),
@@ -13079,8 +12918,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     projectId: string | null;
     trigger: string;
     budgetUsdMicro: number;
-    /** w8j-start-truth (W8j-rvchf-sessioncap), as the daemon: the CHF the person set, if any. */
-    budgetChfMicro?: number | undefined;
     note?: string | undefined;
   }): SessionView {
     const session: SessionView = {
@@ -13092,16 +12929,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       status: "running",
       startedAt: new Date().toISOString(),
       endedAt: null,
-      // w8i-redo-words (W8i-chf-sessiondefault's sibling): the cap in CHF at the daemon's rate,
-      // as the daemon's session view says it (before, at 0.80 whatever the rate).
-      // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the person set when the start carries it.
-      budgetCap: {
-        usdMicro: start.budgetUsdMicro,
-        chfMicro:
-          (start.budgetChfMicro ?? 0) > 0
-            ? (start.budgetChfMicro as number)
-            : chfAt(start.budgetUsdMicro),
-      },
+      budgetCap: money(start.budgetUsdMicro),
       spent: money(0),
       stepCap: 200,
       steps: 0,
@@ -13156,7 +12984,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const finished = {
       ...base,
       specialist: `${task.specialist}-helper`,
-      costUsdMicro: 70_000,
+      costUsdMicro: 60_000,
       ended: "finished",
       capUsdMicro: 300_000,
       durationMs: 120_000,
@@ -13175,8 +13003,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     };
     const returned =
       "Library A: semantic versions, for its plugin authors.\nLibrary B: calendar versions.\nLibrary C: calendar versions.";
-    const line = (type: string, p: Record<string, unknown>) =>
-      helperEventLine(type, p, (u) => formatChf(money(u).chfMicro)) ?? type;
+    const line = (type: string, p: Record<string, unknown>) => helperEventLine(type, p) ?? type;
     const atEnd = () => {
       if (!state.runs.some((r) => r.id === helperRunId))
         state.runs.push({
@@ -13187,7 +13014,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           sessionId: session.id,
           specialist: `${task.specialist}-helper`,
           model: "claude-haiku-4-5",
-          cost: money(70_000),
+          cost: money(60_000),
           durationMs: 120_000,
           outcome: "completed",
           verdict: null,
@@ -13220,7 +13047,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     return {
       events: [
         ["helper.started", line("helper.started", started), "info", 0, started],
-        ["helper.finished", line("helper.finished", finished), "info", 70_000, finished],
+        ["helper.finished", line("helper.finished", finished), "info", 60_000, finished],
         ["helper.used", line("helper.used", used), "info", 0, used],
       ],
       atEnd,
@@ -13249,12 +13076,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         { ...task, text: "read docs/versioning.md" },
       ],
       // helpers-visible (HL-11), as the daemon: with helpers offered to the researcher, it asks
-      // one; its start, its end with its own CHF and what the researcher kept of it are lines,
+      // one; its start, its end with its own cost and what the researcher kept of it are lines,
       // each worded by the daemon's own `helperEventLine`.
       ...helper.events,
-      ["budget.warning", "Session spend at 80% of the cap", "warning", 2_000_000, {}],
+      ["budget.warning", "Session spend at 80% of the cap", "warning", 1_600_000, {}],
       ["escalation", "Choice of versioning scheme needs your decision", "escalation", 0, {}],
-      ["task.finished", 'Finished "Decide the versioning scheme"', "info", 2_500_000, task],
+      ["task.finished", 'Finished "Decide the versioning scheme"', "info", 2_000_000, task],
     ];
     // helpers-visible: the lines go out in the script's order whatever order the timers run in
     // (Node runs timers of different delays that are all overdue out of order once the event
@@ -13372,11 +13199,10 @@ function fakeSessionsCursorId(cursor: string): string | null {
 
 /**
  * A working session's row, as the daemon writes it (`workingWords`): the run indicator's sentence
- * ('Atlas · the coder works on "X"'), "CHF … so far", no length while it works.
+ * ('Atlas · the coder works on "X"'), "$… so far", no length while it works.
  */
 function fakeWorkingRow(s: SessionView, gist: string): ProjectSessionRowView {
   const text = gist;
-  const chf = (s.spent.chfMicro / 1_000_000).toFixed(2);
   return {
     id: s.id,
     startedAt: s.startedAt,
@@ -13390,7 +13216,7 @@ function fakeWorkingRow(s: SessionView, gist: string): ProjectSessionRowView {
     endedWords: null,
     spent: s.spent,
     // w8i-words-nc (W8e-left-73), as the daemon's `spentWords`: no amount while nothing is spent.
-    spentWords: s.spent.chfMicro > 0 ? `CHF ${chf} so far on your API key` : "",
+    spentWords: s.spent.usdMicro > 0 ? `${formatUsd(s.spent.usdMicro)} so far on your API key` : "",
     startedBy: null,
   };
 }
@@ -13412,8 +13238,8 @@ const PROJECT_SESSIONS: Record<string, ProjectSessionRowView[]> = {
       tasks: { done: 1, failed: 0, paused: 0, needsYou: 1, cancelled: 0, leftForYou: 0 },
       countsWords: "1 done, 1 needed you",
       endedWords: "Done",
-      spent: money(7_250_000),
-      spentWords: "CHF 5.80 on your API key",
+      spent: money(5_800_000),
+      spentWords: "$5.80 on your API key",
       startedBy: null,
     },
     {
@@ -13427,8 +13253,8 @@ const PROJECT_SESSIONS: Record<string, ProjectSessionRowView[]> = {
       tasks: { done: 0, failed: 0, paused: 0, needsYou: 0, cancelled: 0, leftForYou: 0 },
       countsWords: "",
       endedWords: null,
-      spent: money(50_000),
-      spentWords: "CHF 0.04 on your API key",
+      spent: money(40_000),
+      spentWords: "$0.04 on your API key",
       startedBy: null,
     },
   ],
@@ -13443,8 +13269,8 @@ const SESSION_TASKS: Record<string, SessionTaskView[]> = {
       projectId: "proj_atlas",
       here: "Done",
       now: null,
-      spent: money(2_750_000),
-      spentWords: "CHF 2.20",
+      spent: money(2_200_000),
+      spentWords: "$2.20",
     },
     {
       id: "task_2",
@@ -13452,8 +13278,8 @@ const SESSION_TASKS: Record<string, SessionTaskView[]> = {
       projectId: "proj_atlas",
       here: "Needed your answer",
       now: "Being reviewed",
-      spent: money(4_500_000),
-      spentWords: "CHF 3.60",
+      spent: money(3_600_000),
+      spentWords: "$3.60",
     },
   ],
 };

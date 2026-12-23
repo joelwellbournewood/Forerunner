@@ -2222,7 +2222,6 @@ async function runRecordCase(
       store,
       clock,
       ports: {
-        chfPerUsd: async () => 0.8,
         startSession: async (req) => {
           executed.push({ tool: "session.start", input: req });
           return { startId: "start-1" };
@@ -2856,7 +2855,7 @@ async function runReportCase(
                 activeProjectId: project.id,
                 store,
                 clock,
-                ports: { chfPerUsd: async () => 0.8 },
+                ports: {},
                 source: "session",
                 wordsUsed: "",
                 timezone: "Europe/Zurich",
@@ -2893,7 +2892,6 @@ async function runReportCase(
         level: 2,
         addedThisSession: 0,
         after: create.title,
-        chfPerUsd: 0.8,
       },
     );
     const after = await reportSnapshot(store, human.id, [project.id, other.id]);
@@ -4673,7 +4671,7 @@ async function runPlanHoldsCase(
         {
           has: (name) => name === "coder" || name === "ops-deploy",
           forTask: async () => null,
-          workBudget: { usdMicro: async () => PLAN_WORK_USD_MICRO, chfPerUsd: 0.8 },
+          workBudget: { usdMicro: async () => PLAN_WORK_USD_MICRO },
           ...(noDrop
             ? {}
             : { skillsOn: (_projectId: string, specialist: string) => on(specialist) }),

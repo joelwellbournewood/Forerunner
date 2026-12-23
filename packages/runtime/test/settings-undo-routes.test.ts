@@ -149,7 +149,7 @@ describe("settings, undo and the change log over the daemon (U-056 to U-061)", (
     const capNow = async () => (await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro;
     const originalCap = await capNow();
     const lowered = await execute(
-      [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
+      [{ name: "budget.set", params: { scope: "month", amountUsd: 100 } }],
       { confirm: "tap" },
     );
     expect(lowered.status).toBe("done");
@@ -175,7 +175,7 @@ describe("settings, undo and the change log over the daemon (U-056 to U-061)", (
       await post(`/commands/${undo.pendingId}/confirm`, { answer: "device" }),
     );
     expect(device.status).toBe("done");
-    expect(device.sentence).toMatch(/^Undone: the monthly cap is back to CHF 150(\.\d\d)?\.$/);
+    expect(device.sentence).toMatch(/^Undone: the monthly cap is back to \$150(\.\d\d)?\.$/);
     expect(await capNow()).toBe(originalCap);
     // Logged with its real source: the Changes screen is `ui`.
     expect((await rt.store.changeLog.mustGet(device.changeLogId ?? "")).source).toBe("ui");
@@ -327,7 +327,7 @@ describe("texts that point to Settings name a control that exists (U-060)", () =
 });
 
 describe("settingsView (U-060)", () => {
-  it("shows an unset monthly and session cap as the defaults in force, not CHF 0", async () => {
+  it("shows an unset monthly and session cap as the defaults in force, not $0", async () => {
     const clock = new SimulatedClock("2026-10-20T18:00:00Z");
     const store = await openStore({ url: "sqlite::memory:", clock });
     const human = await store.human.insert({ name: "J", email: "j@example.test" });
@@ -335,14 +335,13 @@ describe("settingsView (U-060)", () => {
     const rows = settingsView({
       human,
       projects: [project],
-      chfPerUsd: 0.8,
       providerName: "fake",
       registryDir: "registry",
       pricing: BUILTIN_PRICING,
     });
     const value = (key: string) => rows.find((r) => r.key === key)?.value;
-    expect(value("human.monthly_cap")).toEqual({ usdMicro: 187_500_000, chfMicro: 150_000_000 });
-    expect(value("project.session_cap")).toEqual({ usdMicro: 6_250_000, chfMicro: 5_000_000 });
+    expect(value("human.monthly_cap")).toEqual({ usdMicro: 150_000_000 });
+    expect(value("project.session_cap")).toEqual({ usdMicro: 5_000_000 });
     expect(value("human.notify_channel")).toBe("desktop");
     expect(value("human.voice_alerts")).toBe(false);
     expect(value("project.critic_ceiling")).toBeNull();
@@ -364,7 +363,6 @@ describe("settingsView (U-060)", () => {
     const rows = settingsView({
       human,
       projects: [onHost, folder, none],
-      chfPerUsd: 0.8,
       providerName: "fake",
       registryDir: "registry",
       pricing: BUILTIN_PRICING,
@@ -391,7 +389,6 @@ describe("l3-small, run L3: a project's name is never made a possessive (L3-gith
     const rows = settingsView({
       human,
       projects: [trips, notes],
-      chfPerUsd: 0.8,
       providerName: "fake",
       registryDir: "registry",
       pricing: BUILTIN_PRICING,

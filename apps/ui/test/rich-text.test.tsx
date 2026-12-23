@@ -63,9 +63,9 @@ describe("model text in the chat and the session log", () => {
       sessionId: "sess_1",
       seq: 6,
       type: "task.finished",
-      text: "Finished task: done (CHF 0.07). **Summary**: wrote index.html and *style.css*.",
+      text: "Finished task: done ($0.07). **Summary**: wrote index.html and *style.css*.",
       payload: {},
-      cost: { usdMicro: 0, chfMicro: 0 },
+      cost: { usdMicro: 0 },
       at: "2026-10-19T19:10:00.000Z",
       level: "info",
       audience: eventAudience("task.finished"),
@@ -76,7 +76,7 @@ describe("model text in the chat and the session log", () => {
     expect(row).toBeDefined();
     expect(row.textContent).not.toContain("**");
     expect(row).toHaveTextContent(
-      "Finished task: done (CHF 0.07). Summary: wrote index.html and style.css.",
+      "Finished task: done ($0.07). Summary: wrote index.html and style.css.",
     );
     expect(within(row).getByText("Summary").tagName).toBe("STRONG");
   });
@@ -97,7 +97,7 @@ describe("model text in the chat and the session log", () => {
         type: l.type,
         text: l.text,
         payload: {},
-        cost: { usdMicro: 0, chfMicro: 0 },
+        cost: { usdMicro: 0 },
         at: "2026-10-19T19:10:00.000Z",
         level: "info",
         // The daemon's split (design §3.7): a step line is a detail, a finished task a person line.
@@ -133,12 +133,12 @@ describe("model text in the chat and the session log", () => {
     sessionWith([
       {
         type: "task.finished",
-        text: "Finished task: done (CHF 0.07). **Summary**: wrote __tests__/quote.test.js and app/__init__.py; node --test test/**/*.test.js passes.",
+        text: "Finished task: done ($0.07). **Summary**: wrote __tests__/quote.test.js and app/__init__.py; node --test test/**/*.test.js passes.",
       },
     ]);
     const row = await rowAt(20);
     expect(row).toHaveTextContent(
-      "Finished task: done (CHF 0.07). Summary: wrote __tests__/quote.test.js and app/__init__.py; node --test test/**/*.test.js passes.",
+      "Finished task: done ($0.07). Summary: wrote __tests__/quote.test.js and app/__init__.py; node --test test/**/*.test.js passes.",
     );
     expect([...row.querySelectorAll("strong")].map((s) => s.textContent)).toEqual(["Summary"]);
     expect(row.querySelector("em")).toBeNull();

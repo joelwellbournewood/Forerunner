@@ -96,9 +96,9 @@ export const RunnerConfigSchema = z.object({
     .min(0)
     .refine((n) => n === 0 || n >= 1_000, "0 (off) or at least 1000 ms"),
   /**
-   * w8i-redo-words (W8i-chf-sessiondefault): an operator's explicit session cap in USD, or null:
-   * then a session with no budget runs with the daemon's default, CHF 5.00 at the day's rate
-   * (`defaultSessionCapUsdMicro`), never a USD constant.
+   * w8i-redo-words (W8i-chf-sessiondefault): an operator's explicit session cap, or null:
+   * then a session with no budget runs with the daemon's default, $5.00
+   * (`defaultSessionCapUsdMicro`).
    */
   sessionCapUsdMicro: z.number().int().positive().nullable(),
   version: z.string().min(1),

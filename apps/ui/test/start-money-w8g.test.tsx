@@ -4,6 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { SessionView } from "../src/api/client.ts";
+import { planSentence } from "../src/pages/project/StartSessionDialog.tsx";
 import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.tsx";
 
 /**
@@ -46,6 +47,20 @@ async function openStart(harness: Harness) {
  * nothing else ready the Start was refused ("Nothing can run: no task is ready."). A waiting
  * pull request is something a Start does at no cost: the dialog says so and Start is on.
  */
+describe("one total for the same estimates", () => {
+  it("three tasks of $0.0475 are $0.05 and 2 more at $0.10, as the log's $0.15 says", () => {
+    const task = (n: number) => ({
+      taskId: `t${n}`,
+      title: `Page ${n}`,
+      estimate: { usdMicro: 47_500 },
+    });
+    const check = { runnable: [task(1), task(2), task(3)], later: [], blocked: [] };
+    expect(planSentence(check as never)).toContain(
+      'This session runs "Page 1" (about $0.05) and 2 more (about $0.10)',
+    );
+  });
+});
+
 describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Start of its own (W8g-ghw-B3)", () => {
   it("one accepted task kept for GitHub and nothing ready: the dialog says the session opens its waiting pull request at no cost, Start is on, and its press sends POST /sessions", async () => {
     const harness = quietAtlas();
@@ -177,8 +192,8 @@ const RESTING =
  * it said nothing and the person learned it only after the reset.
  */
 describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition (W8f-left-25)", () => {
-  it("the bar shows 'Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' before Continue (w8g-start-tail, W8g-sm2-monthkept); Continue is sent naming no budget", async () => {
-    const harness = createHarness({ monthLeftUsdMicro: 3_000_000 });
+  it("the bar shows 'Continue starts Atlas at 09:30 if this month's cap has $5.00 left ($2.40 now).' before Continue (w8g-start-tail, W8g-sm2-monthkept); Continue is sent naming no budget", async () => {
+    const harness = createHarness({ monthLeftUsdMicro: 2_400_000 });
     await stoppedAtlas(harness);
     harness.daemon.state.credentialWaitNow.proj_atlas = {
       text: RESTING,
@@ -189,7 +204,7 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
     renderApp("/", harness, { pollIntervalMs: 40 });
     const bar = await screen.findByTestId("kill-banner");
     expect((await within(bar).findByTestId("kill-month-pause")).textContent).toBe(
-      "Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).",
+      "Continue starts Atlas at 09:30 if this month's cap has $5.00 left ($2.40 now).",
     );
     expect(postedCalls(harness, "/sessions")).toEqual([]);
     await user.click(within(bar).getByTestId("kill-continue"));
@@ -223,8 +238,8 @@ describe("w8g-start-money, wave 8: a missed kept start on the Overview (W8f-left
   const AT = "2026-10-31T09:02:00.000Z";
 
   function missedAtlas() {
-    // CHF 1.60 left; the start would have run with CHF 4.00.
-    const harness = createHarness({ monthLeftUsdMicro: 2_000_000 });
+    // $1.60 left; the start would have run with $4.00.
+    const harness = createHarness({ monthLeftUsdMicro: 1_600_000 });
     harness.daemon.state.requests = harness.daemon.state.requests.filter(
       (r) => r.projectId !== "proj_atlas",
     );
@@ -239,7 +254,7 @@ describe("w8g-start-money, wave 8: a missed kept start on the Overview (W8f-left
     harness.daemon.state.startMissed.proj_atlas = {
       at: AT,
       continuation: false,
-      budgetUsdMicro: 5_000_000,
+      budgetUsdMicro: 4_000_000,
     };
     return harness;
   }
@@ -260,28 +275,28 @@ describe("w8g-start-money, wave 8: a missed kept start on the Overview (W8f-left
     const next = await screen.findByTestId("next");
     await waitFor(() =>
       expect(within(next).getAllByRole("listitem")[0]?.textContent).toBe(
-        `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`,
+        `Your Start at ${when} did not run: this month's cap has $1.60 left, below its $4.00 budget.`,
       ),
     );
   });
 
   it("W8f-left-27: a start that names no budget is measured at the project's own session budget, as the daemon's: below what is left of the cap no month's-cap sentence, at the default above it the sentence", async () => {
-    // CHF 1.60 left of the month; the default session budget is CHF 5.00.
-    const harness = createHarness({ monthLeftUsdMicro: 2_000_000 });
+    // $1.60 left of the month; the default session budget is $5.00.
+    const harness = createHarness({ monthLeftUsdMicro: 1_600_000 });
     const pause =
-      "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.";
+      "This month's cap has $1.60 left: the work pauses there until you raise the cap or the month ends.";
     expect((await harness.client.startCheck("proj_atlas")).monthPause).toBe(pause);
-    // The project's session budget lowered to CHF 1.50, as Settings sends it.
+    // The project's session budget lowered to $1.50, as Settings sends it.
     const set = await harness.client.executeCommands({
       commands: [
-        { name: "budget.set", params: { scope: "session", project: "proj_atlas", amountChf: 1.5 } },
+        { name: "budget.set", params: { scope: "session", project: "proj_atlas", amountUsd: 1.5 } },
       ],
       source: "ui",
     });
     if (set.status === "pending")
       await harness.client.confirmCommand(set.pendingId ?? "", { answer: "yes" });
     const check = await harness.client.startCheck("proj_atlas");
-    expect(check.sessionBudget.chfMicro).toBe(1_500_000);
+    expect(check.sessionBudget.usdMicro).toBe(1_500_000);
     expect(check.monthPause).toBeNull();
     const agentId = (await harness.client.agents())[0]?.id ?? "";
     const started = await harness.client.startSession({ agentId, projectId: "proj_atlas" });
@@ -304,7 +319,7 @@ describe("w8g-start-money, wave 8: a missed kept start on the Overview (W8f-left
     const next = await screen.findByTestId("next");
     await waitFor(() =>
       expect(within(next).getAllByRole("listitem")[0]?.textContent).toBe(
-        `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`,
+        `Your Start at ${when} did not run: this month's cap has $1.60 left, below its $4.00 budget.`,
       ),
     );
   });
@@ -378,14 +393,14 @@ describe("w8g-start-money, wave 8: the Start dialog says one waiter's blocker on
  * what was wrong. The widths are Playwright's (e2e/start-money-widths.spec.ts).
  */
 describe("w8g-start-money, wave 8: the Start dialog refuses a budget above the cap in the daemon's words (W8f-left-30)", () => {
-  it("'That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.' and Start off", async () => {
-    const harness = createHarness({ monthLeftUsdMicro: 2_000_000 });
+  it("'That is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.' and Start off", async () => {
+    const harness = createHarness({ monthLeftUsdMicro: 1_600_000 });
     const { user, dialog } = await openStart(harness);
     const budget = within(dialog).getByRole("textbox", { name: /Session budget/ });
     await user.clear(budget);
     await user.type(budget, "3");
     expect(within(dialog).getByTestId("start-session-budget-error").textContent).toBe(
-      "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.",
+      "That is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.",
     );
     expect(within(dialog).getByTestId("confirm-start-session")).toBeDisabled();
   });

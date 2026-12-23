@@ -19,13 +19,13 @@ import type {
 } from "@forerunner/state";
 import { helperEntry } from "../helpers/entry.ts";
 import { mergeModeOf } from "../loop/merge-mode.ts";
-import { chfMicroWords } from "../money-words.ts";
 import {
   type CredentialWaitWords,
   continuationGoesOnAt,
   refusedCredentialWords,
   waitRowWords,
 } from "../session/credential-wait.ts";
+import { usdWords } from "../session/money-words.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
 import { elsewhereOf, goneComputerSentence, goneComputerStatus } from "../session/recovery.ts";
 import { keptThereOf } from "../session/review-pending.ts";
@@ -37,7 +37,7 @@ import {
 import { planUsageOf, waitingOf } from "../wiring/billing-pick.ts";
 import type { TaskCheck, TaskDetailView, TaskReviewEvidence, TaskView } from "./api-types.ts";
 import { drawerRunLine } from "./credential-policy-view.ts";
-import { chfOf, verdictWords } from "./event-lines.ts";
+import { verdictWords } from "./event-lines.ts";
 import {
   type AcceptedPoints,
   acceptedPoints,
@@ -53,33 +53,8 @@ import {
 export * from "./task-words.ts";
 
 /** As `views.money` (not imported: views reads this module through the project's health). */
-function money(usdMicro: number, chfPerUsd: number) {
-  return { usdMicro, chfMicro: Math.round(usdMicro * chfPerUsd) };
-}
-
-/**
- * As `views.bookedRates` (not imported, as `money`): each session's booked rate, its ledger's
- * CHF over its USD; a session with nothing booked reads at `chfPerUsd`.
- */
-async function sessionRatesOf(
-  store: StateStore,
-  sessionIds: readonly (string | null)[],
-  chfPerUsd: number,
-): Promise<(sessionId: string | null) => number> {
-  const ids = [...new Set(sessionIds.filter((id): id is string => !!id))];
-  const sums = new Map<string, { usd: number; chf: number }>();
-  for (const s of ids.length
-    ? await store.costLedger.sumsBySessionAndSource(ids).catch(() => [])
-    : []) {
-    const cur = sums.get(s.sessionId) ?? { usd: 0, chf: 0 };
-    cur.usd += s.usd_micro;
-    cur.chf += s.chf_micro;
-    sums.set(s.sessionId, cur);
-  }
-  return (id) => {
-    const sum = id ? sums.get(id) : undefined;
-    return sum && sum.usd > 0 && sum.chf > 0 ? sum.chf / sum.usd : chfPerUsd;
-  };
+function money(usdMicro: number) {
+  return { usdMicro };
 }
 
 /**
@@ -119,7 +94,7 @@ export async function loadTaskDisplayContext(
   // cancel) holds that work in progress: its Cancel sets it aside, and the dialog says so. Only
   // when that run left work (the session's `task.files` for it): a run paused before it wrote
   // anything holds none, and the line would promise a set-aside that never comes (the review of
-  // polish-words: the bench's CHF 0.004 guide wrote no file, and its cancel set nothing aside).
+  // polish-words: the bench's $0.004 guide wrote no file, and its cancel set nothing aside).
   // W15-56: a task paused at its budget (needs_human with its card) holds work only when its run
   // wrote some: one paused before any step wrote a file has nothing a Cancel sets aside, and its
   // row, drawer and card say "Drops it." (before: "Its work so far is set aside ...").
@@ -790,7 +765,6 @@ export async function taskDetail(
   view: TaskView,
   task: TaskRow,
   views: readonly TaskView[],
-  chfPerUsd: number,
 ): Promise<TaskDetailView> {
   const byId = new Map(views.map((v) => [v.id, v]));
   const waitsOn = task.depends_on.map((id) => {
@@ -845,33 +819,19 @@ export async function taskDetail(
         (await store.billingSource.get(r.billing_source_id).catch(() => undefined))?.kind ?? null,
       );
   // C5-left-1, CS-6 (d1109-cred-screens): a run the policy moved to another credential says so
-  // ('On your API key after your subscription's limit · CHF 0.43'), from its Run row's
+  // ('On your API key after your subscription's limit · $0.43'), from its Run row's
   // `switchedFrom` and the kind of the source it ran on.
   const switchedRuns = runRows.filter((r) => switchedFromOf(r.artifacts) !== null);
   const sourceKinds = new Map<string, string>();
   if (switchedRuns.length)
     for (const src of await store.billingSource.list({} as never, { limit: 100 }).catch(() => []))
       sourceKinds.set(src.id, src.kind);
-  // sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): a run's cost reads at the rate its
-  // session's money was booked at (the ledger's CHF over its USD), so it never moves when the
-  // rate does; a session with nothing booked reads at today's.
-  const rateOf = await sessionRatesOf(
-    store,
-    runRows.map((r) => r.session_id),
-    chfPerUsd,
-  );
   const runs = runRows.map((r) => {
     const got = reports.get(r.id);
     const from = switchedFromOf(r.artifacts);
     const to = r.billing_source_id ? sourceKinds.get(r.billing_source_id) : undefined;
     const switchLine =
-      from && to
-        ? drawerRunLine(
-            to,
-            from,
-            chfMicroWords(money(r.cost_usd_micro, rateOf(r.session_id)).chfMicro),
-          )
-        : null;
+      from && to ? drawerRunLine(to, from, usdWords(money(r.cost_usd_micro).usdMicro)) : null;
     // helpers-core (HL-9): a helper's row is none of the task's work runs and no review; before,
     // the drawer named it "Review by the critic" and, stopped, "Review stopped".
     const kind = runKind(r);
@@ -883,7 +843,7 @@ export async function taskDetail(
       specialist: r.specialist,
       startedAt: r.created_at,
       durationMs: r.duration_ms,
-      cost: money(r.cost_usd_micro, rateOf(r.session_id)),
+      cost: money(r.cost_usd_micro),
       outcome: stoppedReview
         ? REVIEW_STOPPED
         : runOutcomeWords(r.outcome, refusedKinds.get(r.id) ?? null),
@@ -936,8 +896,7 @@ export async function taskDetail(
       helperEntry(
         r,
         runRows.find((p) => p.id === r.parent_run_id)?.outcome ?? null,
-        money(r.cost_usd_micro, rateOf(r.session_id)),
-        (u) => chfOf(u, rateOf(r.session_id)),
+        money(r.cost_usd_micro),
       ),
     );
   return {

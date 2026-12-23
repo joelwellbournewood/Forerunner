@@ -1,6 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { formatChf } from "@forerunner/billing";
+import { formatUsd } from "@forerunner/billing";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { MemoryVault } from "@forerunner/vault";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,14 +29,8 @@ describe("a session a dead daemon left running is ended at the next start (desig
   afterEach(async () => {
     for (const rt of opened.splice(0)) await rt.close().catch(() => undefined);
   });
-  const compose = async (
-    home: string,
-    clock: SimulatedClock,
-    recover: boolean,
-    chfPerUsd?: number,
-  ) => {
+  const compose = async (home: string, clock: SimulatedClock, recover: boolean) => {
     const rt = await composeRuntime({
-      ...(chfPerUsd !== undefined ? { chfPerUsd } : {}),
       env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
       config: null,
@@ -678,7 +672,7 @@ describe("a session a dead daemon left running is ended at the next start (desig
 
   // The leftovers of wave 7 (R-recovery): a session that finished one task (accepted, its
   // spend booked) before the daemon died read "Interrupted: Forerunner closed: nothing done.
-  // CHF 0.00." on its page, and the Overview said "No session yet": the ended event carried no
+  // $0.00." on its page, and the Overview said "No session yet": the ended event carried no
   // counts or spend, and only the live runner wrote the project's last session.
   it("a session that finished a task before the crash says what it did and spent, and is the project's last session", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-recovery-done-"));
@@ -734,8 +728,8 @@ describe("a session a dead daemon left running is ended at the next start (desig
         `/sessions/${ghost.session.id}/events`,
       )
     ).filter((e) => e.audience !== "detail");
-    expect(lines.at(-1)?.text).toMatch(/^Interrupted: Forerunner closed: 1 done\. CHF 0\.0\d\.$/);
-    expect(lines.at(-1)?.text).not.toContain("CHF 0.00");
+    expect(lines.at(-1)?.text).toMatch(/^Interrupted: Forerunner closed: 1 done\. \$0\.0\d\.$/);
+    expect(lines.at(-1)?.text).not.toContain("$0.00");
     // The Overview's last session is that session, not "No session yet".
     const summary = await get<{ lastSession: { id: string; stopReason: string } | null }>(
       `/projects/${ghost.project.id}/summary`,
@@ -746,8 +740,8 @@ describe("a session a dead daemon left running is ended at the next start (desig
 
   // The fix-up of R-recovery (its review): the end line took the cost ledger's sum, but the
   // session row kept the live counter, which the critic's review never adds to. After the
-  // restart one session page read "Spent of this session's budget CHF 0.00 of CHF 5.00" above
-  // "Interrupted: Forerunner closed: 1 done. CHF 0.01.", and the session lists the stale amount.
+  // restart one session page read "Spent of this session's budget $0.00 of $5.00" above
+  // "Interrupted: Forerunner closed: 1 done. $0.01.", and the session lists the stale amount.
   it("after the crash the session's spend is the ledger's: one amount on its page, in its list and on its end line", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-recovery-spend-"));
     const clock = new SimulatedClock("2026-11-01T12:00:00Z");
@@ -767,8 +761,6 @@ describe("a session a dead daemon left running is ended at the next start (desig
         billing_source_id: null,
         kind: "api",
         usd_micro: usdMicro,
-        chf_micro: Math.round(usdMicro * 0.8),
-        rate_chf_per_usd: 0.8,
         model: "fake",
         specialist,
         tokens_in: 100,
@@ -790,17 +782,15 @@ describe("a session a dead daemon left running is ended at the next start (desig
         await app.request(path, { headers: { authorization: `Bearer ${token}` } })
       ).json()) as T;
     // The session page: "Spent of this session's budget" and the last line say one amount.
-    const page = await get<{ spent: { usdMicro: number; chfMicro: number } }>(
-      `/sessions/${ghost.session.id}`,
-    );
+    const page = await get<{ spent: { usdMicro: number } }>(`/sessions/${ghost.session.id}`);
     expect(page.spent.usdMicro).toBe(70_000);
     const lines = (
       await get<{ type: string; text: string; audience?: string }[]>(
         `/sessions/${ghost.session.id}/events`,
       )
     ).filter((e) => e.audience !== "detail");
-    expect(lines.at(-1)?.text).toMatch(/^Interrupted: Forerunner closed: nothing done\. CHF /);
-    expect(lines.at(-1)?.text?.endsWith(` ${formatChf(page.spent.chfMicro)}.`)).toBe(true);
+    expect(lines.at(-1)?.text).toMatch(/^Interrupted: Forerunner closed: nothing done\. \$/);
+    expect(lines.at(-1)?.text?.endsWith(` ${formatUsd(page.spent.usdMicro)}.`)).toBe(true);
     // The project's session list reads the same amount.
     const listed = await get<{ id: string; spent: { usdMicro: number } }[]>(
       `/sessions?projectId=${ghost.project.id}`,
@@ -813,31 +803,30 @@ describe("a session a dead daemon left running is ended at the next start (desig
     expect((await again.store.session.mustGet(ghost.session.id)).spent_usd_micro).toBe(70_000);
   }, 120_000);
 
-  // The same review: with no ledger rows (the row's own count) the project's last session took
-  // its CHF at the built-in rate (0.8), not the day's rate the session page converts with, so
-  // the chat's "Spent:" for the last session and the session page could differ.
-  it("with no ledger rows, the last session's CHF is at the day's rate, as on the session page", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-recovery-rate-"));
+  // The same review: with no ledger rows the project's last session and the session page both take
+  // the row's own count, so the chat's "Spent:" for the last session says the page's amount.
+  it("with no ledger rows, the last session's amount is the session row's own count, as on the session page", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-recovery-no-ledger-"));
     const clock = new SimulatedClock("2026-11-01T12:00:00Z");
-    const first = await compose(home, clock, false, 1.25);
+    const first = await compose(home, clock, false);
     const ghost = await leaveAGhost(first);
     await first.store.session.recordSpend(ghost.session.id, 40_000, 3);
     // The first process dies here.
     opened.splice(0);
 
-    const rt = await compose(home, clock, true, 1.25);
+    const rt = await compose(home, clock, true);
     const { app, token } = createDaemonApp(rt);
     const page = (await (
       await app.request(`/sessions/${ghost.session.id}`, {
         headers: { authorization: `Bearer ${token}` },
       })
-    ).json()) as { spent: { usdMicro: number; chfMicro: number } };
-    expect(page.spent).toEqual({ usdMicro: 40_000, chfMicro: 50_000 });
+    ).json()) as { spent: { usdMicro: number } };
+    expect(page.spent).toEqual({ usdMicro: 40_000 });
     const project = await rt.store.project.mustGet(ghost.project.id);
     const last = (
-      project.summary_cache as { last_session?: { outcome?: { spentChfMicro?: number } } }
+      project.summary_cache as { last_session?: { outcome?: { spentUsdMicro?: number } } }
     ).last_session;
-    expect(last?.outcome?.spentChfMicro).toBe(page.spent.chfMicro);
+    expect(last?.outcome?.spentUsdMicro).toBe(page.spent.usdMicro);
   }, 120_000);
 
   // w8j-carried-rest, wave 8 (W8j-quit-interrupted, never cut): Quit (`POST /shutdown`) stops a

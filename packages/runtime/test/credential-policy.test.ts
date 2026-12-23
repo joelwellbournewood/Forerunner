@@ -225,7 +225,7 @@ describe("d1109-cred-engine, run C: RouterTaskBilling.pick follows the one polic
 // (cred-world.ts). Under "then wait" and an unanswered "then ask me", with the subscription at its
 // limit, the check makes no call (no request to the Messages API stand-in, no ledger row), no task
 // changes and chat says why; under "then the API key" it runs once on the key and its cost shows
-// in CHF.
+// in dollars.
 describe("d1109-selftasks-chat, run C: 'fix the tasks' follows the one policy (SC-14)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
@@ -296,13 +296,11 @@ describe("d1109-selftasks-chat, run C: 'fix the tasks' follows the one policy (S
       expect(r.changed).toBe(false);
     }, 60_000);
 
-  it("subscription_then_key: the check runs once on the key and its cost shows in CHF", async () => {
+  it("subscription_then_key: the check runs once on the key and its cost shows in dollars", async () => {
     const r = await fixTasks("subscription_then_key");
     expect(r.keyCalls).toHaveLength(1);
     expect(r.sdkCalls).toBe(0);
     expect(r.booked).toBeGreaterThan(0);
-    expect(r.reply.footer).toMatch(
-      /^Checking the tasks cost (CHF \d+\.\d\d|less than CHF 0\.01)\.$/,
-    );
+    expect(r.reply.footer).toMatch(/^Checking the tasks cost (\$\d+\.\d\d|less than \$0\.01)\.$/);
   }, 60_000);
 });

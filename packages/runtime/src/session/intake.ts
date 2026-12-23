@@ -83,7 +83,6 @@ import {
 } from "../models/ladder.ts";
 import { modeOverride, parseAgentModelConfig, resolveRunSettings } from "../models/run-settings.ts";
 import type { EffectiveModelConfig } from "../models/settings.ts";
-import { chfText } from "../money-words.ts";
 import {
   type ChatMessage,
   type EffortLevel,
@@ -93,6 +92,7 @@ import {
 } from "../provider/types.ts";
 import { USAGE_LIMIT_CODE } from "../provider/usage-limit.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+import { usdWords } from "../session/money-words.ts";
 import { SETUP_ASSISTANT_PATH } from "../setup/no-model.ts";
 import {
   planSkillsSection,
@@ -1274,8 +1274,8 @@ function keyedTasks(plan: ProjectPlan): Map<string, PlanTaskNamed> {
   return out;
 }
 
-/** Estimates on the intake card, as the person reads them: CHF at the default rate (U-074). */
-const approxChf = (micro: number): string => chfText(micro);
+/** Estimates on the intake card, as the person reads them (U-074). */
+const approxUsd = (micro: number): string => usdWords(micro);
 
 export class IntakeService {
   private readonly logger = log("intake");
@@ -2199,7 +2199,7 @@ export class IntakeService {
       ),
       result_summary: redact(
         cut(
-          `${countWords(n.milestones, "milestone")}, ${tasksWords(n.tasks)}, ${countWords(n.docs, "doc")}, first session ${tasksWords(n.firstSessionTasks)} ~${approxChf(estimate)}; model ${called.model}, cost ${approxChf(called.costUsdMicro)}`,
+          `${countWords(n.milestones, "milestone")}, ${tasksWords(n.tasks)}, ${countWords(n.docs, "doc")}, first session ${tasksWords(n.firstSessionTasks)} ~${approxUsd(estimate)}; model ${called.model}, cost ${approxUsd(called.costUsdMicro)}`,
         ),
       ),
     });
@@ -3104,8 +3104,8 @@ export class IntakeService {
         project_id: project.id,
         human_id: this.deps.human.id,
         kind: "task",
-        text: `First-session plan (approved intake ${row.id}, ~${approxChf(estimate)}): ${proposal.firstSession.summary}\n${items
-          .map((i, n) => `${n + 1}. ${i.title} (~${approxChf(i.estimate_usd_micro)})`)
+        text: `First-session plan (approved intake ${row.id}, ~${approxUsd(estimate)}): ${proposal.firstSession.summary}\n${items
+          .map((i, n) => `${n + 1}. ${i.title} (~${approxUsd(i.estimate_usd_micro)})`)
           .join("\n")}`,
         priority: 9,
         status: "queued",
@@ -3140,7 +3140,7 @@ export class IntakeService {
         agent_id: this.deps.agent.id,
         input_summary: cut(`intake request ${row.id} approved for project ${project.id}`),
         result_summary: cut(
-          `${countWords(plan.milestones.length, "milestone")}${plan.reusedMilestone ? " (joined the open one)" : ""}, ${tasksWords(plan.tasks.length)} written; first session ${tasksWords(items.length)} ~${approxChf(estimate)}`,
+          `${countWords(plan.milestones.length, "milestone")}${plan.reusedMilestone ? " (joined the open one)" : ""}, ${tasksWords(plan.tasks.length)} written; first session ${tasksWords(items.length)} ~${approxUsd(estimate)}`,
         ),
       });
       return { milestones: plan.milestones.length, tasks: plan.tasks.length };

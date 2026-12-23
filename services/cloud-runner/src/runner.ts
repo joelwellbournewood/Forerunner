@@ -48,7 +48,7 @@ import {
   StaticPlanner,
 } from "@forerunner/runtime";
 import { sessionCapFromSettings } from "@forerunner/runtime/loop/commands";
-import { startBudgetAt } from "@forerunner/runtime/session/triggers";
+import { startBudgetOf } from "@forerunner/runtime/session/triggers";
 import { cloudNoSkillsLine } from "@forerunner/runtime/skills/agents";
 import { resolveRunSkillsFor } from "@forerunner/runtime/skills/resolve";
 import { RunSkillBook } from "@forerunner/runtime/skills/tool";
@@ -578,17 +578,14 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
   let schedulesSkipped = 0;
   let lastActivity = clock.now();
   // w8i-redo-words (W8i-chf-sessiondefault, ADR 0008 point 2): the project's session budget as
-  // the daemon reads it (an override while open, the CHF figure set, each at the day's rate), else
-  // the operator's cap, else the default CHF 5.00 at the day's rate (before, USD 6.25 at any rate,
-  // and a budget set in CHF kept the USD it was stored at).
+  // the daemon reads it (an override while open, else the figure set), else the operator's cap,
+  // else the default $5.00.
   const sessionCapFor = async (projectId?: string): Promise<number> => {
     const project = projectId ? await store.project.get(projectId) : null;
-    const rate = rt.chfPerUsd();
     return sessionCapFromSettings(
       project?.settings,
       clock.now(),
-      config.sessionCapUsdMicro ?? defaultSessionCapUsdMicro(rate),
-      rate,
+      config.sessionCapUsdMicro ?? defaultSessionCapUsdMicro(),
     ).usdMicro;
   };
   const runSession = async (
@@ -605,10 +602,8 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
       );
     }
     if (unlock) await unlock.ensureUnlocked(`session (${req.trigger})`);
-    // w8j-start-truth (W8j-chf-queuedstart): a start that carries the CHF the person set runs
-    // on it, its USD built at the rate of now (`startBudgetAt`, one helper with the daemon).
-    const named = startBudgetAt(req, rt.chfPerUsd());
-    const cap = named?.usdMicro ?? (await sessionCapFor(req.projectId));
+    // w8j-start-truth: a start that carries the amount the person set runs on it.
+    const cap = startBudgetOf(req) ?? (await sessionCapFor(req.projectId));
     sessionsStarted++;
     lastActivity = clock.now();
     try {
@@ -617,7 +612,6 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
         projectId: req.projectId,
         trigger: req.trigger,
         budgetCapUsdMicro: cap,
-        ...(named ? { budgetCapChfMicro: named.chfMicro } : {}),
         ...(req.autonomy !== undefined ? { autonomy: req.autonomy } : {}),
         // The approved plan's id (`StartRequest.planApproved`, from the inbox trigger): the
         // runner runs the plan only while it is still that plan (ADR 0053).
@@ -814,9 +808,6 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
           trigger: "email",
           reason: `email ${req.source.messageId ?? "(no id)"}`,
           budgetUsdMicro: req.capUsdMicro,
-          // A01 (SK-hv-17): the cap's CHF, so a start queued across a rate change runs on the
-          // CHF the person set, its USD at the rate of then (`startBudgetAt`).
-          ...(req.capChfMicro ? { budgetChfMicro: req.capChfMicro } : {}),
           autonomy: req.autonomyLevel,
           force: true,
         },
@@ -831,8 +822,6 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
             prUrls: task?.pr_url ? [task.pr_url] : [],
             logUrl: `forerunner://sessions/${result.sessionId}`,
             costUsdMicro: result.spentUsdMicro,
-            // A01 (SK-hv-17): the CHF the cost ledger booked, never the USD at today's rate.
-            ...(result.spentChfMicro !== undefined ? { costChfMicro: result.spentChfMicro } : {}),
           });
         },
         (e: unknown) => {
@@ -867,7 +856,6 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
       pricing,
       estimateModel: workingModel,
       classifierModel: modelIdFor("haiku", provider.name),
-      rates: { chfPerUsd: async () => rt.chfPerUsd() },
       dataDir: dirs.data,
       pollIntervalMs: config.mail.checkIntervalMs,
       push: config.mail.push,

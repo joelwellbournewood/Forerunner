@@ -16,7 +16,7 @@ test("opening a project shows the tabs; the tasks tab lists the tasks", async ({
     "Add the search box to the header",
   );
   await expect(page.getByTestId("task-row").nth(2)).toContainText("Being reviewed");
-  await expect(page.getByTestId("task-row").nth(2)).toContainText("CHF 3.60");
+  await expect(page.getByTestId("task-row").nth(2)).toContainText("$3.60");
   await page.getByTestId("filter-status").selectOption({ label: "Ready" });
   await expect(page.getByTestId("task-row")).toHaveCount(1);
   // The filter lives in the address.
@@ -74,7 +74,7 @@ test("the plan tab shows the timeline, milestones and graph; the reviews tab is 
   await expect(page.getByTestId("milestone-timeline")).toBeVisible();
   await expect(page.getByTestId("dependency-graph")).toBeVisible();
   await page.getByTestId("tab-costs").click();
-  await expect(page.getByTestId("cost-total")).toHaveText("CHF 25.00");
+  await expect(page.getByTestId("cost-total")).toHaveText("$25.00");
   await expect(page.getByTestId("cost-savings")).toContainText("Savings (not spend)");
   await page.getByTestId("tab-reviews").click();
   // The tasks' reviews (design §3.5); the session's self-check is folded away.

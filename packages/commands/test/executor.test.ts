@@ -92,13 +92,13 @@ describe("CommandExecutor", () => {
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
-        ctx: w.ctx({ wordsUsed: "give it 20 francs" }),
+        params: { scope: "session", amountUsd: 20 },
+        ctx: w.ctx({ wordsUsed: "give it 20 dollars" }),
       }),
     );
     expect(p.decision).toBe("needs_yes");
     // One question (design §3.9, §5), not the rendered card with "Risk:" and "Say yes".
-    expect(p.readback).toBe("Raise the session budget for PharmaWatch to CHF 20.00?");
+    expect(p.readback).toBe("Raise the session budget for PharmaWatch to $20.00?");
     expect(p.emailToken).toMatch(/^FR-/);
     const req = await w.store.humanRequest.mustGet(p.pendingId);
     expect(req).toMatchObject({
@@ -109,7 +109,7 @@ describe("CommandExecutor", () => {
     });
     expect(req.change_card).toMatchObject({
       command: "budget.set",
-      newValue: "CHF 20.00",
+      newValue: "$20.00",
       email_token: p.emailToken,
     });
     expect(w.executor.pending(w.human.id).map((x) => x.id)).toEqual([p.pendingId]);
@@ -119,13 +119,12 @@ describe("CommandExecutor", () => {
       await w.executor.confirmByText(p.pendingId, "yes", { kind: "human", id: w.human.id }),
     );
     expect(r.sentence).toBe(
-      "Raised the session budget for PharmaWatch from CHF 5.00 to CHF 20.00. Undo.",
+      "Raised the session budget for PharmaWatch from $5.00 to $20.00. Undo.",
     );
     expect((await w.store.humanRequest.mustGet(p.pendingId)).status).toBe("answered");
     expect(w.executor.pending(w.human.id)).toEqual([]);
     const project = await w.store.project.mustGet(w.pharma.id);
-    expect(project.settings.session_cap_usd_micro).toBe(25_000_000);
-    expect(project.settings.session_cap_chf_micro).toBe(20_000_000);
+    expect(project.settings.session_cap_usd_micro).toBe(20_000_000);
     await w.store.close();
   });
 
@@ -134,7 +133,7 @@ describe("CommandExecutor", () => {
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
+        params: { scope: "session", amountUsd: 20 },
         ctx: w.ctx(),
       }),
     );
@@ -160,7 +159,7 @@ describe("CommandExecutor", () => {
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
+        params: { scope: "session", amountUsd: 20 },
         ctx: w.ctx({ source: "ui" }),
       }),
     );
@@ -179,7 +178,7 @@ describe("CommandExecutor", () => {
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
+        params: { scope: "session", amountUsd: 20 },
         ctx: w.ctx(),
       }),
     );
@@ -332,23 +331,22 @@ describe("CommandExecutor", () => {
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, until: TOMORROW_0600 },
-        ctx: w.ctx({ wordsUsed: "give it 20 francs tonight" }),
+        params: { scope: "session", amountUsd: 20, until: TOMORROW_0600 },
+        ctx: w.ctx({ wordsUsed: "give it 20 dollars tonight" }),
       }),
     );
     const r = done(
       await w.executor.confirmByText(p.pendingId, "ja", { kind: "human", id: w.human.id }),
     );
     expect(r.sentence).toBe(
-      "Raised tonight's session budget for PharmaWatch from CHF 5.00 to CHF 20.00, until 06:00. Undo.",
+      "Raised tonight's session budget for PharmaWatch from $5.00 to $20.00, until 06:00. Undo.",
     );
     const row = await w.store.changeLog.mustGet(r.changeLogId);
     expect(row.expires_at).toBe(TOMORROW_0600);
     expect(
       (await w.store.project.mustGet(w.pharma.id)).settings[SESSION_OVERRIDE_KEY],
     ).toMatchObject({
-      cap_usd_micro: 25_000_000,
-      cap_chf_micro: 20_000_000,
+      cap_usd_micro: 20_000_000,
       expires_at: TOMORROW_0600,
     });
     expect((await w.executor.undoable(w.human.id)).map((x) => x.id)).toEqual([r.changeLogId]);
@@ -357,7 +355,7 @@ describe("CommandExecutor", () => {
     await settle();
     expect(
       (await w.store.project.mustGet(w.pharma.id)).settings[SESSION_OVERRIDE_KEY],
-    ).toMatchObject({ cap_usd_micro: 25_000_000 });
+    ).toMatchObject({ cap_usd_micro: 20_000_000 });
 
     await w.clock.advance(60 * 60 * 1000);
     await settle();
@@ -368,13 +366,13 @@ describe("CommandExecutor", () => {
     const rows = await w.store.changeLog.list();
     const revert = rows.find((x) => x.id !== r.changeLogId);
     expect(revert?.sentence).toBe(
-      "Reverted tonight's session budget for PharmaWatch to CHF 5.00; the window until 06:00 ended.",
+      "Reverted tonight's session budget for PharmaWatch to $5.00; the window until 06:00 ended.",
     );
     expect(revert?.undo_state).toBe("irreversible");
     expect(revert?.commands).toEqual([
       {
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 20, until: TOMORROW_0600 },
         revert_of: r.changeLogId,
       },
     ]);
@@ -389,7 +387,7 @@ describe("CommandExecutor", () => {
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 20, until: TOMORROW_0600 },
         ctx: w.ctx(),
       }),
     );
@@ -410,7 +408,7 @@ describe("CommandExecutor", () => {
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 20, until: TOMORROW_0600 },
         ctx: w.ctx(),
       }),
     );
@@ -439,9 +437,9 @@ describe("CommandExecutor", () => {
       await w.executor.compose(
         [
           { name: "project.switch", params: { project: "supplement site" } },
-          { name: "budget.set", params: { scope: "session", amountChf: 20, until: TOMORROW_0600 } },
+          { name: "budget.set", params: { scope: "session", amountUsd: 20, until: TOMORROW_0600 } },
         ],
-        w.ctx({ wordsUsed: "Work on the supplement site now and give it 20 francs tonight" }),
+        w.ctx({ wordsUsed: "Work on the supplement site now and give it 20 dollars tonight" }),
       ),
     );
     expect(p.card.command).toBe("compose");
@@ -452,7 +450,7 @@ describe("CommandExecutor", () => {
       await w.executor.confirmByText(p.pendingId, "yes", { kind: "human", id: w.human.id }),
     );
     expect(r.sentence).toBe(
-      "Switched the active project to Supplement Site. Undo. Raised tonight's session budget for Supplement Site from CHF 5.00 to CHF 20.00, until 06:00. Undo.",
+      "Switched the active project to Supplement Site. Undo. Raised tonight's session budget for Supplement Site from $5.00 to $20.00, until 06:00. Undo.",
     );
     const rows = await w.store.changeLog.list();
     expect(rows.length).toBe(1);
@@ -464,7 +462,7 @@ describe("CommandExecutor", () => {
     expect(rows[0]?.expires_at).toBe(TOMORROW_0600);
     expect(
       (await w.store.project.mustGet(w.supplement.id)).settings[SESSION_OVERRIDE_KEY],
-    ).toMatchObject({ cap_chf_micro: 20_000_000 });
+    ).toMatchObject({ cap_usd_micro: 20_000_000 });
     expect(
       (await w.store.project.mustGet(w.pharma.id)).settings[SESSION_OVERRIDE_KEY],
     ).toBeUndefined();
@@ -485,7 +483,7 @@ describe("CommandExecutor", () => {
     const r = await w.executor.compose(
       [
         { name: "project.switch", params: { project: w.game.id } },
-        { name: "session.start", params: { budgetChf: 1 } },
+        { name: "session.start", params: { budgetUsd: 1 } },
       ],
       // The palette's two commands (a press): a start said in chat is read back first (S-11).
       w.ctx({ source: "ui" }),
@@ -520,7 +518,7 @@ describe("CommandExecutor", () => {
     done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
+        params: { scope: "session", amountUsd: 20 },
         ctx: w.ctx({ source: "ui" }),
         confirmation: { kind: "tap", by },
       }),
@@ -565,7 +563,7 @@ describe("CommandExecutor: the confirmation and undo belong to the human the cha
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
+        params: { scope: "session", amountUsd: 20 },
         ctx: w.ctx(),
       }),
     );
@@ -656,7 +654,7 @@ describe("CommandExecutor: the confirmation and undo belong to the human the cha
       const r = refused(
         await w.executor.execute({
           name: "budget.set",
-          params: { scope: "session", amountChf: 20 },
+          params: { scope: "session", amountUsd: 20 },
           ctx: w.ctx({ source: "ui" }),
           confirmation: { kind: "email", token, by },
         }),
@@ -677,16 +675,16 @@ describe("CommandExecutor: the confirmation and undo belong to the human the cha
     const p = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
+        params: { scope: "session", amountUsd: 20 },
         ctx: w.ctx(),
       }),
     );
     expect(p.decision).toBe("needs_yes");
-    // Meanwhile the monthly ceiling drops below CHF 20 (lowering it is medium: a tap suffices).
+    // Meanwhile the monthly ceiling drops below $20 (lowering it is medium: a tap suffices).
     done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 10 },
+        params: { scope: "month", amountUsd: 10 },
         ctx: w.ctx({ source: "ui" }),
         confirmation: { kind: "tap", by },
       }),
@@ -704,7 +702,7 @@ describe("CommandExecutor: the confirmation and undo belong to the human the cha
     const again = pending(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
+        params: { scope: "session", amountUsd: 20 },
         ctx: w.ctx(),
       }),
     );

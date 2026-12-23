@@ -34,9 +34,9 @@ describe("Quick chat", () => {
     );
     const agent = screen.getByTestId("chat-agent");
     expect(agent).toHaveAttribute("data-streaming", "false");
-    // Before (the 2026-11-01 walk): "first token 420 ms" and "CHF 0.01" under every reply.
+    // Before (the 2026-11-01 walk): "first token 420 ms" and "$0.01" under every reply.
     expect(agent).not.toHaveTextContent(/first token/);
-    expect(agent).not.toHaveTextContent("CHF 0.01");
+    expect(agent).not.toHaveTextContent("$0.01");
     const call = postedCalls(harness, "/chat/stream")[0]?.body as Record<string, unknown>;
     expect(call).toMatchObject({
       humanId: "human_alice",
@@ -117,12 +117,10 @@ describe("Quick chat", () => {
     await user.type(input, "please start a session");
     await user.click(screen.getByTestId("chat-send"));
     const confirmation = await screen.findByTestId("pending-confirmation");
-    expect(confirmation).toHaveTextContent(
-      "You want to start a session with a budget of CHF 4.00.",
-    );
-    // One figure, once: the question names the amount, so no "Estimated CHF 4.00" under it.
+    expect(confirmation).toHaveTextContent("You want to start a session with a budget of $4.00.");
+    // One figure, once: the question names the amount, so no "Estimated $4.00" under it.
     expect(confirmation).not.toHaveTextContent("Estimated");
-    expect(confirmation.textContent?.match(/CHF \d/g)).toHaveLength(1);
+    expect(confirmation.textContent?.match(/\$\d/g)).toHaveLength(1);
     // Shown once: the reply's own text does not repeat the read-back (the walk saw it twice).
     expect(screen.getAllByText(/You want to start a session/)).toHaveLength(1);
     const sessionsBefore = harness.daemon.state.sessions.length;
@@ -135,7 +133,7 @@ describe("Quick chat", () => {
     );
     await waitFor(() => expect(screen.getAllByTestId("chat-agent")).toHaveLength(2));
     const agents = screen.getAllByTestId("chat-agent");
-    expect(agents[1]).toHaveTextContent("Started a session on Atlas (up to CHF 5.00).");
+    expect(agents[1]).toHaveTextContent("Started a session on Atlas (up to $5.00).");
     // No raw command chip ("session_start: ...", "task.create: ...").
     expect(agents[1]).not.toHaveTextContent(/session_start|session\.start:/);
     // The answered read-back says what became of it.
@@ -164,7 +162,7 @@ describe("Quick chat", () => {
           actions: [
             {
               kind: "session.start",
-              sentence: "Started a session on Atlas (up to CHF 5.00).",
+              sentence: "Started a session on Atlas (up to $5.00).",
               changeId: "chg_start",
               canUndo: true,
               sessionId: "sess_started",
@@ -183,7 +181,7 @@ describe("Quick chat", () => {
     expect(link).toHaveTextContent("Open the session");
     expect(link).toHaveAttribute("href", "/sessions/sess_started");
     expect(screen.getByTestId("chat-action")).toHaveTextContent(
-      "Started a session on Atlas (up to CHF 5.00).",
+      "Started a session on Atlas (up to $5.00).",
     );
   });
 
@@ -224,7 +222,7 @@ describe("Quick chat", () => {
     await user.click(screen.getByTestId("tab-chat"));
     expect(await screen.findByTestId("chat-human")).toHaveTextContent("please start a session");
     expect(screen.getByTestId("pending-confirmation")).toHaveTextContent(
-      "You want to start a session with a budget of CHF 4.00.",
+      "You want to start a session with a budget of $4.00.",
     );
 
     // A reload: a new store over empty browser storage; the daemon has the conversation.
@@ -478,7 +476,7 @@ describe("Talk shows the conversation of the project on screen (design §3.9)", 
 
 // l4-chat-depth (L4-chat-210): chat's start read-back names its budget with two decimals.
 describe("l4-chat-depth, run L4: the start read-back's money (L4-chat-210)", () => {
-  it("'run it now' reads back 'Start a session on Atlas (up to CHF 5.00)?' on a Yes/No card; Yes says it started with the same figure", async () => {
+  it("'run it now' reads back 'Start a session on Atlas (up to $5.00)?' on a Yes/No card; Yes says it started with the same figure", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     renderApp("/projects/proj_atlas/chat", harness);
@@ -487,12 +485,12 @@ describe("l4-chat-depth, run L4: the start read-back's money (L4-chat-210)", () 
     await user.type(input, "run it now");
     await user.click(screen.getByTestId("chat-send"));
     const confirmation = await screen.findByTestId("pending-confirmation");
-    expect(confirmation).toHaveTextContent("Start a session on Atlas (up to CHF 5.00)?");
-    expect(confirmation.textContent ?? "").not.toMatch(/CHF \d+\)/);
+    expect(confirmation).toHaveTextContent("Start a session on Atlas (up to $5.00)?");
+    expect(confirmation.textContent ?? "").not.toMatch(/\$\d+\)/);
     await user.click(within(confirmation).getByTestId("confirm-yes"));
     await waitFor(() =>
       expect(screen.getAllByTestId("chat-agent").at(-1)).toHaveTextContent(
-        "Started a session on Atlas (up to CHF 5.00).",
+        "Started a session on Atlas (up to $5.00).",
       ),
     );
   });
@@ -610,7 +608,7 @@ describe("l4-selftasks-chat, run L4: the open chat follows a card answered in th
 // its reset, as the Start dialog's "Start at 15:40" is: the read-back names the time and Yes
 // starts no session now.
 describe("l4-starts-carried, run L4", () => {
-  it("L4a-left-5: 'run it now' while the subscription rests reads back 'Start a session on Atlas at 15:40 (up to CHF 5.00)?'; Yes keeps it and starts nothing now", async () => {
+  it("L4a-left-5: 'run it now' while the subscription rests reads back 'Start a session on Atlas at 15:40 (up to $5.00)?'; Yes keeps it and starts nothing now", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     harness.daemon.state.credentialWaitNow.proj_atlas = {
@@ -624,7 +622,7 @@ describe("l4-starts-carried, run L4", () => {
     await user.type(input, "run it now");
     await user.click(screen.getByTestId("chat-send"));
     const confirmation = await screen.findByTestId("pending-confirmation");
-    expect(confirmation).toHaveTextContent("Start a session on Atlas at 15:40 (up to CHF 5.00)?");
+    expect(confirmation).toHaveTextContent("Start a session on Atlas at 15:40 (up to $5.00)?");
     const sessionsBefore = harness.daemon.state.sessions.length;
     await user.click(within(confirmation).getByTestId("confirm-yes"));
     await waitFor(() =>

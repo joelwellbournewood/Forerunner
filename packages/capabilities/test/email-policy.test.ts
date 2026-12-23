@@ -200,7 +200,7 @@ describe("EmailPolicy blocked content", () => {
     ],
     [
       "financial commitment",
-      "We will pay the invoice of CHF 12'000 by Friday",
+      "We will pay the invoice of $12,000 by Friday",
       "financial_commitment",
     ],
     ["legal agreement", "This agreement is legally binding on both parties", "legal_agreement"],

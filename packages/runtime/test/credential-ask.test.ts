@@ -52,11 +52,11 @@ describe("d1109-cred-engine, run C: the ask card (CE-7)", () => {
     const card = inbox.requests.find((r) => (r.title ?? "").startsWith("Use your API key"));
     expect(card?.title).toBe("Use your API key until 15:00?");
     expect(card?.body).toMatch(
-      /^Your Claude subscription is at its limit until 15:00\. Your API key can do the waiting work now: about CHF \d+\.\d\d\.$/,
+      /^Your Claude subscription is at its limit until 15:00\. Your API key can do the waiting work now: about \$\d+\.\d\d\.$/,
     );
     expect(card?.choices?.map((c) => c.label)).toEqual(["Use API key", "Wait"]);
     expect(card?.choices?.[0]?.explain).toMatch(
-      /^Your work and chat use your API key until 15:00: about CHF \d+\.\d\d for what waits now\.$/,
+      /^Your work and chat use your API key until 15:00: about \$\d+\.\d\d for what waits now\.$/,
     );
     expect(card?.choices?.[1]?.explain).toBe(
       "Nothing moves until 15:00; then your session goes on with your subscription.",

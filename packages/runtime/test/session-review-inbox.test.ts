@@ -1,6 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { costOf, formatChf, usdToChfMicro } from "@forerunner/billing";
+import { costOf } from "@forerunner/billing";
 import { SESSION_REVIEW_KEY } from "@forerunner/critic";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { FakeProvider, textReply } from "@forerunner/testenv";
@@ -25,13 +25,12 @@ afterEach(async () => {
   for (const rt of opened.splice(0)) await rt.close();
 });
 
-async function daemon(opts: { chfPerUsd?: number } = {}) {
+async function daemon() {
   const home = mkdtempSync(join(tmpdir(), "fr-u033-"));
   const clock = new SimulatedClock("2026-10-31T20:00:00Z");
   const rt = await composeRuntime({
     env: {
       FORERUNNER_HOME: home,
-      ...(opts.chfPerUsd ? { FORERUNNER_CHF_PER_USD: String(opts.chfPerUsd) } : {}),
     },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     config: null,
@@ -207,9 +206,9 @@ describe("a session review that needs the person reaches the Inbox (U-033)", () 
     // (request 0193...): by the records, ...'.
     expect(summary).not.toContain(requestId);
     expect(summary).toBe(
-      // w8i-redo-minor-b (W8i-ma-reviewusd): the summary's dollar claim said in CHF (was
+      // w8i-redo-minor-b (W8i-ma-reviewusd): the summary's dollar claim said in dollars (was
       // 'a cost of USD 0.00').
-      "Session completed. Done: 2. In review: 0. Spent $0.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent CHF 0.00; the summary said 2 done and a cost of CHF 0.00.",
+      "Session completed. Done: 2. In review: 0. Spent $0.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent $0.00; the summary said 2 done and a cost of $0.00.",
     );
     const findings = await reviewFindings(d, sessionId);
     const lie = findings.find((f) => f.description.startsWith("Summary claims"));
@@ -231,9 +230,9 @@ describe("a session review that needs the person reaches the Inbox (U-033)", () 
   });
 });
 
-describe("w8i-redo-minor-b, wave 8: the session review says money in CHF and plurals in words (W8i-ma-reviewusd)", () => {
-  // Design section 5 rules 6 and 7: CHF only, two decimals, at the day's rate; no "(s)" plurals,
-  // no raw severity. Before: the correction said 'a cost of USD 0.00' and the card's Details
+describe("w8i-redo-minor-b, wave 8: the session review says money in dollars and plurals in words (W8i-ma-reviewusd)", () => {
+  // Design section 5 rules 6 and 7: dollars with two decimals; no "(s)" plurals, no raw severity.
+  // Before: the correction said 'a cost of USD 0.00' and the card's Details
   // '[high] Summary claims 2 task(s) done but 1 of the 2 task(s) ...'.
   const FIX =
     "Report counts from the task states; every claim in the summary needs a record behind it";
@@ -248,7 +247,7 @@ describe("w8i-redo-minor-b, wave 8: the session review says money in CHF and plu
     // The key the Inbox reads the card by is the critic's.
     expect(SESSION_REVIEW_CARD_KEY).toBe(SESSION_REVIEW_KEY);
     for (const line of [card.title ?? "", card.body ?? "", ...(card.details ?? [])]) {
-      expect(line).not.toMatch(/\(s\)|\bUSD\b|\$\d/);
+      expect(line).not.toMatch(/\(s\)|\b(?:USD|CHF)\b/);
       expect(line).not.toMatch(/^\[(?:critical|high|medium|low)\]/);
     }
     // The stored steps carry the words too (the phone's Inbox lists them as they are).
@@ -284,69 +283,64 @@ describe("w8i-redo-minor-b, wave 8: the session review says money in CHF and plu
     ]);
   });
 
-  it("\"Correct the summary\" says the summary's dollar claim and the spend in CHF at the day's rate", async () => {
-    // The day's rate is 0.90 here (the default is 0.80): a summary that said "Spent $1.00" of a
-    // session that spent USD 0.50 by its own counter (no ledger row).
-    const d = await daemon({ chfPerUsd: 0.9 });
+  it('"Correct the summary" says the summary\'s dollar claim and the spend in dollars', async () => {
+    // A summary that said "Spent $1.00" of a session that spent $0.50 by its own counter (no
+    // ledger row).
+    const d = await daemon();
     const { sessionId, requestId } = await untrueSession(d, {
       summary: "Session completed. Done: 2. Spent $1.00.",
       spentUsdMicro: 500_000,
     });
     const card = (await shown(d, requestId)) as HumanRequestView;
-    // The cost finding is said at the same rate.
     expect(card.details).toContain(
-      "Summary claims a cost of CHF 0.90 but the ledger shows CHF 0.45: Report the cost from the ledger",
+      "Summary claims a cost of $1.00 but the ledger shows $0.50: Report the cost from the ledger",
     );
     await click(d, card, "Correct the summary");
     expect(await summaryOf(d, sessionId)).toBe(
-      "Session completed. Done: 2. Spent $1.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent CHF 0.45; the summary said 2 done and a cost of CHF 0.90.",
+      "Session completed. Done: 2. Spent $1.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent $0.50; the summary said 2 done and a cost of $1.00.",
     );
   });
-  // A01 (W8j-lce-reviewround, never cut: money): the review's figures read the whole centimes
-  // they hold, as every money line does (ADR 0008's amendment of 2026-12-09). Before, "Correct the
-  // summary" wrote `toFixed(2)`: 449,999 micro-CHF read CHF 0.45, more than was spent.
-  it("a spend of 449,999 micro-CHF reads CHF 0.44 on the card and in the corrected summary, never CHF 0.45", async () => {
-    const d = await daemon({ chfPerUsd: 0.9 });
+  // A01 (W8j-lce-reviewround, never cut: money): the review's figures read to the nearest cent, as
+  // every money line does (ADR 0128), on the card and in the corrected summary alike.
+  it("a spend of 444,999 micro-dollars reads $0.44 on the card and in the corrected summary, never $0.45", async () => {
+    const d = await daemon();
     const { sessionId, requestId } = await untrueSession(d, {
       summary: "Session completed. Done: 2. Spent $1.00.",
-      // USD 0.499999 at 0.90: 449,999 micro-CHF.
-      spentUsdMicro: 499_999,
+      spentUsdMicro: 444_999,
     });
     const card = (await shown(d, requestId)) as HumanRequestView;
     expect(card.details).toContain(
-      "Summary claims a cost of CHF 0.90 but the ledger shows CHF 0.44: Report the cost from the ledger",
+      "Summary claims a cost of $1.00 but the ledger shows $0.44: Report the cost from the ledger",
     );
     await click(d, card, "Correct the summary");
     const summary = await summaryOf(d, sessionId);
-    expect(summary).toContain("and it spent CHF 0.44;");
-    expect(summary).not.toContain("CHF 0.45");
+    expect(summary).toContain("and it spent $0.44;");
+    expect(summary).not.toContain("$0.45");
   });
   // A01 fix-up 2 (W8j-lce-reviewround, never cut: money, a false sentence): a spend above zero
-  // under a centime reads "less than CHF 0.01" on the card and in the corrected summary, as the
-  // session log says it; the floor rule made it "the ledger shows CHF 0.00" and "it spent CHF
-  // 0.00" for money that was spent. Real prices: a light review on Haiku 5.5 (5,000 tokens in,
-  // 600 out) and a short Sonnet 5.5 call (600 in, 90 out), USD 0.0029.
-  for (const rate of [0.7, 0.8, 1.25])
-    it(`a spend under a centime reads 'less than CHF 0.01' on the card and in the corrected summary, at ${rate}`, async () => {
-      const spent =
-        costOf({ tokens_in: 5_000, tokens_out: 600 }, "claude-haiku-5-5") +
-        costOf({ tokens_in: 600, tokens_out: 90 }, "claude-sonnet-5-5");
-      expect(spent).toBe(2_900);
-      expect(usdToChfMicro(spent, rate)).toBeLessThan(10_000);
-      const d = await daemon({ chfPerUsd: rate });
-      const { sessionId, requestId } = await untrueSession(d, {
-        summary: "Session completed. Done: 2. Spent $1.00.",
-        spentUsdMicro: spent,
-      });
-      const claimed = formatChf(usdToChfMicro(1_000_000, rate));
-      const card = (await shown(d, requestId)) as HumanRequestView;
-      expect(card.details).toContain(
-        `Summary claims a cost of ${claimed} but the ledger shows less than CHF 0.01: Report the cost from the ledger`,
-      );
-      for (const line of card.details ?? []) expect(line).not.toContain("CHF 0.00");
-      await click(d, card, "Correct the summary");
-      expect(await summaryOf(d, sessionId)).toBe(
-        `Session completed. Done: 2. Spent $1.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent less than CHF 0.01; the summary said 2 done and a cost of ${claimed}.`,
-      );
+  // under a cent reads "less than $0.01" on the card and in the corrected summary, as the
+  // session log says it; before, "the ledger shows $0.00" and "it spent $0.00" for money that was
+  // spent. Real prices: a light review (5,000 tokens in, 600 out) and a short call (600 in, 90
+  // out), $0.0029.
+  it("a spend under a cent reads 'less than $0.01' on the card and in the corrected summary", async () => {
+    const spent =
+      costOf({ tokens_in: 5_000, tokens_out: 600 }, "claude-haiku-5-5") +
+      costOf({ tokens_in: 600, tokens_out: 90 }, "claude-sonnet-5-5");
+    expect(spent).toBe(2_900);
+    expect(spent).toBeLessThan(10_000);
+    const d = await daemon();
+    const { sessionId, requestId } = await untrueSession(d, {
+      summary: "Session completed. Done: 2. Spent $1.00.",
+      spentUsdMicro: spent,
     });
+    const card = (await shown(d, requestId)) as HumanRequestView;
+    expect(card.details).toContain(
+      `Summary claims a cost of $1.00 but the ledger shows less than $0.01: Report the cost from the ledger`,
+    );
+    for (const line of card.details ?? []) expect(line).not.toContain("$0.00");
+    await click(d, card, "Correct the summary");
+    expect(await summaryOf(d, sessionId)).toBe(
+      `Session completed. Done: 2. Spent $1.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent less than $0.01; the summary said 2 done and a cost of $1.00.`,
+    );
+  });
 });

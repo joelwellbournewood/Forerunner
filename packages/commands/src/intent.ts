@@ -1,3 +1,10 @@
+import {
+  amountProblem,
+  amountsInWords,
+  DOLLARS_ONLY,
+  hasMoreThanTwoDecimals,
+  TWO_DECIMALS,
+} from "@forerunner/billing/cents";
 import { ForerunnerError, isForerunnerError } from "@forerunner/platform";
 import { DATA_ENVELOPE_CLOSE, DATA_ENVELOPE_OPEN } from "@forerunner/runtime";
 import { z } from "zod";
@@ -106,9 +113,11 @@ export function intentToolSchema(registry: CommandRegistry) {
 }
 
 const AMOUNT = String.raw`(\d+(?:[.,]\d+)?)`;
-const CHF = String.raw`(?:swiss\s+francs?|francs?|franken|chf|fr\.?|stutz)`;
-const USD = String.raw`(?:dollars?|usd|\$)`;
-const CURRENCY = `(${CHF}|${USD})`;
+/** Nothing sticks to the amount: "1e3" is not one dollar. */
+const ENDS = String.raw`(?!\w|[.,]\d)`;
+/** Every amount a command names is in dollars (ADR 0128); another currency is refused in words. */
+const OTHER_CURRENCY = String.raw`(?:swiss\s+francs?|francs?|franken|chf|fr\.?|stutz|euros?|eur|€|pounds?|gbp|£)`;
+const CURRENCY = `(dollars?|${OTHER_CURRENCY})`;
 const RUNNER_TAIL =
   /\s+(?:on|in|auf)\s+(?:my|the|meinem|dem|der)?\s*(pc|computer|desktop|laptop|rechner|cloud(?:\s+runner)?|cloud-runner)\s*$/i;
 const QUESTION_RE =
@@ -116,7 +125,8 @@ const QUESTION_RE =
 /** Words that open a line and ask nothing ("ok, ...", "alright, ..."). */
 const FILLER_RE = /^(?:ok|okay|alright|all\s+right|right|so|good|great|fine|sure)$/i;
 
-const SPLIT_RE = /\s*(?:[,;]|\b(?:and\s+then|and|und|then|dann)\b)\s*/i;
+/** Where a line ends one request and starts the next; a comma between digits is an amount's. */
+const SPLIT_RE = /\s*(?:;|(?<!\d),|,(?!\d)|\b(?:and\s+then|and|und|then|dann)\b)\s*/i;
 
 interface Match {
   command?: IntentCommand;
@@ -435,7 +445,7 @@ function untilQuestion(leftover: string): IntentQuestion {
 /** A pattern matched but the registry refused the values: the same question the model path asks. */
 function invalidQuestion(name: string, e: unknown): IntentQuestion {
   // W15-35: the schema's own sentence, as every client reads it ("The monthly cap must be more
-  // than CHF 0.00: …"), without the command's name.
+  // than $0.00: …"), without the command's name.
   if (isForerunnerError(e) && isSentence(e.message))
     return { text: `${e.message} Which value did you mean?`, options: [] };
   const issues = isForerunnerError(e) ? e.details.issues : undefined;
@@ -457,13 +467,24 @@ function amount(raw: string): number {
   return Number(raw.replace(",", "."));
 }
 
-function isUsd(currency: string): boolean {
-  return new RegExp(`^${USD}$`, "i").test(currency);
-}
-
-function amountParams(raw: string, currency: string): Record<string, unknown> {
-  const n = amount(raw);
-  return isUsd(currency) ? { amountUsdMicro: Math.round(n * 1_000_000) } : { amountChf: n };
+/**
+ * The question that answers an amount the app cannot take: one in another currency, or one with
+ * more than two decimals ("1.000", which some write for a thousand and others for one).
+ */
+function amountAsked(raw: string | undefined, currency: string | undefined): Match | null {
+  if (currency && !/^dollars?$/i.test(currency))
+    return { question: { text: DOLLARS_ONLY, options: [] } };
+  return raw && hasMoreThanTwoDecimals(raw)
+    ? {
+        question: {
+          text: `${amountProblem(raw) ?? TWO_DECIMALS} Which value did you mean?`.replace(
+            "Type the one you mean. Which value did you mean?",
+            "Which one did you mean?",
+          ),
+          options: [],
+        },
+      }
+    : null;
 }
 
 /**
@@ -707,7 +728,7 @@ export class IntentParser {
       try {
         this.registry.validate(c.name, c.params);
       } catch (e) {
-        // "give it 0 francs": the pattern matched, the values did not; ask, do not throw.
+        // "give it 0 dollars": the pattern matched, the values did not; ask, do not throw.
         return {
           commands: [],
           question: invalidQuestion(c.name, e),
@@ -1066,7 +1087,8 @@ export class IntentParser {
     };
   }
 
-  private matchMonthlyCap(c: string): Match | null {
+  private matchMonthlyCap(clause: string): Match | null {
+    const c = amountsInWords(clause);
     const m =
       new RegExp(
         String.raw`^(?:raise|increase|set|lower|reduce|change|put)\s+(?:the\s+|my\s+)?(?:monthly|month)\s+(?:hard\s+)?(?:cap|ceiling|limit|budget)\s+to\s+${AMOUNT}\s*${CURRENCY}?$`,
@@ -1077,20 +1099,29 @@ export class IntentParser {
         "i",
       ).exec(c);
     if (!m?.[1]) return null;
+    const other = amountAsked(m[1], m[2]);
+    if (other) return other;
     return {
       command: {
         name: "budget.set",
-        params: { scope: "month", ...amountParams(m[1], m[2] ?? "chf") },
+        params: { scope: "month", amountUsd: amount(m[1]) },
       },
     };
   }
 
-  private matchScopedBudget(c: string, ctx: IntentContext, current: string | null): Match | null {
+  private matchScopedBudget(
+    clause: string,
+    ctx: IntentContext,
+    current: string | null,
+  ): Match | null {
+    const c = amountsInWords(clause);
     const m = new RegExp(
-      String.raw`^(?:set|raise|increase|lower|reduce|change)\s+(?:the\s+)?(session|project)\s+(?:budget|cap|limit)\s+(?:(?:for|of|on)\s+(.+?)\s+)?to\s+${AMOUNT}\s*${CURRENCY}?(.*)$`,
+      String.raw`^(?:set|raise|increase|lower|reduce|change)\s+(?:the\s+)?(session|project)\s+(?:budget|cap|limit)\s+(?:(?:for|of|on)\s+(.+?)\s+)?to\s+${AMOUNT}\s*${CURRENCY}?${ENDS}(.*)$`,
       "i",
     ).exec(c);
     if (!m) return null;
+    const other = amountAsked(m[3], m[4]);
+    if (other) return other;
     const scope = (m[1] as string).toLowerCase();
     const pid = this.projectIdFor(m[2], ctx, current);
     if (typeof pid !== "string" && pid !== null) return { question: pid };
@@ -1108,20 +1139,23 @@ export class IntentParser {
     if (tail && (!when || when.rest)) return { question: untilQuestion(when?.rest ?? tail) };
     const params: Record<string, unknown> = {
       scope,
-      ...amountParams(m[3] as string, m[4] ?? "chf"),
+      amountUsd: amount(m[3] as string),
     };
     if (pid) params.project = pid;
     if (when) params.until = when.until;
     return { command: { name: "budget.set", params } };
   }
 
-  /** "give it 20 francs tonight", "gib ihm 15 Franken bis morgen", "give the game 10 francs". */
-  private matchGive(c: string, ctx: IntentContext, current: string | null): Match | null {
+  /** "give it 20 dollars tonight", "gib ihm 15 Dollar bis morgen", "give the game 10 dollars". */
+  private matchGive(clause: string, ctx: IntentContext, current: string | null): Match | null {
+    const c = amountsInWords(clause);
     const m = new RegExp(
-      String.raw`^(?:give|allow|grant|gib|gebe|erlaube)\s+(?:(it|him|her|them|ihm|ihr|ihnen)|(?:the\s+|dem\s+|der\s+)?(.+?))\s+${AMOUNT}\s*${CURRENCY}\b(.*)$`,
+      String.raw`^(?:give|allow|grant|gib|gebe|erlaube)\s+(?:(it|him|her|them|ihm|ihr|ihnen)|(?:the\s+|dem\s+|der\s+)?(.+?))\s+${AMOUNT}\s*${CURRENCY}(?!\w)(.*)$`,
       "i",
     ).exec(c);
     if (!m) return null;
+    const other = amountAsked(m[3], m[4]);
+    if (other) return other;
     const pid = this.projectIdFor(m[1] ? undefined : m[2], ctx, current);
     if (typeof pid !== "string" && pid !== null) return { question: pid };
     const tail = (m[5] ?? "").trim();
@@ -1130,7 +1164,7 @@ export class IntentParser {
     if (tail && (!when || when.rest)) return { question: untilQuestion(when?.rest ?? tail) };
     const params: Record<string, unknown> = {
       scope: "session",
-      ...amountParams(m[3] as string, m[4] as string),
+      amountUsd: amount(m[3] as string),
     };
     if (pid) params.project = pid;
     if (when) params.until = when.until;
@@ -1308,19 +1342,22 @@ export class IntentParser {
   }
 
   private matchStart(c: string, ctx: IntentContext, current: string | null): Match | null {
-    let rest = c;
+    let rest = amountsInWords(c);
     let runner: "pc" | "cloud" | undefined;
     const tail = RUNNER_TAIL.exec(rest);
     if (tail) {
       runner = /cloud/i.test(tail[1] as string) ? "cloud" : "pc";
       rest = rest.slice(0, tail.index).trim();
     }
-    let budgetChf: number | undefined;
-    const withBudget = new RegExp(String.raw`\s+(?:with|mit)\s+${AMOUNT}\s*${CHF}\s*$`, "i").exec(
-      rest,
-    );
+    let budgetUsd: number | undefined;
+    const withBudget = new RegExp(
+      String.raw`\s+(?:with|mit)\s+${AMOUNT}\s*${CURRENCY}\s*$`,
+      "i",
+    ).exec(rest);
     if (withBudget) {
-      budgetChf = amount(withBudget[1] as string);
+      const other = amountAsked(withBudget[1], withBudget[2]);
+      if (other) return other;
+      budgetUsd = amount(withBudget[1] as string);
       rest = rest.slice(0, withBudget.index).trim();
     }
     // "now", "right away", "again" at the end change nothing ("start working now").
@@ -1358,7 +1395,7 @@ export class IntentParser {
     const params: Record<string, unknown> = {};
     if (pid) params.project = pid;
     if (runner) params.runner = runner;
-    if (budgetChf !== undefined) params.budgetChf = budgetChf;
+    if (budgetUsd !== undefined) params.budgetUsd = budgetUsd;
     return { command: { name: "session.start", params } };
   }
 }

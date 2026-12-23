@@ -31,8 +31,8 @@ export type EmailMode = (typeof EMAIL_MODES)[number];
 export const DEFAULT_DAILY_SEND_CAP = 20;
 export const DEFAULT_PER_RECIPIENT_DAILY_CAP = 5;
 export const DEFAULT_POLL_INTERVAL_MS = 5 * 60 * 1000;
-/** CHF 5 in micro-units; converted to USD at the day's rate when the cap is applied. */
-export const DEFAULT_PER_EMAIL_CAP_CHF_MICRO = 5_000_000;
+/** $5 in micro-units. */
+export const DEFAULT_PER_EMAIL_CAP_USD_MICRO = 5_000_000;
 export const DEFAULT_DAILY_TASK_CAP = 10;
 export const DEFAULT_EMAIL_AUTONOMY_LEVEL = 2;
 /** Placeholders {agent} and {human} are filled in at send time. */
@@ -153,10 +153,14 @@ export const EmailCommandSettingsSchema = z.object({
     .regex(MARKER_PATTERN)
     .default(() => newMarker()),
   pollIntervalMs: z.number().int().min(10_000).default(DEFAULT_POLL_INTERVAL_MS),
-  /** Per-email cost cap in CHF micro-units; converted at the day's rate (T.12). */
-  perEmailCapChfMicro: z.number().int().min(0).default(DEFAULT_PER_EMAIL_CAP_CHF_MICRO),
-  /** Explicit USD cap; when set it replaces the CHF conversion. */
-  perEmailCapUsdMicro: z.number().int().min(0).nullable().default(null),
+  /** The most the work one email asks for may spend; null: the default. */
+  perEmailCapUsdMicro: z
+    .number()
+    .int()
+    .min(0)
+    .nullable()
+    .default(null)
+    .transform((v) => v ?? DEFAULT_PER_EMAIL_CAP_USD_MICRO),
   dailyTaskCap: z.number().int().min(0).default(DEFAULT_DAILY_TASK_CAP),
   autonomyLevel: z.number().int().min(0).max(4).default(DEFAULT_EMAIL_AUTONOMY_LEVEL),
 });
@@ -464,11 +468,6 @@ export interface IdentityPort {
   lookup(agentId: string): Promise<EmailIdentity>;
 }
 
-/** Subset of @forerunner/billing's RateSource: CHF per USD for a day. */
-export interface RatePort {
-  chfPerUsd(dateIso: string): Promise<number>;
-}
-
 /** Same signature as @forerunner/billing's estimateUsdMicro (minus the pricing table). */
 export type CostEstimatePort = (
   est: { inputTokens: number; maxOutputTokens: number },
@@ -517,12 +516,6 @@ export interface CloudSessionRequest {
   taskId: string;
   /** Hard budget for the session in USD micro-units (the per-email cap). */
   capUsdMicro: number;
-  /**
-   * The per-email cap's CHF (A01, SK-hv-17): the session runs on this CHF, its USD at the rate
-   * when it starts, so a start queued across a rate change never gets more or less than the cap.
-   * Absent from an older caller: the USD stands.
-   */
-  capChfMicro?: number;
   /** Autonomy level in force for the session (the email autonomy level). */
   autonomyLevel: 0 | 1 | 2 | 3 | 4;
   trigger: "email";

@@ -1,6 +1,6 @@
 import { numberHasMoreThanTwoDecimals } from "@forerunner/runtime/session/money-words";
 import type { PlanCommand } from "../api/state-client.ts";
-import { CHF_TWO_DECIMALS, floorToCents, formatChf } from "../lib/money.ts";
+import { formatUsd, roundToCents, TWO_DECIMALS } from "../lib/money.ts";
 import { describeUntil } from "./time.ts";
 
 /**
@@ -24,7 +24,7 @@ export interface MobileChangeCard {
   scope: CardScope;
   scopeLabel: string;
   duration: string;
-  impact: { risk: Risk; costChfMicro?: number };
+  impact: { risk: Risk; costUsdMicro?: number };
   undoHint: string;
   sentence: string;
   projectId: string | null;
@@ -39,28 +39,15 @@ export interface CardContext {
   timezone: string;
   now: number;
   activeProjectId: string | null;
-  projects: { id: string; name: string; budgetChfMicro: number }[];
+  projects: { id: string; name: string; budgetUsdMicro: number }[];
   /**
-   * The human's monthly hard cap in CHF micro-units, when the phone knows it (`/me`);
+   * The human's monthly hard cap in micro-dollars, when the phone knows it (`/me`);
    * null when unknown: the card then says "the current cap" and treats a monthly change as
    * a raise (high risk) rather than guessing a number.
    */
-  monthlyCeilingChfMicro: number | null;
-  /** CHF per USD as the service's money pairs imply it; `DEFAULT_CHF_PER_USD` when unknown. */
-  chfPerUsd?: number | null;
-  /** Starting a session above this is "costly" (medium). Default CHF 2.50. */
-  costlySessionChfMicro?: number;
-}
-
-/** Used only for a USD amount when no project card carried a USD/CHF pair to derive the rate from. */
-export const DEFAULT_CHF_PER_USD = 0.8;
-
-/** The rate the service applied, from any money pair with both sides; null when none has. */
-export function chfPerUsdFrom(
-  money: readonly ({ usdMicro: number; chfMicro: number } | null | undefined)[],
-): number | null {
-  const pair = money.find((m) => !!m && m.usdMicro > 0 && m.chfMicro > 0);
-  return pair ? pair.chfMicro / pair.usdMicro : null;
+  monthlyCeilingUsdMicro: number | null;
+  /** Starting a session above this is "costly" (medium). Default $2.50. */
+  costlySessionUsdMicro?: number;
 }
 
 const SCOPE_LABELS: Record<CardScope, string> = {
@@ -75,40 +62,25 @@ const RISK_ORDER: Record<Risk, number> = { low: 0, medium: 1, high: 2 };
 const SCOPE_ORDER: Record<CardScope, number> = { session: 0, project: 1, global: 2 };
 
 /**
- * "CHF 5.00", "CHF 12.50": always two decimals (design section 5 rule 7), as the daemon's own
- * words (`chfExact`). w8i-redo-minor-b (W8h-wr7-mobilechf): it dropped ".00", so the phone's card
- * read "the current budget to CHF 15" where the PC's change card says "CHF 15.00".
- */
-export function chfShort(micro: number): string {
-  // A01 (W8j-lce-budgetround): the one rule, whole centimes toward zero (before, half-up: a
-  // budget of CHF 0.015 read CHF 0.02).
-  return formatChf(Math.round(micro));
-}
-
-export function chfToMicro(chf: number): number {
-  return Math.round(chf * MICRO);
-}
-
-/**
  * A01 fixup1 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09, point 3): why a plan cannot
- * be shown or sent, when a CHF it names has more than two decimals (`amountChf`, `budgetChf`):
- * such a figure names no centime, the card would say it cut and the PC refuses it. Null when
- * every CHF is whole centimes. The Remote screen and chat refuse it as typed; this is the one
+ * be shown or sent, when a amount it names has more than two decimals (`amountUsd`, `budgetUsd`):
+ * such a figure names no cent, the card would say it cut and the PC refuses it. Null when
+ * every amount is whole cents. The Remote screen and chat refuse it as typed; this is the one
  * check at the card and at the controller's send, whatever built the plan.
  */
 export function planAmountProblem(plan: readonly PlanCommand[]): string | null {
   for (const command of plan) {
-    for (const key of ["amountChf", "budgetChf"] as const) {
+    for (const key of ["amountUsd", "budgetUsd"] as const) {
       const v = command.params[key];
-      if (typeof v === "number" && numberHasMoreThanTwoDecimals(v)) return CHF_TWO_DECIMALS;
+      if (typeof v === "number" && numberHasMoreThanTwoDecimals(v)) return TWO_DECIMALS;
     }
   }
   return null;
 }
 
-/** A CHF the phone builds from a stored figure (an undo's previous value), in whole centimes. */
-function wholeChf(micro: number): number {
-  return floorToCents(Math.round(micro)) / MICRO;
+/** An amount the phone builds from a stored figure (an undo's previous value), in whole cents. */
+function wholeUsd(micro: number): number {
+  return roundToCents(micro) / MICRO;
 }
 
 export function maxRisk(risks: readonly Risk[]): Risk {
@@ -137,10 +109,10 @@ function resolveProject(
   return { project: current, usedActive: true };
 }
 
-function amountChfMicro(params: Record<string, unknown>, ctx: CardContext): number | null {
-  if (typeof params.amountChf === "number") return chfToMicro(params.amountChf);
+function amountUsdMicro(params: Record<string, unknown>, _ctx: CardContext): number | null {
+  if (typeof params.amountUsd === "number") return Math.round(params.amountUsd * MICRO);
   if (typeof params.amountUsdMicro === "number") {
-    return Math.round(params.amountUsdMicro * (ctx.chfPerUsd ?? DEFAULT_CHF_PER_USD));
+    return Math.round(params.amountUsdMicro);
   }
   return null;
 }
@@ -183,11 +155,11 @@ export function cardFor(
     }
     case "budget.set": {
       const scope = (p.scope as string | undefined) ?? "session";
-      const next = amountChfMicro(p, ctx);
-      const nextText = next === null ? "?" : chfShort(next);
+      const next = amountUsdMicro(p, ctx);
+      const nextText = next === null ? "?" : formatUsd(next);
       if (scope === "month") {
-        const old = ctx.monthlyCeilingChfMicro;
-        const oldText = old === null ? "the current cap" : chfShort(old);
+        const old = ctx.monthlyCeilingUsdMicro;
+        const oldText = old === null ? "the current cap" : formatUsd(old);
         // Unknown ceiling: a monthly change counts as a raise (high) until the PC's card says otherwise.
         const raise = next !== null && (old === null || next > old);
         return {
@@ -201,7 +173,7 @@ export function cardFor(
           duration: "permanent",
           impact: {
             risk: raise ? "high" : "medium",
-            ...(old !== null && next !== null ? { costChfMicro: next - old } : {}),
+            ...(old !== null && next !== null ? { costUsdMicro: next - old } : {}),
           },
           undoHint: UNDO_HINT,
           sentence: `${raise ? "Raised" : "Set"} the monthly cap from ${oldText} to ${nextText}. Undo.`,
@@ -213,22 +185,22 @@ export function cardFor(
       const until = typeof p.until === "string" ? p.until : null;
       const untilText = until ? describeUntil(until, ctx.now, ctx.timezone) : null;
       const isProject = scope === "project";
-      const oldChf = isProject && project ? project.budgetChfMicro : null;
+      const oldUsd = isProject && project ? project.budgetUsdMicro : null;
       // w8i-redo-minor-b (W8h-wr7-mobilechf): a project budget of 0 is "no budget", as the daemon's
-      // budget.set says it (later #43), never "CHF 0.00".
-      const noBudget = (chf: number | null) => isProject && chf !== null && chf <= 0;
+      // budget.set says it (later #43), never "$0.00".
+      const noBudget = (usd: number | null) => isProject && usd !== null && usd <= 0;
       const oldText =
-        oldChf === null ? "the current budget" : noBudget(oldChf) ? "no budget" : chfShort(oldChf);
+        oldUsd === null ? "the current budget" : noBudget(oldUsd) ? "no budget" : formatUsd(oldUsd);
       const newText = noBudget(next) ? "no budget" : nextText;
       const what = isProject
         ? `the project budget for ${name}`
         : `${until ? "tonight's" : "the"} session budget for ${name}`;
-      const ceiling = ctx.monthlyCeilingChfMicro;
+      const ceiling = ctx.monthlyCeilingUsdMicro;
       const risk: Risk = next !== null && ceiling !== null && next > ceiling ? "high" : "medium";
       const verb =
-        noBudget(oldChf) || noBudget(next)
+        noBudget(oldUsd) || noBudget(next)
           ? "Set"
-          : oldChf !== null && next !== null && next < oldChf
+          : oldUsd !== null && next !== null && next < oldUsd
             ? "Lowered"
             : "Raised";
       return {
@@ -242,7 +214,7 @@ export function cardFor(
         duration: until ? `until ${untilText}` : "until reverted",
         impact: {
           risk,
-          ...(oldChf !== null && next !== null ? { costChfMicro: next - oldChf } : {}),
+          ...(oldUsd !== null && next !== null ? { costUsdMicro: next - oldUsd } : {}),
         },
         undoHint: UNDO_HINT,
         sentence: `${verb} ${what} from ${oldText} to ${newText}${untilText ? `, until ${untilText}` : ""}${noBudget(next) ? ": only the monthly cap limits its spending" : ""}. Undo.`,
@@ -257,20 +229,20 @@ export function cardFor(
       const { project, usedActive } = resolveProject(ctx, p.project, active);
       const name = project?.name ?? "the active project";
       const where = p.runner === "cloud" ? "on the cloud runner" : "on your PC";
-      const budget = typeof p.budgetChf === "number" ? chfToMicro(p.budgetChf) : null;
-      const costly = budget !== null && budget > (ctx.costlySessionChfMicro ?? 2_500_000);
+      const budget = typeof p.budgetUsd === "number" ? Math.round(p.budgetUsd * MICRO) : null;
+      const costly = budget !== null && budget > (ctx.costlySessionUsdMicro ?? 2_500_000);
       return {
         ...base,
         command: command.name,
         what: `a session on ${name} ${where}`,
         oldValue: "no session",
-        newValue: budget === null ? "running" : `running with a budget of ${chfShort(budget)}`,
+        newValue: budget === null ? "running" : `running with a budget of ${formatUsd(budget)}`,
         scope: "session",
         scopeLabel: SCOPE_LABELS.session,
         duration: "until reverted",
         impact: {
           risk: costly ? "medium" : "low",
-          ...(budget !== null ? { costChfMicro: budget } : {}),
+          ...(budget !== null ? { costUsdMicro: budget } : {}),
         },
         undoHint: UNDO_HINT,
         sentence: `Started a session on ${name} ${where}; the PC picks it up in seconds. Undo.`,
@@ -379,7 +351,7 @@ export function buildPlanCard(plan: readonly PlanCommand[], ctx: CardContext): M
     .filter((x): x is string => typeof x === "string")
     .sort();
   const first = parts.find((p) => p.expiresAt === (expiring[0] ?? null) && p.expiresAt);
-  const cost = parts.reduce((n, p) => n + (p.impact.costChfMicro ?? 0), 0);
+  const cost = parts.reduce((n, p) => n + (p.impact.costUsdMicro ?? 0), 0);
   const names = [...new Set(parts.map((p) => p.projectName).filter((x): x is string => !!x))];
   const ids = new Set(parts.map((p) => p.projectId).filter((x): x is string => !!x));
   return {
@@ -392,7 +364,7 @@ export function buildPlanCard(plan: readonly PlanCommand[], ctx: CardContext): M
     duration: first ? first.duration : reversible ? "until reverted" : "permanent",
     impact: {
       risk,
-      ...(parts.some((p) => p.impact.costChfMicro !== undefined) ? { costChfMicro: cost } : {}),
+      ...(parts.some((p) => p.impact.costUsdMicro !== undefined) ? { costUsdMicro: cost } : {}),
     },
     undoHint: reversible ? UNDO_HINT : NO_UNDO_HINT,
     sentence: parts.map((p) => p.sentence).join(" "),
@@ -430,11 +402,11 @@ export function inversePlan(
         const previous = part ? projectOf(ctx, part.projectId) : null;
         const params: Record<string, unknown> = { scope: p.scope ?? "session", restore: true };
         if (p.project !== undefined) params.project = p.project;
-        // A01 fixup1: the figure the card said, in whole centimes; a budget stored at CHF 0.015
-        // before the two-decimal rule goes back to CHF 0.01, which the PC takes.
-        if (p.scope === "project" && previous) params.amountChf = wholeChf(previous.budgetChfMicro);
-        if (p.scope === "month" && ctx.monthlyCeilingChfMicro !== null) {
-          params.amountChf = wholeChf(ctx.monthlyCeilingChfMicro);
+        // A01 fixup1: the figure the card said, in whole cents; a budget stored at $0.015
+        // before the two-decimal rule goes back to $0.01, which the PC takes.
+        if (p.scope === "project" && previous) params.amountUsd = wholeUsd(previous.budgetUsdMicro);
+        if (p.scope === "month" && ctx.monthlyCeilingUsdMicro !== null) {
+          params.amountUsd = wholeUsd(ctx.monthlyCeilingUsdMicro);
         }
         out.push({ name: "budget.set", params });
         break;
@@ -481,8 +453,8 @@ export function renderCard(card: MobileChangeCard): string {
   lines.push(scope);
   lines.push(`How long: ${card.duration}.`);
   const cost =
-    card.impact.costChfMicro !== undefined
-      ? ` Spend impact: ${card.impact.costChfMicro >= 0 ? "+" : "-"}${chfShort(Math.abs(card.impact.costChfMicro))}.`
+    card.impact.costUsdMicro !== undefined
+      ? ` Spend impact: ${card.impact.costUsdMicro >= 0 ? "+" : "-"}${formatUsd(Math.abs(card.impact.costUsdMicro))}.`
       : "";
   lines.push(`Risk: ${card.impact.risk}.${cost}`);
   lines.push(`Undo: ${card.undoHint}`);

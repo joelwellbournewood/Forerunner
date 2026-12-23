@@ -27,7 +27,7 @@ function ledger(
         usd += r.usd;
         if (typeof r.share === "number") share = Math.max(share ?? 0, r.share);
       }
-      return { usd_micro: usd, chf_micro: 0, rows: rows.length, plan_usage_share: share };
+      return { usd_micro: usd, rows: rows.length, plan_usage_share: share };
     },
   } as unknown as LedgerQuery;
 }

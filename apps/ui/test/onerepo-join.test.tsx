@@ -22,8 +22,8 @@ const PREVIEW: JoinPreviewView = {
       together: false,
       lines: [
         "3 open tasks, 2 done",
-        "Spent so far: CHF 1.20",
-        "Budget per session: CHF 5.00",
+        "Spent so far: $1.20",
+        "Budget per session: $5.00",
         "Project budget: no project budget",
         "Who merges: Merge automatically after review",
         "Research reads: any public website",
@@ -36,8 +36,8 @@ const PREVIEW: JoinPreviewView = {
       lines: [
         "1 open task, 1 done",
         "1 open pull request",
-        "Spent so far: CHF 3.20",
-        "Budget per session: CHF 5.00",
+        "Spent so far: $3.20",
+        "Budget per session: $5.00",
         "Project budget: no project budget",
         "Who merges: You press Merge",
         "Research reads: any public website",
@@ -87,7 +87,7 @@ describe("d1109-onerepo-join, run C: Make one project on the Overview (OJ-01, OJ
       "Who merges: Merge automatically after review",
     );
     expect(within(dialog).getByTestId("join-project-proj_beacon")).toHaveTextContent(
-      "Spent so far: CHF 3.20",
+      "Spent so far: $3.20",
     );
     // Nothing chosen at first: no guessing.
     const radios = within(dialog).getAllByTestId("join-keep") as HTMLInputElement[];
@@ -287,8 +287,8 @@ describe("d1109-onerepo-join, run C: the kept project's Sessions and Costs (OJ-1
         {
           projectId: "proj_beacon",
           name: "Beacon",
-          spent: { usdMicro: 4_000_000, chfMicro: 3_200_000 },
-          words: 'Spent in "Beacon" before it joined: CHF 3.20',
+          spent: { usdMicro: 3_200_000 },
+          words: 'Spent in "Beacon" before it joined: $3.20',
         },
       ],
     };
@@ -297,7 +297,7 @@ describe("d1109-onerepo-join, run C: the kept project's Sessions and Costs (OJ-1
     expect(line).toHaveTextContent('"Beacon" had 1 session before it joined. Open');
     renderApp("/projects/proj_atlas/costs", harness);
     expect(await screen.findByTestId("cost-joined")).toHaveTextContent(
-      'Spent in "Beacon" before it joined: CHF 3.20',
+      'Spent in "Beacon" before it joined: $3.20',
     );
     await user.click(within(line).getByTestId("sessions-joined-open"));
     await waitFor(() =>

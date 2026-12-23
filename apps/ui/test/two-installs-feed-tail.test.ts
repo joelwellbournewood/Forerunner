@@ -545,7 +545,7 @@ describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 45_000,
+      budgetUsdMicro: 50_000,
       specialist: "coder",
       riskTier: 1,
     });
@@ -596,11 +596,11 @@ describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person
         // Her handoff, quoted as data. Her status comment's Paused line carries it whatever the
         // setting (pausedLineText); with the setting on, her work-in-progress commit's notes,
         // read at Bob's session start (`readBoard(project, { wip: true })`), say the same here.
-        // The stand-in writes one part a call until the wrap-up: 5 since U-114 (6 since HL-22, 8
-        // before), as the coder is offered ask_helper by default and reads its Helpers section on
-        // each call, and its brief says git in the task folder reads only.
+        // The stand-in writes one part a call until the wrap-up. At $0.05 that is 6 parts: with
+        // its first look they cost $0.0253, and another step at its worst case could take the run
+        // past its line at $0.0353. (A longer brief for the coder makes each call dearer.)
         const handoff =
-          '; done: "members.md has 5 parts."; left: ["write the rest of members.md","check members.md against the criteria"]';
+          '; done: "members.md has 6 parts."; left: ["write the rest of members.md","check members.md against the criteria"]';
         expect(inside, `push unfinished work ${pushUnfinished}`).toContain(
           q(`${paused}${handoff}\n`),
         );
@@ -1565,7 +1565,7 @@ describe("w8f-feed-nc, wave 8: a handoff longer than the status comment keeps (W
         priority: "medium",
         status: "ready",
         dependsOn: [],
-        budgetUsdMicro: 45_000,
+        budgetUsdMicro: 50_000,
         specialist: "coder",
         riskTier: 1,
       });
@@ -1618,11 +1618,10 @@ describe("w8f-feed-nc, wave 8: a handoff longer than the status comment keeps (W
       expect(r.comment).toContain(`- "${title}" · done: `);
       for (const l of left) expect(r.comment).not.toContain(l);
     }
-    // 5 parts before the wrap-up since F7 (U-103; 6 since HL-22, 8 before): the coder's calls
-    // carry its Helpers section and ask_helper, as helpers are offered by default, and the
-    // reserve kept to finish is at least two steps at the run's size (21,297 spent, a step of
-    // 8,274: past the line at 28,452, below the old one at 30,482).
-    const head = `- ada's Forerunner: "${title}" (no files named; paused); done: "${longPath} has 5 parts."`;
+    // 6 parts before the wrap-up at $0.05: the coder's calls carry its Helpers section and
+    // ask_helper, as helpers are offered by default, and the reserve kept to finish is at least
+    // two steps at the run's size.
+    const head = `- ada's Forerunner: "${title}" (no files named; paused); done: "${longPath} has 6 parts."`;
     // On: the whole handoff (her work-in-progress commit's notes), exact text. With
     // `{ wip: true }` removed from the session-start read (runner.ts) this line is the cut one
     // below, and this assertion fails (run 2026-11-30, fixup-w8f-feed-nc).
@@ -1930,7 +1929,7 @@ describe("w8f-journey, wave 8: Ada's Updates get one line for each of Bob's sess
       expect(
         (await ada.client.inbox(me.id)).requests.filter((r) => /bob/.test(`${r.title} ${r.body}`)),
       ).toEqual([]);
-      expect(told.join("\n")).not.toMatch(/CHF|USD/);
+      expect(told.join("\n")).not.toMatch(/\$\d|USD/);
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);
@@ -2580,16 +2579,19 @@ describe("w8g-github-work, wave 8: kept work whose review waited is merged as an
   /**
    * The two homes, Bob's daemon with helpers off (`FORERUNNER_HELPERS=0`): the budget below is
    * sized for a coder without helpers. Since HL-22 helpers are offered by default and the coder's
-   * Helpers section and ask_helper make each call's worst case dearer, so at USD 0.012 the run
+   * Helpers section and ask_helper make each call's worst case dearer, so at $0.012 the run
    * stopped at its budget before its work was kept; this case is about kept work, not helpers.
    */
   const homesForKeptWork = () =>
     composeTwo({ host: "memory", daemonEnv: { bob: { FORERUNNER_HELPERS: "0" } } });
 
   /**
-   * Bob's task with a budget of its own (USD 0.012) that lets the coder's run go and leaves too
+   * Bob's task with a budget of its own ($0.012) that lets the coder's run go and leaves too
    * little for its review; GitHub stops answering while the coder works. The paid work is kept
-   * on his computer and the review waits for room (its card); then his computer restarts.
+   * on his computer and the review waits for room (its card); then his computer restarts. The
+   * budget is the store's row, as an earlier version kept one: a budget typed now is whole cents,
+   * and none of those leaves this room (at $0.01 and $0.02 the coder pauses before it is done, at
+   * $0.03 there is room for its review too).
    */
   async function keptWithReviewWaiting(two: TwoHomes) {
     const { bob } = two;
@@ -2599,8 +2601,8 @@ describe("w8g-github-work, wave 8: kept work whose review waited is merged as an
       outcome: "offline.md holds one line",
       riskTier: 1,
       specialist: "coder",
-      budgetUsdMicro: 12_000,
     });
+    await bob.rt.store.task.patch(task.id, { budget_usd_micro: 12_000 });
     const statuses = async () =>
       (await bob.client.tasks(made.id))
         .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
@@ -2645,7 +2647,7 @@ describe("w8g-github-work, wave 8: kept work whose review waited is merged as an
     const continueAndStart = async () => {
       const card = await cardOf();
       const label = card?.choices?.[0]?.label ?? "";
-      expect(label).toMatch(/^Continue \(CHF \d+\.\d\d more\)$/);
+      expect(label).toMatch(/^Continue \(\$\d+\.\d\d more\)$/);
       const sessionsNow = async () => bob.client.sessions({ projectId: made.id });
       const before = new Set((await sessionsNow()).map((s) => s.id));
       await bob.client.answerRequest(card?.id ?? "", {
@@ -3661,7 +3663,7 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
       );
       expect(writers.map((w) => w.login)).toEqual(["ada", "bob"]);
       expect(withoutAgentMark(body)).toBe(withoutAgentMark(renderIssueBody(made.id, writers)));
-      expect(body).not.toMatch(/CHF|USD|\$\s?\d|@example\.test/);
+      expect(body).not.toMatch(/\$\s?\d|USD|@example\.test/);
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);
@@ -4709,7 +4711,7 @@ describe("w8h-github-words, wave 8: work whose review you stopped is reviewed ne
 /**
  * w8h-github-words, wave 8 (W8h-ghw3-dialogstale, never cut: a false promise in the Start
  * dialog). The dialog's check priced and named the work from the board's earlier read, so it
- * said 'This session runs "X" (about CHF 0.02)' for a task the session then held (another
+ * said 'This session runs "X" (about $0.02)' for a task the session then held (another
  * Forerunner's pull request for the same work, read since), and the session ran nothing. The
  * check now reads GitHub again when its last read is older than a few seconds (a read costs no
  * model money), so the hold that appears between two reads is said before Start.

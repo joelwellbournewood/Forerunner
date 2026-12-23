@@ -174,7 +174,7 @@ describe("critic in the loop", () => {
     expect(w.events.some((e) => e.type === "inbox.message" && e.payload.id === revision?.id)).toBe(
       true,
     );
-    expect(result.summary).toBe('Did 1 task: "Add clamp".\nNothing left. CHF 0.48.');
+    expect(result.summary).toBe('Did 1 task: "Add clamp".\nNothing left. $0.60.');
     await w.close();
   });
 

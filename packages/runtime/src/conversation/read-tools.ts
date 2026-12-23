@@ -46,7 +46,6 @@ export interface ReadToolDeps {
   sandboxReady?: () => boolean | null;
   /** The project's folder (a linked folder, its checkout, or the data-dir workspace). */
   folderOf?: (projectId: string) => Promise<string | null>;
-  chfPerUsd?: () => number;
   /**
    * The addresses of a repository project's pull requests open on the host now, or null when
    * the host did not answer: asked by files_list when it is called (d1109-chat-guard, L-17 on
@@ -355,7 +354,6 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
       const last = await lastSessionNow(
         deps.store,
         project,
-        undefined,
         here && rd ? { ...here, timezone: rd.timeZone } : here,
       );
       return ok(last || `${project.name} has had no session yet.`, "session");

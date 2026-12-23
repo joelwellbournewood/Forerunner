@@ -1,4 +1,3 @@
-import { chfToUsdMicro, DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
 import { saidByName } from "@forerunner/critic";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type {
@@ -11,7 +10,7 @@ import type {
 import { ANSWER_CARD_KEYS, answerNote, budgetStopAnswer } from "../wiring/request-answers.ts";
 import type { BudgetStopSource, RunHandoff } from "./budget-pause.ts";
 import { unappliedAnswers } from "./findings.ts";
-import { moneyWords } from "./money-words.ts";
+import { usdWords } from "./money-words.ts";
 import type { PreparePort, PrepareResult } from "./prepared-work.ts";
 import { noteAboutTask, recordStart, type StartPort, startForPerson } from "./resume-work.ts";
 import { limitLeftAtStop, outerLimitPausedWords, reviewRoomWords } from "./review-room-words.ts";
@@ -20,9 +19,9 @@ import type { BudgetStop } from "./runner.ts";
 /**
  * A paused task asks the person once (ADR 0112 amended by budget-resume, the owner's decision of
  * 2026-11-02): one card per pause, filed at the first stop of any kind, that names the real limit
- * and what the run did and left, with **Continue (CHF N more)** and **Cancel task**.
+ * and what the run did and left, with **Continue ($N more)** and **Cancel task**.
  *
- * - **Continue (CHF N more)** gives it the same amount again (at least its estimate): the task's
+ * - **Continue ($N more)** gives it the same amount again (at least its estimate): the task's
  *   budget grows by N for a stop at its own budget or its specialist's limit, and the session
  *   that continues it gets N for a stop at the session's budget. The session starts at once
  *   (`resumeWork` with `budgetUsdMicro`) and its brief starts from where the run stopped
@@ -37,7 +36,7 @@ import type { BudgetStop } from "./runner.ts";
  * - **Cancel task** sets its work in progress aside (`setAside`, Undo or Reopen brings it back)
  *   and names the tasks that will be stuck.
  *
- * Before: '"X" stopped at its budget of CHF Y' with Raise the budget (a session that "tries
+ * Before: '"X" stopped at its budget of $Y' with Raise the budget (a session that "tries
  * again") or Cancel task, the same offer for a month-cap stop, and a session-budget stop that
  * filed nothing the first time and a second card with three options the second (C-36).
  */
@@ -46,8 +45,8 @@ export const BUDGET_STOP_KEY = ANSWER_CARD_KEYS.budgetStop;
 export const CANCEL_TASK_OPTION = "Cancel task";
 /** `change_card.source` of a card a session's budget filed before budget-resume (C-36). */
 export const LEGACY_SESSION_BUDGET_SOURCE = "session_budget";
-/** Continue adds whole steps of CHF 0.01 (what its button shows), at least one. */
-const CONTINUE_STEP_CHF_MICRO = 10_000;
+/** Continue adds whole steps of $0.01 (what its button shows), at least one. */
+const CONTINUE_STEP_USD_MICRO = 10_000;
 
 /** The limits whose card offers Continue: those a bigger budget lifts. */
 export function offersContinue(source: unknown): boolean {
@@ -56,9 +55,9 @@ export function offersContinue(source: unknown): boolean {
 
 /**
  * How much Continue adds: the same amount again (the budget, the specialist's limit per run or
- * the session's budget it paused at), at least the task's estimate, in whole steps of CHF 0.01 so
- * the button says what it adds: a task paused at its budget of CHF 0.01 gets "Continue (CHF 0.01
- * more)" (rounding in USD steps made that CHF 0.02).
+ * the session's budget it paused at), at least the task's estimate, in whole steps of $0.01 so
+ * the button says what it adds: a task paused at its budget of $0.01 gets "Continue ($0.01
+ * more)".
  *
  * d1109-oversize-pause (OP-6; the owner's "the work can be continued in the next run"): at the
  * session's budget, what lets what is left of the task's estimate (`estimateLeftUsdMicro`, the
@@ -71,7 +70,6 @@ export function offersContinue(source: unknown): boolean {
 export function continueUsdMicro(
   task: Pick<TaskRow, "est_cost_usd_micro">,
   stop: Pick<BudgetStop, "capUsdMicro" | "source">,
-  rate: number = DEFAULT_CHF_PER_USD,
   floor: {
     estimateLeftUsdMicro?: number | null;
     reserveShare?: number;
@@ -94,9 +92,9 @@ export function continueUsdMicro(
       : stop.source === "task_budget" && typeof needs === "number"
         ? Math.max(same, Math.max(0, Math.round(needs)))
         : Math.max(same, Math.max(0, task.est_cost_usd_micro));
-  const room = usdToChfMicro(usd, rate);
-  const steps = Math.max(1, Math.ceil(room / CONTINUE_STEP_CHF_MICRO));
-  return chfToUsdMicro(steps * CONTINUE_STEP_CHF_MICRO, rate);
+  const room = usd;
+  const steps = Math.max(1, Math.ceil(room / CONTINUE_STEP_USD_MICRO));
+  return steps * CONTINUE_STEP_USD_MICRO;
 }
 
 /**
@@ -105,22 +103,16 @@ export function continueUsdMicro(
  */
 export const CONTINUE_RESERVE_SHARE = 0.2;
 
-/** W15-74: a limit or an amount under a centime reads "less than CHF 0.01", never "CHF 0.00". */
-const chfText = (usdMicro: number, rate: number) => {
-  const chfMicro = usdToChfMicro(Math.max(0, Math.round(usdMicro)), rate);
-  return moneyWords(formatChf(chfMicro), chfMicro);
-};
-
-/** "Continue (CHF 0.40 more)": the card's main button. */
-export function continueLabel(moreUsdMicro: number, rate: number): string {
-  return `Continue (${chfText(moreUsdMicro, rate)} more)`;
+/** "Continue ($0.40 more)": the card's main button. */
+export function continueLabel(moreUsdMicro: number): string {
+  return `Continue (${usdWords(moreUsdMicro)} more)`;
 }
 
 /**
- * '"X" paused at its budget of CHF 0.40' (the card's title and the task's reason). A run that
+ * '"X" paused at its budget of $0.40' (the card's title and the task's reason). A run that
  * heard the wrap-up paused before its limit ran out, and says so: '"X" paused before its budget
- * ran out' (live check 3, L3-research-2: the title said "paused at its budget of CHF 0.15" beside
- * the session's "paused before its budget of CHF 0.15 ran out: it spent CHF 0.09"). Its amounts
+ * ran out' (live check 3, L3-research-2: the title said "paused at its budget of $0.15" beside
+ * the session's "paused before its budget of $0.15 ran out: it spent $0.09"). Its amounts
  * are the card's first sentence (`request-words.ts`), so the title, the task's reason and the
  * notification's title stay whole within 60 characters.
  */
@@ -128,23 +120,22 @@ export function budgetStopTitle(
   task: Pick<TaskRow, "title">,
   stop: Pick<BudgetStop, "capUsdMicro" | "source" | "specialist" | "stoppedBy"> &
     Partial<Pick<BudgetStop, "spentUsdMicro">>,
-  rate: number,
   /**
    * l4-money-pause, run L4 (L4-money-111, live check 4): the specialist finished and only its
    * review waits for room (TR-14): '"X" is done; its review waits for room in its budget'.
    * Before, the card, the task's reason, the notification and the result read '"X" paused at its
-   * budget of CHF 0.15' beside "The work is done" at CHF 0.08 spent.
+   * budget of $0.15' beside "The work is done" at $0.08 spent.
    */
   opts: { reviewWaits?: boolean } = {},
 ): string {
   const title = `"${task.title.replace(/\s+/g, " ").trim()}"`;
-  const chf = chfText(stop.capUsdMicro, rate);
+  const usd = usdWords(stop.capUsdMicro);
   if (opts.reviewWaits)
     return `${title} is done; its review waits for ${reviewRoomWords(stop.source)}`;
   // fixup-w8-l4-leftovers (L4i-left-28): a run under an outer limit is capped at what is left of
   // it, less its review's reserve, so a hard stop there paused before the limit ran out, as the
   // session's "Ended before the project's budget ran out" says (before: '"X" paused at the
-  // project's budget of CHF 0.06' with half of it unspent). Only a run that went past it (a
+  // project's budget of $0.06' with half of it unspent). Only a run that went past it (a
   // call billed more than it was checked for) says it paused at it.
   const outer = outerLimitPausedWords(stop.source);
   if (outer && (stop.stoppedBy === "wrap_up" || limitLeftAtStop(stop))) return `${title} ${outer}`;
@@ -163,16 +154,16 @@ export function budgetStopTitle(
   // "its budget" or the specialist's limit, whatever refused it.
   switch (stop.source) {
     case "task_budget":
-      return `${title} paused at its budget of ${chf}`;
+      return `${title} paused at its budget of ${usd}`;
     case "specialist_limit":
       // W15-43: the specialist in words ("the writer"), never its registry key.
-      return `${title} paused at the ${saidByName(stop.specialist) ?? "specialist"}'s limit of ${chf} per run`;
+      return `${title} paused at the ${saidByName(stop.specialist) ?? "specialist"}'s limit of ${usd} per run`;
     case "session":
-      return `${title} paused at this session's budget of ${chf}`;
+      return `${title} paused at this session's budget of ${usd}`;
     case "project":
-      return `${title} paused at the project's budget of ${chf}`;
+      return `${title} paused at the project's budget of ${usd}`;
     case "month":
-      return `${title} paused at this month's cap of ${chf}`;
+      return `${title} paused at this month's cap of ${usd}`;
     case "plan":
       // The plan level's cap is a share of the subscription, never an amount (budget-stop).
       return `${title} paused at the share of your Claude subscription that Forerunner may use`;
@@ -183,7 +174,7 @@ export function budgetStopTitle(
  * w8-l4-leftovers-chat (W8b-left-22): an open budget card keeps the title it was filed with
  * (`change_card.title` and its `why`), and every reader shows that stored title (the Inbox, the
  * Overview's Needs you, the Start dialog's held sentence). A card filed before L4i-left-28 said
- * '"X" paused at the project's budget of CHF 0.06' while part of the budget was left, the words
+ * '"X" paused at the project's budget of $0.06' while part of the budget was left, the words
  * L4i-left-28 called false. Once at the start, each open card is worded again from its own facts
  * (`budgetStopTitle`, as a card filed now is); a card whose title is already right is left as it
  * is. Returns how many were worded again.
@@ -208,7 +199,6 @@ export async function retitleOpenBudgetCards(store: StateStore): Promise<number>
           ? { spentUsdMicro: card.spent_usd_micro }
           : {}),
       },
-      typeof card.chf_per_usd === "number" ? card.chf_per_usd : DEFAULT_CHF_PER_USD,
       { reviewWaits: card.review_waits === true },
     );
     if (title === old) continue;
@@ -274,8 +264,6 @@ export interface BudgetStopCardInput {
   reviewWaits?: boolean;
   /** Now (ISO), for when a month's limit resets. */
   now?: string;
-  /** The day's CHF per USD for the amounts on the card. */
-  chfPerUsd?: number;
   /**
    * d1109-oversize-pause (OP-4): the pause got no further than the task's last one (the same
    * kept work, the same list): the card asks the person, and nothing makes the task ready by
@@ -310,18 +298,17 @@ export async function fileBudgetStopCard(
     await store.humanRequest.list({ task_id: task.id, status: "open" } as never, { limit: 50 })
   ).find((r) => keyOf(r) === BUDGET_STOP_KEY);
   if (open) return { request: open, reused: true };
-  const rate = input.chfPerUsd ?? DEFAULT_CHF_PER_USD;
   const needs =
     stop.source === "task_budget" && typeof input.needsUsdMicro === "number"
       ? Math.max(0, Math.round(input.needsUsdMicro))
       : undefined;
   const more = offersContinue(stop.source)
-    ? continueUsdMicro(task, stop, rate, {
+    ? continueUsdMicro(task, stop, {
         estimateLeftUsdMicro: input.estimateLeftUsdMicro,
         ...(needs !== undefined ? { needsUsdMicro: needs } : {}),
       })
     : null;
-  const title = budgetStopTitle(task, stop, rate, { reviewWaits: input.reviewWaits === true });
+  const title = budgetStopTitle(task, stop, { reviewWaits: input.reviewWaits === true });
   const left = cardHandoff(input.handoff);
   const request = await store.humanRequest.insert({
     human_id: input.humanId,
@@ -332,7 +319,7 @@ export async function fileBudgetStopCard(
     // Design §3.8, §5: one sentence; the options say what they do.
     why: `${title}.`,
     steps: [],
-    options: more !== null ? [continueLabel(more, rate), CANCEL_TASK_OPTION] : [CANCEL_TASK_OPTION],
+    options: more !== null ? [continueLabel(more), CANCEL_TASK_OPTION] : [CANCEL_TASK_OPTION],
     blocking: true,
     risk: "medium",
     change_card: {
@@ -377,7 +364,6 @@ export async function fileBudgetStopCard(
       ...(stop.source === "month" || stop.source === "plan"
         ? { resets_at: nextMonthStart(input.now ?? new Date(0).toISOString()) }
         : {}),
-      chf_per_usd: rate,
       applied_at: null,
     },
     author_agent: input.agentId,
@@ -442,7 +428,6 @@ export async function syncBudgetStopAnswers(deps: {
       continue;
     }
     const actor = { agentId: deps.agentId, humanId: deps.humanId };
-    const rate = typeof card.chf_per_usd === "number" ? card.chf_per_usd : DEFAULT_CHF_PER_USD;
     try {
       if (answer === "continue") {
         // How much more: the amount the button named; a card of before budget-resume named the
@@ -467,23 +452,11 @@ export async function syncBudgetStopAnswers(deps: {
           session || outer
             ? task.budget_usd_micro
             : Math.max(task.budget_usd_micro, task.actual_cost_usd_micro) + more;
-        // w8j-chf-budgets (W8j-chf-task): the budget is kept as CHF; it grows by the CHF the card
-        // named ("CHF 1.00 more", at the card's rate), from the CHF set (or from what it spent,
-        // past it), so the CHF the person agreed to holds when the rate moves.
-        const budgetChf =
-          session || outer
-            ? task.budget_chf_micro
-            : (task.budget_usd_micro >= task.actual_cost_usd_micro && task.budget_chf_micro > 0
-                ? task.budget_chf_micro
-                : usdToChfMicro(
-                    Math.max(task.budget_usd_micro, task.actual_cost_usd_micro),
-                    rate,
-                  )) + usdToChfMicro(more, rate);
         // OP-4: the person's note with Continue reaches the next brief, as a task note does.
         const note = answerNote(row.answer);
         await store.transaction(async (tx) => {
-          if (budget !== task.budget_usd_micro || budgetChf !== task.budget_chf_micro)
-            await tx.task.patch(task.id, { budget_usd_micro: budget, budget_chf_micro: budgetChf });
+          if (budget !== task.budget_usd_micro)
+            await tx.task.patch(task.id, { budget_usd_micro: budget });
           const fresh = await tx.task.mustGet(task.id);
           await tx.task.transition(
             fresh.id,
@@ -491,7 +464,7 @@ export async function syncBudgetStopAnswers(deps: {
             "ready",
             outer
               ? "you said to go on in the Inbox: it continues from where it stopped"
-              : `you gave it ${chfText(more, rate)} more in the Inbox: it continues from where it stopped`,
+              : `you gave it ${usdWords(more)} more in the Inbox: it continues from where it stopped`,
             actor,
           );
           // L4i-left-45: the note typed with Continue is the person's, as Try again's is.
@@ -518,7 +491,7 @@ export async function syncBudgetStopAnswers(deps: {
             projectId: task.project_id,
             reason: outer
               ? `you said "${task.title}" goes on`
-              : `you gave "${task.title}" ${chfText(more, rate)} more`,
+              : `you gave "${task.title}" ${usdWords(more)} more`,
             ...(session && !outer ? { budgetUsdMicro: more } : {}),
           }),
         );

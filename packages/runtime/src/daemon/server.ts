@@ -1,16 +1,13 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import {
-  CHF_TWO_DECIMALS,
-  chfMicro,
   credentialPolicyOf,
-  DEFAULT_SESSION_CAP_CHF,
   defaultSessionCapUsdMicro,
-  formatChf,
-  usdToChfMicro,
+  formatUsd,
+  TWO_DECIMALS,
 } from "@forerunner/billing";
 import { email as agentEmail, cloudflare, desktop, web } from "@forerunner/capabilities";
-import { monthlyCapAt, removedProjectRefusal, SETTING_SPECS } from "@forerunner/commands";
+import { removedProjectRefusal, SETTING_SPECS } from "@forerunner/commands";
 import {
   type ErrorCode,
   errorMessage,
@@ -51,7 +48,6 @@ import type { CommandResultView, CommandTurn } from "../loop/ports.ts";
 import { evidenceFileOf } from "../loop/try-it.ts";
 import { parseAgentModelConfig } from "../models/run-settings.ts";
 import { createModelWatchRoutes } from "../models/watch-routes.ts";
-import { chfMicroWords, chfWordsAt } from "../money-words.ts";
 import type { NotificationEventPayload } from "../notifications/emitter.ts";
 import { createNotificationRoutes } from "../notifications/routes.ts";
 import { providerCapabilities } from "../provider/types.ts";
@@ -65,6 +61,7 @@ import { grantForStart } from "../session/credential-ask.ts";
 import { needsOf } from "../session/credential-choice.ts";
 import { sessionSwitches, switchSpend } from "../session/credential-switch.ts";
 import { CREDENTIAL_WAIT_STOP } from "../session/credential-wait.ts";
+import { usdWords } from "../session/money-words.ts";
 import { buildPeerFeed } from "../session/peers.ts";
 import { isPersonTask } from "../session/person-questions.ts";
 import {
@@ -99,7 +96,7 @@ import {
   taskReasonForStop,
 } from "../session/stop-words.ts";
 import type { StartRequest } from "../session/triggers.ts";
-import { startBudgetAt, startByOf } from "../session/triggers.ts";
+import { startBudgetOf, startByOf } from "../session/triggers.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import { createPlanAllowanceRoutes } from "../setup/plan-allowance-routes.ts";
 import { createSetupRoutes } from "../setup/routes.ts";
@@ -174,7 +171,6 @@ import {
   type MirrorRunView,
   MirrorSyncBody,
   type MirrorSyncPendingView,
-  type Money,
   NO_SUCH_PROJECT,
   NOT_YOUR_AGENT_START,
   type OnGitHubView,
@@ -228,7 +224,7 @@ import { heldDisplay } from "./held-display.ts";
 import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
-import { sessionBookedRate, sessionLeftOf } from "./left-money.ts";
+import { sessionLeftOf } from "./left-money.ts";
 import { buildModelSettingsView } from "./model-settings-view.ts";
 import { overBudgetView, oversizedView } from "./oversize-view.ts";
 import { reviewMayWaitLine } from "./oversize-words.ts";
@@ -274,7 +270,6 @@ import { shortTitle, type TaskDisplayContext } from "./task-words.ts";
 import {
   agentView,
   bookedMoney,
-  bookedRates,
   commandDefView,
   costView,
   crashContinueOf,
@@ -297,7 +292,6 @@ import {
   sessionView,
   stillBlocked,
   taskView,
-  withStartedChf,
 } from "./views.ts";
 
 /**
@@ -399,7 +393,6 @@ export function createDaemonApp(
   const token = opts.token ?? randomBytes(24).toString("base64url");
   const app = new Hono();
   const logger = log("daemon");
-  const chf = () => rt.chfPerUsd();
   /**
    * d1116-budget-all (BA-7): fold tasks closed since the estimates last read the store (one
    * sample per task, replaced when a task is read again), before a Start dialog or a plan card
@@ -421,14 +414,14 @@ export function createDaemonApp(
       ? {
           id: r.pendingConfirmation.id,
           readback: r.pendingConfirmation.readback,
-          estimate: money(r.pendingConfirmation.costUsdMicro ?? 0, chf()),
+          estimate: money(r.pendingConfirmation.costUsdMicro ?? 0),
           commands: r.pendingConfirmation.commands,
           decision: r.pendingConfirmation.decision ?? null,
         }
       : null,
     question: r.question,
     ttftMs: r.ttftMs,
-    cost: money(r.costUsdMicro, chf()),
+    cost: money(r.costUsdMicro),
     transcriptId: r.transcriptId,
     activeProjectId: r.activeProjectId,
     // d1109-chat-recall: the records the reply rests on.
@@ -684,11 +677,11 @@ export function createDaemonApp(
     const body = await c.req.json().catch(() => ({}));
     const r = schema.safeParse(body);
     if (!r.success) {
-      // A01 (W8j-lce-budgetround): a CHF budget with more than two decimals is refused in the
+      // A01 (W8j-lce-budgetround): a dollar budget with more than two decimals is refused in the
       // one sentence the fields say, never with the field's path.
-      if (r.error.issues.some((i) => i.message === CHF_TWO_DECIMALS))
-        throw new ForerunnerError("validation", CHF_TWO_DECIMALS, {
-          details: { reason: "chf_decimals" },
+      if (r.error.issues.some((i) => i.message === TWO_DECIMALS))
+        throw new ForerunnerError("validation", TWO_DECIMALS, {
+          details: { reason: "usd_decimals" },
         });
       throw new ForerunnerError(
         "validation",
@@ -1066,7 +1059,7 @@ export function createDaemonApp(
       },
     }),
   );
-  // Settings -> Claude subscription allowance (U-052): CHF in, USD stored as the runtime reads it.
+  // Settings -> Claude subscription allowance (U-052).
   app.route(
     "/",
     createPlanAllowanceRoutes({
@@ -1076,7 +1069,6 @@ export function createDaemonApp(
       clock: rt.clock,
       store: rt.store,
       humanId: rt.human.id,
-      chfPerUsd: rt.chfPerUsd,
       current: () => rt.billing.planAllowance,
       onChanged: (a) => {
         rt.billing.planAllowance = a;
@@ -1093,13 +1085,11 @@ export function createDaemonApp(
       email: h.email,
       timezone: h.timezone,
       defaultAutonomy: h.default_autonomy,
-      // W8i-chf-anchor: the CHF figure the person set, its USD at the day's rate.
-      monthlyCap: monthlyCapAt(h, chf()),
+      monthlyCap: money(h.monthly_cap_usd_micro),
       // fixup2 live-early (N6): the budget a new project's session starts with, billing's one
       // constant (the setup assistant's Done step names it; the page keeps no copy).
       sessionCapDefault: {
-        usdMicro: defaultSessionCapUsdMicro(chf()),
-        chfMicro: chfMicro(DEFAULT_SESSION_CAP_CHF),
+        usdMicro: defaultSessionCapUsdMicro(),
       },
       // This PC's own device row: what a high-risk confirmation from the desktop app names.
       desktopDeviceId: rt.remote.device?.id ?? null,
@@ -1328,22 +1318,19 @@ export function createDaemonApp(
   ): Promise<{ status: string | null; next: string } | null> {
     const missed = startMissedOf(project);
     if (!missed) return null;
-    const rate = chf();
     return startMissedNow(missed, {
       leftUsdMicro: await rt.startGate.monthLeftUsdMicro().catch(() => null),
-      leftChfMicro: (await rt.startGate.monthLeftMoney?.().catch(() => null))?.chfMicro ?? null,
-      chfPerUsd: rate,
       timezone: (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone,
       nowMs: rt.clock.now(),
-      // A01 fix-up 2: above zero under a centime "less than CHF 0.01", never "CHF 0.00".
-      formatChf: (usd) => chfWordsAt(usd, rate),
+      // A01 fix-up 2: above zero under a cent "less than $0.01", never "$0.00".
+      formatUsd: (usd) => usdWords(usd),
     });
   }
   const projectCardOf = (
     id: string,
     plan?: { state: "drafting" | "pending" | null; error: string | null },
   ) =>
-    projectCard(rt.store, id, chf(), rt.human.id, {
+    projectCard(rt.store, id, rt.human.id, {
       sandboxReady: sandboxNow(),
       plan: async (projectId) => {
         if (plan) return plan;
@@ -1628,7 +1615,7 @@ export function createDaemonApp(
     if (project) await rt.forgetGoneKeptWork?.(project.id);
     const missed = await missedWordsOf(project);
     return c.json(
-      await projectSummary(rt.store, c.req.param("id"), chf(), {
+      await projectSummary(rt.store, c.req.param("id"), {
         sandboxReady: sandboxNow(),
         heldByOthers: heldByOthersNow,
         heldWhy: heldWhyNow,
@@ -1663,7 +1650,7 @@ export function createDaemonApp(
   };
   /**
    * R0-16 (U-116, spec I.5): this month's cap or the project's budget whose 80% line the spend has
-   * reached now, with its amount in CHF at the day's rate, for the ready rows; null while both are
+   * reached now, with its amount in dollars, for the ready rows; null while both are
    * under theirs, or when it cannot be read (the row then says "Ready", as before).
    */
   const moneyLineOf = async (projectId: string): Promise<TaskDisplayContext["moneyLine"]> => {
@@ -1671,7 +1658,7 @@ export function createDaemonApp(
     if (!line || line.level === "plan") return null;
     return {
       level: line.level,
-      ...(line.capUsdMicro > 0 ? { capChfMicro: usdToChfMicro(line.capUsdMicro, chf()) } : {}),
+      ...(line.capUsdMicro > 0 ? { capUsdMicro: line.capUsdMicro } : {}),
     };
   };
   const projectTaskViews = async (projectId: string): Promise<TaskView[]> => {
@@ -1694,7 +1681,7 @@ export function createDaemonApp(
     const booked = new Map(
       (await rt.store.costLedger.byTaskOf(projectId).catch(() => []))
         .filter((b) => b.key !== null && b.entries > 0)
-        .map((b) => [b.key as string, bookedMoney(b, chf())]),
+        .map((b) => [b.key as string, bookedMoney(b)]),
     );
     // W8b-left-14: what a task made ready meets now, read once for the project (read-only).
     // W8f-left-6: every world that serves this route wires the port (compose, and the e2e worlds
@@ -1719,15 +1706,14 @@ export function createDaemonApp(
       const base = taskDisplay(t, ctx);
       const why = held.get(t.id);
       const display = why && base.key === "ready" ? heldDisplay(t.title, why, base) : base;
-      return taskView(t, chf(), specialistLimit, {
+      return taskView(t, specialistLimit, {
         display,
         runOrder: i,
         check: taskCheck(t, ctx.reviews?.get(t.id), ctx.points?.get(t.id)),
-        // sk-carried-nc (W8j-mg4-loglines): the CHF booked for it, at each entry's own rate.
+        // sk-carried-nc (W8j-mg4-loglines): the amount booked for it, at each entry's own rate.
         ...(booked.has(t.id)
           ? {
               spentUsdMicro: booked.get(t.id)?.usdMicro,
-              spentChfMicro: booked.get(t.id)?.chfMicro,
             }
           : {}),
         ...(display.key === "held" ? {} : { readyClause: readyClauseOf(t) }),
@@ -1736,7 +1722,7 @@ export function createDaemonApp(
   };
   const oneTaskView = async (t: TaskRow): Promise<TaskView> =>
     (await projectTaskViews(t.project_id)).find((v) => v.id === t.id) ??
-    taskView(t, chf(), specialistLimit);
+    taskView(t, specialistLimit);
   /** The task as the screen showed it, or a 409 that says what it is now (design §3.5). */
   const taskAsShown = async (id: string, version: number): Promise<TaskRow> => {
     const task = await rt.store.task.mustGet(id);
@@ -1811,9 +1797,7 @@ export function createDaemonApp(
         priority: body.priority,
         status: body.status,
         depends_on: body.dependsOn,
-        budget_usd_micro: body.budgetUsdMicro,
-        // w8j-chf-budgets: the CHF typed is the budget; the store builds the USD at the day's rate.
-        ...(body.budgetChfMicro !== undefined ? { budget_chf_micro: body.budgetChfMicro } : {}),
+        ...(body.budgetUsdMicro !== undefined ? { budget_usd_micro: body.budgetUsdMicro } : {}),
         ...(body.specialist !== undefined ? { specialist: body.specialist } : {}),
         ...(body.milestoneId ? { milestone_id: body.milestoneId } : {}),
         project: project.id,
@@ -1837,8 +1821,8 @@ export function createDaemonApp(
   app.get("/tasks/:id", async (c) => {
     const t = await rt.store.task.mustGet(c.req.param("id"));
     const views = await projectTaskViews(t.project_id);
-    const view = views.find((v) => v.id === t.id) ?? taskView(t, chf(), specialistLimit);
-    const detail = await taskDetail(rt.store, view, t, views, chf());
+    const view = views.find((v) => v.id === t.id) ?? taskView(t, specialistLimit);
+    const detail = await taskDetail(rt.store, view, t, views);
     // skills-agents (SK-32): the skills its next run would get, as the plan card said them (the
     // project's skills read once if they were not since the daemon started; a task with no
     // specialist is the coder's, as the executor runs it).
@@ -1886,7 +1870,6 @@ export function createDaemonApp(
         ...(body.priority !== undefined ? { priority: body.priority } : {}),
         ...(body.riskTier !== undefined ? { risk_tier: body.riskTier } : {}),
         ...(body.budgetUsdMicro !== undefined ? { budget_usd_micro: body.budgetUsdMicro } : {}),
-        ...(body.budgetChfMicro !== undefined ? { budget_chf_micro: body.budgetChfMicro } : {}),
         ...(body.specialist !== undefined ? { specialist: body.specialist } : {}),
         ...(body.note ? { note: body.note } : {}),
         project: task.project_id,
@@ -2045,7 +2028,7 @@ export function createDaemonApp(
       milestones: applied.milestones.map(milestoneView),
       reusedMilestone: applied.reusedMilestone ? milestoneView(applied.reusedMilestone) : null,
       merged: applied.merged,
-      tasks: applied.tasks.map((t) => taskView(t, chf(), specialistLimit)),
+      tasks: applied.tasks.map((t) => taskView(t, specialistLimit)),
     };
     return c.json(view, 201);
   });
@@ -2184,7 +2167,6 @@ export function createDaemonApp(
         clock: rt.clock,
         humanId: rt.human.id,
         billing: rt.billing.pick instanceof RouterTaskBilling ? rt.billing.pick : null,
-        chfPerUsd: chf,
         monthLeftUsdMicro,
       },
       projectId,
@@ -2234,16 +2216,7 @@ export function createDaemonApp(
     });
 
   app.get("/projects/:id/start-check", async (c) => {
-    // w8j-start-truth (W8j-chf-queuedstart): the dialog asks with the CHF typed; its USD is
-    // built at the day's rate here, as POST /sessions builds it (`startBudgetAt`).
-    const asked = startBudgetAt(
-      {
-        budgetUsdMicro: intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER),
-        budgetChfMicro: intQuery(c, "budgetChfMicro", 0, Number.MAX_SAFE_INTEGER),
-      },
-      chf(),
-    );
-    const budget = asked?.usdMicro ?? 0;
+    const budget = intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER) ?? 0;
     // L4-money-204: a task paused at a limit the person raised is ready before the check reads
     // it (before, its card was read as "needs your answer" until the scheduler's next tick).
     await rt.wakeLimitWaits();
@@ -2259,20 +2232,11 @@ export function createDaemonApp(
     // then holds.
     const checked = await rt.store.project.get(c.req.param("id")).catch(() => undefined);
     if (checked) await rt.githubFeed.fresh(checked).catch(() => undefined);
-    // w8j-plain-words (W8j-fxst-floorfirst): the CHF typed goes with its USD, so the check's
-    // CHF figures are that CHF (and its work's CHF that CHF less the reserve's).
-    const r = await rt.startCheck(
-      c.req.param("id"),
-      budget > 0 ? budget : undefined,
-      budget > 0 ? (asked?.chfMicro ?? undefined) : undefined,
-    );
-    const rate = chf();
-    const asMoney = (usdMicro: number, chfMicro: number | undefined): Money =>
-      chfMicro !== undefined ? { usdMicro, chfMicro } : money(usdMicro, rate);
+    const r = await rt.startCheck(c.req.param("id"), budget > 0 ? budget : undefined);
     const named = (t: { taskId: string; title: string; estimateUsdMicro: number }) => ({
       taskId: t.taskId,
       title: t.title,
-      estimate: money(t.estimateUsdMicro, rate),
+      estimate: money(t.estimateUsdMicro),
     });
     const projectId = c.req.param("id");
     const monthLeftUsd = await monthLeftUsdMicro();
@@ -2309,24 +2273,23 @@ export function createDaemonApp(
           : found;
     const view: StartCheckView = {
       projectId: r.projectId,
-      sessionBudget: asMoney(r.sessionBudgetUsdMicro, r.sessionBudgetChfMicro),
-      workBudget: asMoney(r.workBudgetUsdMicro, r.workBudgetChfMicro),
+      sessionBudget: money(r.sessionBudgetUsdMicro),
+      workBudget: money(r.workBudgetUsdMicro),
       ready: r.ready,
       runnable: r.runnable.map(named),
       // C-45 (polish-screens): what the tasks before each left-out one take; D4: why each is
       // left out of the work that fits, in the daemon's one sentence (`oversize-words.ts`).
-      overBudget: overBudgetView(r, rate),
+      overBudget: overBudgetView(r),
       later: r.later.map(named),
       laterBeyond: r.laterBeyond.map(named),
       blocked,
       busy,
       planning,
-      // sk-carried-nc (W8j-mg4-loglines): the CHF set less the CHF booked this month.
+      // sk-carried-nc (W8j-mg4-loglines): the amount set less the amount booked this month.
       monthLeft:
         monthLeftUsd === null
           ? null
-          : ((await rt.startGate.monthLeftMoney?.().catch(() => null)) ??
-            money(monthLeftUsd, rate)),
+          : ((await rt.startGate.monthLeftMoney?.().catch(() => null)) ?? money(monthLeftUsd)),
       monthPause,
       waiting: r.waiting.map((w) => ({
         taskId: w.taskId,
@@ -2352,7 +2315,7 @@ export function createDaemonApp(
         : null,
       // D4 (d1109-oversize-start): the task larger than the work budget the session takes after
       // the work that fits, with the warning the Start dialog shows; Start is not refused for it.
-      oversized: oversizedView(r, rate),
+      oversized: oversizedView(r),
       credential: credential.view,
       // w8g-start-money (W8g-ghw-B3): kept work a Start opens the pull request of, at no cost.
       pullRequestsWaiting: r.pullRequestsWaiting ?? [],
@@ -2361,8 +2324,8 @@ export function createDaemonApp(
         taskId: t.taskId,
         title: t.title,
         line: reviewMayWaitLine(t.title, {
-          chfMicro: usdToChfMicro(t.budgetUsdMicro, rate),
-          text: formatChf(usdToChfMicro(t.budgetUsdMicro, rate)),
+          usdMicro: t.budgetUsdMicro,
+          text: formatUsd(t.budgetUsdMicro),
         }),
       })),
       // helpers-core (HL-8): a sentence for each specialist of the tasks the session takes
@@ -2422,18 +2385,11 @@ export function createDaemonApp(
       .filter((r) => r.task_id && byId.has(r.task_id))
       .slice(0, limit);
     const out = [];
-    // sk-carried-nc (W8j-mg4-loglines): each run at the rate its session's money was booked at.
-    const rateOf = await bookedRates(
-      rt.store,
-      runs.map((r) => r.session_id),
-      chf(),
-    );
     for (const r of runs) {
       const review = r.task_id ? await rt.store.review.latestForTask(r.task_id) : undefined;
       out.push(
         runView(
           r,
-          rateOf(r.session_id),
           r.task_id ? byId.get(r.task_id) : undefined,
           review ? { id: review.id, verdict: review.verdict } : null,
         ),
@@ -2471,7 +2427,6 @@ export function createDaemonApp(
         sessionView(
           s,
           names.get(s.agent_id) ?? s.agent_id,
-          chf(),
           null,
           await stillBlocked(rt.store, s.handoff),
           {
@@ -2493,7 +2448,6 @@ export function createDaemonApp(
       await projectSessionsView(rt.store, c.req.param("id"), {
         limit,
         before,
-        chfPerUsd: chf(),
         blockedNow: (handoff) => stillBlocked(rt.store, handoff),
         // w8g-own-devices (W8f-left-8): another device's session whose computer is gone.
         here: {
@@ -2552,18 +2506,7 @@ export function createDaemonApp(
       return c.json({ ...NOT_YOURS, message: NOT_YOUR_AGENT_START }, 403);
     // L4-money-204: a raised limit's paused tasks are ready before the start is checked.
     await rt.wakeLimitWaits();
-    // w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the budget is
-    // the CHF typed (`budgetChfMicro`, the Start dialog's); the checks below measure the USD it
-    // allows at the rate of now, and every kept or queued start carries the CHF, so the session
-    // runs on that CHF at the rate of the moment it starts. An API caller's USD is read as its
-    // CHF at the rate of the press.
-    {
-      const named = startBudgetAt(body, chf());
-      if (named) {
-        body.budgetUsdMicro = named.usdMicro;
-        body.budgetChfMicro = named.chfMicro;
-      }
-    }
+    body.budgetUsdMicro = startBudgetOf(body) ?? undefined;
     // w8-start-money (L4i-left-1): the one start check's first steps (`start-gate.ts`): Continue
     // goes on with the rest of the earlier session's budget (refused when none is left), and a
     // removed project starts nothing, before any yes for "Use API key" is written.
@@ -2572,12 +2515,10 @@ export function createDaemonApp(
         agentId: body.agentId,
         projectId: body.projectId,
         budgetUsdMicro: body.budgetUsdMicro,
-        budgetChfMicro: body.budgetChfMicro,
         continues: body.continues,
       });
       if (pre.projectId) body.projectId = pre.projectId;
       if (pre.budgetUsdMicro !== undefined) body.budgetUsdMicro = pre.budgetUsdMicro;
-      if (pre.budgetChfMicro !== undefined) body.budgetChfMicro = pre.budgetChfMicro;
     }
     // d1109-cred-screens (CS-3): the Start dialog's "Use API key" under "ask" or "wait" with the
     // first choice out: the person's yes for this stop (the ask card's grant, by "start"; an open
@@ -2591,8 +2532,8 @@ export function createDaemonApp(
       rt.events.emit("inbox", {});
     };
     if (body.useOtherCredential && body.projectId) {
-      // sk-carried-nc (W8j-rvpw-floorpaths): with the CHF set, as the Start dialog asks it.
-      const check = await rt.startCheck(body.projectId, body.budgetUsdMicro, body.budgetChfMicro);
+      // sk-carried-nc (W8j-rvpw-floorpaths): with the amount set, as the Start dialog asks it.
+      const check = await rt.startCheck(body.projectId, body.budgetUsdMicro);
       const { offer } = await credentialAtStart(check, body.projectId);
       if (!offer) {
         // Why the dialog offers none: Stop all, nothing to run (its own sentence), or the facts
@@ -2629,7 +2570,7 @@ export function createDaemonApp(
           trigger: "manual",
           by: "person",
           ...(kept.kept.continues ? { continues: kept.kept.continues } : {}),
-          ...(kept.kept.budgetChfMicro ? { budgetChfMicro: kept.kept.budgetChfMicro } : {}),
+          ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
           ...(kept.kept.note ? { note: kept.kept.note } : {}),
           reason: "your yes in the Start dialog: your API key does the work until the stop ends",
         } as StartRequest);
@@ -2649,7 +2590,6 @@ export function createDaemonApp(
         agentId: body.agentId,
         projectId: body.projectId,
         budgetUsdMicro: body.budgetUsdMicro,
-        budgetChfMicro: body.budgetChfMicro,
         continues: body.continues,
       },
       yesForStop ? { yesForOther: true } : {},
@@ -2732,9 +2672,6 @@ export function createDaemonApp(
         reason: body.reason ?? "started from the app",
         ...(body.note?.trim() ? { note: body.note.trim() } : {}),
         ...(body.budgetUsdMicro ? { budgetUsdMicro: body.budgetUsdMicro } : {}),
-        // w8j-start-truth (W8j-chf-queuedstart): a start that waits in line runs on this CHF at
-        // the rate of the moment it starts.
-        ...(body.budgetChfMicro ? { budgetChfMicro: body.budgetChfMicro } : {}),
       } as StartRequest);
       let session: StartSessionView["session"] = null;
       if (entry.result === "started") {
@@ -2748,7 +2685,7 @@ export function createDaemonApp(
         const row = await sessionOfStart(rt.store, body.agentId, entry);
         if (row) {
           const name = (await rt.store.agent.get(row.agent_id))?.name ?? row.agent_id;
-          session = sessionView(row, name, chf());
+          session = sessionView(row, name);
         }
       }
       // A waiting start says how many wait before it (U-043): they run in order.
@@ -2801,7 +2738,6 @@ export function createDaemonApp(
     const budgetLeft = sessionLeftOf(
       s,
       await rt.store.costLedger.sum({ sessionId: s.id }).catch(() => null),
-      chf(),
     );
     const wait = await rt.billing.waits.now(projectId).catch(() => null);
     // l4-cred-screens (L4-creds-18, C6L-5): the share's wait offers Change the allowance beside
@@ -2846,7 +2782,7 @@ export function createDaemonApp(
       state: "stopped",
       text: `${why}: ${names} ${left.length > 1 ? "wait" : "waits"}.`,
       action: "continue",
-      explain: `Opens Start with the rest of this session and the ${formatChf(budgetLeft.chfMicro)} left of its budget.`,
+      explain: `Opens Start with the rest of this session and the ${formatUsd(budgetLeft.usdMicro)} left of its budget.`,
       projectId,
       budgetLeft,
       ...allowance,
@@ -2855,11 +2791,11 @@ export function createDaemonApp(
   /**
    * C5-left-1, CS-6 (d1109-cred-screens): the session page's line of a session that moved to
    * another credential, from its log's first switch and the ledger: under the spend while it
-   * works ('On your API key since 14:20 (your subscription's limit): CHF 0.42 so far.'), its
-   * result line once it ended ('Your API key took over at 14:20 (...): CHF 0.42 of CHF 0.62.');
+   * works ('On your API key since 14:20 (your subscription's limit): $0.42 so far.'), its
+   * result line once it ended ('Your API key took over at 14:20 (...): $0.42 of $0.62.');
    * null for a session that never moved.
    */
-  const switchLineOf = async (s: SessionRow, spentChfMicro: number): Promise<string | null> => {
+  const switchLineOf = async (s: SessionRow, spentUsdMicro: number): Promise<string | null> => {
     const { first } = await sessionSwitches(rt.store, s.id);
     if (!first) return null;
     const onIt = await switchSpend(rt.store, s.id, first);
@@ -2871,11 +2807,11 @@ export function createDaemonApp(
           first.to,
           from,
           first.at,
-          chfMicroWords(onIt.chfMicro),
-          chfMicroWords(spentChfMicro),
+          usdWords(onIt.usdMicro),
+          usdWords(spentUsdMicro),
           opts,
         )
-      : sessionSwitchLine(first.to, from, first.at, chfMicroWords(onIt.chfMicro), opts);
+      : sessionSwitchLine(first.to, from, first.at, usdWords(onIt.usdMicro), opts);
   };
   /** The live view's session: the row, the agent's name and the task in flight. */
   const liveSessionView = async (s: SessionRow) => {
@@ -2896,7 +2832,7 @@ export function createDaemonApp(
     // L-21: "Ended: 1 task needs you" only while that task still waits on the person.
     // d1109-sessions: its one figure (the ledger's sum, read now), and a planning call's words.
     const spend = (await sessionSpends(rt.store, [s.id])).get(s.id);
-    const view = sessionView(s, name, chf(), current, await stillBlocked(rt.store, s.handoff), {
+    const view = sessionView(s, name, current, await stillBlocked(rt.store, s.handoff), {
       ...(spend ? { spend } : {}),
       ...(isIntakeSession(s) ? { planning: await planningFactsOf(rt.store, s) } : {}),
     });
@@ -2912,7 +2848,7 @@ export function createDaemonApp(
       // fixup-w8g-start-tail: a pull request the person's other computer kept opens there.
       hereNow(),
     ).catch(() => view.summary);
-    const switchLine = await switchLineOf(s, view.spent.chfMicro).catch(() => null);
+    const switchLine = await switchLineOf(s, view.spent.usdMicro).catch(() => null);
     // w8h-own-devices-rest (W8g-od2-sessionpage, never cut): another device's working session
     // says where it runs (the sentence Stop on it answers, the run bar's open menu too), and one
     // whose computer was not seen within the claim's TTL reads the run bar's words, never
@@ -3000,25 +2936,8 @@ export function createDaemonApp(
       }),
     );
   };
-  /**
-   * sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): the rate a session's log lines say their
-   * USD at: the rate its ledger booked them at (`bookedRate`), so "Session over: ... CHF 0.03."
-   * and a review's cost read as the meter beside them after the rate moves. Before, every line
-   * read today's rate.
-   */
-  // Nothing booked yet (a session that spent nothing): the rate of the day it started, as its
-  // start line stored it (its budget's CHF over the USD built for it that day), so its started
-  // lines' estimates keep their CHF; the row's USD is rebuilt at today's rate as it is read. One
-  // helper with the state service's phone log (A01 part b).
-  const bookedRateOf = (sessionId: string) => sessionBookedRate(rt.store, sessionId, chf());
   app.get("/sessions/:id/events", async (c) => {
     const id = c.req.param("id");
-    // w8j-plain-words (W8j-mg3-startedline): a start line an earlier version wrote (USD only)
-    // reads the CHF its session's row holds, as the meter beside it does, at every rate.
-    const startedChf = async (rows: EventRow[]) =>
-      rows.some((e) => e.type === "session.started")
-        ? withStartedChf(rows, (await rt.store.session.get(id))?.budget_cap_chf_micro)
-        : rows;
     // fixup live-early (B2): the review costs the session's "Critic review" lines show, so a line
     // that names the same review shows under Details only what is beyond it; read from the log
     // only when a line names a review whose own line is not among the lines read.
@@ -3035,13 +2954,9 @@ export function createDaemonApp(
     const afterSeq = intQuery(c, "afterSeq", 0, Number.MAX_SAFE_INTEGER);
     const accept = c.req.header("accept") ?? "";
     if (!accept.includes("text/event-stream")) {
-      const rows = await startedChf(await rt.store.event.list(id, afterSeq, 2000));
+      const rows = await rt.store.event.list(id, afterSeq, 2000);
       // Lines name their task (design §5): an older line takes it from its task's start line.
-      return c.json(
-        await withUndo(
-          eventViews(rows, await bookedRateOf(id), await reviewCostsFor(rows, new Map())),
-        ),
-      );
+      return c.json(await withUndo(eventViews(rows, await reviewCostsFor(rows, new Map()))));
     }
     return streamSSE(c, async (stream) => {
       let seq = afterSeq;
@@ -3053,15 +2968,13 @@ export function createDaemonApp(
       /** The review costs this stream has read (fixup live-early, B2). */
       const reviewed = new Map<string, number>();
       const flush = async () => {
-        const rows = await startedChf(await rt.store.event.list(id, seq, 500));
+        const rows = await rt.store.event.list(id, seq, 500);
         if (rows.length) await reviewCostsFor(rows, reviewed);
         for (const e of rows) {
           seq = e.seq;
           await stream.writeSSE({
             event: "session.event",
-            data: JSON.stringify(
-              (await withUndo([eventView(e, await bookedRateOf(id), reviewed)]))[0],
-            ),
+            data: JSON.stringify((await withUndo([eventView(e, reviewed)]))[0]),
             id: String(e.seq),
           });
         }
@@ -3431,8 +3344,6 @@ export function createDaemonApp(
         // skills-agents (SK-26, SK-32): each task's skills within those on for its specialist
         // (the project's skills were read above, as for the price).
         skillsOn: (projectId, specialist) => rt.skills.onFor(projectId, specialist),
-        // w8g-start-tail (W8g-sm2-rate): each figure in CHF at the rate the start line uses.
-        chfPerUsd: chf(),
         // W15B-07: who reads web pages, as the credential chooser reads the registry entry.
         readsWeb: (name) => {
           const spec = rt.specialists(name);
@@ -3463,7 +3374,6 @@ export function createDaemonApp(
               // dialog's default: a task larger than it is noted under the task.
               workBudget: {
                 usdMicro: () => workBudgetOf(planProject.id),
-                chfPerUsd: chf(),
               },
             }
           : {}),
@@ -3517,7 +3427,6 @@ export function createDaemonApp(
             billing:
               batch.billing ??
               (rt.billing.pick instanceof RouterTaskBilling ? rt.billing.pick : null),
-            chfPerUsd: chf,
           },
           planUsdMicro,
           // w8-l4-leftovers (L4i-left-32): the tasks whose runs-on line waits for the stopped
@@ -3551,7 +3460,6 @@ export function createDaemonApp(
       ).catch(() => m.body);
       // L4-money-207: a restart's Update about an interrupted session offers Continue.
       const action = await crashContinueOf(rt.store, m, {
-        chfPerUsd: chf(),
         projectWorks: async (projectId) =>
           (await rt.store.session.active(rt.agent.id)).some((s) => s.project_id === projectId),
       }).catch(() => undefined);
@@ -3924,9 +3832,8 @@ export function createDaemonApp(
         const explain = r?.closer
           ? thinkItThroughExplain({
               seconds: r.closer.seconds,
-              // A01: the CHF the closer kept, as Think it through will budget it.
-              atMostUsdMicro: yesUsdMicro(r.closer, chf()),
-              chfPerUsd: chf(),
+              // A01: the amount the closer kept, as Think it through will budget it.
+              atMostUsdMicro: yesUsdMicro(r.closer),
             })
           : null;
         const offer = !r
@@ -4004,7 +3911,7 @@ export function createDaemonApp(
           ? {
               id: lastAsked,
               readback: live.readback,
-              estimate: money(live.costUsdMicro ?? 0, chf()),
+              estimate: money(live.costUsdMicro ?? 0),
               commands: live.commands,
               decision: live.decision ?? null,
             }
@@ -4160,7 +4067,7 @@ export function createDaemonApp(
     if (r.status === "pending") rt.events.emit("inbox", {});
     return {
       ...rest,
-      ...(typeof costUsdMicro === "number" ? { cost: money(costUsdMicro, chf()) } : {}),
+      ...(typeof costUsdMicro === "number" ? { cost: money(costUsdMicro) } : {}),
     };
   };
 
@@ -4173,7 +4080,6 @@ export function createDaemonApp(
     vault: rt.vault,
     clock: rt.clock,
     humanId: rt.human.id,
-    chfPerUsd: chf,
     startedWith: rt.startedWith,
     setPolicy: async (preset: string) => {
       const turn = await turnFor({
@@ -4342,7 +4248,6 @@ export function createDaemonApp(
           to: c.req.query("to"),
           humanId: rt.human.id,
         },
-        chf(),
         rt.costLedger,
       ),
     ),
@@ -4398,7 +4303,6 @@ export function createDaemonApp(
       settingsView({
         human,
         projects,
-        chfPerUsd: chf(),
         providerName: rt.provider?.name ?? null,
         registryDir: rt.registry.dir,
         pricing: rt.pricingTable(),
@@ -4479,16 +4383,16 @@ export function createDaemonApp(
     // does not have (404 NO_SUCH_PROJECT through onError), as Talk offers no voice there.
     if (body.projectId) await rt.store.project.mustGet(body.projectId);
     const session = await rt.voice.start(body);
-    return c.json(voiceSessionView(session, chf()), 201);
+    return c.json(voiceSessionView(session), 201);
   });
 
   app.get("/voice/sessions/:id", (c) =>
-    c.json(voiceSessionView(rt.voice.mustGet(c.req.param("id")), chf(), { recent: true })),
+    c.json(voiceSessionView(rt.voice.mustGet(c.req.param("id")), { recent: true })),
   );
 
   app.post("/voice/sessions/:id/stop", async (c) => {
     const session = await rt.voice.stop(c.req.param("id"));
-    return c.json(voiceSessionView(session, chf()));
+    return c.json(voiceSessionView(session));
   });
 
   app.post("/voice/sessions/:id/press", async (c) => {
@@ -4498,7 +4402,7 @@ export function createDaemonApp(
     // loop and answered once the new turn listens (or the session stopped).
     if (body.pressed) await session.bridge.pressAndWait(body.replyMode, c.req.raw.signal);
     else session.bridge.press(false, body.replyMode);
-    return c.json(voiceSessionView(session, chf()));
+    return c.json(voiceSessionView(session));
   });
 
   // One captured chunk: JSON with base64 PCM, or the raw bytes as octet-stream with the
@@ -4535,7 +4439,7 @@ export function createDaemonApp(
     const body = await parse(c, VoiceTextBody);
     const turn = await session.bridge.text(body.text, body.replyMode);
     if (turn.pending || turn.approval) rt.events.emit("inbox", {});
-    return c.json(voiceTurnView(turn, chf()));
+    return c.json(voiceTurnView(turn));
   });
 
   // What the human heard (the panel's player): release to the first reply chunk at the
@@ -4552,7 +4456,7 @@ export function createDaemonApp(
     const body = await parse(c, VoiceAnswerBody);
     const r = await session.bridge.answer(body.answer, { kind: "human", id: rt.human.id });
     rt.events.emit("inbox", {});
-    return c.json(voiceAnswerView(r, body.answer, chf()));
+    return c.json(voiceAnswerView(r, body.answer));
   });
 
   app.get("/voice/sessions/:id/events", async (c) => {
@@ -4561,7 +4465,7 @@ export function createDaemonApp(
     const afterSeq = afterSeqOf(c);
     const accept = c.req.header("accept") ?? "";
     if (!accept.includes("text/event-stream")) {
-      return c.json(bridge.eventsAfter(afterSeq).map((e) => voiceEventView(e, chf())));
+      return c.json(bridge.eventsAfter(afterSeq).map((e) => voiceEventView(e)));
     }
     return streamNumbered<VoiceBridgeEntry>(
       c,
@@ -4571,7 +4475,7 @@ export function createDaemonApp(
         ended: () => bridge.ended,
       },
       afterSeq,
-      (entry) => ({ event: "voice.event", data: JSON.stringify(voiceEventView(entry, chf())) }),
+      (entry) => ({ event: "voice.event", data: JSON.stringify(voiceEventView(entry)) }),
     );
   });
 
@@ -4588,7 +4492,7 @@ export function createDaemonApp(
     const p = await rt.store.project.mustGet(c.req.param("id"));
     if (!ownsProject(p, who())) return c.json({ ...NOT_YOURS, message: "not your project" }, 403);
     // fixup-w8g-start-tail: the Last result read aloud as the Overview shows it on this computer.
-    const summary = await projectSummary(rt.store, p.id, chf(), {
+    const summary = await projectSummary(rt.store, p.id, {
       sandboxReady: sandboxNow(),
       here: hereNow(),
     });

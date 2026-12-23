@@ -168,7 +168,7 @@ async function world(sessionCapUsdMicro: number) {
   });
   const tokens = new TokenIssuer({ now: () => clock.now() });
   const kill = new KillSwitch(tokens);
-  const ports = statePorts(store, { chfPerUsd: () => 0.8 });
+  const ports = statePorts(store);
   const audit = new MemoryAudit();
   const hooks = new EnforcementHooks({
     tokens,

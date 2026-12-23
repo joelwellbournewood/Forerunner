@@ -1,6 +1,6 @@
 /**
  * Scenario 9, "From the phone, by talking" (spec, Phase 8): "On the Android app J says
- * 'switch to the game, give it 15 francs until tomorrow and start a session on my PC'. He
+ * 'switch to the game, give it 15 dollars until tomorrow and start a session on my PC'. He
  * gets one change card, confirms, the PC starts, and the change log shows it with undo."
  *
  * Fake provider, no network beyond 127.0.0.1, simulated clock. Two projects; J's PC has the
@@ -15,7 +15,7 @@
  * ADR 0041) on the install's kill switch, scheduler and command registry: it takes the row
  * from the shared store, re-plans the envelope against the real state, files the one change
  * card and applies the phone's tap to it as the one confirmation, and the registry does the
- * project switch, the temporary budget in CHF at the billing rate, and the session the
+ * project switch, the temporary budget in dollars, and the session the
  * install's scheduler starts (`tests/e2e/src/scenario-phone.ts`). Asserted on the remote
  * command rows, the change log, the card's request row, the project settings, the session
  * row and events, the scheduler log, the PR on the game's repository, the messages and the
@@ -35,13 +35,7 @@ import {
 } from "@forerunner/runtime";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startOfTomorrow } from "../../../apps/ui/src/mobile/time.ts";
-import { chfToUsdMicro, FixedRateSource } from "../../../packages/billing/src/index.ts";
-import {
-  commandLoopFor,
-  commandTurnFor,
-  conversationAgentFor,
-  SCENARIO_CHF_PER_USD,
-} from "../src/scenario-commands.ts";
+import { commandLoopFor, commandTurnFor, conversationAgentFor } from "../src/scenario-commands.ts";
 import {
   type AppMobile,
   loadAppMobile,
@@ -59,11 +53,11 @@ import { type ScenarioWorld, scenarioWorld } from "../src/scenario-world.ts";
 
 const START = "2026-11-03T13:00:00Z"; // 14:00 Europe/Zurich
 const SENTENCE =
-  "switch to the game, give it 15 francs until tomorrow and start a session on my PC";
+  "switch to the game, give it 15 dollars until tomorrow and start a session on my PC";
 const GAME_TASK = "Trading loop skeleton";
 const REPLAY_TASK = "Market entry point";
 const GAME_REPO = { owner: "sample", name: "game" };
-const CHF_15 = 15_000_000;
+const USD_15 = 15_000_000;
 
 describe("scenario 9: from the phone, by talking", () => {
   let w: ScenarioWorld;
@@ -136,11 +130,9 @@ describe("scenario 9: from the phone, by talking", () => {
     );
     expect(prior.status).toBe("done");
     expect(await commands.activeProject(w.j.id)).toBe(w.project.id);
-    const rate = await new FixedRateSource(SCENARIO_CHF_PER_USD).chfPerUsd(w.clock.nowIso());
     const until = new Date(startOfTomorrow(w.clock.now(), w.j.timezone)).toISOString();
     expect(until).toBe("2026-11-04T05:00:00.000Z"); // 06:00 Europe/Zurich the next morning
-    const sessionCapUsd = chfToUsdMicro(CHF_15, rate);
-    expect(sessionCapUsd).toBe(18_750_000);
+    const sessionCapUsd = USD_15;
     // The work the started session will find on the game.
     w.provider.pushReplies(
       ...coderWrites(GAME_TASK, { "src/trade.ts": "export const trade = () => 'buy';\n" }),
@@ -165,13 +157,13 @@ describe("scenario 9: from the phone, by talking", () => {
     });
 
     // --- Clause: on the phone, J says the sentence ------------------------------------------
-    const projects = await phone.get<{ projects: Parameters<typeof phoneContext>[1] }>("/projects");
+    const projects = await phone.get<{ projects: Parameters<typeof phoneContext>[0] }>("/projects");
     expect(projects.status).toBe(200);
     expect(projects.body.projects.map((p) => p.name).sort()).toEqual([
       "Sample service",
       "Space game",
     ]);
-    const ctx = phoneContext(app, projects.body.projects, {
+    const ctx = phoneContext(projects.body.projects, {
       timezone: w.j.timezone,
       now: w.clock.now(),
       activeProjectId: w.project.id,
@@ -182,7 +174,7 @@ describe("scenario 9: from the phone, by talking", () => {
     expect(said.intent.unmatched).toEqual([]);
     expect(said.plan).toEqual([
       { name: "project.switch", params: { project: game.id } },
-      { name: "budget.set", params: { scope: "session", amountChf: 15, project: game.id, until } },
+      { name: "budget.set", params: { scope: "session", amountUsd: 15, project: game.id, until } },
       { name: "session.start", params: { project: game.id, runner: "pc" } },
     ]);
 
@@ -202,9 +194,9 @@ describe("scenario 9: from the phone, by talking", () => {
       impact: { risk: "medium" },
     });
     expect(card.parts?.[0]).toMatchObject({ oldValue: "Sample service", newValue: "Space game" });
-    // w8i-redo-minor-b (W8h-wr7-mobilechf): the phone says every CHF figure with two decimals.
+    // w8i-redo-minor-b (W8h-wr7-mobilechf): the phone says every dollar figure with two decimals.
     expect(card.parts?.[1]).toMatchObject({
-      newValue: "CHF 15.00",
+      newValue: "$15.00",
       expiresAt: until,
       scope: "session",
     });
@@ -321,12 +313,10 @@ describe("scenario 9: from the phone, by talking", () => {
     // --- Clause: the project switch -------------------------------------------------------
     expect(await commands.activeProject(w.j.id)).toBe(game.id);
 
-    // --- Clause: the 15 CHF budget until tomorrow, CHF converted through the billing rate --
+    // --- Clause: the 15 dollars budget until tomorrow --------------------------------
     const gameRow = await w.store.project.mustGet(game.id);
     expect(gameRow.settings.session_budget_override).toEqual({
-      cap_usd_micro: sessionCapUsd,
-      cap_chf_micro: CHF_15,
-      rate_chf_per_usd: rate,
+      cap_usd_micro: USD_15,
       expires_at: until,
     });
     expect(
@@ -392,14 +382,14 @@ describe("scenario 9: from the phone, by talking", () => {
     expect(change?.sentence).toBe(
       [
         "Switched the active project to Space game. Undo.",
-        "Raised tonight's session budget for Space game from CHF 5.00 to CHF 15.00, until 06:00. Undo.",
-        "Started a session on Space game (up to CHF 15.00).",
+        "Raised tonight's session budget for Space game from $5.00 to $15.00, until 06:00. Undo.",
+        "Started a session on Space game (up to $15.00).",
       ].join(" "),
     );
     expect(change?.after).toEqual([
       expect.objectContaining({ active_project: game.id }),
       expect.objectContaining({
-        session_budget_override: expect.objectContaining({ cap_chf_micro: CHF_15 }),
+        session_budget_override: expect.objectContaining({ cap_usd_micro: USD_15 }),
       }),
       expect.objectContaining({ budget_usd_micro: sessionCapUsd, agent_id: w.alice.agent.id }),
     ]);
@@ -493,11 +483,11 @@ describe("scenario 9: from the phone, by talking", () => {
     });
 
     // --- The tap: one envelope, sent; the acknowledgement is lost and the outbox replays it --
-    const projects = await phone.get<{ projects: Parameters<typeof phoneContext>[1] }>("/projects");
+    const projects = await phone.get<{ projects: Parameters<typeof phoneContext>[0] }>("/projects");
     const said = phoneUnderstands(
       app,
       SENTENCE,
-      phoneContext(app, projects.body.projects, {
+      phoneContext(projects.body.projects, {
         timezone: w.j.timezone,
         now: w.clock.now(),
         activeProjectId: w.project.id,
@@ -601,7 +591,7 @@ describe("scenario 9: from the phone, by talking", () => {
     expect(started.completed).toEqual([replayTask.id]);
     expect(await commands.activeProject(w.j.id)).toBe(game.id);
     expect((await w.store.project.mustGet(game.id)).settings.session_budget_override).toEqual(
-      expect.objectContaining({ cap_chf_micro: CHF_15, expires_at: until }),
+      expect.objectContaining({ cap_usd_micro: USD_15, expires_at: until }),
     );
   }, 90_000);
 });

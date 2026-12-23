@@ -2,13 +2,13 @@
 // from it. A 3-task chain of coder tasks: "Write the intro in intro.md" (no budget of its own),
 // "Write the guide in guide.md" (a budget about three times its run's reserve: it hears the
 // wrap-up and pauses with its note) and "Write the notes in notes.md" (a tiny budget: it pauses
-// at its budget with no note). Each pause files one card naming the limit with "Continue (CHF N
+// at its budget with no note). Each pause files one card naming the limit with "Continue ($N
 // more)"; pressing it in the Inbox starts the next session at once, whose brief starts with
 // "Where the last run stopped". Run on a bench started with
 //   --provider bench --env "FORERUNNER_BENCH_LONG=Write the guide,Write the notes"
 // (and --githost <port> for --repo):
 //   node scripts/bench/journeys/resume.cjs <bench> <label> [--repo bench/seeded]
-//     [--guide-chf 0.08] [--notes-chf 0.004] [--cancel]
+//     [--guide-usd 0.08] [--notes-usd 0.004] [--cancel]
 // --cancel instead pauses one task that another waits on and cancels it in the Tasks tab: the
 // dialog names the task that will be stuck, the work is set aside, and Undo brings it back.
 // Steps are <bench>/steps/NN-<label>-*.png and .txt; the result is <bench>/steps/<label>-resume.json.
@@ -26,11 +26,10 @@ const argOf = (flag) => {
 };
 const num = (flag, fallback) => (argOf(flag) ? Number(argOf(flag)) : fallback);
 const REPO = argOf("--repo") ?? null;
-const GUIDE_CHF = num("--guide-chf", 0.08);
-const NOTES_CHF = num("--notes-chf", 0.008);
+const GUIDE_USD = num("--guide-usd", 0.1);
+const NOTES_USD = num("--notes-usd", 0.01);
 const CANCEL = process.argv.includes("--cancel");
-// The bench's rate (compose's default): CHF 0.80 per USD.
-const usdMicro = (chf) => Math.round((chf / 0.8) * 1_000_000);
+const usdMicro = (usd) => Math.round(usd * 1_000_000);
 const WHERE = "## Where the last run stopped";
 
 const result = { label: LABEL, repo: REPO, checks: [], cards: [], briefs: {}, git: {} };
@@ -143,7 +142,7 @@ async function chain(page) {
     goal: "An intro, a guide and notes, each within its budget",
     ...(REPO ? { repos: [REPO] } : {}),
   });
-  const create = (title, file, chf, dependsOn) =>
+  const create = (title, file, usd, dependsOn) =>
     R.api(NAME, "POST", `/projects/${enc(project.id)}/tasks`, {
       title,
       outcome: `${file} is written`,
@@ -151,14 +150,14 @@ async function chain(page) {
       priority: "medium",
       status: "ready",
       dependsOn,
-      budgetUsdMicro: chf ? usdMicro(chf) : 0,
+      budgetUsdMicro: usd ? usdMicro(usd) : 0,
       specialist: "coder",
       riskTier: 1,
     });
   const intro = await create("Write the intro in intro.md", "intro.md", 0, []);
-  const guide = await create("Write the guide in guide.md", "guide.md", GUIDE_CHF, [intro.id]);
-  const notes = await create("Write the notes in notes.md", "notes.md", NOTES_CHF, [guide.id]);
-  out(`project ${project.id}; guide CHF ${GUIDE_CHF}, notes CHF ${NOTES_CHF}`);
+  const guide = await create("Write the guide in guide.md", "guide.md", GUIDE_USD, [intro.id]);
+  const notes = await create("Write the notes in notes.md", "notes.md", NOTES_USD, [guide.id]);
+  out(`project ${project.id}; guide ${GUIDE_USD}, notes ${NOTES_USD}`);
   await R.startSession(NAME, project.id, "resume walk");
   await waitIdle(project.id);
   await page.goto(`${b.uiUrl}/projects/${enc(project.id)}/tasks`);
@@ -203,8 +202,8 @@ async function chain(page) {
   const before = (await sessionsOf(project.id)).length ?? 0;
   const g = await pressInInbox(page, guide, (c) => c.tone === "primary", "guide");
   check(
-    "the guide's card offers Continue (CHF N more) and Cancel task",
-    /^Continue \(CHF \d+\.\d\d more\)$/.test(g?.pressed ?? "") &&
+    "the guide's card offers Continue ($N more) and Cancel task",
+    /^Continue \(\$\d+\.\d\d more\)$/.test(g?.pressed ?? "") &&
       (g?.card.choices ?? []).some((c) => c.label === "Cancel task"),
     JSON.stringify(g?.card.choices?.map((c) => c.label)),
   );
@@ -215,7 +214,7 @@ async function chain(page) {
   check(
     "the guide's card names its budget, what is done and what is left",
     /paused before its budget ran out$/.test(g?.card.title ?? "") &&
-      /^It spent CHF \d+\.\d\d of its budget of CHF \d+\.\d\d\b/.test(g?.card.body ?? "") &&
+      /^It spent \$\d+\.\d\d of its budget of \$\d+\.\d\d\b/.test(g?.card.body ?? "") &&
       listOf("Where it stopped").length === 1 &&
       listOf("Left to do").length >= 1,
     `${g?.card.title} | ${g?.card.body} | ${JSON.stringify(g?.card.lists ?? [])}`,
@@ -278,8 +277,8 @@ async function chain(page) {
   result.git.notesPaused = gitState(project.id, notes);
   const n = await pressInInbox(page, notes, (c) => c.tone === "primary", "notes");
   check(
-    "the notes' card offers Continue (CHF N more)",
-    /^Continue \(CHF \d+\.\d\d more\)$/.test(n?.pressed ?? ""),
+    "the notes' card offers Continue ($N more)",
+    /^Continue \(\$\d+\.\d\d more\)$/.test(n?.pressed ?? ""),
     JSON.stringify(n?.card.choices?.map((c) => c.label)),
   );
   await R.until(
@@ -331,7 +330,7 @@ async function cancelWalk(page) {
     goal: "A guide and its summary",
     ...(REPO ? { repos: [REPO] } : {}),
   });
-  const create = (title, file, chf, dependsOn) =>
+  const create = (title, file, usd, dependsOn) =>
     R.api(NAME, "POST", `/projects/${enc(project.id)}/tasks`, {
       title,
       outcome: `${file} is written`,
@@ -339,11 +338,11 @@ async function cancelWalk(page) {
       priority: "medium",
       status: "ready",
       dependsOn,
-      budgetUsdMicro: chf ? usdMicro(chf) : 0,
+      budgetUsdMicro: usd ? usdMicro(usd) : 0,
       specialist: "coder",
       riskTier: 1,
     });
-  const guide = await create("Write the guide in guide.md", "guide.md", GUIDE_CHF, []);
+  const guide = await create("Write the guide in guide.md", "guide.md", GUIDE_USD, []);
   const summary = await create("Sum up the guide in summary.md", "summary.md", 0, [guide.id]);
   await R.startSession(NAME, project.id, "cancel walk");
   await waitIdle(project.id);

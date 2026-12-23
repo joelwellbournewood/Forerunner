@@ -102,7 +102,6 @@ describe("N.5: the quick chat agent calls the cheap model when nothing else is c
       store,
       clock: h.clock,
       ports: {
-        chfPerUsd: async () => 0.8,
         startSession: async () => ({ sessionId: "s-1" }),
         kill: async () => ({ stoppedRuns: 0, killedProcesses: 0 }),
       },

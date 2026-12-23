@@ -110,8 +110,6 @@ export class StateLedgerStore implements LedgerSink, LedgerQuery, RunSource, Ses
       billing_source_id: entry.billing_source_id,
       kind: entry.kind,
       usd_micro: entry.usd_micro,
-      chf_micro: entry.chf_micro,
-      rate_chf_per_usd: entry.rate_chf_per_usd,
       plan_usage_share: entry.plan_usage_share ?? null,
       model: entry.model,
       specialist: entry.specialist ?? null,
@@ -128,7 +126,6 @@ export class StateLedgerStore implements LedgerSink, LedgerQuery, RunSource, Ses
     const s = await this.store.costLedger.sum(filter);
     return {
       usd_micro: s.usd_micro,
-      chf_micro: s.chf_micro,
       plan_usage_share: (s as { plan_usage_share?: number | null }).plan_usage_share ?? null,
       entries: (s as { entries?: number }).entries ?? 0,
       tokens_in: (s as { tokens_in?: number }).tokens_in ?? 0,

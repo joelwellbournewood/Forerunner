@@ -99,7 +99,7 @@ describe("a pending change card and the answers it does not accept", () => {
     const w = await world();
     const r = await w.executor.execute({
       name: "budget.set",
-      params: { amountChf: 30, scope: "session", project: "PharmaWatch" },
+      params: { amountUsd: 30, scope: "session", project: "PharmaWatch" },
       ctx: w.ctx(),
     });
     expect(r.status).toBe("pending");

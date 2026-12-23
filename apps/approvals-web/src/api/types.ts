@@ -7,7 +7,7 @@ import { z } from "zod";
  * package (it is a browser bundle with its own dependency list), so the schemas it needs are
  * repeated here; every response is validated with them before a screen sees it.
  */
-export const Money = z.object({ usdMicro: z.number().int(), chfMicro: z.number().int() });
+export const Money = z.object({ usdMicro: z.number().int() });
 export type Money = z.infer<typeof Money>;
 
 export const ProjectCard = z.object({

@@ -1,13 +1,7 @@
 import { webAccessWords } from "@forerunner/runtime/wiring/web-access";
 import type { SettingView } from "../api/client.ts";
 import { Field, INPUT_CLASS } from "../components/ui.tsx";
-import {
-  chfInputProblem,
-  chfToMicro,
-  floorToCents,
-  formatAmount,
-  formatChf,
-} from "../lib/money.ts";
+import { amountProblem, formatUsd, parseUsd } from "../lib/money.ts";
 import { AUTONOMY_LEVELS } from "../lib/plain-words.ts";
 import { reviewLevelName, reviewLevelValue } from "../lib/task-actions.ts";
 import { webAccessDisplay, webAccessInitial, webAccessParams } from "./WebAccessInput.tsx";
@@ -34,7 +28,7 @@ const REVIEW_LEVEL_OPTIONS = [1, 2, 3].map((t) => ({
 export interface FieldSpec {
   name: string;
   label: string;
-  /** "money": a CHF amount as typed (a point or a comma), with its problem said under it. */
+  /** "money": a dollar amount as typed (a point or a comma), with its problem said under it. */
   kind: "checkbox" | "time" | "number" | "select" | "text" | "lines" | "money";
   options?: readonly { value: string; label: string }[];
   min?: number;
@@ -212,14 +206,14 @@ export function describeSetting(s: Pick<SettingView, "key" | "value">): string |
       return webAccessWords(v);
     // later #43: a project's budget of 0 is none.
     case "budget":
-      return v && typeof v === "object" && (v as { chfMicro?: unknown }).chfMicro === 0
+      return v && typeof v === "object" && (v as { usdMicro?: unknown }).usdMicro === 0
         ? "no budget"
         : null;
     // d1109-chat-depth: "Chat asks first" before a stronger model or an answer over the amount.
     case "chat_ask_above":
       return typeof v === "number" && v <= 0
         ? "before every longer answer"
-        : `before a stronger model or an answer over CHF ${chfOfNumber(typeof v === "number" ? v : 0.1)}`;
+        : `before a stronger model or an answer over ${formatUsd((typeof v === "number" ? v : 0.1) * 1_000_000)}`;
     case "language":
       return option(LANGUAGES);
     case "default_autonomy":
@@ -241,17 +235,17 @@ export function describeSetting(s: Pick<SettingView, "key" | "value">): string |
       const c = obj(v);
       if (c.enabled === false) return "off";
       const cap =
-        typeof c.budget_chf === "number" ? `, up to CHF ${chfOfNumber(c.budget_chf)}` : "";
+        typeof c.budget_usd === "number" ? `, up to ${formatUsd(c.budget_usd * 1_000_000)}` : "";
       return `on, day ${str(c.day, "1")} at ${str(c.time, "06:00")}${cap}, grades the ${reviewLevelName(Number(str(c.tier, "1"))).toLowerCase()}`;
     }
     // w8j-plain-words (W8j-chf-handoverwords): the run's cap, as the calibration's row says it;
-    // before, the CHF set showed only under Change.
+    // before, the amount set showed only under Change.
     case "handover": {
       const h = obj(v);
       if (h.enabled !== true) return "off";
       const seed = obj(h.seed);
       const cap =
-        typeof h.budget_chf === "number" ? `, up to CHF ${chfOfNumber(h.budget_chf)}` : "";
+        typeof h.budget_usd === "number" ? `, up to ${formatUsd(h.budget_usd * 1_000_000)}` : "";
       return `on, day ${str(h.day, "1")} at ${str(h.time, "07:00")}${cap}${
         typeof seed.title === "string" ? `, change: ${seed.title}` : ""
       }`;
@@ -309,8 +303,8 @@ const fields = (
   display: (raw) => display(readFields(raw)),
 });
 
-/** The most a monthly job's run may be given (the daemon's `MonthlyJobFields.budget_chf`). */
-const RUN_CHF_MAX_MICRO = 1_000_000_000;
+/** The most a monthly job's run may be given (the daemon's `MonthlyJobFields.budget_usd`). */
+const RUN_USD_MAX_MICRO = 1_000_000_000;
 
 /**
  * A01 fixup1 (W8j-lce-budgetround, never cut; ADR 0008 amendment of 2026-12-09, point 3): why a
@@ -318,15 +312,15 @@ const RUN_CHF_MAX_MICRO = 1_000_000_000;
  * money field in Settings says it. Before, 0.015 (and anything else the run cap refused) only
  * greyed out Apply, with no word of why; the number input's own validity was never shown.
  */
-export function runChfProblem(value: string): string | null {
+export function runUsdProblem(value: string): string | null {
   if (!value.trim()) return null;
-  const decimals = chfInputProblem(value);
+  const decimals = amountProblem(value);
   if (decimals) return decimals;
-  const micro = chfToMicro(value);
-  if (micro === null) return "Type an amount in CHF, like 8.00 or 8,00.";
-  if (micro <= 0) return "The run's budget must be more than CHF 0.00.";
-  if (micro > RUN_CHF_MAX_MICRO)
-    return `The run's budget is at most ${formatChf(RUN_CHF_MAX_MICRO)}.`;
+  const micro = parseUsd(value);
+  if (micro === null) return "Type an amount in dollars, like 8.00.";
+  if (micro <= 0) return "The run's budget must be more than $0.00.";
+  if (micro > RUN_USD_MAX_MICRO)
+    return `The run's budget is at most ${formatUsd(RUN_USD_MAX_MICRO)}.`;
   return null;
 }
 
@@ -334,59 +328,29 @@ const MONTH_FIELDS: readonly FieldSpec[] = [
   { name: "day", label: "Day of the month", kind: "number", min: 1, max: 31, step: 1 },
   { name: "time", label: "Time (your local time)", kind: "time" },
   {
-    // CHF, never USD (later #38); sent as the stored `budget_usd` at the day's rate.
-    name: "budget_chf",
-    label: "Budget for the run (CHF)",
+    name: "budget_usd",
+    label: "Budget for the run ($)",
     kind: "money",
     hint: "The run stops at this amount; it counts against your caps.",
-    problem: runChfProblem,
+    problem: runUsdProblem,
   },
 ];
 
-/**
- * A monthly job's run cap as the dialog shows it (CHF, `budget_chf` from the daemon's view)
- * and how many USD one franc is (hidden), so it is sent as `budget_usd` (later #38). With no
- * figure from the daemon, the job's default CHF (CHF 8.00, CHF 4.00; W8j-chf-jobdefaults) and
- * its USD at the fill rate 0.80.
- */
-function runChfInitial(c: Record<string, unknown>, defaultChf: number): FieldValues {
-  const chf = Number(str(c.budget_chf, String(defaultChf)));
-  const usd = Number(str(c.budget_usd, String(Math.round((chf / 0.8) * 100) / 100)));
-  return {
-    // A01 (W8j-lce-budgetround): a stored figure off a centime is shown cut to whole centimes.
-    budget_chf: Number.isFinite(chf) ? chfOfNumber(chf, false) : "",
-    usd_per_chf: String(chf > 0 && usd > 0 ? usd / chf : 1.25),
-  };
+/** A monthly job's run cap as the dialog shows it: the one set, else the job's default. */
+function runUsdInitial(c: Record<string, unknown>, defaultUsd: number): FieldValues {
+  return { budget_usd: usdField(typeof c.budget_usd === "number" ? c.budget_usd : defaultUsd) };
 }
 
-/**
- * A01 (W8j-mgsk-leftcent, W8j-lce-budgetround): a CHF figure the daemon keeps as a number of
- * francs, in words with two decimals cut to whole centimes toward zero (never above the figure:
- * before, `toFixed(2)` rounded it). `grouped` false for a field's value ("1000.00").
- */
-function chfOfNumber(chf: number, grouped = true): string {
-  const micro = floorToCents(Math.round(chf * 1_000_000));
-  return grouped ? formatAmount(micro) : (micro / 1_000_000).toFixed(2);
+/** A dollar figure as a field's value: "1000.00". */
+function usdField(usd: number): string {
+  return Number.isFinite(usd) ? usd.toFixed(2) : "";
 }
 
-/**
- * w8j-chf-budgets: the run cap typed, in CHF (checked by `runUsdOf`). A01 fixup1: read as every
- * CHF field reads it (`chfToMicro`: a decimal comma, never more than two decimals).
- */
-function runChfOf(v: FieldValues): number {
-  return (chfToMicro(v.budget_chf ?? "") ?? 0) / 1_000_000;
-}
-
-/** The run cap typed in CHF as the USD it is stored in; null when `runChfProblem` names one. */
+/** The run cap typed, in dollars; null while `runUsdProblem` names a problem. */
 function runUsdOf(v: FieldValues): number | null {
-  // A01 (W8j-lce-budgetround): a CHF amount has at most two decimals (before, 0.015 was taken
-  // and kept as CHF 0.02, above what was typed); the field says why (`runChfProblem`).
-  const typed = v.budget_chf ?? "";
-  if (!typed.trim() || runChfProblem(typed) !== null) return null;
-  const chf = runChfOf(v);
-  const rate = Number(v.usd_per_chf ?? "1.25");
-  if (!(chf > 0) || !(rate > 0)) return null;
-  return Math.round(chf * rate * 100) / 100;
+  const typed = v.budget_usd ?? "";
+  const micro = runUsdProblem(typed) === null ? parseUsd(typed) : null;
+  return micro !== null && micro > 0 ? micro / 1_000_000 : null;
 }
 
 /** The command and control for the settings that need more than a number or free text. */
@@ -472,26 +436,26 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
     case "default_autonomy":
       return select(leaf, AUTONOMY_OPTIONS, Number, (c) => str(c, "2"), {});
     case "session_cap":
-      // Any amount in CHF with a point or a comma (design §6): "12.30" was refused by the
+      // Any amount in dollars with a point or a comma (design §6): "12.30" was refused by the
       // number input's step of 0.50, as the monthly cap was before (walk lifecycle).
       return {
         name: "budget.set",
         inputType: "money",
-        unit: "CHF",
+        unit: "$",
         zero: {
           allowed: false,
           // The daemon's words (`ZERO_REFUSED.session` in @forerunner/commands; W15B-16).
           refused:
-            "The budget per session must be more than CHF 0.00: a session plans its work within it. Enter the most a session may spend.",
+            "The budget per session must be more than $0.00: a session plans its work within it. Enter the most a session may spend.",
         },
         initial: (c) => {
           const m = obj(c);
-          return typeof m.chfMicro === "number" ? chfOfNumber(m.chfMicro / 1_000_000, false) : "";
+          return typeof m.usdMicro === "number" ? usdField(m.usdMicro / 1_000_000) : "";
         },
         params: (v) => {
-          const micro = chfToMicro(v);
+          const micro = parseUsd(v);
           return micro !== null && micro > 0
-            ? { scope: "session", amountChf: micro / 1_000_000, ...projectParam }
+            ? { scope: "session", amountUsd: micro / 1_000_000, ...projectParam }
             : null;
         },
       };
@@ -548,7 +512,7 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
             enabled: c.enabled === false ? "false" : "true",
             day: str(c.day, "1"),
             time: str(c.time, "06:00"),
-            ...runChfInitial(c, 8),
+            ...runUsdInitial(c, 8),
             tier: str(c.tier, "1"),
           };
         },
@@ -560,13 +524,11 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
           if (budget === null) return null;
           return {
             key: "calibration",
-            // w8j-chf-budgets: the CHF typed is the cap kept (the USD for an earlier version).
             value: {
               enabled: v.enabled === "true",
               day,
               time: v.time,
               budget_usd: budget,
-              budget_chf: runChfOf(v),
               tier,
             },
           };
@@ -601,7 +563,7 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
             enabled: h.enabled === true ? "true" : "false",
             day: str(h.day, "1"),
             time: str(h.time, "07:00"),
-            ...runChfInitial(h, 4),
+            ...runUsdInitial(h, 4),
             title: str(seed.title, ""),
             outcome: str(seed.outcome, ""),
             criteria: Array.isArray(seed.acceptanceCriteria)
@@ -622,8 +584,6 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
             day,
             time: v.time,
             budget_usd: budget,
-            // w8j-chf-budgets: the CHF typed is the cap kept (the USD for an earlier version).
-            budget_chf: runChfOf(v),
           };
           const title = (v.title ?? "").trim();
           if (title) {

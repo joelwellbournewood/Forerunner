@@ -121,7 +121,7 @@ describe("status.md updates", () => {
     inFlight: ["Write the runbook"],
     blocked: ["Deploy to staging"],
     next: ["Add retries"],
-    note: "Done. Spent CHF 0.24.",
+    note: "Done. Spent $0.24.",
   };
 
   it("starts from the template when the doc is missing and writes the four sections plus a dated session entry", () => {
@@ -140,7 +140,7 @@ describe("status.md updates", () => {
     expect(text).toContain("- In flight: Write the runbook\n");
     expect(text).toContain("- Blocked: Deploy to staging\n");
     expect(text).toContain("- Next: Add retries\n");
-    expect(text).toContain("- Note: Done. Spent CHF 0.24.\n");
+    expect(text).toContain("- Note: Done. Spent $0.24.\n");
     expect(text.includes("\r")).toBe(false);
     expect(text.endsWith("\n")).toBe(true);
     // The placeholders of the template are gone.
@@ -444,7 +444,7 @@ describe("the repository guide (W8-guide-1, ADR 0121)", () => {
     expect(part).not.toMatch(/claim/i);
     expect(part).not.toMatch(/issue #?\d/);
     expect(part).not.toContain("status.md");
-    expect(part).not.toMatch(/CHF|USD|\$\d/);
+    expect(part).not.toMatch(/\$\d|USD/);
   });
 
   it("says who merges by the project's setting, names the default branch, and says when no checks are named", () => {

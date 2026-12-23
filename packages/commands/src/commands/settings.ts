@@ -5,15 +5,11 @@ import {
   credentialPolicyEffectWords,
   credentialPolicyLabel,
   credentialPolicyOf,
-  formatChf,
+  formatUsd,
   moneyRank,
   type PricingTable,
 } from "@forerunner/billing";
-import {
-  CHF_TWO_DECIMALS,
-  numberHasMoreThanTwoDecimals,
-  unitsDown,
-} from "@forerunner/billing/cents";
+import { numberHasMoreThanTwoDecimals, TWO_DECIMALS } from "@forerunner/billing/cents";
 import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
 // The module path, not the package index: the index imports this package back (a cycle).
 import { AUTONOMY_NAMES, type AutonomyLevel } from "@forerunner/runtime/enforcement/autonomy";
@@ -41,7 +37,7 @@ import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import type { CommandContext, CommandDef, Risk } from "../types.ts";
-import { rateOf, sessionBudgetOf } from "./budget.ts";
+import { sessionBudgetOf } from "./budget.ts";
 import {
   asObject,
   authorOf,
@@ -146,32 +142,18 @@ export function credentialPolicyEffect(v: unknown): string {
 export interface SettingEffectContext {
   /** The price table in force (`CommandPorts.pricingTable`); absent: the built-in table. */
   pricing?: PricingTable;
-  /** CHF per USD at the day's rate (`CommandPorts.chfPerUsd`); absent: the default rate. */
-  chfPerUsd?: number;
-  /** A per-project key's project: its name and its session cap in CHF (S-5's effect line). */
-  project?: { name: string; sessionCapChfMicro: number };
+  /** A per-project key's project: its name and its session cap in dollars (S-5's effect line). */
+  project?: { name: string; sessionCapUsdMicro: number };
 }
 
 /**
- * The prices and the day's rate an effect sentence quotes (W15-47: fast mode's price in CHF).
- * Read only for a key with an effect; a rate that cannot be read leaves the default rate.
+ * The prices an effect sentence quotes (W15-47: fast mode's price in dollars), read only for a
+ * key with an effect.
  */
-async function effectContext(
-  spec: SettingSpec,
-  ctx: CommandContext,
-): Promise<SettingEffectContext> {
+function effectContext(spec: SettingSpec, ctx: CommandContext): SettingEffectContext {
   if (!spec.effect) return {};
   const pricing = ctx.ports.pricingTable?.();
-  let chfPerUsd: number | undefined;
-  try {
-    chfPerUsd = await ctx.ports.chfPerUsd(ctx.clock.nowIso());
-  } catch {
-    chfPerUsd = undefined;
-  }
-  return {
-    ...(pricing ? { pricing } : {}),
-    ...(typeof chfPerUsd === "number" && chfPerUsd > 0 ? { chfPerUsd } : {}),
-  };
+  return pricing ? { pricing } : {};
 }
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -206,23 +188,18 @@ const DAY_OF_MONTH = z.number().int().min(1).max(31);
  * The monthly jobs' settings (ADR 0060). `calibration` is global (`human.notify_prefs`,
  * the runtime reads it before every scheduler tick); `handover` is per project
  * (`project.settings.handover`, off until `enabled` is true). Day and time are the human's
- * local time; the budget is the cap the hooks enforce on the run, in USD. w8j-chf-budgets
- * (ADR 0008's amendment of 2026-12-03): Settings sends the CHF typed as `budget_chf` beside it,
- * and with it the CHF is the cap kept: the run's USD is that CHF at the day's rate. A
- * `budget_usd` given alone (the model, `fr settings`) is kept with its CHF at the day's rate
- * beside it (`withRunChfSet`), so a later rate never changes the CHF it reads as.
+ * local time; the budget is the cap the hooks enforce on the run, in US dollars.
  */
 const MonthlyJobFields = {
   enabled: z.boolean().optional(),
   day: DAY_OF_MONTH.optional(),
   time: z.string().regex(HHMM).optional(),
-  budget_usd: z.number().positive().max(1000).optional(),
   // A01 (W8j-lce-budgetround): at most two decimals, refused in one sentence.
-  budget_chf: z
+  budget_usd: z
     .number()
     .positive()
     .max(1000)
-    .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: CHF_TWO_DECIMALS })
+    .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: TWO_DECIMALS })
     .optional(),
 };
 export const CalibrationSetting = z.object({
@@ -363,16 +340,16 @@ export function startByItselfDescription(projectName: string): string {
 
 /**
  * What "When work is ready" changes (S-5), for the yes and the change log: on, "Sessions of
- * Quote page will start by themselves when work you made ready can run, up to CHF 5.00 each.
+ * Quote page will start by themselves when work you made ready can run, up to $5.00 each.
  * Never in your quiet hours or while sessions are stopped."; off, they wait for your Start.
  */
 export function startByItselfEffect(
   on: boolean,
-  project?: { name: string; sessionCapChfMicro: number },
+  project?: { name: string; sessionCapUsdMicro: number },
 ): string {
   const of = project ? ` of ${project.name}` : "";
   if (!on) return `sessions${of} start only when you press Start`;
-  const cap = project ? `, up to ${formatChf(project.sessionCapChfMicro)} each` : "";
+  const cap = project ? `, up to ${formatUsd(project.sessionCapUsdMicro)} each` : "";
   // w8-start-money (W8b-left-28's check, W8b-left-43): turning it on starts no session for the
   // tasks that are ready already (`prepareWork` runs on an action that makes work ready); a
   // session it starts for new work takes them too, as any session takes what is ready.
@@ -435,8 +412,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
       "Opus fast mode for urgent work (API only, priced separately): Opus runs of the project on an API key ask for the fast variant.",
     // Spec D.20, ADR 0057: the effect and the surcharge both ways, from the price table.
     // Priced from the table in force, so the card quotes the surcharge runs are charged.
-    // W15-47: in CHF at the day's rate, never the provider's USD (design §5 rule 7).
-    effect: (value, ctx) => fastModeEffect(value === true, ctx.pricing, ctx.chfPerUsd),
+    effect: (value, ctx) => fastModeEffect(value === true, ctx.pricing),
   },
   // w8-status-write (W8-write-10; D-W8-13: owner question 7 of 2026-11-02, decided by the session
   // lead from the brief's proposal, the owner can overrule it here and in `statusIssuePolicy`):
@@ -652,7 +628,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     // Off spends nothing: an undo that turns the monthly run off acts at once.
     narrows: (to) => (to as { enabled?: unknown } | null)?.enabled === false,
     description:
-      "Monthly critic calibration over the golden eval sets: enabled (default on), day of month, local time, budget_chf (the run's cap in CHF), tier, specialists.",
+      "Monthly critic calibration over the golden eval sets: enabled (default on), day of month, local time, budget_usd (the run's cap in dollars), tier, specialists.",
     display: calibrationWords,
     effect: (value) => {
       const v = (value ?? {}) as { enabled?: boolean; day?: number; time?: string };
@@ -698,7 +674,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     // Unset or off runs nothing (the test is off until enabled).
     narrows: (to) => (to as { enabled?: unknown } | null)?.enabled !== true,
     description:
-      "Monthly handover test on the project: a fresh agent with only the repo and docs makes a seeded change; where it got stuck becomes a docs task. enabled, day, time, budget_chf (the run's cap in CHF), seed.",
+      "Monthly handover test on the project: a fresh agent with only the repo and docs makes a seeded change; where it got stuck becomes a docs task. enabled, day, time, budget_usd (the run's cap in dollars), seed.",
     display: handoverWords,
     effect: (value) => {
       const v = (value ?? {}) as { enabled?: boolean; day?: number; time?: string };
@@ -731,8 +707,8 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     effect: (value, ctx) => startByItselfEffect(value === true, ctx.project),
   },
   // d1109-chat-depth (run C3, ADR 0114; the owner's answer 2 of 2026-11-09: "as much as needed,
-  // but if it will switch models and do an expensive task, it should warn/ask first"): the CHF
-  // above which one chat answer asks first ("expensive", CHF 0.10 by default). Below it chat
+  // but if it will switch models and do an expensive task, it should warn/ask first"): the amount
+  // above which one chat answer asks first ("expensive", $0.10 by default). Below it chat
   // thinks longer on the same model when it helps; a stronger model always asks. A lower amount
   // acts at once (it narrows what chat may spend without a yes), a higher one is read back.
   [CHAT_ASK_ABOVE_SETTING]: {
@@ -743,24 +719,25 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     schema: z
       .number()
       .refine((v) => Number.isFinite(v) && v >= 0, {
-        message: "The amount is in CHF, 0 or more: 0 makes chat ask before every longer answer.",
+        message:
+          "The amount is in dollars, 0 or more: 0 makes chat ask before every longer answer.",
       })
       .refine((v) => v <= 100, {
-        message: "The amount is at most CHF 100.00.",
+        message: "The amount is at most $100.00.",
       })
-      // A01 (W8j-lce-budgetround; ADR 0008): at most two decimals, as every CHF the person
-      // types; before, CHF 0.015 was kept and said as CHF 0.01 while chat went on to 0.015.
+      // A01 (W8j-lce-budgetround; ADR 0008): at most two decimals, as every amount the person
+      // types; before, $0.015 was kept and said as $0.01 while chat went on to 0.015.
       .refine((v) => !numberHasMoreThanTwoDecimals(v), {
-        message: CHF_TWO_DECIMALS,
+        message: TWO_DECIMALS,
       }) as unknown as z.ZodType<JsonValue>,
     plainRefusals: true,
     narrowingActsAtOnce: true,
     narrows: (to, from) =>
-      typeof to === "number" && to < (typeof from === "number" ? from : CHAT_ASK_ABOVE_DEFAULT_CHF),
+      typeof to === "number" && to < (typeof from === "number" ? from : CHAT_ASK_ABOVE_DEFAULT_USD),
     description:
-      "The CHF above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: CHF 0.10.",
+      "The amount in dollars above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: $0.10.",
     display: chatAskAboveWords,
-    // l4-chat-depth (L4-chat-211): what 0 means, after the amounts ("... to CHF 0.00: chat asks
+    // l4-chat-depth (L4-chat-211): what 0 means, after the amounts ("... to $0.00: chat asks
     // before every longer answer."), never inside a value.
     effect: (value) =>
       typeof value === "number" && value <= 0 ? "chat asks before every longer answer" : "",
@@ -792,29 +769,26 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
   },
 };
 
-/** The default of `chat_ask_above` (CHF): the session lead's reading of "expensive". */
-export const CHAT_ASK_ABOVE_DEFAULT_CHF = 0.1;
+/** The default of `chat_ask_above`, in dollars: the session lead's reading of "expensive". */
+export const CHAT_ASK_ABOVE_DEFAULT_USD = 0.1;
 
 /**
  * `chat_ask_above` in words, after its label ("the amount above which chat asks first"): the
- * amount alone, "CHF 0.10", "CHF 0.00". fixup-d1109-chat-depth: before, "asks first above CHF
- * 0.10", so a sentence said "asks first" twice. l4-chat-depth (L4-chat-211): what 0 means is the
- * key's effect, after the amounts; before, it sat in the value, so the change back read "from CHF
- * 0.00, so chat asks before every longer answer to CHF 0.10".
+ * amount alone, "$0.10", "$0.00". fixup-d1109-chat-depth: before, "asks first above $0.10", so a sentence said "asks first" twice. l4-chat-depth (L4-chat-211): what 0 means is the
+ * key's effect, after the amounts; before, it sat in the value, so the change back read "from $0.00, so chat asks before every longer answer to $0.10".
  */
 export function chatAskAboveWords(value: unknown): string {
-  const chf =
-    typeof value === "number" && Number.isFinite(value) ? value : CHAT_ASK_ABOVE_DEFAULT_CHF;
-  return chfNumberWords(chf);
+  const usd =
+    typeof value === "number" && Number.isFinite(value) ? value : CHAT_ASK_ABOVE_DEFAULT_USD;
+  return usdNumberWords(usd);
 }
 
 /**
- * A01 (W8j-lce-budgetround; ADR 0008): a CHF figure kept as a number of francs, in the whole
- * centimes it holds ("CHF 0.10"); before, `toFixed(2)` said a stored CHF 0.015 as CHF 0.02.
+ * A01 (W8j-lce-budgetround; ADR 0008): a dollar figure kept as a number of dollars, in the whole
+ * cents it holds ("$0.10"); before, `toFixed(2)` said a stored $0.015 as $0.02.
  */
-function chfNumberWords(chf: number): string {
-  const micro = Math.round(Math.max(0, chf) * 1_000_000);
-  return `CHF ${(unitsDown(micro, 2) / 100).toFixed(2)}`;
+function usdNumberWords(usd: number): string {
+  return formatUsd(Math.round(Math.max(0, usd) * 1_000_000));
 }
 
 /** The risk of setting `value` on the key: its `riskFor` when it has one, else its `risk`. */
@@ -948,32 +922,32 @@ function show(v: unknown): string {
 }
 
 /**
- * A monthly job's run cap as its Settings row says it: ", up to CHF 8.00" when the CHF is set
+ * A monthly job's run cap as its Settings row says it: ", up to $8.00" when the amount is set
  * (w8j-plain-words, W8j-chf-handoverwords). Before, a change to the cap alone read "from on, day
  * 1 at 07:00 to on, day 1 at 07:00".
  */
-function runCapWords(chf: unknown): string {
-  return typeof chf === "number" && chf > 0 ? `, up to ${chfNumberWords(chf)}` : "";
+function runCapWords(usd: unknown): string {
+  return typeof usd === "number" && usd > 0 ? `, up to ${usdNumberWords(usd)}` : "";
 }
 
-/** The monthly critic calibration in words (later #30): "off", "on, day 1 at 06:00, up to CHF 8.00". */
+/** The monthly critic calibration in words (later #30): "off", "on, day 1 at 06:00, up to $8.00". */
 export function calibrationWords(value: unknown): string {
   if (value === undefined || value === null) return "on, day 1 at 06:00 (the default)";
-  const v = value as { enabled?: unknown; day?: unknown; time?: unknown; budget_chf?: unknown };
+  const v = value as { enabled?: unknown; day?: unknown; time?: unknown; budget_usd?: unknown };
   if (v.enabled === false) return "off";
-  return `on, day ${typeof v.day === "number" ? v.day : 1} at ${typeof v.time === "string" ? v.time : "06:00"}${runCapWords(v.budget_chf)}`;
+  return `on, day ${typeof v.day === "number" ? v.day : 1} at ${typeof v.time === "string" ? v.time : "06:00"}${runCapWords(v.budget_usd)}`;
 }
 
-/** The monthly handover test in words: "off" (unset is off), "on, day 2 at 08:00, up to CHF 5.00". */
+/** The monthly handover test in words: "off" (unset is off), "on, day 2 at 08:00, up to $5.00". */
 export function handoverWords(value: unknown): string {
   const v = (value ?? {}) as {
     enabled?: unknown;
     day?: unknown;
     time?: unknown;
-    budget_chf?: unknown;
+    budget_usd?: unknown;
   };
   if (v.enabled !== true) return "off";
-  return `on, day ${typeof v.day === "number" ? v.day : 1} at ${typeof v.time === "string" ? v.time : "07:00"}${runCapWords(v.budget_chf)}`;
+  return `on, day ${typeof v.day === "number" ? v.day : 1} at ${typeof v.time === "string" ? v.time : "07:00"}${runCapWords(v.budget_usd)}`;
 }
 
 /** The model watch's two switches in words (later #99). */
@@ -1028,29 +1002,11 @@ interface Target {
   effect: string | undefined;
 }
 
-/**
- * w8j-chf-budgets (the old-store check of 2026-12-04): a monthly job's value with its run cap as
- * `budget_usd` alone gets `budget_chf`, that USD at the day's rate, beside it: the CHF is the cap
- * kept (ADR 0008's amendment of 2026-12-03). Any other value as given.
- */
-async function withRunChfSet(
-  spec: SettingSpec,
-  value: JsonValue,
-  ctx: CommandContext,
-): Promise<JsonValue> {
-  if (spec.key !== "calibration" && spec.key !== "handover") return value;
-  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const usd = value.budget_usd;
-  if (typeof usd !== "number" || !(usd > 0) || value.budget_chf !== undefined) return value;
-  const rate = await rateOf(ctx);
-  return rate > 0 ? { ...value, budget_chf: Math.round(usd * rate * 100) / 100 } : value;
-}
-
 async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target> {
   const spec = settingSpec(p.key);
   const parsed = spec.schema.safeParse(p.value);
   if (!parsed.success) throw refusalOf(spec, parsed.error.issues);
-  const value = await withRunChfSet(spec, parsed.data, ctx);
+  const value = parsed.data;
   const human = await ctx.store.human.mustGet(ctx.humanId);
   if (spec.scope === "project") {
     const { project, usedActive } = await resolveProject(ctx, p.project);
@@ -1067,10 +1023,10 @@ async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target
         details: { key: spec.key, cause: refused.cause },
       });
     const effect = spec.effect?.(value, {
-      ...(await effectContext(spec, ctx)),
+      ...effectContext(spec, ctx),
       project: {
         name: project.name,
-        sessionCapChfMicro: (await sessionBudgetOf(project, ctx)).chfMicro,
+        sessionCapUsdMicro: (await sessionBudgetOf(project, ctx)).usdMicro,
       },
     });
     const current = spec.column
@@ -1099,7 +1055,7 @@ async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target
     throw new ForerunnerError("validation", CREDENTIAL_KEY_REPLACED, {
       details: { key: spec.key, cause: "replaced", by: spec.replacedBy },
     });
-  const effect = spec.effect?.(value, await effectContext(spec, ctx));
+  const effect = spec.effect?.(value, effectContext(spec, ctx));
   const current = spec.column
     ? ((human[spec.column as keyof HumanRow] as JsonValue | undefined) ?? null)
     : spec.currentOfPrefs
@@ -1349,10 +1305,7 @@ export const settingsSet: CommandDef<SettingsSetParams> = {
         ? await ctx.store.project.get(b.project_id)
         : undefined;
     const what = project ? `${spec.label} for ${project.name}` : spec.label;
-    const effect = spec
-      .effect?.(restored, await effectContext(spec, ctx))
-      ?.trim()
-      .replace(/\.$/, "");
+    const effect = spec.effect?.(restored, effectContext(spec, ctx))?.trim().replace(/\.$/, "");
     const q = `Put ${what} back to ${showFor(spec, restored)}?`;
     return effect ? `${q} ${effect.charAt(0).toUpperCase()}${effect.slice(1)}.` : q;
   },

@@ -97,7 +97,7 @@ describe("local daemon", () => {
     expect(card).toMatchObject({
       name: "Demo",
       health: "idle",
-      budget: { usdMicro: 10_000_000, chfMicro: 8_000_000 },
+      budget: { usdMicro: 10_000_000 },
     });
     expect(await jsonList(await req("/projects"))).toHaveLength(1);
     const tResp = await req(`/projects/${projectId}/tasks`, {
@@ -172,8 +172,8 @@ describe("local daemon", () => {
     expect(fast).toMatchObject({ scope: "project", value: false, risk: "medium" });
     expect(str(fast?.description)).toContain("API only");
     expect(str(fast?.description)).toContain("On: Opus runs of this project on an API key");
-    // W15-47: in CHF at the day's rate, never the provider's USD.
-    expect(str(fast?.description)).toContain("about CHF 6.40 / 32.00");
+    // W15-47: money as a person reads it.
+    expect(str(fast?.description)).toContain("$8.00 / $40.00");
     expect(str(fast?.description)).not.toContain("USD");
     expect(str(fast?.description)).not.toContain("research preview");
     expect(str(fast?.description)).toContain("Off: Opus runs of this project go back");
@@ -228,7 +228,7 @@ describe("local daemon", () => {
     const events = await jsonList(await req(`/sessions/${str(s.id)}/events`));
     // A person-level line (design §3.7): who started it and the budget.
     expect(events[0]).toMatchObject({ type: "session.started", level: "info", audience: "person" });
-    expect(str((events[0] as Json).text)).toMatch(/^You started the session with a budget of CHF/);
+    expect(str((events[0] as Json).text)).toMatch(/^You started the session with a budget of \$/);
     const detail = await json(await req(`/sessions/${str(s.id)}`));
     expect(detail).toMatchObject({ id: s.id, agentName: "Alice" });
     const kill = await json(

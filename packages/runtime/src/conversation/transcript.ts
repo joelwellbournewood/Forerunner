@@ -58,8 +58,6 @@ export interface TranscriptReply {
     question: string;
     estimateUsdMicro: number;
     atMostUsdMicro: number;
-    /** A01: the CHF the line said as its "at most" (`atMostChfOf`); absent on older rows. */
-    atMostChfMicro?: number;
     model: string;
     /** The rung's price when offered (live-early, W8j-lce-goaheadfloor); absent on older rows. */
     priceUsdMicro?: number;
@@ -73,8 +71,6 @@ export interface TranscriptReply {
   closer?: {
     estimateUsdMicro: number;
     atMostUsdMicro: number;
-    /** A01: the CHF Think it through says as its "at most"; absent on older rows. */
-    atMostChfMicro?: number;
     seconds: number;
     model: string;
     /** The rung's price when offered (W8j-lce-goaheadfloor); absent on older rows. */
@@ -260,16 +256,16 @@ function offerOf(v: unknown): NonNullable<TranscriptReply["offer"]> | null {
     question: str(o.question),
     estimateUsdMicro: num(o.estimateUsdMicro),
     atMostUsdMicro: num(o.atMostUsdMicro),
-    ...chfOfOffer(o.atMostChfMicro),
+    ...usdOfOffer(o.atMostUsdMicro),
     model: str(o.model),
     ...priceOf(o.priceUsdMicro),
   };
 }
 
-/** A stored offer's "at most" in CHF (A01): kept only when it is a whole number of centimes. */
-function chfOfOffer(v: unknown): { atMostChfMicro?: number } {
+/** A stored offer's "at most" in dollars (A01): kept only when it is a whole number of cents. */
+function usdOfOffer(v: unknown): { atMostUsdMicro?: number } {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 && v % 10_000 === 0
-    ? { atMostChfMicro: v }
+    ? { atMostUsdMicro: v }
     : {};
 }
 
@@ -284,7 +280,7 @@ function closerOf(v: unknown): NonNullable<TranscriptReply["closer"]> | null {
   return {
     estimateUsdMicro: num(o.estimateUsdMicro),
     atMostUsdMicro: num(o.atMostUsdMicro),
-    ...chfOfOffer(o.atMostChfMicro),
+    ...usdOfOffer(o.atMostUsdMicro),
     seconds: num(o.seconds),
     model: str(o.model),
     ...priceOf(o.priceUsdMicro),

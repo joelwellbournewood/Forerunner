@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, join, run, SimulatedClock, SystemClock } from "@forerunner/platform";
 import {
@@ -16,7 +16,7 @@ import { parseHandoff } from "@forerunner/runtime/session/budget-pause";
 import { CREDENTIAL_WAIT_STOP } from "@forerunner/runtime/session/credential-wait";
 import { INTERRUPTED_STOP_REASON, isIntakeSession } from "@forerunner/runtime/session/recovery";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
-import { configPath, runSetup } from "@forerunner/runtime/setup/wizard";
+import { runSetup } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
@@ -39,26 +39,19 @@ import {
 } from "../../../testenv/src/provider/messages-api.ts";
 import { type ScriptedReply, textReply, toolReply } from "../../../testenv/src/provider/replies.ts";
 import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts";
-import {
-  chfMicroToUsdMicro,
-  chfToMicro,
-  floorToCents,
-  formatChf,
-  formatMoney,
-  rateOf,
-} from "../src/lib/money.ts";
+import { floorToCents, formatMoney, formatUsd, parseUsd } from "../src/lib/money.ts";
 import { ACTIONS, actionsFor } from "../src/lib/task-actions.ts";
 import { intakeCardOf, intakeCardTotal } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
-import { CHF_REFUSALS_EXPECTED, probeChfRefusals } from "./chf-refusals.ts";
+import { probeUsdRefusals, USD_REFUSALS_EXPECTED } from "./money-refusals.ts";
 import {
   composeWithRolePlayer,
   eventually,
   NO_ENGINE,
   pairBeforeTheRule,
   REGISTRY,
-  setMonthlyCapChf,
+  setMonthlyCapUsd,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -70,8 +63,8 @@ import {
  * the screens use calls it through `app.request`, and every answer is parsed with the UI's
  * schemas: a route the daemon lacks or an answer of another shape fails this file.
  *
- * Here: budgets and caps (a pause at a budget, the month's cap, the CHF the
- * person sets at the day's rate, what was spent).
+ * Here: budgets and caps (a pause at a budget, the month's cap, the amount the person sets, what
+ * was spent).
  */
 
 describe("the UI client against the real daemon: a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
@@ -91,8 +84,8 @@ describe("the UI client against the real daemon: a budget stop is a clean pause 
 
   it("a task whose budget is a few times its run's reserve hears the wrap-up and pauses: its words say so, no critic reviews it, its report is kept", async () => {
     const project = await client.createProject({ name: "Budget pause", goal: "A guide" });
-    // What New task sends with a budget of CHF 0.036 (USD 0.045): about three times the reserve
-    // of two stand-in calls its run's budget line names.
+    // What New task sends with a budget of $0.05: about three times the reserve of two stand-in
+    // calls its run's budget line names.
     const created = await client.createTask(project.id, {
       title: "Write the guide",
       outcome: "guide.md explains the club",
@@ -100,7 +93,7 @@ describe("the UI client against the real daemon: a budget stop is a clean pause 
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 45_000,
+      budgetUsdMicro: 50_000,
       specialist: "coder",
       riskTier: 1,
     });
@@ -122,7 +115,7 @@ describe("the UI client against the real daemon: a budget stop is a clean pause 
     const lines = (await client.sessionEvents(sessionId)).map((e) => e.text);
     expect(
       lines.some((l) =>
-        /^This run may spend CHF [\d.]+: before a step that could take it past CHF [\d.]+ it is told to wrap up, keeping at least CHF [\d.]+ to finish\.$/.test(
+        /^This run may spend \$[\d.]+: before a step that could take it past \$[\d.]+ it is told to wrap up, keeping at least \$[\d.]+ to finish\.$/.test(
           l,
         ),
       ),
@@ -169,13 +162,13 @@ describe("the UI client against the real daemon: a session ended at this month's
   it("the session page, its result, its log and the Inbox Update say this month's cap, not the session's budget", async () => {
     // As Settings sends a lowered monthly cap (it applies at once).
     const lowered = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf: 0.02 } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 0.02 } }],
       source: "ui",
       confirm: "tap",
     });
     expect(lowered.status, JSON.stringify(lowered)).toBe("done");
     const project = await client.createProject({ name: "Month cap", goal: "A guide" });
-    // What New task sends with a budget of CHF 1.00: far above what is left this month.
+    // What New task sends with a budget of $1.00: far above what is left this month.
     await client.createTask(project.id, {
       title: "Write the guide",
       outcome: "guide.md explains the club",
@@ -183,7 +176,7 @@ describe("the UI client against the real daemon: a session ended at this month's
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 1_250_000,
+      budgetUsdMicro: 1_000_000,
       specialist: "coder",
       riskTier: 1,
     });
@@ -205,9 +198,9 @@ describe("the UI client against the real daemon: a session ended at this month's
     );
     const session = await client.session(sessionId);
     // Before: "Stopped: the budget is used" and "The session's budget is used." at 1% of the
-    // session's own CHF 5.00.
+    // session's own $5.00.
     expect(session.statusText).toBe("Ended before this month's cap ran out");
-    expect(session.summary ?? "").toContain("Ended before this month's cap of CHF 0.02 ran out.");
+    expect(session.summary ?? "").toContain("Ended before this month's cap of $0.02 ran out.");
     expect(session.summary ?? "").not.toMatch(/budget is used/);
     const lines = (await client.sessionEvents(sessionId)).map((e) => e.text);
     expect(
@@ -218,7 +211,7 @@ describe("the UI client against the real daemon: a session ended at this month's
     const updates = (await client.inbox(me.id)).messages
       .filter((m) => m.projectId === project.id)
       .map((m) => m.body);
-    expect(updates.join(" | ")).toContain("Ended before this month's cap of CHF 0.02 ran out.");
+    expect(updates.join(" | ")).toContain("Ended before this month's cap of $0.02 ran out.");
     expect(updates.join(" | ")).not.toMatch(/budget is used/);
   }, 60_000);
 });
@@ -247,15 +240,12 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
   };
   /** A model call's spend booked before the session (this month, the project when named). */
   const plant = async (rt: RuntimeApp, usdMicro: number, projectId?: string) => {
-    const rate = rt.chfPerUsd();
     await rt.store.costLedger.record({
       human_id: rt.human.id,
       agent_id: rt.agent.id,
       ...(projectId ? { project_id: projectId } : {}),
       kind: "api",
       usd_micro: usdMicro,
-      chf_micro: Math.round(usdMicro * rate),
-      rate_chf_per_usd: rate,
       model: "stand-in",
       tokens_in: 0,
       tokens_out: 0,
@@ -304,12 +294,12 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
   };
 
   it("the month: the first task finishes, the second does not start, the session, its log, the Inbox and the row say why and what to do; a raised cap lets the next Start run it", async () => {
-    // Each call of the first task's coder bills 40,000 more input tokens (about USD 0.04).
+    // Each call of the first task's coder bills 40,000 more input tokens (about $0.04).
     const { rt, client } = await composeWithRolePlayer({
       FORERUNNER_BENCH_USAGE: "Write the first page:40000",
     });
     try {
-      await setMonthlyCapChf(client, 1);
+      await setMonthlyCapUsd(client, 1);
       const me = await client.me();
       // Spent before the session: 75% of the cap. The first task's calls take it past 80%.
       await plant(rt, Math.round(me.monthlyCap.usdMicro * 0.75));
@@ -330,13 +320,13 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
       // way out. Before: "Done" and nothing of the line.
       expect(session.statusText).toBe("Stopped at 80% of this month's cap");
       const said =
-        "No new task started past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.";
+        "No new task started past 80% of this month's cap of $1.00: raise it in Settings, or wait for next month.";
       expect(session.summary ?? "").toContain(said);
       expect(session.summary ?? "").toContain('"Write the second page" did not start.');
       const lines = (await client.sessionEvents(session.id)).map((e) => e.text);
       expect(
         lines.some((l) =>
-          /^"Write the second page" did not start: no new task starts past 80% of this month's cap of CHF 1\.00; raise it in Settings, or wait for next month\.$/.test(
+          /^"Write the second page" did not start: no new task starts past 80% of this month's cap of \$1\.00; raise it in Settings, or wait for next month\.$/.test(
             l,
           ),
         ),
@@ -353,13 +343,13 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
         label: "Waits: this month's cap is past 80%",
         tone: "warn",
         detail:
-          "No new task starts past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.",
+          "No new task starts past 80% of this month's cap of $1.00: raise it in Settings, or wait for next month.",
         blocker: { kind: "limit", settings: "/settings" },
       });
       expect(actionsFor(row?.display?.key ?? "ready", row)).toContain("open_settings");
-      // Raised to CHF 2.00 (its 80% line is CHF 1.60): the row is ready again, and the next
+      // Raised to $2.00 (its 80% line is $1.60): the row is ready again, and the next
       // Start runs the second task.
-      await setMonthlyCapChf(client, 2, rt);
+      await setMonthlyCapUsd(client, 2, rt);
       const again = (await client.tasks(project.id)).find((t) => t.id === second.id);
       expect(again?.display?.key).toBe("ready");
       const next = await startAndEnd(client, project.id);
@@ -379,7 +369,7 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
       const project = await client.createProject({ name: "Project line", goal: "Two pages" });
       const set = await client.executeCommands({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 1, project: project.id } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 1, project: project.id } },
         ],
         source: "ui",
         confirm: "tap",
@@ -402,12 +392,12 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
       expect(two.runs, seen).toEqual([]);
       expect(session.statusText).toBe("Stopped at 80% of the project's budget");
       const said =
-        "No new task started past 80% of the project's budget of CHF 1.00: raise it in Settings.";
+        "No new task started past 80% of the project's budget of $1.00: raise it in Settings.";
       expect(session.summary ?? "").toContain(said);
       const lines = (await client.sessionEvents(session.id)).map((e) => e.text);
       expect(
         lines.some((l) =>
-          /^"Write the second page" did not start: no new task starts past 80% of the project's budget of CHF 1\.00; raise it in Settings\.$/.test(
+          /^"Write the second page" did not start: no new task starts past 80% of the project's budget of \$1\.00; raise it in Settings\.$/.test(
             l,
           ),
         ),
@@ -423,7 +413,7 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
         label: "Waits: the project's budget is past 80%",
         tone: "warn",
         detail:
-          "No new task starts past 80% of the project's budget of CHF 1.00: raise it in Settings.",
+          "No new task starts past 80% of the project's budget of $1.00: raise it in Settings.",
         // The project's budget is under Other settings, as its budget card links it.
         blocker: { kind: "limit", settings: "/settings#other-settings" },
       });
@@ -433,7 +423,7 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
         rt,
         await client.executeCommands({
           commands: [
-            { name: "budget.set", params: { scope: "project", amountChf: 2, project: project.id } },
+            { name: "budget.set", params: { scope: "project", amountUsd: 2, project: project.id } },
           ],
           source: "ui",
         }),
@@ -460,12 +450,12 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
   it("this month past its cap and the project past its line: no 80% words for the project; the Start meets this month's cap and says so", async () => {
     const { rt, client } = await composeWithRolePlayer({});
     try {
-      await setMonthlyCapChf(client, 1);
+      await setMonthlyCapUsd(client, 1);
       const me = await client.me();
       const project = await client.createProject({ name: "Both limits", goal: "Two pages" });
       const set = await client.executeCommands({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 1, project: project.id } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 1, project: project.id } },
         ],
         source: "ui",
         confirm: "tap",
@@ -506,7 +496,7 @@ describe("the UI client against the real daemon: a task paused at this month's c
 
   it("W8j-lce-captask-answer: the Tasks row's buttons are Open Settings (to the card's own Settings link) and Cancel, with no Answer", async () => {
     // As Settings sends a lowered monthly cap: far below what the task's run may spend.
-    await setMonthlyCapChf(client, 0.02);
+    await setMonthlyCapUsd(client, 0.02);
     const project = await client.createProject({ name: "Capped club", goal: "A guide" });
     const created = await client.createTask(project.id, {
       title: "Write the guide",
@@ -515,7 +505,7 @@ describe("the UI client against the real daemon: a task paused at this month's c
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 1_250_000,
+      budgetUsdMicro: 1_000_000,
       specialist: "coder",
       riskTier: 1,
     });
@@ -557,7 +547,7 @@ describe("the UI client against the real daemon: a task paused at this month's c
 
 describe("the UI client against the real daemon: a paused task keeps its work and continues from it (budget-resume, ADR 0112 amended)", () => {
   // The owner's decision of 2026-11-02 (budgets): a pause's work is saved in code on the task's
-  // own branch, one card names the limit with Continue (CHF N more), which starts the next
+  // own branch, one card names the limit with Continue ($N more), which starts the next
   // session at once, and that session's brief starts from where the run stopped. Here a session
   // on the stand-in model runs a repository project's task on a local host.
   let rt: RuntimeApp;
@@ -611,14 +601,14 @@ describe("the UI client against the real daemon: a paused task keeps its work an
     await rt?.close();
   });
 
-  it("the pause is a commit on the task's branch (nothing pushed); Continue (CHF N more) starts a session at once whose brief starts where it stopped; after main moved the run goes on from the branch, is reviewed once and files no new card", async () => {
+  it("the pause is a commit on the task's branch (nothing pushed); Continue ($N more) starts a session at once whose brief starts where it stopped; after main moved the run goes on from the branch, is reviewed once and files no new card", async () => {
     const agentId = (await client.agents())[0]?.id ?? "";
     const project = await client.createProject({
       name: "Resume",
       goal: "A guide for the club",
       repos: ["o/resume"],
     });
-    // What New task sends with a budget of CHF 0.036 (USD 0.045): about three times the reserve
+    // What New task sends with a budget of $0.05: about three times the reserve
     // of two stand-in calls (budget-stop's journey).
     const task = await client.createTask(project.id, {
       title: "Write the guide in guide.md",
@@ -627,7 +617,7 @@ describe("the UI client against the real daemon: a paused task keeps its work an
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 45_000,
+      budgetUsdMicro: 50_000,
       specialist: "coder",
       riskTier: 1,
     });
@@ -649,12 +639,10 @@ describe("the UI client against the real daemon: a paused task keeps its work an
     );
     // l3-handoff-checks (L3-research-2): it heard the wrap-up, so it paused before its budget
     // ran out; what it spent is the card's first sentence, and its note and each item left are
-    // listed whole (before: '... paused at its budget of CHF 0.04' and 'Done: guide.md has N
+    // listed whole (before: '... paused at its budget of $0.04' and 'Done: guide.md has N
     // parts; left: write the rest of guide.md, check guide.md against the criteria.').
     expect(card?.title).toBe('"Write the guide in guide.md" paused before its budget ran out');
-    // A01 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09): a budget stored off a centime
-    // (CHF 0.036) reads cut to whole centimes, CHF 0.03 (before: CHF 0.04, half-up).
-    expect(card?.body ?? "").toMatch(/^It spent CHF 0\.0\d of its budget of CHF 0\.03\.$/);
+    expect(card?.body ?? "").toMatch(/^It spent \$0\.0\d of its budget of \$0\.05\.$/);
     expect(card?.lists?.map((l) => l.label)).toEqual(["Where it stopped", "Left to do"]);
     expect(card?.lists?.[0]?.items).toEqual([
       expect.stringMatching(/^guide\.md has \d+ parts?\.$/),
@@ -668,16 +656,16 @@ describe("the UI client against the real daemon: a paused task keeps its work an
       .map((e) => String((e as { text?: unknown }).text ?? ""))
       .find((l) => l.includes("paused before its budget"));
     expect(said ?? "").toContain(
-      `ran out: it spent ${/^It spent (CHF \d+\.\d\d)/.exec(card?.body ?? "")?.[1]}`,
+      `ran out: it spent ${/^It spent (\$\d+\.\d\d)/.exec(card?.body ?? "")?.[1]}`,
     );
     // The session page's "Tasks in this session" row says it the same way (fixup review of
-    // l3-handoff-checks: before, "Paused at its budget of CHF 0.04" above "paused before ...").
+    // l3-handoff-checks: before, "Paused at its budget of $0.04" above "paused before ...").
     const here = await client.sessionTasks(started.session?.id ?? "");
     expect(here.tasks.map((t) => [t.title, t.here])).toEqual([
-      ["Write the guide in guide.md", "Paused before its budget of CHF 0.03 ran out"],
+      ["Write the guide in guide.md", "Paused before its budget of $0.05 ran out"],
     ]);
     const labels = (card?.choices ?? []).map((c) => c.label);
-    expect(labels[0]).toMatch(/^Continue \(CHF \d+\.\d\d more\)$/);
+    expect(labels[0]).toMatch(/^Continue \(\$\d+\.\d\d more\)$/);
     expect(labels.slice(1)).toEqual(["Cancel task"]);
     // The work is a commit of its own on the task's branch on this computer; nothing pushed.
     const taskRow = await rt.store.task.mustGet(task.id);
@@ -782,7 +770,7 @@ describe("the UI client against the real daemon: a paused task keeps its work an
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 45_000,
+      budgetUsdMicro: 50_000,
       specialist: "coder",
       riskTier: 1,
     });
@@ -907,12 +895,12 @@ describe("l3-money-engine, run L3", () => {
     );
     return client.session(sessionId);
   };
-  /** The CHF figure a sentence names ("… CHF 0.04."), or null. */
-  const chfIn = (text: string) => /CHF (\d+\.\d{2})/.exec(text)?.[1] ?? null;
+  /** The dollar figure a sentence names ("… $0.04."), or null. */
+  const usdIn = (text: string) => /\$(\d+\.\d{2})/.exec(text)?.[1] ?? null;
 
   it("L3-run-5: a call Stop now cuts off is booked once: the task, the session, Costs and the month say one figure, also after a restart", async () => {
     // The plan's first task bills 60,000 input tokens more per call, so the cut-off call is
-    // worth a few centimes (the live reviewer's was CHF 0.01).
+    // worth a few cents (the live reviewer's was $0.01).
     const w = await world({ FORERUNNER_BENCH_USAGE: "page:60000" });
     let { rt, client } = await w.open();
     try {
@@ -927,23 +915,14 @@ describe("l3-money-engine, run L3", () => {
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.projectId === project.id && r.status === "open",
       );
-      // "Left this month" is the CHF the person set less the CHF booked with each ledger entry
-      // (sk-carried-nc, W8j-mg4-loglines; ADR 0008 point 2), its USD that CHF at the day's rate.
-      // So the month falls by the CHF the cut-off call was booked at, to the centime the person
-      // reads; its USD fall is that CHF at the rate, which can differ by one micro-dollar from
-      // the run's USD (two roundings: skills-run fixup, review blocking item 2, at 62,258
-      // micro-dollars it fell by 62,257). A01 (W8j-mgsk-leftcent, ADR 0008 amendment of
-      // 2026-12-09): what is left is cut to whole centimes toward zero, before and after, so it
-      // falls by whole centimes (before: by the micro-francs booked, 50,527 here).
-      const prefs = (await rt.store.human.mustGet(me.id)).notify_prefs as {
-        monthly_cap_chf_micro?: number;
-      };
-      const capChf = prefs.monthly_cap_chf_micro ?? 0;
-      expect(capChf).toBeGreaterThan(0);
-      const ledgerBefore = (await rt.store.costLedger.sum({ humanId: me.id })).chf_micro;
-      const monthBefore = (await client.startCheck(project.id)).monthLeft?.chfMicro ?? 0;
+      // "Left this month" is the cap (the default, $150.00) less what the ledger booked, cut down to
+      // whole cents (A01, W8j-mgsk-leftcent), before and after, so it falls by whole cents.
+      const capUsd = me.monthlyCap.usdMicro;
+      expect(capUsd).toBe(150_000_000);
+      const ledgerBefore = (await rt.store.costLedger.sum({ humanId: me.id })).usd_micro;
+      const monthBefore = (await client.startCheck(project.id)).monthLeft?.usdMicro ?? 0;
       expect(monthBefore).toBeGreaterThan(0);
-      expect(monthBefore).toBe(floorToCents(capChf - ledgerBefore));
+      expect(monthBefore).toBe(floorToCents(capUsd - ledgerBefore));
       const costsBefore = (await client.costs({ projectId: project.id })).totals.usdMicro;
       // Approve and start: the session's first specialist call is held after its message_start.
       const started = w.holdNextCall();
@@ -962,12 +941,9 @@ describe("l3-money-engine, run L3", () => {
       const taskId = run?.task_id ?? "";
       const runCost = run?.cost_usd_micro ?? 0;
       expect(runCost).toBeGreaterThan(0);
-      // The ledger's rows for the session are the run's cost: the cut-off call is on it once,
-      // booked in CHF at the day's rate.
+      // The ledger's rows for the session are the run's cost: the cut-off call is on it once.
       const booked = await rt.store.costLedger.sum({ sessionId });
       expect(booked.usd_micro).toBe(runCost);
-      const bookedChf = booked.chf_micro;
-      expect(bookedChf).toBe(Math.round(runCost * rt.chfPerUsd()));
 
       const read = async (c: DaemonClient) => {
         const task = (await c.task(taskId)).task;
@@ -980,30 +956,30 @@ describe("l3-money-engine, run L3", () => {
           sessionRow: row?.spent.usdMicro ?? null,
           byTask: costs.byTask.find((b) => b.key === taskId)?.cost.usdMicro ?? null,
           costs: costs.totals.usdMicro - costsBefore,
-          monthFellChf: monthBefore - ((await c.startCheck(project.id)).monthLeft?.chfMicro ?? 0),
-          sessionWords: chfIn(s.summary),
-          rowWords: chfIn(row?.spentWords ?? ""),
+          monthFellUsd: monthBefore - ((await c.startCheck(project.id)).monthLeft?.usdMicro ?? 0),
+          sessionWords: usdIn(s.summary),
+          rowWords: usdIn(row?.spentWords ?? ""),
         };
       };
       const seen = await read(client);
-      const chf = seen.rowWords;
-      expect(chf).not.toBeNull();
-      expect(chf).not.toBe("0.00");
+      const usd = seen.rowWords;
+      expect(usd).not.toBeNull();
+      expect(usd).not.toBe("0.00");
       expect(seen).toEqual({
         task: runCost,
         session: runCost,
         sessionRow: runCost,
         byTask: runCost,
         costs: runCost,
-        monthFellChf: monthBefore - floorToCents(capChf - ledgerBefore - bookedChf),
-        sessionWords: chf,
-        rowWords: chf,
+        monthFellUsd: monthBefore - floorToCents(capUsd - ledgerBefore - runCost),
+        sessionWords: usd,
+        rowWords: usd,
       });
-      // The month's fall is the figure the row and the session say, in the person's CHF.
-      expect(formatChf(seen.monthFellChf)).toBe(`CHF ${chf}`);
-      // The session's result names that figure ("Stopped by you. … CHF 0.04.").
+      // The month's fall is the figure the row and the session say.
+      expect(formatUsd(seen.monthFellUsd)).toBe(`$${usd}`);
+      // The session's result names that figure ("Stopped by you. … $0.04.").
       expect(session.summary).toMatch(/^Stopped by you\b/);
-      expect(session.summary).toContain(`CHF ${chf}`);
+      expect(session.summary).toContain(`$${usd}`);
       // Restart: the same figures, read from the same home.
       await rt.close();
       ({ rt, client } = await w.open());
@@ -1037,17 +1013,17 @@ describe("l3-money-engine, run L3", () => {
       const lines = (await client.sessionEvents(sessionId)).map((e) => [e.type, e.text]);
       const said = (type: string) => lines.filter(([t]) => t === type).map(([, text]) => text);
       // l4-money-pause, run L4 (L4-github-110): the figure the person saw is the promise's, said
-      // once; the Plan line says how the task was chosen (before: "Plan: 1 task, about CHF x.").
+      // once; the Plan line says how the task was chosen (before: "Plan: 1 task, about $X.").
       expect(said("session.planned")).toEqual(["Plan: 1 ready task in priority order."]);
-      const planned = chfIn(said("session.promised")[0] ?? "");
+      const planned = usdIn(said("session.promised")[0] ?? "");
       expect(planned).not.toBeNull();
       // d1116-budget-all (BA-8): the plan's estimate holds the review, so the planned task's
       // whole cost (both tries and their reviews) is set against it, the session's own checks
-      // apart (before: 'the work cost CHF x against an estimate of CHF y, and the reviews ...').
+      // apart (before: 'the work cost x against an estimate of y, and the reviews ...').
       expect(said("critic.session_review_metrics")).toEqual([
         expect.stringMatching(
           new RegExp(
-            `^Session review measured: 1 of 1 planned task done; the planned tasks cost (CHF \\d+\\.\\d{2}|less than CHF 0\\.01) against an estimate of CHF ${(planned ?? "").replace(".", "\\.")}(, and the session's own checks (CHF \\d+\\.\\d{2}|less than CHF 0\\.01))?\\.$`,
+            `^Session review measured: 1 of 1 planned task done; the planned tasks cost (\\$\\d+\\.\\d{2}|less than \\$0\\.01) against an estimate of \\$${(planned ?? "").replace(".", "\\.")}(, and the session's own checks (\\$\\d+\\.\\d{2}|less than \\$0\\.01))?\\.$`,
           ),
         ),
       ]);
@@ -1104,9 +1080,9 @@ describe("l3-money-engine, run L3", () => {
 
 /**
  * l3-money-screens, run L3 (live check 3's L3-run-3 and L3-run-4), against the real daemon on the
- * fake provider (one micro-USD a token). The Tasks row's budget line said "of CHF 0.20 budget"
+ * fake provider (one micro-dollar a token). The Tasks row's budget line said "of $0.20 budget"
  * under a cost with the critic's reviews in it, while the budget counts the work only and the
- * run's line said "This run may spend CHF 0.11"; the drawer's run line kept its first figure
+ * run's line said "This run may spend $0.11"; the drawer's run line kept its first figure
  * while the run spent on. These cases read what the screens read, from the routes they call.
  */
 describe("l3-money-screens, run L3", () => {
@@ -1147,7 +1123,7 @@ describe("l3-money-screens, run L3", () => {
   const isRole = (role: string) => (r: ModelRequest) =>
     (r.system ?? "").includes(`You are the ${role} specialist`);
   const firstCall = (r: ModelRequest) => !JSON.stringify(r.messages).includes("tool_result");
-  /** The critic's first review asks for rework and costs USD 0.04; every later one accepts. */
+  /** The critic's first review asks for rework and costs $0.04; every later one accepts. */
   const review = (verdict: "revise" | "accept", times: number, inputTokens: number) =>
     toolReply(
       "submit_review",
@@ -1251,9 +1227,9 @@ describe("l3-money-screens, run L3", () => {
   }
 
   // d1116-budget-all (BA-9): the owner's "yes it should count critics reviews, and fixes." The
-  // row's one figure is what the budget counts (before: 'CHF 0.11 of CHF 0.20 budget left;
+  // row's one figure is what the budget counts (before: '$0.11 of $0.20 budget left;
   // reviews are not counted' under a cost with the review in it).
-  it("L3-run-3: while the second run works after a review, the row's spent, actual and the ledger agree and its budget line is 'of CHF 0.20 budget'; that run's 'This run may spend' stays within what is left", async () => {
+  it("L3-run-3: while the second run works after a review, the row's spent, actual and the ledger agree and its budget line is 'of $0.20 budget'; that run's 'This run may spend' stays within what is left", async () => {
     const w = await world([...critic, ...coder], "cap");
     // The coder's calls 0 and 1 are the first run; call 2 is the second run's first.
     const hold = holdCoder(w.fake, [2]);
@@ -1282,7 +1258,7 @@ describe("l3-money-screens, run L3", () => {
         20_000,
       );
       const line = await mayLine();
-      const may = /^This run may spend (CHF \d+\.\d\d)/.exec(line)?.[1] ?? "";
+      const may = /^This run may spend (\$\d+\.\d\d)/.exec(line)?.[1] ?? "";
       expect(may).not.toBe("");
       const row = (await client.tasks(project.id)).find((t) => t.id === taskId);
       if (!row) throw new Error("no row");
@@ -1304,8 +1280,8 @@ describe("l3-money-screens, run L3", () => {
       );
       // What is left is the budget less that figure; the second run may spend at most that.
       expect(row.cap.usdMicro).toBe(row.budget.usdMicro - row.actual.usdMicro);
-      expect(chfToMicro(may.replace("CHF ", "")) ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(
-        row.cap.chfMicro + 5_000,
+      expect(parseUsd(may.replace("$", "")) ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(
+        row.cap.usdMicro + 5_000,
       );
       hold.openAll();
       await untilEnded(client, sessionId);
@@ -1359,11 +1335,11 @@ describe("l3-money-screens, run L3", () => {
       expect(moved?.status).toBe(opened?.status);
       // ...while the version the drawer and the row keep does not (ADR 0112 point 6).
       expect(moved?.version).toBe(opened?.version);
-      // A re-read then finds the drawer's run line at the run's figure, not CHF 0.00.
+      // A re-read then finds the drawer's run line at the run's figure, not $0.00.
       const run = await drawerRun();
       expect(run?.outcome).toBe("Running");
       expect(run?.cost.usdMicro).toBe((await latestRun())?.cost.usdMicro);
-      expect(formatMoney(run?.cost ?? { usdMicro: 0, chfMicro: 0 })).not.toBe("CHF 0.00");
+      expect(formatMoney(run?.cost ?? { usdMicro: 0 })).not.toBe("$0.00");
       expect(run?.cost.usdMicro).toBe(moved?.spent?.usdMicro);
       hold.open(1);
       await untilEnded(client, sessionId);
@@ -1466,30 +1442,28 @@ describe("l4-money-pause, run L4", () => {
     }
   }, 120_000);
 
-  it("L4-money-103: under a project budget of CHF 0.06 the session's log through the client names what is left of it as the run's figure, and nothing passes the budget", async () => {
+  it("L4-money-103: under a project budget of $0.06 the session's log through the client names what is left of it as the run's figure, and nothing passes the budget", async () => {
     const a = await open({
       FORERUNNER_BENCH_LONG: "Write the club history",
       FORERUNNER_BENCH_USAGE: "Write the club history:2000",
     });
     try {
       const project = await a.client.createProject({ name: "Club", goal: "A club page" });
-      await a.rt.store.project.patch(project.id, { budget_usd_micro: 75_000 });
+      await a.rt.store.project.patch(project.id, { budget_usd_micro: 60_000 });
       const t = await task(a, project.id, "Write the club history", 0.05);
       const sessionId = await startAndEnd(a, project.id, 2_000_000);
       const lines = (await a.client.sessionEvents(sessionId)).map((e) => e.text ?? "");
       const start = lines.find((l) => l.startsWith("This run may spend")) ?? "";
       // Review of L4-money-103: the whole line, its review's room and reserve included (it was
       // cut on screen at 200 characters: "... keeping a reserve of…").
-      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): the rest of the budget is cut
-      // to whole centimes toward zero; the planning call took a part of a centime of the CHF
-      // 0.06, so CHF 0.05 is what the run may spend (before: CHF 0.06, half-up, and CHF 0.05).
+      // The run keeps a fifth of what it may spend to finish, each figure to the nearest cent.
       expect(start, lines.join(" | ")).toBe(
-        "This run may spend CHF 0.05, the rest of the project's budget: it is told to wrap up before a step could pass CHF 0.04, keeping at least CHF 0.01 to finish.",
+        "This run may spend $0.06, the rest of the project's budget: it is told to wrap up before a step could pass $0.05, keeping at least $0.01 to finish.",
       );
-      // Before: "This run may spend CHF 1.20: ..." and a hard stop at the project's budget.
-      expect(lines.join(" | ")).not.toMatch(/This run may spend CHF 1\.\d\d/);
+      // Before: "This run may spend $1.20: ..." and a hard stop at the project's budget.
+      expect(lines.join(" | ")).not.toMatch(/This run may spend \$1\.\d\d/);
       const runs = await a.rt.store.run.forTask(t.id);
-      expect(runs.reduce((s, r) => s + r.cost_usd_micro, 0)).toBeLessThanOrEqual(75_000);
+      expect(runs.reduce((s, r) => s + r.cost_usd_micro, 0)).toBeLessThanOrEqual(60_000);
     } finally {
       await a.rt.close();
     }
@@ -1507,13 +1481,12 @@ describe("l4-money-pause, run L4", () => {
       const sessionId = await startAndEnd(a, project.id, 2_000_000);
       const lines = (await a.client.sessionEvents(sessionId)).map((e) => e.text ?? "");
       const start = lines.find((l) => l.startsWith("This run may spend")) ?? "";
-      // Before: "This run may spend CHF 0.xx, what is left of the project's budget less the CHF
+      // Before: "This run may spend $0.xx, what is left of the project's budget less the amount
       // 0.xx kept for its review: ... keeping a reserve of…", cut at 200 characters on screen.
-      // A01 (W8j-lce-reviewround, ADR 0008 amendment of 2026-12-09): each figure cut to whole
-      // centimes toward zero, the room kept for the review (CHF 0.0375) too: CHF 0.03, never
-      // more than is kept (before: CHF 0.04, half-up).
+      // The room for the review is its part of the estimate ($0.03) and one review call's worst
+      // case; a fifth of the rest is kept to finish. Each figure is to the nearest cent.
       expect(start, lines.join(" | ")).toBe(
-        "This run may spend CHF 0.20, the rest of the project's budget after CHF 0.03 for its review: it is told to wrap up before a step could pass CHF 0.16, keeping at least CHF 0.04 to finish.",
+        "This run may spend $0.25, the rest of the project's budget after $0.05 for its review: it is told to wrap up before a step could pass $0.20, keeping at least $0.05 to finish.",
       );
       expect(start.length).toBeLessThanOrEqual(200);
     } finally {
@@ -1564,7 +1537,7 @@ describe("l4-money-pause, run L4", () => {
         // bullet, 216 tokens more of system prompt in each review call (1456% before). Its
         // review's fix adds step 5's "A minor test point is never alone a send-back.", 10 tokens
         // more in each review call (1460% before).
-        "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1461%, with one task tried twice (grade 85, 1 finding).",
+        "Session review: planned tasks cost $0.47, over their estimate of $0.03 by 1461%, with one task tried twice (grade 85, 1 finding).",
       );
       // The project's reviews: the session check is a review with no task, and its verdict is
       // the UI's to word ("noted"); the daemon's own summary never says "sent back".
@@ -1580,7 +1553,7 @@ describe("l4-money-pause, run L4", () => {
       // 1460% before U-117's review fix).
       expect(check?.findings.map((f) => [f.description, f.requiredAction])).toEqual([
         [
-          "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1461%, with one task tried twice",
+          "Planned tasks cost $0.47, over their estimate of $0.03 by 1461%, with one task tried twice",
           "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
         ],
       ]);
@@ -1624,22 +1597,22 @@ describe("l4-money-pause, run L4", () => {
       const lines = (await a.client.sessionEvents(sessionId)).map((e) => e.text ?? "");
       const said = lines.join(" | ");
       expect(tasks.length).toBe(2);
-      // Before (live check 4's s2, the stand-in the same): "Plan: 1 task, about CHF 0.13. The
+      // Before (live check 4's s2, the stand-in the same): "Plan: 1 task, about $0.13. The
       // first session you approved with the project plan: 1 task in its order." beside "It
-      // promised 2 tasks, about CHF 0.26.", then "Gave 1 note for the next session to ...".
+      // promised 2 tasks, about $0.26.", then "Gave 1 note for the next session to ...".
       expect(
         lines.filter((l) => l.startsWith("Plan:")),
         said,
       ).toEqual(["Plan: the first session you approved with the project plan, in its order."]);
-      // A01 (ADR 0008 amendment of 2026-12-09, W8f-left-24): the promise says its tasks' figures as
-      // each reads (about CHF 0.12 and about CHF 0.13 below), added up; before, the sum cut, 0.26.
+      // W8f-left-24: the promise says its tasks' figures as each reads (about $0.16 and about
+      // $0.17, each with its review's part), added up.
       expect(
         lines.filter((l) => l.startsWith("It promised")),
         said,
-      ).toEqual(["It promised 2 tasks, about CHF 0.25."]);
+      ).toEqual(["It promised 2 tasks, about $0.33."]);
       // The session's size is said once: no other line counts its tasks with a figure.
-      expect(lines.filter((l) => /\b\d+ tasks?(?: in its order|, about CHF)/.test(l))).toEqual([
-        "It promised 2 tasks, about CHF 0.25.",
+      expect(lines.filter((l) => /\b\d+ tasks?(?: in its order|, about \$)/.test(l))).toEqual([
+        "It promised 2 tasks, about $0.33.",
       ]);
       expect(said).not.toMatch(/for the next session/);
       const build = tasks.find((t) => t.specialist === "coder");
@@ -1659,7 +1632,7 @@ describe("l4-money-pause, run L4", () => {
       );
       expect(view).not.toMatch(/review and fixes/);
       // L4b-left-11: the session budget's default in two decimals (design section 5, rule 7).
-      expect(view).toContain("The most one session on Reserve may spend (CHF 5.00 unless set)");
+      expect(view).toContain("The most one session on Reserve may spend ($5.00 unless set)");
     } finally {
       await a.rt.close();
     }
@@ -1671,7 +1644,7 @@ describe("l4-money-pause, run L4", () => {
  * client: a pause under the project's budget says "paused before it ran out" only while some of
  * it is left (the composed hard stop with room left is budget-pause.test.ts' 'w8-l4-leftovers,
  * wave 8' case). Here the stand-in bills each heron call 40,000 tokens more than it was checked
- * for, so the run went past the project's budget of CHF 0.06 (CHF 0.07): every place says it
+ * for, so the run went past the project's budget of $0.07: every place says it
  * paused, and the session stopped, at the budget, in one wording; none says "ended before".
  */
 describe("w8-l4-leftovers, wave 8: a pause at the project's budget is said one way, true to what was spent (L4i-left-28)", () => {
@@ -1681,8 +1654,8 @@ describe("w8-l4-leftovers, wave 8: a pause at the project's budget is said one w
       const me = await client.me();
       const agentId = (await client.agents())[0]?.id ?? "";
       const project = await client.createProject({ name: "Bird notes", goal: "Notes about birds" });
-      // The project's budget of CHF 0.06, as Settings sets it.
-      await rt.store.project.patch(project.id, { budget_usd_micro: 75_000 });
+      // The project's budget of $0.07, as Settings sets it.
+      await rt.store.project.patch(project.id, { budget_usd_micro: 70_000 });
       const heron = await client.createTask(project.id, {
         title: "Write the heron page",
         outcome: "heron.md exists",
@@ -1714,32 +1687,30 @@ describe("w8-l4-leftovers, wave 8: a pause at the project's budget is said one w
       expect(run?.outcome).toBe("budget_exceeded");
       expect(
         (await rt.store.costLedger.sum({ projectId: project.id })).usd_micro,
-      ).toBeGreaterThanOrEqual(75_000);
+      ).toBeGreaterThanOrEqual(70_000);
       expect(session.statusText).toBe("Stopped at the project's budget");
       expect(session.summary).toContain(
-        '"Write the heron page" paused at the project\'s budget of CHF 0.06: it is ready again once you raise that budget, for your next Start.',
+        '"Write the heron page" paused at the project\'s budget of $0.07: it is ready again once you raise that budget, for your next Start.',
       );
-      expect(session.summary).toContain("Stopped at the project's budget of CHF 0.06.");
+      expect(session.summary).toContain("Stopped at the project's budget of $0.07.");
       expect(session.summary).not.toMatch(/Ended before|paused before/);
       const here = (await client.sessionTasks(sessionId)).tasks.find((t) => t.id === heron.id);
-      expect(here?.here).toBe("Paused at the project's budget of CHF 0.06");
+      expect(here?.here).toBe("Paused at the project's budget of $0.07");
       const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === sessionId);
-      expect(row?.gist).toBe('"Write the heron page" paused at the project\'s budget of CHF 0.06.');
+      expect(row?.gist).toBe('"Write the heron page" paused at the project\'s budget of $0.07.');
       expect(row?.endedWords).toBe("Stopped at the project's budget");
       const task = (await client.tasks(project.id)).find((t) => t.id === heron.id);
       expect(task?.display?.label).toBe("Paused at the project's budget");
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.taskId === heron.id && r.status === "open",
       );
-      expect(card?.title).toBe(
-        '"Write the heron page" paused at the project\'s budget of CHF 0.06',
-      );
+      expect(card?.title).toBe('"Write the heron page" paused at the project\'s budget of $0.07');
       const lines = (await client.sessionEvents(sessionId)).map((e) => e.text);
       expect(
         lines.filter((l) => /^(Stopped at|Ended before) the project's budget/.test(l)),
       ).toEqual([
         expect.stringMatching(
-          /^Stopped at the project's budget: 1 paused, 1 not started\. CHF \d+\.\d{2}\.$/,
+          /^Stopped at the project's budget: 1 paused, 1 not started\. \$\d+\.\d{2}\.$/,
         ),
       ]);
     } finally {
@@ -1751,21 +1722,16 @@ describe("w8-l4-leftovers, wave 8: a pause at the project's budget is said one w
 
 /**
  * w8g-start-tail, wave 8 (W8g-sm2-rate, never cut; W8e-left-11's sibling): the plan card's
- * figures are in CHF at the daemon's rate (FORERUNNER_CHF_PER_USD, or the day's rate), the rate
- * Approve and start's start line says them at. Before, the card turned its USD figures into CHF
- * at the UI's default (0.80) while the start line used the daemon's: with the variable set the
- * card and the start line said two figures for one plan, and nothing said so.
+ * figures are the ones Approve and start's start line says. Before, the card and the start line
+ * could say two figures for one plan, and nothing said so.
  */
-describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)", () => {
-  it("FORERUNNER_CHF_PER_USD=1.25: the card's rows and total as the card shows them (GET /inbox) and Approve and start's start line (GET /sessions/:id/events) say one CHF figure", async () => {
-    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+describe("w8g-start-tail, wave 8: the plan card and the start line say one amount (W8g-sm2-rate)", () => {
+  it("the card's rows and total as the card shows them (GET /inbox) and Approve and start's start line (GET /sessions/:id/events) say one dollar figure", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {}, {});
     try {
-      // The daemon's rate is the variable's (read once at compose).
-      await new Promise((r) => setTimeout(r, 0));
-      expect(rt.chfPerUsd()).toBe(1.25);
       const brief = "A page that shows a random quote";
       const project = await client.createProject({
-        name: "Quote rate",
+        name: "Quote amount",
         goal: goalFromBrief(brief),
         brief,
         intake: true,
@@ -1779,7 +1745,7 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
       const shown = intakeCardOf(card.changeCard);
       if (!shown) throw new Error("no plan card view");
       const onCard = intakeCardTotal(shown, card.planTasks);
-      // Each row's figure is the daemon's CHF for that task (its USD at 1.25), as the row shows it.
+      // Each row's figure is the daemon's estimate for that task, as the row shows it.
       const priced = card.planTasks.filter((t) => (t.estimateUsdMicro ?? 0) > 0);
       expect(priced.length).toBeGreaterThan(0);
       for (const t of priced) {
@@ -1787,12 +1753,10 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
           (x) => x.title === t.title,
         );
         if (!row) throw new Error(`no row for ${t.title}`);
-        expect(onCard.rowWords(row)).toBe(
-          `about ${formatChf(Math.round((t.estimateUsdMicro ?? 0) * 1.25))}`,
-        );
+        expect(onCard.rowWords(row)).toBe(`about ${formatUsd(t.estimateUsdMicro ?? 0)}`);
       }
       expect(onCard.totalWords).toBe(
-        `About ${formatChf(onCard.shownChfMicro)} for the ${onCard.agentTasks} tasks.`,
+        `About ${formatUsd(onCard.shownUsdMicro)} for the ${onCard.agentTasks} tasks.`,
       );
       await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
       await settleSessions(rt);
@@ -1803,7 +1767,7 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
       const events = await client.sessionEvents(sessions[0]?.id ?? "");
       const startLine = events.filter((e) => e.type === "session.promised").map((e) => e.text);
       expect(startLine).toEqual([
-        `It promised ${onCard.agentTasks} tasks, about ${formatChf(onCard.shownChfMicro)}.`,
+        `It promised ${onCard.agentTasks} tasks, about ${formatUsd(onCard.shownUsdMicro)}.`,
       ]);
     } finally {
       await settleSessions(rt);
@@ -1813,65 +1777,53 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
 });
 
 /**
- * w8h-start-tests, wave 8 (W8h-st2-typedbudget, never cut: money; W8g-sm2-rate's sibling). A CHF
- * budget the person types for a task (New task, the drawer's Edit) reaches the daemon in USD at
- * the daemon's own rate. GET /projects/:id carries that rate as `rate` (one US dollar in CHF), the
- * pair the project page hands its dialogs. Before, they used the rate of the project's budget, and
- * a project with no budget of its own (the default, Money 0/0) carries none, so the UI's 0.80 was
- * used: at 1.25 a typed CHF 1.00 was stored as USD 1.25 and read back as CHF 1.56.
+ * w8h-start-tests, wave 8 (W8h-st2-typedbudget, never cut: money). A budget the person types for a
+ * task (New task, the drawer's Edit) is stored as typed and read back as typed. Before, a project
+ * with no budget of its own turned a typed $1.00 into $1.56.
  */
-describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate (W8h-st2-typedbudget)", () => {
-  it("FORERUNNER_CHF_PER_USD=1.25, a project with no budget: GET /projects/:id carries the rate; New task's CHF 1 is stored as USD 0.80 and read back as CHF 1.00, and Edit's CHF 2 as USD 1.60", async () => {
-    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+describe("w8h-start-tests, wave 8: a typed task budget is stored as typed (W8h-st2-typedbudget)", () => {
+  it("in a project with no budget: New task's $1 is stored and read back as $1.00, and Edit's $2 as $2.00", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
     try {
       const made = await client.createProject({ name: "Price page", goal: "A page of prices" });
-      const view = await client.project(made.id);
-      expect(view.budget).toEqual({ usdMicro: 0, chfMicro: 0 });
-      expect(view.rate).toEqual({ usdMicro: 1_000_000, chfMicro: 1_250_000 });
-      // The list carries it too (Home's cards).
-      expect((await client.projects()).find((p) => p.id === made.id)?.rate).toEqual(view.rate);
-      // New task's typed "1", converted as the dialog converts it, at the pair the page passes.
-      const sent = chfMicroToUsdMicro(chfToMicro("1") ?? 0, rateOf(view.rate, view.budget));
-      expect(sent).toBe(800_000);
+      expect((await client.project(made.id)).budget).toEqual({ usdMicro: 0 });
+      // New task's typed "1", read as the dialog reads it.
+      const sent = parseUsd("1") ?? 0;
+      expect(sent).toBe(1_000_000);
       const created = await client.createTask(made.id, {
         title: "Write the price page",
         outcome: "price.html lists the prices",
         riskTier: 0,
         budgetUsdMicro: sent,
       });
-      expect(created.budget).toEqual({ usdMicro: 800_000, chfMicro: 1_000_000 });
-      // The drawer's Edit: the field reads the daemon's CHF, and a typed "2" goes at its rate.
+      expect(created.budget).toEqual({ usdMicro: 1_000_000 });
+      // The drawer's Edit: the field reads the daemon's figure, and a typed "2" is $2.00.
       const row = (await client.tasks(made.id)).find((t) => t.id === created.id);
-      expect(row?.budget.chfMicro).toBe(1_000_000);
+      expect(row?.budget.usdMicro).toBe(1_000_000);
       const edited = await client.updateTask(created.id, {
         version: row?.version ?? 0,
-        budgetUsdMicro: chfMicroToUsdMicro(
-          chfToMicro("2") ?? 0,
-          rateOf(view.rate, row?.budget, view.budget),
-        ),
+        budgetUsdMicro: parseUsd("2") ?? 0,
       });
-      expect(edited.budget).toEqual({ usdMicro: 1_600_000, chfMicro: 2_000_000 });
-      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to CHF 2.00.');
+      expect(edited.budget).toEqual({ usdMicro: 2_000_000 });
+      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to $2.00.');
     } finally {
       await rt.close();
     }
   }, 60_000);
 });
 
-// w8f-words-fake, wave 8 (W8h-st5-capshown, never cut: a money figure). With
-// FORERUNNER_CHF_PER_USD=1.25 the first start stored the default monthly cap (CHF 150) in USD at
-// 0.80 (USD 187.50) beside its CHF figure, so Settings said "CHF 150.00" while GET /me's cap and
-// the Start dialog's "Left this month" said CHF 234.38 and 234.36. The default is stored at the
-// daemon's own rate now, so every screen gives one figure, also after a restart.
-describe("w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (W8h-st5-capshown)", () => {
+// w8f-words-fake, wave 8 (W8h-st5-capshown, never cut: a money figure). Settings said "$150.00"
+// while GET /me's cap and the Start dialog's "Left this month" said $234.38. The default monthly
+// cap is one figure on every screen and in what is enforced, also after a restart.
+describe("w8f-words-fake, wave 8: the default monthly cap is one figure on every screen (W8h-st5-capshown)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  it("FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and GET /projects/:id/start-check say CHF 150.00, also after a restart", async () => {
+  it("Settings, GET /me and GET /projects/:id/start-check say $150.00 and it is enforced at $150.00, also after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-wf-cap-"));
     homes.push(home);
     const over = {
-      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
     };
@@ -1880,24 +1832,24 @@ describe("w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (
       const me = await client.me();
       const check = await client.startCheck(projectId);
       return {
-        settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
-        me: me.monthlyCap.chfMicro,
-        monthLeft: check.monthLeft?.chfMicro,
+        settings: (row?.value as { usdMicro?: number } | undefined)?.usdMicro,
+        me: me.monthlyCap.usdMicro,
+        monthLeft: check.monthLeft?.usdMicro,
       };
     };
     const first = await composeWithRolePlayer({}, over);
     let projectId = "";
     try {
       projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
-      // The cap is CHF 150 everywhere; nothing was spent this month.
+      // The cap is $150 everywhere; nothing was spent this month.
       expect(await figures(first.client, projectId)).toEqual({
         settings: 150_000_000,
         me: 150_000_000,
         monthLeft: 150_000_000,
       });
-      // Enforced at the same figure: USD 120 at 1.25.
+      // Enforced at the same figure.
       expect((await first.rt.store.human.mustGet(first.rt.human.id)).monthly_cap_usd_micro).toBe(
-        120_000_000,
+        150_000_000,
       );
     } finally {
       await settleSessions(first.rt);
@@ -1922,8 +1874,8 @@ describe("w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (
 // it now sends the body below when only the title changed. The daemon keeps the budget as it was
 // and the change's line names the title alone (the UI twin is words-fake-money.test.tsx).
 describe("w8f-words-fake, wave 8: an Edit without a budget leaves the budget as it is (W8h-st5-drawerresend)", () => {
-  it("PUT /tasks/:id with the drawer's body and no budgetUsdMicro, the daemon at 1.25: the planner's USD 1.50 stays, and the line says the title only", async () => {
-    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+  it("PUT /tasks/:id with the drawer's body and no budgetUsdMicro: the planner's $1.50 stays, and the line says the title only", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
     try {
       const project = await client.createProject({ name: "Shop", goal: "A page" });
       const task = await rt.store.task.insert({
@@ -1938,7 +1890,7 @@ describe("w8f-words-fake, wave 8: an Edit without a budget leaves the budget as 
         reason: "planned",
       } as never);
       const shown = (await client.tasks(project.id)).find((t) => t.id === task.id);
-      expect(shown?.budget).toEqual({ usdMicro: 1_500_000, chfMicro: 1_875_000 });
+      expect(shown?.budget).toEqual({ usdMicro: 1_500_000 });
       const changed = await client.updateTask(task.id, {
         version: task.version,
         title: "Write the shipping page in ship.md",
@@ -1952,109 +1904,10 @@ describe("w8f-words-fake, wave 8: an Edit without a budget leaves the budget as 
       expect((await rt.store.task.mustGet(task.id)).budget_usd_micro).toBe(1_500_000);
       expect((await client.tasks(project.id)).find((t) => t.id === task.id)?.budget).toEqual({
         usdMicro: 1_500_000,
-        chfMicro: 1_875_000,
       });
     } finally {
       await settleSessions(rt);
       await rt.close();
-    }
-  });
-});
-
-// w8i-words-nc, wave 8 (W8h-wf6-capmigrate, never cut: a money figure). A store made before
-// 7818717 kept the default monthly cap (CHF 150) in USD at 0.80 (USD 187.50) whatever the
-// daemon's rate; with FORERUNNER_CHF_PER_USD=1.25 Settings then said CHF 150.00 while GET /me and
-// the Start dialog said CHF 234.38, until the person set the cap. At start the default is stored
-// again at the daemon's rate; a cap the person set stays as set.
-describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate)", () => {
-  const homes: string[] = [];
-  afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
-    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
-    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
-  });
-  const figures = async (client: DaemonClient, projectId: string) => {
-    const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
-    const me = await client.me();
-    const check = await client.startCheck(projectId);
-    return {
-      settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
-      me: me.monthlyCap.chfMicro,
-      monthLeft: check.monthLeft?.chfMicro,
-    };
-  };
-
-  it("a store whose default cap was stored at 0.80, opened with FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and the start check say CHF 150.00, enforced at USD 120, also after another restart", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capold-"));
-    homes.push(home);
-    // The old store: made at 0.80, as every store was before the default followed the rate.
-    const old = await composeWithRolePlayer({}, overOf(home, {}));
-    let projectId = "";
-    try {
-      projectId = (await old.client.createProject({ name: "Cap", goal: "A page" })).id;
-      const made = await old.rt.store.human.mustGet(old.rt.human.id);
-      expect(made.monthly_cap_usd_micro).toBe(187_500_000);
-      // w8i-fake-drift (W8i-chf-anchor): no version marks the default now; the CHF figure is the
-      // cap (an earlier version's mark is taken off at start: the anchor block's old-store case).
-      expect("monthly_cap_default_usd_micro" in made.notify_prefs).toBe(false);
-      expect(made.notify_prefs.monthly_cap_chf_micro).toBe(150_000_000);
-    } finally {
-      await settleSessions(old.rt);
-      await old.rt.close();
-    }
-    for (let start = 0; start < 2; start++) {
-      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
-      try {
-        // Before: settings 150_000_000 while me and monthLeft said 234_375_000.
-        expect(await figures(at.client, projectId)).toEqual({
-          settings: 150_000_000,
-          me: 150_000_000,
-          monthLeft: 150_000_000,
-        });
-        const human = await at.rt.store.human.mustGet(at.rt.human.id);
-        expect(human.monthly_cap_usd_micro).toBe(120_000_000);
-        expect("monthly_cap_default_usd_micro" in human.notify_prefs).toBe(false);
-      } finally {
-        await settleSessions(at.rt);
-        await at.rt.close();
-      }
-    }
-  });
-
-  it("a cap the person set (CHF 100 at 0.80, lowered: no device needed) stays CHF 100.00 when the store is opened at 1.25 (W8i-chf-anchor: its USD at the day's rate)", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capset-"));
-    homes.push(home);
-    const old = await composeWithRolePlayer({}, overOf(home, {}));
-    try {
-      const set = await old.client.executeCommands({
-        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
-        source: "ui",
-        confirm: "tap",
-      });
-      expect(set.status).toBe("done");
-      expect((await old.rt.store.human.mustGet(old.rt.human.id)).monthly_cap_usd_micro).toBe(
-        125_000_000,
-      );
-    } finally {
-      await settleSessions(old.rt);
-      await old.rt.close();
-    }
-    const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
-    try {
-      // w8i-fake-drift (W8i-chf-anchor, the session lead's decision of 2026-12-03 08:15 UTC, ADR
-      // 0008 point 2): the cap is the CHF figure the person set; its USD is built at the day's
-      // rate (USD 80 at 1.25), so CHF 100.00 is never passed and every screen says it. The 03:50
-      // rule kept USD 125 (CHF 156.25 at 1.25).
-      expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
-        80_000_000,
-      );
-      const row = (await at.client.settings()).find((s) => s.key === "human.monthly_cap");
-      expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(100_000_000);
-      expect((await at.client.me()).monthlyCap.chfMicro).toBe(100_000_000);
-    } finally {
-      await settleSessions(at.rt);
-      await at.rt.close();
     }
   });
 });
@@ -2067,7 +1920,7 @@ describe("w8i-tests-carried, wave 8: a session interrupted with nothing spent na
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  it("composed twice: 'Interrupted: Forerunner closed while this session ran. \"Write the menu\" is ready again.', the end line and the row with no CHF", async () => {
+  it("composed twice: 'Interrupted: Forerunner closed while this session ran. \"Write the menu\" is ready again.', the end line and the row with no amount", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-interrupted-"));
     homes.push(home);
     const env = { FORERUNNER_HOME: home };
@@ -2157,14 +2010,14 @@ describe("w8i-tests-carried, wave 8: a session interrupted with nothing spent na
       expect(summary.lastSession?.summary).toBe(
         'Interrupted: Forerunner closed while this session ran. "Write the menu" is ready again.',
       );
-      expect(JSON.stringify(summary.lastSession)).not.toMatch(/CHF/);
+      expect(JSON.stringify(summary.lastSession)).not.toMatch(/\$/);
       const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === ghost.id);
       expect(row?.spentWords).toBe("");
       const lines = (await client.sessionEvents(ghost.id))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
       expect(lines.at(-1)).toBe("Interrupted: Forerunner closed: nothing done.");
-      expect(lines.join("\n")).not.toMatch(/CHF/);
+      expect(lines.join("\n")).not.toMatch(/\$/);
       expect((await client.tasks(project.id)).find((t) => t.id === task.id)?.status).toBe("ready");
     } finally {
       await settleSessions(rt);
@@ -2222,7 +2075,6 @@ describe("w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' i
         },
         handoff: { ...handoff, stoppedBy: "wrap_up" },
         now: new Date().toISOString(),
-        chfPerUsd: 0.8,
       });
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.taskId === t.id && r.status === "open",
@@ -2242,178 +2094,37 @@ describe("w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' i
   }, 60_000);
 });
 
-// w8i-carried-minor, wave 8 (W8i-wnc-capsibling, never cut: money figures that disagree; the
-// session lead's decision of 2026-12-03 03:50 UTC: "a monthly cap is never raised at start unless
-// it is known to be the untouched default"). The first start stores the default with a mark (the
-// USD amount it was stored at); budget.set clears it. At start only a marked cap still at its
-// marked amount is stored again at the daemon's rate. Any other cap keeps its USD amount, and
-// Settings, GET /me and the start check give that one figure at the daemon's rate.
-// w8i-fake-drift (W8i-chf-anchor, the session lead's decision of 2026-12-03 08:15 UTC, which
-// replaces the 03:50 one): the cap is its CHF figure and every screen says it; its USD amount is
-// built at the day's rate. The cases below keep their intent (one figure on every screen, no cap
-// passed) and assert the new rule: CHF 100.00 set at 0.80 stays CHF 100.00 at 1.25 and 0.70.
-describe("w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling)", () => {
+// w8i-carried-minor, wave 8 (W8i-wnc-capsibling, never cut: money figures that disagree). The
+// monthly cap is one figure on every screen and in what is enforced after each way back to the
+// default's $150.00: set again by the person, and put back by Undo.
+describe("w8i-carried-minor, wave 8: a monthly cap put back is one figure on every screen (W8i-wnc-capsibling)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
-  const figures = async (client: DaemonClient, projectId: string) => {
+  /** What every screen says of the cap, and what is enforced. */
+  const figures = async (rt: RuntimeApp, client: DaemonClient, projectId: string) => {
     const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
-    const me = await client.me();
-    const check = await client.startCheck(projectId);
     return {
-      settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
-      me: me.monthlyCap.chfMicro,
-      monthLeft: check.monthLeft?.chfMicro,
+      settings: (row?.value as { usdMicro?: number } | undefined)?.usdMicro,
+      me: (await client.me()).monthlyCap.usdMicro,
+      monthLeft: (await client.startCheck(projectId)).monthLeft?.usdMicro,
+      enforced: (await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro,
     };
   };
-
-  it("a store whose default was made at 1.25, started with no rate set (0.80): Settings, GET /me and the start check say CHF 150.00, enforced at USD 187.50, also after another restart", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-"));
-    homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
-    let projectId = "";
-    try {
-      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
-      expect((await first.rt.store.human.mustGet(first.rt.human.id)).monthly_cap_usd_micro).toBe(
-        120_000_000,
-      );
-      expect(await figures(first.client, projectId)).toEqual({
-        settings: 150_000_000,
-        me: 150_000_000,
-        monthLeft: 150_000_000,
-      });
-    } finally {
-      await settleSessions(first.rt);
-      await first.rt.close();
-    }
-    for (let start = 0; start < 2; start++) {
-      const at = await composeWithRolePlayer({}, overOf(home, {}));
-      try {
-        // Before: Settings said CHF 150.00 while GET /me and the start check said CHF 96.00.
-        expect(await figures(at.client, projectId)).toEqual({
-          settings: 150_000_000,
-          me: 150_000_000,
-          monthLeft: 150_000_000,
-        });
-        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
-          187_500_000,
-        );
-      } finally {
-        await settleSessions(at.rt);
-        await at.rt.close();
-      }
-    }
+  const all = (usdMicro: number) => ({
+    settings: usdMicro,
+    me: usdMicro,
+    monthLeft: usdMicro,
+    enforced: usdMicro,
   });
-
-  it("a cap the person set (CHF 100 at 0.80), then the rate changed to 1.25 and 0.70: Settings, GET /me and the start check all say CHF 100.00, its USD at the day's rate (W8i-chf-anchor)", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-set-"));
-    homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
-    let projectId = "";
-    try {
-      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
-      const set = await first.client.executeCommands({
-        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
-        source: "ui",
-        confirm: "tap",
-      });
-      expect(set.status).toBe("done");
-      expect(await figures(first.client, projectId)).toEqual({
-        settings: 100_000_000,
-        me: 100_000_000,
-        monthLeft: 100_000_000,
-      });
-    } finally {
-      await settleSessions(first.rt);
-      await first.rt.close();
-    }
-    for (const rate of ["1.25", "0.70"]) {
-      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
-      try {
-        // W8i-chf-anchor: USD 80 at 1.25, USD 142.857143 at 0.70 (the 03:50 rule kept USD 125:
-        // CHF 156.25 at 1.25 passed the CHF 100.00 the person set).
-        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
-          rate === "1.25" ? 80_000_000 : 142_857_143,
-        );
-        expect(await figures(at.client, projectId)).toEqual({
-          settings: 100_000_000,
-          me: 100_000_000,
-          monthLeft: 100_000_000,
-        });
-      } finally {
-        await settleSessions(at.rt);
-        await at.rt.close();
-      }
-    }
-  });
-
-  it("the default lowered as the person lowers it (CHF 1.60 at 0.80, where start-gate's cases once set USD 2.00 alone), then started at another rate: every screen says CHF 1.60, its USD at the day's rate (W8i-chf-anchor)", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-low-"));
-    homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
-    let projectId = "";
-    try {
-      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
-      await setMonthlyCapChf(first.client, 1.6);
-    } finally {
-      await settleSessions(first.rt);
-      await first.rt.close();
-    }
-    const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
-    try {
-      // USD 2.285714 at 0.70: CHF 1.60 is never passed.
-      expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
-        2_285_714,
-      );
-      expect(await figures(at.client, projectId)).toEqual({
-        settings: 1_600_000,
-        me: 1_600_000,
-        monthLeft: 1_600_000,
-      });
-    } finally {
-      await settleSessions(at.rt);
-      await at.rt.close();
-    }
-  });
-
-  // fixup-w8i-carried-minor (review of 83739a81, blocking 2): the paths the cases above did not
-  // walk. A store made before this version (no mark), a cap the person set back to the default's
-  // own pair (CHF 150 at 0.80, USD 187.50), and the Undo that puts that pair back.
-  // w8i-fake-drift (W8i-chf-anchor): each is CHF 150.00, so at 0.70 every screen says CHF 150.00
-  // and its USD is USD 214.285714 (the 03:50 rule kept USD 187.50: CHF 131.25 on every screen).
-  /** The store's monthly cap as it is kept: its USD amount and whether it carries the mark. */
-  const kept = async (rt: RuntimeApp) => {
-    const h = await rt.store.human.mustGet(rt.human.id);
-    return {
-      usd: h.monthly_cap_usd_micro,
-      marked: "monthly_cap_default_usd_micro" in h.notify_prefs,
-    };
-  };
-  /** Starts at 0.70 (twice): CHF 150.00 on every screen, USD 214.285714, unmarked. */
-  const oneFigureAt070 = async (home: string, projectId: string) => {
-    for (let start = 0; start < 2; start++) {
-      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
-      try {
-        expect(await kept(at.rt)).toEqual({ usd: 214_285_714, marked: false });
-        expect(await figures(at.client, projectId)).toEqual({
-          settings: 150_000_000,
-          me: 150_000_000,
-          monthLeft: 150_000_000,
-        });
-      } finally {
-        await settleSessions(at.rt);
-        await at.rt.close();
-      }
-    }
-  };
   /** budget.set month as Settings sends it: a lowering with a tap; a raise waits for this PC. */
-  const setMonth = async (client: DaemonClient, amountChf: number, raise = false) => {
+  const setMonth = async (client: DaemonClient, amountUsd: number, raise = false) => {
     const sent = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd } }],
       source: "ui",
       ...(raise ? {} : { confirm: "tap" as const }),
     });
@@ -2425,112 +2136,86 @@ describe("w8i-carried-minor, wave 8: the default monthly cap is stored again at 
     expect(r.status, JSON.stringify(r)).toBe("done");
     return r;
   };
-
-  it("an old store's default (no mark: made before this version), started at 0.70: Settings, GET /me and the start check say CHF 150.00, its USD at the day's rate, also after another restart (W8i-chf-anchor)", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-old070-"));
-    homes.push(home);
-    const old = await composeWithRolePlayer({}, overOf(home, {}));
-    let projectId = "";
+  /** The same home started again: the same figure everywhere. */
+  const stays = async (home: string, projectId: string) => {
+    const at = await composeWithRolePlayer({}, overOf(home));
     try {
-      projectId = (await old.client.createProject({ name: "Cap", goal: "A page" })).id;
-      expect(await kept(old.rt)).toEqual({ usd: 187_500_000, marked: false });
+      expect(await figures(at.rt, at.client, projectId)).toEqual(all(150_000_000));
     } finally {
-      await settleSessions(old.rt);
-      await old.rt.close();
+      await settleSessions(at.rt);
+      await at.rt.close();
     }
-    await oneFigureAt070(home, projectId);
-  });
+  };
 
-  it("the person sets the cap back to CHF 150 at the rate the default was stored at (CHF 100, then CHF 150, at 0.80); started at 0.70 every screen says CHF 150.00 (W8i-chf-anchor)", async () => {
+  it("the person sets the cap to $100, then back to $150: the raise waits for this PC and says both amounts, and every screen says $150.00, also after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-back-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     try {
       projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
-      expect(await kept(first.rt)).toEqual({ usd: 187_500_000, marked: false });
       await setMonth(first.client, 100);
+      expect(await figures(first.rt, first.client, projectId)).toEqual(all(100_000_000));
       const back = await setMonth(first.client, 150, true);
-      expect(back.sentence).toMatch(/^Raised the monthly cap from CHF 100\.00 to CHF 150\.00\./);
-      // The default's own pair, set by the person: no longer the untouched default.
-      expect(await kept(first.rt)).toEqual({ usd: 187_500_000, marked: false });
-      expect(await figures(first.client, projectId)).toEqual({
-        settings: 150_000_000,
-        me: 150_000_000,
-        monthLeft: 150_000_000,
-      });
+      expect(back.sentence).toMatch(/^Raised the monthly cap from \$100\.00 to \$150\.00\./);
+      expect(await figures(first.rt, first.client, projectId)).toEqual(all(150_000_000));
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    await oneFigureAt070(home, projectId);
+    await stays(home, projectId);
   });
 
-  it("the Undo of a lowered cap puts CHF 150 back (USD 187.50); started at 0.70 every screen says CHF 150.00, also when the store kept the mark through the change (an earlier version's) (W8i-chf-anchor)", async () => {
-    for (const markKept of [false, true]) {
-      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-undo-"));
-      homes.push(home);
-      const first = await composeWithRolePlayer({}, overOf(home, {}));
-      let projectId = "";
-      try {
-        projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
-        const lowered = await setMonth(first.client, 100);
-        expect(await kept(first.rt)).toEqual({ usd: 125_000_000, marked: false });
-        if (markKept) {
-          // A version before the mark knew nothing of it, so its change kept it on.
-          const h = await first.rt.store.human.mustGet(first.rt.human.id);
-          await first.rt.store.human.patch(h.id, {
-            notify_prefs: { ...h.notify_prefs, monthly_cap_default_usd_micro: 187_500_000 },
-          });
-        }
-        // As the Changes list's Undo sends it: putting the higher cap back waits for this PC.
-        const undo = await first.client.undoChange(lowered.changeLogId ?? "");
-        expect(undo).toMatchObject({ status: "pending", decision: "needs_device" });
-        const confirmed = await first.client.confirmCommand(undo.pendingId ?? "", {
-          answer: "device",
-        });
-        expect(confirmed.sentence).toBe("Undone: the monthly cap is back to CHF 150.00.");
-        expect(await kept(first.rt), `mark kept through the change: ${markKept}`).toEqual({
-          usd: 187_500_000,
-          marked: false,
-        });
-      } finally {
-        await settleSessions(first.rt);
-        await first.rt.close();
-      }
-      await oneFigureAt070(home, projectId);
+  it("the Undo of a lowered cap waits for this PC and puts $150 back: every screen says $150.00, also after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-undo-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      const lowered = await setMonth(first.client, 100);
+      expect(await figures(first.rt, first.client, projectId)).toEqual(all(100_000_000));
+      // As the Changes list's Undo sends it: putting the higher cap back waits for this PC.
+      const undo = await first.client.undoChange(lowered.changeLogId ?? "");
+      expect(undo).toMatchObject({ status: "pending", decision: "needs_device" });
+      const confirmed = await first.client.confirmCommand(undo.pendingId ?? "", {
+        answer: "device",
+      });
+      expect(confirmed.sentence).toBe("Undone: the monthly cap is back to $150.00.");
+      expect(await figures(first.rt, first.client, projectId)).toEqual(all(150_000_000));
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
     }
+    await stays(home, projectId);
   }, 120_000);
 });
 
-// w8i-fake-drift, wave 8 (W8i-chf-anchor, never cut: money; ADR 0008 point 2 and the session
-// lead's decision of 2026-12-03 08:15 UTC). The monthly cap is the CHF figure the person set (or
-// the default CHF 150.00); the USD it is compared against is built from that figure at the day's
-// rate wherever a cap is built (the start check, a session's start, each budget check). Before, a
-// cap kept the USD amount it was stored at: CHF 100.00 set at 0.80 (USD 125) let CHF 156.25 be
-// spent at 1.25, and every screen said CHF 156.25.
-describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor)", () => {
+// w8i-fake-drift, wave 8 (W8i-chf-anchor, never cut: money). The monthly cap is the dollar figure
+// the person set: every screen says it, it is what a start is held to, and it stays so after a
+// restart. The same for a project's session budget.
+describe("w8i-fake-drift, wave 8: the monthly cap and the session budget are the figures the person set (W8i-chf-anchor)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
-  /** What Settings, GET /me and the Start dialog say of the cap, in CHF micro-units. */
+  /** What Settings, GET /me and the Start dialog say of the cap, in micro-dollars. */
   const figures = async (client: DaemonClient, projectId: string) => {
     const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
     const check = await client.startCheck(projectId);
     return {
-      settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
-      me: (await client.me()).monthlyCap.chfMicro,
-      monthLeft: check.monthLeft?.chfMicro,
+      settings: (row?.value as { usdMicro?: number } | undefined)?.usdMicro,
+      me: (await client.me()).monthlyCap.usdMicro,
+      monthLeft: check.monthLeft?.usdMicro,
     };
   };
   /** budget.set month as Settings sends it: a lowering with a tap; a raise waits for this PC. */
-  const setMonth = async (client: DaemonClient, amountChf: number, raise = false) => {
+  const setMonth = async (client: DaemonClient, amountUsd: number, raise = false) => {
     const sent = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd } }],
       source: "ui",
       ...(raise ? {} : { confirm: "tap" as const }),
     });
@@ -2541,15 +2226,13 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
     expect(r.status, JSON.stringify(r)).toBe("done");
     return r;
   };
-  /** A model call's spend this month, booked at `rate` as the ledger books it. */
-  const spend = async (rt: RuntimeApp, usdMicro: number, rate: number) => {
+  /** A model call's spend this month, as the ledger books it. */
+  const spend = async (rt: RuntimeApp, usdMicro: number) => {
     await rt.store.costLedger.record({
       human_id: rt.human.id,
       agent_id: rt.agent.id,
       kind: "api",
       usd_micro: usdMicro,
-      chf_micro: Math.round(usdMicro * rate),
-      rate_chf_per_usd: rate,
       model: "claude-sonnet-5-5",
       tokens_in: 0,
       tokens_out: 0,
@@ -2564,7 +2247,7 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
       (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
     );
   const monthSaid = (left: string) =>
-    `That is more than what is left of your monthly cap (CHF ${left}). Give the session less, or raise the cap in Settings.`;
+    `That is more than what is left of your monthly cap ($${left}). Give the session less, or raise the cap in Settings.`;
   const project = async (client: DaemonClient) => {
     const p = await client.createProject({ name: "Cap", goal: "A page" });
     await client.createTask(p.id, {
@@ -2579,233 +2262,56 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
     return p.id;
   };
 
-  it("a cap set at CHF 100.00 at 0.80, started at 1.25 and at 0.70: every screen says CHF 100.00, the spend it allows is CHF 100.00, and a start that would pass it in CHF is refused", async () => {
+  // The fake's twin is fake-drift-w8i.test.tsx (W8h-wf6-fakerate): the same figures and the same
+  // refusal, word for word.
+  it("a cap set at $100.00 says $100.00 on every screen, also after a restart; with $30.00 spent $70.00 is left, a start a cent above it is refused naming it, and one at it starts", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    const hundred = { settings: 100_000_000, me: 100_000_000, monthLeft: 100_000_000 };
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     try {
       projectId = await project(first.client);
       await setMonth(first.client, 100);
-      expect(await figures(first.client, projectId)).toEqual({
-        settings: 100_000_000,
-        me: 100_000_000,
-        monthLeft: 100_000_000,
-      });
+      expect(await figures(first.client, projectId)).toEqual(hundred);
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    // USD 40 spent on each day: CHF 50.00 at 1.25 (CHF 50.00 left of CHF 100.00); then USD 40 at
-    // 0.70, CHF 28.00 booked (CHF 22.00 left). sk-carried-nc (W8j-mg4-loglines): the first day's
-    // spend keeps the CHF 50.00 booked with it (ADR 0008 point 2), so the second day starts with
-    // CHF 50.00 left, and a budget is refused at the CHF left. Before: USD 80 in all at 0.70, CHF
-    // 56.00 at the day's rate (CHF 72.00 left before, CHF 44.00 after).
-    const days = [
-      { rate: 1.25, usd: 80_000_000, before: 100_000_000, left: "50.00", leftMicro: 50_000_000 },
-      { rate: 0.7, usd: 142_857_143, before: 50_000_000, left: "22.00", leftMicro: 22_000_000 },
-    ];
-    for (const { rate, usd, before, left, leftMicro } of days) {
-      const day = await composeWithRolePlayer(
-        {},
-        overOf(home, { FORERUNNER_CHF_PER_USD: String(rate) }),
-      );
-      try {
-        // Before (at 1.25): CHF 156.25 on every screen, USD 125 kept.
-        expect(await figures(day.client, projectId), `at ${rate}`).toEqual({
-          settings: 100_000_000,
-          me: 100_000_000,
-          monthLeft: before,
+    const day = await composeWithRolePlayer({}, overOf(home));
+    try {
+      expect(await figures(day.client, projectId)).toEqual(hundred);
+      await spend(day.rt, 30_000_000);
+      expect(await figures(day.client, projectId)).toEqual({ ...hundred, monthLeft: 70_000_000 });
+      const start = (budgetUsdMicro: number) =>
+        day.client.startSession({
+          agentId: day.rt.agent.id,
+          projectId,
+          trigger: "manual",
+          budgetUsdMicro,
         });
-        expect((await day.client.me()).monthlyCap.usdMicro, `at ${rate}`).toBe(usd);
-        await spend(day.rt, 40_000_000, rate);
-        expect((await figures(day.client, projectId)).monthLeft, `at ${rate}`).toBe(leftMicro);
-        // A session budget a centime above what is left, in CHF at the day's rate: refused.
-        const over = Math.ceil((leftMicro + 10_000) / rate);
-        expect(
-          await refusal(
-            day.client.startSession({
-              agentId: day.rt.agent.id,
-              projectId,
-              trigger: "manual",
-              budgetUsdMicro: over,
-            }),
-          ),
-          `at ${rate}`,
-        ).toBe(monthSaid(left));
-        expect(await day.client.sessions({ projectId })).toHaveLength(0);
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
-    }
-  }, 120_000);
-
-  it("the default CHF 150.00, made at 0.80, started at 1.25 and at 0.70: every screen says CHF 150.00 and its USD follows the day's rate", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-default-"));
-    homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
-    let projectId = "";
-    try {
-      projectId = await project(first.client);
-      expect((await first.client.me()).monthlyCap).toEqual({
-        usdMicro: 187_500_000,
-        chfMicro: 150_000_000,
-      });
-    } finally {
-      await settleSessions(first.rt);
-      await first.rt.close();
-    }
-    for (const [rate, usd] of [
-      [1.25, 120_000_000],
-      [0.7, 214_285_714],
-    ] as const) {
-      const day = await composeWithRolePlayer(
-        {},
-        overOf(home, { FORERUNNER_CHF_PER_USD: String(rate) }),
-      );
-      try {
-        // Before (at 0.70): USD 187.50 kept and CHF 131.25 on every screen.
-        expect(await figures(day.client, projectId), `at ${rate}`).toEqual({
-          settings: 150_000_000,
-          me: 150_000_000,
-          monthLeft: 150_000_000,
-        });
-        expect((await day.client.me()).monthlyCap.usdMicro, `at ${rate}`).toBe(usd);
-        expect((await day.rt.store.human.mustGet(day.rt.human.id)).monthly_cap_usd_micro).toBe(usd);
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
-    }
-  }, 120_000);
-
-  it("an old store's caps read the same way after the upgrade: an earlier version's default mark, a cap it stored with its CHF figure, and a cap with no CHF figure (kept once at the upgrade's rate)", async () => {
-    const cases = [
-      {
-        name: "the default with an earlier version's mark",
-        prefs: { monthly_cap_chf_micro: 150_000_000, monthly_cap_default_usd_micro: 187_500_000 },
-        usd: 187_500_000,
-        shown: 150_000_000,
-      },
-      {
-        name: "CHF 100 set by an earlier version (USD 125 at 0.80)",
-        prefs: { monthly_cap_chf_micro: 100_000_000 },
-        usd: 125_000_000,
-        shown: 100_000_000,
-      },
-      {
-        name: "USD 125 with no CHF figure (a store from before the CHF figure was kept)",
-        prefs: {},
-        usd: 125_000_000,
-        // Kept at the upgrade's first start, at 1.25: CHF 156.25 from then on, at any rate.
-        shown: 156_250_000,
-      },
-    ];
-    for (const c of cases) {
-      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-old-"));
-      homes.push(home);
-      const old = await composeWithRolePlayer({}, overOf(home, {}));
-      let projectId = "";
-      try {
-        projectId = await project(old.client);
-        // The row as the earlier version left it.
-        const h = await old.rt.store.human.mustGet(old.rt.human.id);
-        const {
-          monthly_cap_chf_micro: _chf,
-          monthly_cap_default_usd_micro: _mark,
-          ...rest
-        } = h.notify_prefs;
-        await old.rt.store.human.patch(h.id, {
-          monthly_cap_usd_micro: c.usd,
-          notify_prefs: { ...rest, ...c.prefs },
-        } as never);
-      } finally {
-        await settleSessions(old.rt);
-        await old.rt.close();
-      }
-      for (const rate of [1.25, 0.7]) {
-        const day = await composeWithRolePlayer(
-          {},
-          overOf(home, { FORERUNNER_CHF_PER_USD: String(rate) }),
-        );
-        try {
-          expect(await figures(day.client, projectId), `${c.name} at ${rate}`).toEqual({
-            settings: c.shown,
-            me: c.shown,
-            monthLeft: c.shown,
-          });
-          const kept = await day.rt.store.human.mustGet(day.rt.human.id);
-          expect(kept.notify_prefs.monthly_cap_chf_micro, c.name).toBe(c.shown);
-          // The earlier version's mark changes nothing and is taken off.
-          expect("monthly_cap_default_usd_micro" in kept.notify_prefs, c.name).toBe(false);
-          expect((await day.client.me()).monthlyCap.usdMicro, `${c.name} at ${rate}`).toBe(
-            Math.round(c.shown / rate),
-          );
-        } finally {
-          await settleSessions(day.rt);
-          await day.rt.close();
-        }
-      }
-    }
-  }, 180_000);
-
-  // W8h-wf6-fakerate: the fake's twin is fake-drift-w8i.test.tsx 'CHF 100 set, then the rate
-  // moves to 1.25: ...' (the same figures and the same refusal, word for word). sk-carried-nc
-  // (W8j-mg4-loglines): the fake's month spend was booked at 0.80, so here too (CHF 30.00 booked,
-  // CHF 70.00 left at any rate). Before: spent at 1.25, CHF 53.13 left, as the fake said it.
-  it("the fake's month figures at 1.25: CHF 100 set at 0.80, USD 37.50 spent at 0.80, started at 1.25: GET /me {USD 80, CHF 100}, CHF 70.00 left, and the same refusal the fake gives", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-fake-"));
-    homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
-    let projectId = "";
-    try {
-      projectId = await project(first.client);
-      await setMonth(first.client, 100);
-      await spend(first.rt, 37_500_000, 0.8);
-    } finally {
-      await settleSessions(first.rt);
-      await first.rt.close();
-    }
-    const day = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
-    try {
-      expect((await day.client.me()).monthlyCap).toEqual({
-        usdMicro: 80_000_000,
-        chfMicro: 100_000_000,
-      });
-      expect((await day.client.startCheck(projectId)).monthLeft).toEqual({
-        usdMicro: 56_000_000,
-        chfMicro: 70_000_000,
-      });
-      expect(
-        await refusal(
-          day.client.startSession({
-            agentId: day.rt.agent.id,
-            projectId,
-            trigger: "manual",
-            budgetUsdMicro: 56_010_000,
-          }),
-        ),
-      ).toBe(monthSaid("70.00"));
+      expect(await refusal(start(70_010_000))).toBe(monthSaid("70.00"));
+      expect(await day.client.sessions({ projectId })).toHaveLength(0);
+      const started = await start(70_000_000);
+      expect(started.result, JSON.stringify(started)).toBe("started");
     } finally {
       await settleSessions(day.rt);
       await day.rt.close();
     }
   }, 120_000);
 
-  // W8i-chf-anchor's sibling (the session budget, ADR 0008 point 2 as amended 2026-12-03): the
-  // project's session budget is the CHF figure the person set, its USD built at the day's rate
+  // W8i-chf-anchor's sibling: the project's session budget is the dollar figure the person set
   // wherever a session's cap is read (the Start dialog's figure and the session's own cap).
-  it("a project's session budget set at CHF 8.00 at 0.80, started at 1.25: the Start dialog and the session both say CHF 8.00, its USD at the day's rate", async () => {
+  it("a project's session budget set at $8.00: after a restart the Start dialog and the session both say $8.00, and the session is held to it", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-session-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     try {
       projectId = await project(first.client);
       const sent = await first.client.executeCommands({
         commands: [
-          { name: "budget.set", params: { scope: "session", amountChf: 8, project: projectId } },
+          { name: "budget.set", params: { scope: "session", amountUsd: 8, project: projectId } },
         ],
         source: "ui",
         confirm: "tap",
@@ -2813,19 +2319,16 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
       });
       expect(sent.status, JSON.stringify(sent)).toBe("done");
       expect((await first.client.startCheck(projectId)).sessionBudget).toEqual({
-        usdMicro: 10_000_000,
-        chfMicro: 8_000_000,
+        usdMicro: 8_000_000,
       });
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    const day = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    const day = await composeWithRolePlayer({}, overOf(home));
     try {
-      // Before: USD 10.00 kept, so CHF 12.50 at 1.25 in the Start dialog and on the session.
       expect((await day.client.startCheck(projectId)).sessionBudget).toEqual({
-        usdMicro: 6_400_000,
-        chfMicro: 8_000_000,
+        usdMicro: 8_000_000,
       });
       const started = await day.client.startSession({
         agentId: day.rt.agent.id,
@@ -2835,9 +2338,9 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
       const sessionId = started.session?.id ?? "";
       expect(sessionId, JSON.stringify(started)).not.toBe("");
       const row = await day.rt.store.session.get(sessionId);
-      expect(row?.budget_cap_usd_micro).toBe(6_400_000);
+      expect(row?.budget_cap_usd_micro).toBe(8_000_000);
       const shown = (await day.client.sessions({ projectId })).find((x) => x.id === sessionId);
-      expect(shown?.budgetCap).toEqual({ usdMicro: 6_400_000, chfMicro: 8_000_000 });
+      expect(shown?.budgetCap).toEqual({ usdMicro: 8_000_000 });
     } finally {
       await settleSessions(day.rt);
       await day.rt.close();
@@ -2845,73 +2348,62 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
   }, 120_000);
 });
 
-// w8i-redo-words, wave 8 (W8i-chf-sessiondefault, never cut: money; ADR 0008 point 2). A session
-// on a project with no session budget of its own runs with the default, CHF 5.00, its USD built at
-// the day's rate. Before, the daemon's default was a USD constant (USD 6.25, CHF 5.00 at 0.80)
-// while Settings and budget.set said CHF 5.00 at any rate: at 1.25 the Start dialog said CHF 7.81
-// and the session could spend CHF 7.81; at 0.70, CHF 4.38.
-describe("w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault)", () => {
+// w8i-redo-words, wave 8 (W8i-chf-sessiondefault, never cut: money). A session on a project with no
+// session budget of its own runs with the default, $5.00. Before, Settings and budget.set said
+// $5.00 while the Start dialog said another figure and the session could spend that one.
+describe("w8i-redo-words, wave 8: the default session budget is $5.00 (W8i-chf-sessiondefault)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  for (const [rate, usdMicro] of [
-    ["0.70", 7_142_857],
-    ["0.80", 6_250_000],
-    ["1.25", 4_000_000],
-  ] as const) {
-    it(`at ${rate}: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate`, async () => {
-      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-session-default-"));
-      homes.push(home);
-      const day = await composeWithRolePlayer(
-        {},
-        {
-          env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: rate },
-          dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
-          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
-        },
+  it("Settings, the Start dialog and the session all say $5.00, and the session is held to $5.00", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-session-default-"));
+    homes.push(home);
+    const day = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const p = await day.client.createProject({ name: "Cap", goal: "A page" });
+      await day.client.createTask(p.id, {
+        title: "Write the note",
+        outcome: "the note is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      const row = (await day.client.settings({ scope: "project", scopeId: p.id })).find(
+        (s) => s.key === "project.session_cap",
       );
-      try {
-        const p = await day.client.createProject({ name: "Cap", goal: "A page" });
-        await day.client.createTask(p.id, {
-          title: "Write the note",
-          outcome: "the note is written",
-          acceptanceCriteria: [],
-          riskTier: 0,
-          priority: "medium",
-          status: "ready",
-          budgetUsdMicro: 0,
-        });
-        const row = (await day.client.settings({ scope: "project", scopeId: p.id })).find(
-          (s) => s.key === "project.session_cap",
-        );
-        expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(5_000_000);
-        expect((await day.client.startCheck(p.id)).sessionBudget).toEqual({
-          usdMicro,
-          chfMicro: 5_000_000,
-        });
-        const started = await day.client.startSession({
-          agentId: day.rt.agent.id,
-          projectId: p.id,
-          trigger: "manual",
-        });
-        const sessionId = started.session?.id ?? "";
-        expect(sessionId, JSON.stringify(started)).not.toBe("");
-        // The cap the session's budget hook stops at: CHF 5.00 at the day's rate.
-        expect((await day.rt.store.session.get(sessionId))?.budget_cap_usd_micro).toBe(usdMicro);
-        const shown = (await day.client.sessions({ projectId: p.id })).find(
-          (x) => x.id === sessionId,
-        );
-        expect(shown?.budgetCap).toEqual({ usdMicro, chfMicro: 5_000_000 });
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
-    }, 120_000);
-  }
+      expect((row?.value as { usdMicro?: number } | undefined)?.usdMicro).toBe(5_000_000);
+      expect((await day.client.startCheck(p.id)).sessionBudget).toEqual({ usdMicro: 5_000_000 });
+      const started = await day.client.startSession({
+        agentId: day.rt.agent.id,
+        projectId: p.id,
+        trigger: "manual",
+      });
+      const sessionId = started.session?.id ?? "";
+      expect(sessionId, JSON.stringify(started)).not.toBe("");
+      // The cap the session's budget hook stops at.
+      expect((await day.rt.store.session.get(sessionId))?.budget_cap_usd_micro).toBe(5_000_000);
+      const shown = (await day.client.sessions({ projectId: p.id })).find(
+        (x) => x.id === sessionId,
+      );
+      expect(shown?.budgetCap).toEqual({ usdMicro: 5_000_000 });
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
+    }
+  }, 120_000);
 });
 
 // w8i-redo-minor-b, wave 8 (W8i-tc-replycut, W8e-left-66 c): a run whose replies were cut off at
 // their length limit and that then paused at a budget left a card that never named the cut (live
-// check 4: CHF 0.05 paid for a reply nothing of which could be used). Through the app's own
+// check 4: $0.05 paid for a reply nothing of which could be used). Through the app's own
 // routed provider and the Anthropic SDK, against the Messages API stand-in in its max_tokens mode.
 describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit (W8i-tc-replycut)", () => {
   it("GET /inbox: the paused task's card says how many replies were cut and what they cost, before what it left", async () => {
@@ -2997,16 +2489,15 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
         lines.filter((l) => l.includes("reply was cut off")),
         lines.join(" | "),
       ).toEqual([
-        "The coder's reply was cut off at its length limit, so nothing of it could be used (CHF 0.03); it was asked again.",
-        "The coder's reply was cut off at its length limit, so nothing of it could be used (CHF 0.03); it was asked again.",
+        "The coder's reply was cut off at its length limit, so nothing of it could be used ($0.04); it was asked again.",
+        "The coder's reply was cut off at its length limit, so nothing of it could be used ($0.04); it was asked again.",
       ]);
       expect(card?.title).toBe(
         '"Write the heron page" paused before the project\'s budget ran out',
       );
       // Before: "It stopped before it wrote anything. Ready again once ...", no word of the two
-      // replies the run paid for. The figure is the two calls' sum (each about CHF 0.034), CHF
-      // 0.068 cut to whole centimes: CHF 0.06, as the two lines' CHF 0.03 add up (A01, ADR 0008
-      // amendment of 2026-12-09; before: CHF 0.07, half-up).
+      // replies the run paid for. The figure is the two calls' sum (each about $0.042), about
+      // $0.084, to the nearest cent.
       // Review fixup (B2, design section 5 rule 1: a card body is at most two sentences): the
       // body stays what happened and what is next; the cut is said under "Where it stopped", as
       // when the run wrote its note (before the fixup the body was three sentences, the cut
@@ -3017,7 +2508,7 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
       expect(card?.lists ?? []).toEqual([
         {
           label: "Where it stopped",
-          items: ["Two of its replies were cut off at their length limit (CHF 0.06)."],
+          items: ["Two of its replies were cut off at their length limit ($0.08)."],
         },
       ]);
     } finally {
@@ -3057,9 +2548,8 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
           specialist: "coder",
           stoppedBy: "wrap_up",
         },
-        handoff: { ...handoff, stoppedBy: "wrap_up", replyCut: { times: 1, costUsdMicro: 62_500 } },
+        handoff: { ...handoff, stoppedBy: "wrap_up", replyCut: { times: 1, costUsdMicro: 50_000 } },
         now: new Date().toISOString(),
-        chfPerUsd: 0.8,
       });
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.taskId === t.id && r.status === "open",
@@ -3069,7 +2559,7 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
           label: "Where it stopped",
           items: [
             "part 1 is written.",
-            "One of its replies was cut off at its length limit (CHF 0.05).",
+            "One of its replies was cut off at its length limit ($0.05).",
           ],
         },
         { label: "Left to do", items: ["write part 2"] },
@@ -3085,23 +2575,17 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
 
 /**
  * w8j-chf-budgets, wave 8 (W8j-chf-project, W8j-chf-task, W8i-fd-capmoneyusd,
- * W8i-m7-sessioncapusd; the decision of 2026-12-03 10:55 UTC, ADR 0008's amendment of
- * 2026-12-03): every budget the person sets is the CHF amount they set; what it allows in US
- * dollars follows the day's rate. Before, the project's and a task's budget were stored in USD at
- * the rate of the day they were set, so CHF 20.00 set at 0.80 read CHF 31.25 at 1.25 and CHF
- * 17.50 at 0.70 (Settings, the project page, the task row), and Settings' budget per session
- * carried the USD stored (10000000 for CHF 8.00 at every rate).
+ * W8i-m7-sessioncapusd): every budget the person sets is the dollar amount they set, on every
+ * screen that names it and in what is enforced.
  */
-describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate", () => {
+describe("w8j-chf-budgets, wave 8: every budget the person sets is the amount set", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
-  const at = (rate: string): Record<string, string> =>
-    rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate };
   /** Every place the person reads the budgets, and what the caps hook enforces. */
   const figures = async (
     rt: RuntimeApp,
@@ -3125,103 +2609,90 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
       enforced: { project: stored.budget_usd_micro, task: own.budget_usd_micro },
     };
   };
-  const expected = (usd: { project: number; task: number; session: number }) => ({
-    settingsBudget: { usdMicro: usd.project, chfMicro: 20_000_000 },
-    settingsSession: { usdMicro: usd.session, chfMicro: 8_000_000 },
-    projectPage: { usdMicro: usd.project, chfMicro: 20_000_000 },
-    card: { usdMicro: usd.project, chfMicro: 20_000_000 },
-    taskRow: { usdMicro: usd.task, chfMicro: 2_000_000 },
-    sessionBudget: { usdMicro: usd.session, chfMicro: 8_000_000 },
-    enforced: { project: usd.project, task: usd.task },
-  });
-  const AT = {
-    "0.80": { project: 25_000_000, task: 2_500_000, session: 10_000_000 },
-    "1.25": { project: 16_000_000, task: 1_600_000, session: 6_400_000 },
-    "0.70": { project: 28_571_429, task: 2_857_143, session: 11_428_571 },
-  } as const;
+  const EXPECTED = {
+    settingsBudget: { usdMicro: 20_000_000 },
+    settingsSession: { usdMicro: 8_000_000 },
+    projectPage: { usdMicro: 20_000_000 },
+    card: { usdMicro: 20_000_000 },
+    taskRow: { usdMicro: 2_000_000 },
+    sessionBudget: { usdMicro: 8_000_000 },
+    enforced: { project: 20_000_000, task: 2_000_000 },
+  };
 
-  it("CHF 20.00 for the project, CHF 2.00 for a task (New task) and CHF 8.00 per session, set at 0.80; the daemon started again at 1.25, 0.70 and 0.80: Settings, the project page and card, the task row and the start check say CHF 20.00, 2.00 and 8.00, and the caps enforced are those CHF at the day's rate", async () => {
+  it("$20.00 for the project, $2.00 for a task (New task) and $8.00 per session: Settings, the project page and card, the task row and the start check say $20.00, 2.00 and 8.00, and the caps enforced are those amounts, also after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-chf-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     let taskId = "";
     try {
       projectId = (await first.client.createProject({ name: "Club site", goal: "A page" })).id;
-      for (const [scope, amountChf] of [
+      for (const [scope, amountUsd] of [
         ["project", 20],
         ["session", 8],
       ] as const) {
         const set = await first.client.executeCommands({
-          commands: [{ name: "budget.set", params: { scope, amountChf, project: projectId } }],
+          commands: [{ name: "budget.set", params: { scope, amountUsd, project: projectId } }],
           source: "ui",
           confirm: "tap",
         });
         expect(set.status, JSON.stringify(set)).toBe("done");
       }
-      // New task's typed "2", sent as the CHF typed (the dialog's body).
+      // New task's typed "2", sent as the amount typed (the dialog's body).
       const task = await first.client.createTask(projectId, {
         title: "Write the menu page",
         outcome: "menu.html lists the dishes",
         riskTier: 0,
-        budgetChfMicro: chfToMicro("2") ?? 0,
+        budgetUsdMicro: parseUsd("2") ?? 0,
       });
       taskId = task.id;
-      expect(task.budget).toEqual({ usdMicro: 2_500_000, chfMicro: 2_000_000 });
-      expect(await figures(first.rt, first.client, projectId, taskId)).toEqual(
-        expected(AT["0.80"]),
-      );
+      expect(task.budget).toEqual({ usdMicro: 2_000_000 });
+      expect(await figures(first.rt, first.client, projectId, taskId)).toEqual(EXPECTED);
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    for (const rate of ["1.25", "0.70", "0.80"] as const) {
-      const day = await composeWithRolePlayer({}, overOf(home, at(rate)));
-      try {
-        // Before: CHF 31.25 / 3.13 at 1.25 and CHF 17.50 / 1.75 at 0.70; Settings' budget per
-        // session carried USD 10.00 beside CHF 8.00 at every rate.
-        expect(await figures(day.rt, day.client, projectId, taskId)).toEqual(expected(AT[rate]));
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
+    const day = await composeWithRolePlayer({}, overOf(home));
+    try {
+      expect(await figures(day.rt, day.client, projectId, taskId)).toEqual(EXPECTED);
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
     }
   }, 120_000);
 
-  it("FORERUNNER_CHF_PER_USD=1.25: the drawer's Edit sends the CHF typed; the line says it, Undo puts back the CHF it had, and the chat's task.update with budget_chf_micro keeps the CHF said", async () => {
-    const { rt, client } = await composeWithRolePlayer({}, {}, at("1.25"));
+  it("the drawer's Edit sends the amount typed; the line says it, Undo puts back the amount it had, and the chat's task.update with budget_usd_micro keeps the amount said", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
     try {
       const p = await client.createProject({ name: "Price page", goal: "A page of prices" });
       const created = await client.createTask(p.id, {
         title: "Write the price page",
         outcome: "price.html lists the prices",
         riskTier: 0,
-        budgetChfMicro: 1_000_000,
+        budgetUsdMicro: 1_000_000,
       });
-      expect(created.budget).toEqual({ usdMicro: 800_000, chfMicro: 1_000_000 });
+      expect(created.budget).toEqual({ usdMicro: 1_000_000 });
       const edited = await client.updateTask(created.id, {
         version: created.version,
-        budgetChfMicro: 2_400_000,
+        budgetUsdMicro: 2_400_000,
       });
-      expect(edited.budget).toEqual({ usdMicro: 1_920_000, chfMicro: 2_400_000 });
-      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to CHF 2.40.');
+      expect(edited.budget).toEqual({ usdMicro: 2_400_000 });
+      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to $2.40.');
       const undone = await client.undoChange(edited.change?.undoToken ?? "");
       expect(undone.status, JSON.stringify(undone)).toBe("done");
       expect((await client.tasks(p.id)).find((t) => t.id === created.id)?.budget).toEqual({
-        usdMicro: 800_000,
-        chfMicro: 1_000_000,
+        usdMicro: 1_000_000,
       });
       const said = await client.executeCommands({
         commands: [
-          { name: "task.update", params: { task: created.id, budget_chf_micro: 3_000_000 } },
+          { name: "task.update", params: { task: created.id, budget_usd_micro: 3_000_000 } },
         ],
         source: "ui",
         confirm: "tap",
       });
       expect(said.status, JSON.stringify(said)).toBe("done");
       expect((await client.tasks(p.id)).find((t) => t.id === created.id)?.budget).toEqual({
-        usdMicro: 2_400_000,
-        chfMicro: 3_000_000,
+        usdMicro: 3_000_000,
       });
     } finally {
       await settleSessions(rt);
@@ -3229,24 +2700,19 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
     }
   }, 60_000);
 
-  it("an old store (before migration 0012: the project budget CHF 20.00 set with its CHF pair, another project's budget and a task's in USD alone) upgraded at 0.80 shows what it showed, and the CHF holds at 1.25 and 0.70", async () => {
+  // The migrations' own cases are old-install-budgets.test.ts (packages/state), the conversion's
+  // are francs-to-dollars.test.ts (packages/runtime); this one opens such a store as the app does,
+  // so both run on it, in order.
+  it("an install from before migration 0012, which was held to its budgets in dollars: a project's $25.00, set with or without a second figure, and a task's $2.50 read the same dollars in this version, also after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-chf-old-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let paired = "";
     let bare = "";
     let taskId = "";
     try {
       paired = (await first.client.createProject({ name: "Club site", goal: "A page" })).id;
       bare = (await first.client.createProject({ name: "Bakery", goal: "A page" })).id;
-      const set = await first.client.executeCommands({
-        commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 20, project: paired } },
-        ],
-        source: "ui",
-        confirm: "tap",
-      });
-      expect(set.status, JSON.stringify(set)).toBe("done");
       taskId = (
         await first.client.createTask(bare, {
           title: "Write the bread page",
@@ -3258,17 +2724,19 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    // The store as 1.0.x left it: no CHF columns, schema version 11; the bare project's budget and
-    // the task's set in USD alone (USD 25.00 and USD 2.50: CHF 20.00 and CHF 2.00 at 0.80).
+    // The store as 1.0.x left it: schema version 11, without the columns migration 0012 adds. One
+    // project's budget has its second figure in the settings (20.00 beside $25.00), the other's
+    // and the task's are in dollars alone.
     const db = await openSqlite(join(home, "state.sqlite"));
     try {
       await db.exec(`ALTER TABLE "project" DROP COLUMN "budget_chf_micro"`);
       await db.exec(`ALTER TABLE "task" DROP COLUMN "budget_chf_micro"`);
       await db.query(`DELETE FROM "schema_migrations" WHERE "version" = ?`, [12]);
-      await db.query(`UPDATE "project" SET "budget_usd_micro" = ? WHERE "id" = ?`, [
-        25_000_000,
-        bare,
-      ]);
+      await db.query(`UPDATE "project" SET "budget_usd_micro" = ?`, [25_000_000]);
+      await db.query(
+        `UPDATE "project" SET "settings" = json_set("settings", '$.budget_chf_micro', 20000000) WHERE "id" = ?`,
+        [paired],
+      );
       await db.query(`UPDATE "task" SET "budget_usd_micro" = ? WHERE "id" = ?`, [
         2_500_000,
         taskId,
@@ -3276,25 +2744,16 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
     } finally {
       await db.close();
     }
-    const read = async (client: DaemonClient) => {
-      const rows = await client.settings();
-      const budgetOf = (id: string) =>
-        rows.find((r) => r.key === "project.budget" && r.scopeId === id)?.value;
-      return {
-        paired: budgetOf(paired),
-        bare: budgetOf(bare),
-        task: (await client.tasks(bare)).find((t) => t.id === taskId)?.budget,
-      };
-    };
-    for (const rate of ["0.80", "1.25", "0.70"] as const) {
-      const day = await composeWithRolePlayer({}, overOf(home, at(rate)));
+    for (const when of ["the first start", "after a restart"]) {
+      const day = await composeWithRolePlayer({}, overOf(home));
       try {
-        const usd = AT[rate];
-        expect(await read(day.client)).toEqual({
-          paired: { usdMicro: usd.project, chfMicro: 20_000_000 },
-          bare: { usdMicro: usd.project, chfMicro: 20_000_000 },
-          task: { usdMicro: usd.task, chfMicro: 2_000_000 },
-        });
+        const rows = await day.client.settings();
+        const budgetOf = (id: string) =>
+          rows.find((r) => r.key === "project.budget" && r.scopeId === id)?.value;
+        expect(budgetOf(paired), when).toEqual({ usdMicro: 25_000_000 });
+        expect(budgetOf(bare), when).toEqual({ usdMicro: 25_000_000 });
+        const task = (await day.client.tasks(bare)).find((t) => t.id === taskId);
+        expect(task?.budget, when).toEqual({ usdMicro: 2_500_000 });
       } finally {
         await settleSessions(day.rt);
         await day.rt.close();
@@ -3302,10 +2761,10 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
     }
   }, 120_000);
 
-  it("a session at 1.25 under a project budget of CHF 0.06 set at 0.80 stops at CHF 0.06: nothing past it is spent, the result says CHF 0.06, and the caps hook holds USD 0.048", async () => {
+  it("a session under a project budget of $0.05 stops at $0.05: nothing past it is spent, the result says $0.05, and the caps hook holds $0.05", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-chf-stop-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     try {
       projectId = (
@@ -3315,7 +2774,7 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
         commands: [
           {
             name: "budget.set",
-            params: { scope: "project", amountChf: 0.06, project: projectId },
+            params: { scope: "project", amountUsd: 0.05, project: projectId },
           },
         ],
         source: "ui",
@@ -3328,11 +2787,11 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
     }
     const { rt, client } = await composeWithRolePlayer(
       { FORERUNNER_BENCH_USAGE: "heron:40000" },
-      overOf(home, at("1.25")),
+      overOf(home),
     );
     try {
       const me = await client.me();
-      expect((await rt.store.project.mustGet(projectId)).budget_usd_micro).toBe(48_000);
+      expect((await rt.store.project.mustGet(projectId)).budget_usd_micro).toBe(50_000);
       const heron = await client.createTask(projectId, {
         title: "Write the heron page",
         outcome: "heron.md exists",
@@ -3354,16 +2813,15 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
       );
       await settleSessions(rt);
       const session = await client.session(sessionId);
-      // The stand-in's call costs USD 0.042 (CHF 0.0526 at 1.25); a second would pass the CHF 0.06
-      // set, so the run paused before it: nothing past CHF 0.06 is spent at the day's rate.
+      // The stand-in's call costs about $0.042; a second would pass the $0.05 set, so the run
+      // paused before it: nothing past $0.05 is spent.
       const spent = await rt.store.costLedger.sum({ projectId });
       expect(spent.usd_micro).toBeGreaterThan(0);
-      expect(spent.usd_micro).toBeLessThanOrEqual(48_000);
-      expect(spent.chf_micro).toBeLessThanOrEqual(60_000);
+      expect(spent.usd_micro).toBeLessThanOrEqual(50_000);
       expect(session.statusText).toBe("Ended before the project's budget ran out");
-      // Before: "CHF 0.09" (USD 0.075 stored at 0.80, read at 1.25), and the hook held USD 0.075.
+      // Its last figure is what the session spent, as the ledger booked it.
       expect(session.summary).toBe(
-        "\"Write the heron page\" paused before the project's budget of CHF 0.06 ran out: it is ready again once you raise that budget, for your next Start.\nEnded before the project's budget of CHF 0.06 ran out. CHF 0.05.",
+        `"Write the heron page" paused before the project's budget of $0.05 ran out: it is ready again once you raise that budget, for your next Start.\nEnded before the project's budget of $0.05 ran out. ${formatUsd(spent.usd_micro)}.`,
       );
       const task = (await client.tasks(projectId)).find((t) => t.id === heron.id);
       expect(task?.display?.label).toBe("Paused before the project's budget ran out");
@@ -3382,72 +2840,55 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
 
 /**
  * w8j-chf-budgets, wave 8 (W8j-chf-credcap): the Claude subscription's allowance typed in
- * Settings is the CHF kept; the USD the plan share is worked out on follows the day's rate.
- * Before: CHF 160 set at 0.70 was stored as USD 228.57 and the field read CHF 285.71 at 1.25.
+ * Settings is the amount kept.
  */
-describe("w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set", () => {
+describe("w8j-chf-budgets, wave 8: the allowance set in Settings is the amount set", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
 
-  it("CHF 160 a month set at 0.70 reads CHF 160 at 1.25, 0.80 and 0.70 in Settings, with its USD at each day's rate", async () => {
+  it("$160 a month set in Settings reads $160 there, also after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-plan-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
+    const first = await composeWithRolePlayer({}, overOf(home));
     try {
       const saved = await first.client.setPlanAllowance(160);
-      expect(saved).toMatchObject({ chfMonthly: 160, usdMonthly: 228.57, origin: "config" });
+      expect(saved).toMatchObject({ usdMonthly: 160, origin: "config" });
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    for (const [rate, usdMonthly] of [
-      ["1.25", 128],
-      ["0.80", 200],
-      ["0.70", 228.57],
-    ] as const) {
-      const day = await composeWithRolePlayer(
-        {},
-        overOf(home, rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
-      );
-      try {
-        expect(await day.client.planAllowance()).toMatchObject({
-          chfMonthly: 160,
-          usdMonthly,
-          chfPerUsd: Number(rate),
-          origin: "config",
-        });
-        // (This harness composes with `config: null`; the composed allowance and the billing
-        // row's are packages/runtime/test/plan-allowance-route.test.ts's wave 8 case.)
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
+    const day = await composeWithRolePlayer({}, overOf(home));
+    try {
+      expect(await day.client.planAllowance()).toMatchObject({ usdMonthly: 160, origin: "config" });
+      // (This harness composes with `config: null`; the composed allowance and the billing
+      // row's are packages/runtime/test/plan-allowance-route.test.ts's wave 8 case.)
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
     }
   }, 120_000);
 });
 
 /**
- * w8j-carried-rest, wave 8 (W8j-chf-setupallowance, never cut: money; ADR 0008 point 2). The
- * allowance typed at `fr setup`'s question was asked in USD and kept as that USD only, so the CHF
- * Settings read moved with the rate until it was saved again there (CHF 160 meant at 0.80, typed
- * as USD 200, read CHF 250.00 at 1.25). The question asks in CHF and config.json keeps the CHF
- * typed (`planChfMonthly`), as a Settings save does.
+ * w8j-carried-rest, wave 8 (W8j-chf-setupallowance, never cut: money). `fr setup`'s question asks
+ * for the allowance in dollars and config.json keeps the amount typed (`planUsdMonthly`), as a
+ * Settings save does.
  */
-describe("w8j-carried-rest, wave 8: the allowance typed at setup is the CHF typed (W8j-chf-setupallowance)", () => {
+describe("w8j-carried-rest, wave 8: the allowance typed at setup is the amount typed (W8j-chf-setupallowance)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
 
-  it("CHF 160 a month typed at the setup question at 0.80 reads CHF 160 in Settings at 1.25, 0.70 and 0.80", async () => {
+  it("$160 a month typed at the setup question reads $160 in Settings", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-setup-plan-"));
     homes.push(home);
     const oauth = ["sk-ant-oat01-", "setupallowance", "8".repeat(40)].join(""); // not-a-secret
@@ -3463,54 +2904,37 @@ describe("w8j-carried-rest, wave 8: the allowance typed at setup is the CHF type
       },
     });
     expect(asked.find((q) => q.trim().startsWith("Plan allowance"))).toMatch(
-      /Enter an amount of CHF/,
+      /Enter an amount in dollars/,
     );
-    for (const [rate, usdMonthly] of [
-      ["1.25", 128],
-      ["0.70", 228.57],
-      ["0.80", 200],
-    ] as const) {
-      const day = await composeWithRolePlayer(
-        {},
-        overOf(home, rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
-      );
-      try {
-        // Before: the 160 typed at the USD question read CHF 200.00 at 1.25 and 112.00 at 0.70.
-        expect(await day.client.planAllowance()).toMatchObject({
-          chfMonthly: 160,
-          usdMonthly,
-          chfPerUsd: Number(rate),
-          origin: "config",
-        });
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
+    const day = await composeWithRolePlayer({}, overOf(home));
+    try {
+      expect(await day.client.planAllowance()).toMatchObject({ usdMonthly: 160, origin: "config" });
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
     }
   }, 120_000);
 });
 
 /**
  * w8j-chf-budgets, wave 8 (W8j-chf-credcap): a monthly job's run cap typed in Settings (the
- * calibration's "Budget for the run (CHF)") is the CHF kept; the run is held to that CHF's USD
- * at the day's rate. Before: stored as USD 10.00 only, it read CHF 12.50 at 1.25 and CHF 7.00
- * at 0.70, and the run was held to USD 10.00 at every rate.
+ * calibration's "Budget for the run ($)") is the amount kept, and the run is held to it.
  */
-describe("w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is the CHF set", () => {
+describe("w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is the amount set", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
 
-  it("the calibration's CHF 8.00 set at 0.80 reads CHF 8.00 at 1.25, 0.70 and 0.80, and the run's cap is its USD at each day's rate", async () => {
+  it("the calibration's $6.00 reads $6.00 in Settings, also after a restart, and the run is held to $6.00", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-jobs-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    const first = await composeWithRolePlayer({}, overOf(home));
     try {
-      // What Settings sends for "CHF 8.00" at 0.80 (SettingsFields: budget_usd and budget_chf).
+      // What Settings sends for a typed "6" (SettingsFields: budget_usd; the default is $8.00).
       const set = await first.client.executeCommands({
         commands: [
           {
@@ -3521,8 +2945,7 @@ describe("w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is th
                 enabled: true,
                 day: 1,
                 time: "06:00",
-                budget_usd: 10,
-                budget_chf: 8,
+                budget_usd: 6,
                 tier: 1,
               },
             },
@@ -3536,118 +2959,77 @@ describe("w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is th
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    for (const [rate, usd] of [
-      ["1.25", 6.4],
-      ["0.70", 11.43],
-      ["0.80", 10],
-    ] as const) {
-      const day = await composeWithRolePlayer(
-        {},
-        overOf(home, rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
-      );
-      try {
-        const row = (await day.client.settings()).find((s) => s.key === "human.calibration");
-        expect(row?.value).toMatchObject({ budget_chf: 8, budget_usd: usd });
-        // The cap the run is held to: the CHF's USD at this day's rate.
-        const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
-        expect(calibrationSettingsOf(prefs, Number(rate)).budgetUsdMicro).toBe(
-          Math.round(8_000_000 / Number(rate)),
-        );
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
+    const day = await composeWithRolePlayer({}, overOf(home));
+    try {
+      const row = (await day.client.settings()).find((s) => s.key === "human.calibration");
+      expect(row?.value).toMatchObject({ budget_usd: 6 });
+      // The cap the run is held to.
+      const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
+      expect(calibrationSettingsOf(prefs).budgetUsdMicro).toBe(6_000_000);
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
     }
   }, 120_000);
 });
 
 /**
- * w8j-chf-budgets, wave 8 (the old-store check, 2026-12-04: "a store made by 3ca9f16b's code with
- * every budget set in CHF at 0.80 opened at 1.25 and 0.70: same CHF everywhere"). The earlier
- * version's Settings sent a monthly job's run cap as USD only (`budget_usd` 7.50 for CHF 6.00 at
- * 0.80) and kept the allowance as USD only (config.json's `planUsdMonthly` 200 for CHF 160), so
- * opened at 1.25 they read CHF 9.38, CHF 6.25 and CHF 250.00. A job cap stored as USD only reads
- * as its CHF at 0.80 (migration 0012's rate for a row without a CHF figure); the allowance's CHF is
- * the one that Settings save typed (its audit row), written to config.json at the start.
+ * w8j-chf-budgets, wave 8 (the old-store check, 2026-12-04). A monthly job's run cap a person
+ * typed in an earlier version, which counted in Swiss francs (`budget_chf`), is turned into
+ * dollars once (ADR 0128): CHF 6.00 and CHF 3.00 over 0.80 are $7.50 and $3.75. The conversion's
+ * unit cases (francs-to-dollars.test.ts, packages/runtime) hold these two caps only at the
+ * figures the app came with, which keep their number.
  */
-describe("w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF the person set", () => {
+describe("w8j-chf-budgets, wave 8: a monthly job's run cap typed in an earlier version", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
 
-  it("the calibration's CHF 6.00, the handover test's CHF 4.00 and the allowance's CHF 160 set in an earlier version at 0.80 read CHF 6.00, 4.00 and 160 at 1.25 and 0.70, and the run caps are those CHF at each day's rate", async () => {
+  it("the calibration's cap reads $7.50 and the handover test's $3.75 in Settings, and the runs are held to them, also after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-old-"));
     homes.push(home);
-    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
-    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     try {
       projectId = (await first.client.createProject({ name: "Club site", goal: "A page" })).id;
-      // What the earlier version stored for the run caps typed in Settings at 0.80: USD only.
+      // The rows as the earlier version left them.
       const human = await first.rt.store.human.mustGet(first.rt.human.id);
       await first.rt.store.human.patch(human.id, {
         notify_prefs: {
           ...human.notify_prefs,
-          calibration: { enabled: true, day: 1, time: "06:00", budget_usd: 7.5, tier: 1 },
+          calibration: { enabled: true, day: 1, time: "06:00", budget_chf: 6, tier: 1 },
         },
       });
       const project = await first.rt.store.project.mustGet(projectId);
       await first.rt.store.project.patch(projectId, {
         settings: {
           ...project.settings,
-          handover: { enabled: true, day: 2, time: "08:00", budget_usd: 5 },
+          handover: { enabled: true, day: 2, time: "08:00", budget_chf: 3 },
         },
       });
-      // The allowance saved in Settings at 0.80; the earlier version kept only its USD.
-      expect(await first.client.setPlanAllowance(160)).toMatchObject({ chfMonthly: 160 });
-      const config = JSON.parse(readFileSync(configPath(dirs), "utf8")) as Record<string, unknown>;
-      writeFileSync(
-        configPath(dirs),
-        `${JSON.stringify({ ...config, subscription: { planUsdMonthly: 200 } }, null, 2)}\n`,
-      );
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    for (const [rate, calibrationUsd, handoverUsd, planUsd] of [
-      ["1.25", 4.8, 3.2, 128],
-      ["0.70", 8.57, 5.71, 228.57],
-    ] as const) {
-      const day = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
+    for (const when of ["the first start", "after a restart"]) {
+      const day = await composeWithRolePlayer({}, overOf(home));
       try {
         const rows = await day.client.settings({ scope: "project", scopeId: projectId });
-        expect(rows.find((s) => s.key === "human.calibration")?.value).toMatchObject({
-          budget_chf: 6,
-          budget_usd: calibrationUsd,
+        expect(rows.find((s) => s.key === "human.calibration")?.value, when).toMatchObject({
+          budget_usd: 7.5,
         });
-        expect(rows.find((s) => s.key === "project.handover")?.value).toMatchObject({
-          budget_chf: 4,
-          budget_usd: handoverUsd,
+        expect(rows.find((s) => s.key === "project.handover")?.value, when).toMatchObject({
+          budget_usd: 3.75,
         });
-        expect(await day.client.planAllowance()).toMatchObject({
-          chfMonthly: 160,
-          usdMonthly: planUsd,
-          chfPerUsd: Number(rate),
-          origin: "config",
-        });
-        // The caps the runs are held to: those CHF at this day's rate.
+        // The caps the runs are held to.
         const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
-        expect(calibrationSettingsOf(prefs, Number(rate)).budgetUsdMicro).toBe(
-          Math.round(6_000_000 / Number(rate)),
-        );
+        expect(calibrationSettingsOf(prefs).budgetUsdMicro, when).toBe(7_500_000);
         const settings = (await day.rt.store.project.mustGet(projectId)).settings;
-        expect(handoverSettingsOf(settings, Number(rate))?.budgetUsdMicro).toBe(
-          Math.round(4_000_000 / Number(rate)),
-        );
-        // The CHF typed is kept in config.json from the first start on.
-        const stored = JSON.parse(readFileSync(configPath(dirs), "utf8")) as {
-          subscription?: Record<string, unknown>;
-        };
-        expect(stored.subscription).toMatchObject({ planChfMonthly: 160 });
+        expect(handoverSettingsOf(settings)?.budgetUsdMicro, when).toBe(3_750_000);
       } finally {
         await settleSessions(day.rt);
         await day.rt.close();
@@ -3656,18 +3038,15 @@ describe("w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CH
   }, 120_000);
 });
 
-// w8j-start-truth, wave 8 (W8j-chf-queuedstart and W8j-rvchf-sessioncap, never cut: money; ADR
-// 0008 point 2 and its amendment of 2026-12-04). A session's budget is the CHF the person typed;
-// what it allows in US dollars follows the rate of the moment the session starts. Before, the
-// Start dialog sent USD built at the day's rate, a Start kept for a credential's reset kept that
-// USD, and the session kept its cap as USD: CHF 8.00 typed at 0.80 (USD 10.00) ran on CHF 12.50
-// at 1.25 and on CHF 7.00 at 0.70, and the session's page read those figures after a restart.
-describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap)", () => {
+// w8j-start-truth, wave 8 (W8j-chf-queuedstart and W8j-rvchf-sessioncap, never cut: money). A
+// session's budget is the amount the person typed: a Start kept for a credential's reset runs on
+// it, a session that waits goes on with it, and its page says it after a restart.
+describe("w8j-start-truth, wave 8: a session's budget is the amount typed (W8j-chf-queuedstart, W8j-rvchf-sessioncap)", () => {
   const oauth = ["sk-ant-oat01-", "starttruth", "8".repeat(40)].join(""); // not-a-secret
   const apiKey = ["sk-ant-api03-", "starttruth", "9".repeat(40)].join(""); // not-a-secret
   // 11:40 in Zurich.
   const resetAt = "2026-03-05T10:40:00.000Z";
-  const CHF_8 = 8_000_000;
+  const USD_8 = 8_000_000;
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
@@ -3704,14 +3083,8 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
       })();
     };
 
-  /** The daemon on `home` at `rate` CHF per USD (a start of the app on a day at that rate). */
-  async function compose(
-    home: string,
-    clock: SimulatedClock,
-    rate: number,
-    calls: string[],
-    limitFirst = false,
-  ) {
+  /** The daemon on `home` (a start of the app). */
+  async function compose(home: string, clock: SimulatedClock, calls: string[], limitFirst = false) {
     if (!homes.includes(home)) homes.push(home);
     const env = { FORERUNNER_HOME: home };
     const rt = await composeRuntime({
@@ -3719,7 +3092,6 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
       dirs: appDirs({ env }),
       config: null,
       clock,
-      chfPerUsd: rate,
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
       vault: new MemoryVault({ anthropic_subscription_token: oauth, anthropic_api_key: apiKey }),
       provider: new AcceptingCriticProvider(
@@ -3793,86 +3165,13 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
     return row;
   }
 
-  it.each([
-    [1.25, 6_400_000, 0.7, 11_428_571],
-    [0.7, 11_428_571, 1.25, 6_400_000],
-  ])(
-    "POST /sessions with budgetChfMicro (CHF 8.00) kept at 0.80 for the reset and started at %s: the session runs on CHF 8.00 (USD %i); its page and its meter say CHF 8.00, also after a restart at %s",
-    async (rate, usd, laterRate, laterUsd) => {
-      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-kept-"));
-      const clock = new SimulatedClock("2026-03-05T08:00:00Z");
-      const calls: string[] = [];
-      let projectId = "";
-      let sessionId = "";
-      const first = await compose(home, clock, 0.8, calls);
-      try {
-        const { client, rt } = first;
-        const project = await client.createProject({ name: "Quote page", goal: "A note" });
-        projectId = project.id;
-        await addReady(client, project.id, "Write note A");
-        await restSubscription(rt, resetAt);
-        const agentId = (await client.agents())[0]?.id ?? "";
-        // The Start dialog sends the CHF typed (before: the USD at the day's rate, USD 10.00).
-        const kept = await client.startSession({
-          agentId,
-          projectId: project.id,
-          budgetChfMicro: CHF_8,
-        });
-        expect(kept.result).toBe("kept");
-        expect(await rt.store.session.list({ project_id: project.id } as never)).toEqual([]);
-      } finally {
-        await settleSessions(first.rt);
-        await first.rt.close();
-      }
-      // The app starts again on a day at another rate; at the reset the kept Start starts.
-      const second = await compose(home, clock, rate, calls);
-      try {
-        const row = await startAtReset(second.rt, clock, projectId);
-        sessionId = row.id;
-        // Where it stops: the cap it ran with is CHF 8.00 at today's rate (before: USD 10.00,
-        // CHF 12.50 at 1.25 and CHF 7.00 at 0.70).
-        expect(row.budget_cap_usd_micro).toBe(usd);
-        expect(row.budget_cap_chf_micro).toBe(CHF_8);
-        // The session's page and its meter (SpendBar reads `budgetCap`).
-        expect((await second.client.session(sessionId)).budgetCap).toEqual({
-          usdMicro: usd,
-          chfMicro: CHF_8,
-        });
-        // Its log's first line says the same figure.
-        const started = (await second.client.sessionEvents(sessionId)).find(
-          (e) => e.type === "session.started",
-        );
-        expect(started?.text ?? "").toContain("CHF 8.00");
-      } finally {
-        await settleSessions(second.rt);
-        await second.rt.close();
-      }
-      // W8j-rvchf-sessioncap: read again after a restart at a third rate, the cap is still the
-      // CHF it ran with (before: USD kept, so CHF 8.00 read CHF 4.48 or CHF 14.63).
-      const third = await compose(home, clock, laterRate, calls);
-      try {
-        expect((await third.client.session(sessionId)).budgetCap).toEqual({
-          usdMicro: laterUsd,
-          chfMicro: CHF_8,
-        });
-        const started = (await third.client.sessionEvents(sessionId)).find(
-          (e) => e.type === "session.started",
-        );
-        expect(started?.text ?? "").toContain("CHF 8.00");
-      } finally {
-        await settleSessions(third.rt);
-        await third.rt.close();
-      }
-    },
-    120_000,
-  );
-
-  it("a Start an earlier version kept with USD 10.00 only is read at 0.80 (CHF 8.00) and runs on CHF 8.00 at 1.25 (USD 6.40)", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-old-"));
+  it("POST /sessions with budgetUsdMicro ($8.00) kept for the reset: the session runs on $8.00; its page and its meter say $8.00, also after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-kept-"));
     const clock = new SimulatedClock("2026-03-05T08:00:00Z");
     const calls: string[] = [];
     let projectId = "";
-    const first = await compose(home, clock, 0.8, calls);
+    let sessionId = "";
+    const first = await compose(home, clock, calls);
     try {
       const { client, rt } = first;
       const project = await client.createProject({ name: "Quote page", goal: "A note" });
@@ -3880,44 +3179,62 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
       await addReady(client, project.id, "Write note A");
       await restSubscription(rt, resetAt);
       const agentId = (await client.agents())[0]?.id ?? "";
-      expect((await client.startSession({ agentId, projectId: project.id })).result).toBe("kept");
-      // As an earlier version stored it: the USD at the day's rate, no CHF figure.
-      const row = (
-        await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })
-      ).find((r) => r.kind === "subscription");
-      if (!row) throw new Error("no subscription row");
-      const limits = row.limits as { waiting?: Array<Record<string, unknown>> };
-      const waiting = (limits.waiting ?? []).map((w) =>
-        w.projectId === project.id
-          ? { ...w, kept: { by: "person", budgetUsdMicro: 10_000_000, at: clock.nowIso() } }
-          : w,
-      );
-      expect(waiting.some((w) => w.projectId === project.id)).toBe(true);
-      await rt.store.billingSource.update(row.id, row.version, {
-        limits: { ...limits, waiting } as never,
+      // The Start dialog sends the amount typed.
+      const kept = await client.startSession({
+        agentId,
+        projectId: project.id,
+        budgetUsdMicro: USD_8,
       });
+      expect(kept.result).toBe("kept");
+      expect(await rt.store.session.list({ project_id: project.id } as never)).toEqual([]);
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    const second = await compose(home, clock, 1.25, calls);
+    // The app starts again; at the reset the kept Start starts.
+    const second = await compose(home, clock, calls);
     try {
       const row = await startAtReset(second.rt, clock, projectId);
-      expect(row.budget_cap_chf_micro).toBe(CHF_8);
-      expect(row.budget_cap_usd_micro).toBe(6_400_000);
+      sessionId = row.id;
+      // Where it stops: the cap it ran with.
+      expect(row.budget_cap_usd_micro).toBe(USD_8);
+      // The session's page and its meter (SpendBar reads `budgetCap`).
+      expect((await second.client.session(sessionId)).budgetCap).toEqual({
+        usdMicro: USD_8,
+      });
+      // Its log's first line says the same figure.
+      const started = (await second.client.sessionEvents(sessionId)).find(
+        (e) => e.type === "session.started",
+      );
+      expect(started?.text ?? "").toContain("$8.00");
     } finally {
       await settleSessions(second.rt);
       await second.rt.close();
     }
+    // W8j-rvchf-sessioncap: read again after another restart, the cap is still the one it ran
+    // with.
+    const third = await compose(home, clock, calls);
+    try {
+      expect((await third.client.session(sessionId)).budgetCap).toEqual({
+        usdMicro: USD_8,
+      });
+      const started = (await third.client.sessionEvents(sessionId)).find(
+        (e) => e.type === "session.started",
+      );
+      expect(started?.text ?? "").toContain("$8.00");
+    } finally {
+      await settleSessions(third.rt);
+      await third.rt.close();
+    }
   }, 120_000);
 
-  it("a session started at 0.80 with CHF 8.00 that ended to wait: after a restart at 1.25 its page, Continue's figure and the session that goes on at the reset all hold CHF 8.00", async () => {
+  it("a session with $8.00 that ended to wait: after a restart its page, Continue's figure and the session that goes on at the reset all hold $8.00", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-wait-"));
     const clock = new SimulatedClock("2026-03-05T08:00:00Z");
     const calls: string[] = [];
     let projectId = "";
     let sessionId = "";
-    const first = await compose(home, clock, 0.8, calls, true);
+    const first = await compose(home, clock, calls, true);
     try {
       const { client, rt } = first;
       const project = await client.createProject({ name: "Quote page", goal: "A note" });
@@ -3927,7 +3244,7 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
       const started = await client.startSession({
         agentId,
         projectId: project.id,
-        budgetChfMicro: CHF_8,
+        budgetUsdMicro: USD_8,
       });
       expect(started.result).toBe("started");
       sessionId = started.session?.id ?? "";
@@ -3940,26 +3257,25 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
       );
       await settleSessions(rt);
       const ended = await client.session(sessionId);
-      expect(ended.budgetCap).toEqual({ usdMicro: 10_000_000, chfMicro: CHF_8 });
+      expect(ended.budgetCap).toEqual({ usdMicro: USD_8 });
       // The subscription's turn at its limit costs nothing.
       expect(ended.spent.usdMicro).toBe(0);
-      expect(ended.waitBlock?.budgetLeft.chfMicro).toBe(CHF_8);
+      expect(ended.waitBlock?.budgetLeft.usdMicro).toBe(USD_8);
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    const second = await compose(home, clock, 1.25, calls, true);
+    const second = await compose(home, clock, calls, true);
     try {
       const { client, rt } = second;
       // While it waits, after the restart: the page, the meter and Continue's figure.
       const waiting = await client.session(sessionId);
-      expect(waiting.budgetCap).toEqual({ usdMicro: 6_400_000, chfMicro: CHF_8 });
-      expect(waiting.waitBlock?.budgetLeft).toEqual({ usdMicro: 6_400_000, chfMicro: CHF_8 });
-      // At the reset it goes on with the rest of its budget: CHF 8.00, USD 6.40 today.
+      expect(waiting.budgetCap).toEqual({ usdMicro: USD_8 });
+      expect(waiting.waitBlock?.budgetLeft).toEqual({ usdMicro: USD_8 });
+      // At the reset it goes on with the rest of its budget: $8.00.
       const row = await startAtReset(rt, clock, projectId);
       expect((row.plan as { startedBy?: { by?: string } }).startedBy?.by).toBe("continuation");
-      expect(row.budget_cap_chf_micro).toBe(CHF_8);
-      expect(row.budget_cap_usd_micro).toBe(6_400_000);
+      expect(row.budget_cap_usd_micro).toBe(USD_8);
     } finally {
       await settleSessions(second.rt);
       await second.rt.close();
@@ -3967,152 +3283,121 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
   }, 120_000);
 
   // fixup-w8j-start-truth (review blocking 1, validation rule 3). The Start dialog asks the start
-  // check with the CHF typed (`GET /projects/:id/start-check?budgetChfMicro=`) each time the
+  // check with the amount typed (`GET /projects/:id/start-check?budgetUsdMicro=`) each time the
   // figure changes, and shows the plan, the work left for later and the larger task from the
-  // answer. Through the client against the real daemon at a rate other than 0.80: the session
-  // budget is the CHF typed at today's rate, and the plan is sized with it. A task that fits the
-  // work of CHF 8.00 but not that of the CHF 5.00 default runs only when CHF 8.00 is asked; the
-  // query name or its handling drifting on the daemon would size the dialog with the default.
-  it.each([
-    [1.25, 6_400_000, 4_000_000],
-    [0.7, 11_428_571, 7_142_857],
-  ])(
-    "GET start-check with budgetChfMicro (CHF 8.00) at %s: the session budget is CHF 8.00 (USD %i), and a task larger than the work of the CHF 5.00 default (USD %i) runs in it",
-    async (rate, usd8, usd5) => {
-      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-check-"));
-      const clock = new SimulatedClock("2026-03-05T08:00:00Z");
-      const { rt, client } = await compose(home, clock, rate, []);
-      try {
-        const project = await client.createProject({ name: "Quote page", goal: "A note" });
-        const task = await addReady(client, project.id, "Write the long page");
-        // The project's default (CHF 5.00) and the CHF typed, each at today's rate.
-        const byDefault = await client.startCheck(project.id);
-        expect(byDefault.sessionBudget).toEqual({ usdMicro: usd5, chfMicro: 5_000_000 });
-        const typed = await client.startCheck(project.id, { budgetChfMicro: CHF_8 });
-        expect(typed.sessionBudget).toEqual({ usdMicro: usd8, chfMicro: CHF_8 });
-        const work5 = byDefault.workBudget.usdMicro;
-        const work8 = typed.workBudget.usdMicro;
-        expect(work5).toBeLessThan(work8);
-        // Setup, not under test: the task's own estimate sits between the two work budgets (its
-        // price is that estimate plus its review part, read from the check itself).
-        const priceOf = (check: Awaited<ReturnType<DaemonClient["startCheck"]>>) =>
-          [...check.runnable, ...check.overBudget].find((t) => t.taskId === task.id)?.estimate
-            .usdMicro ??
-          (check.oversized?.taskId === task.id ? check.oversized.estimate.usdMicro : undefined);
-        await rt.store.task.patch(task.id, { est_cost_usd_micro: 1 });
-        const small = priceOf(await client.startCheck(project.id, { budgetChfMicro: CHF_8 }));
-        if (small === undefined) throw new Error("the check does not price the task");
-        const between = Math.floor((work5 + work8) / 2);
-        await rt.store.task.patch(task.id, { est_cost_usd_micro: between - (small - 1) });
-        // With the CHF typed, it is the plan; nothing is left out or larger than the work.
-        const fits = await client.startCheck(project.id, { budgetChfMicro: CHF_8 });
-        const price = priceOf(fits) ?? 0;
-        expect(price, `price ${price} between ${work5} and ${work8}`).toBeGreaterThan(work5);
-        expect(price).toBeLessThanOrEqual(work8);
-        expect(fits.sessionBudget).toEqual({ usdMicro: usd8, chfMicro: CHF_8 });
-        expect(fits.runnable.map((t) => t.title)).toEqual(["Write the long page"]);
-        expect(fits.overBudget).toEqual([]);
-        expect(fits.oversized).toBeNull();
-        // With the default, it is larger than the work: the dialog says so beside its Start.
-        const without = await client.startCheck(project.id);
-        expect(without.sessionBudget).toEqual({ usdMicro: usd5, chfMicro: 5_000_000 });
-        expect(without.runnable).toEqual([]);
-        expect(without.oversized?.taskId).toBe(task.id);
-        // The CHF typed wins over a USD figure an older caller sends beside it.
-        const both = await client.startCheck(project.id, {
-          budgetChfMicro: CHF_8,
-          budgetUsdMicro: 1_000_000,
-        });
-        expect(both.sessionBudget).toEqual({ usdMicro: usd8, chfMicro: CHF_8 });
-        expect(both.runnable.map((t) => t.taskId)).toEqual([task.id]);
-        // Nothing started: a check costs nothing and runs nothing.
-        expect(await rt.store.session.list({ project_id: project.id } as never)).toEqual([]);
-      } finally {
-        await settleSessions(rt);
-        await rt.close();
-      }
-    },
-    60_000,
-  );
+  // answer. Through the client against the real daemon: the session budget is the amount typed, and
+  // the plan is sized with it. A task that fits the work of $8.00 but not that of the $5.00 default
+  // runs only when $8.00 is asked; the query name or its handling drifting on the daemon would size
+  // the dialog with the default.
+  it("GET start-check with budgetUsdMicro ($8.00): the session budget is $8.00, and a task larger than the work of the $5.00 default runs in it", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-check-"));
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const { rt, client } = await compose(home, clock, []);
+    try {
+      const project = await client.createProject({ name: "Quote page", goal: "A note" });
+      const task = await addReady(client, project.id, "Write the long page");
+      // The project's default ($5.00) and the amount typed.
+      const byDefault = await client.startCheck(project.id);
+      expect(byDefault.sessionBudget).toEqual({ usdMicro: 5_000_000 });
+      const typed = await client.startCheck(project.id, { budgetUsdMicro: USD_8 });
+      expect(typed.sessionBudget).toEqual({ usdMicro: USD_8 });
+      const work5 = byDefault.workBudget.usdMicro;
+      const work8 = typed.workBudget.usdMicro;
+      expect(work5).toBeLessThan(work8);
+      // Setup, not under test: the task's own estimate sits between the two work budgets (its
+      // price is that estimate plus its review part, read from the check itself).
+      const priceOf = (check: Awaited<ReturnType<DaemonClient["startCheck"]>>) =>
+        [...check.runnable, ...check.overBudget].find((t) => t.taskId === task.id)?.estimate
+          .usdMicro ??
+        (check.oversized?.taskId === task.id ? check.oversized.estimate.usdMicro : undefined);
+      await rt.store.task.patch(task.id, { est_cost_usd_micro: 1 });
+      const small = priceOf(await client.startCheck(project.id, { budgetUsdMicro: USD_8 }));
+      if (small === undefined) throw new Error("the check does not price the task");
+      const between = Math.floor((work5 + work8) / 2);
+      await rt.store.task.patch(task.id, { est_cost_usd_micro: between - (small - 1) });
+      // With the amount typed, it is the plan; nothing is left out or larger than the work.
+      const fits = await client.startCheck(project.id, { budgetUsdMicro: USD_8 });
+      const price = priceOf(fits) ?? 0;
+      expect(price, `price ${price} between ${work5} and ${work8}`).toBeGreaterThan(work5);
+      expect(price).toBeLessThanOrEqual(work8);
+      expect(fits.sessionBudget).toEqual({ usdMicro: USD_8 });
+      expect(fits.runnable.map((t) => t.title)).toEqual(["Write the long page"]);
+      expect(fits.overBudget).toEqual([]);
+      expect(fits.oversized).toBeNull();
+      // With the default, it is larger than the work: the dialog says so beside its Start.
+      const without = await client.startCheck(project.id);
+      expect(without.sessionBudget).toEqual({ usdMicro: 5_000_000 });
+      expect(without.runnable).toEqual([]);
+      expect(without.oversized?.taskId).toBe(task.id);
+      // Nothing started: a check costs nothing and runs nothing.
+      expect(await rt.store.session.list({ project_id: project.id } as never)).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
 });
 
 /**
- * w8j-carried-rest, wave 8 (W8j-chf-jobdefaults, never cut: money; ADR 0008 point 2 and the
- * W8i-chf-sessiondefault rule). When the person set no run cap for the monthly calibration or
- * the handover test, the default was a USD constant (USD 10 and USD 5), so its CHF moved with
- * the rate: at 1.25 Settings said "up to about CHF 12.50" and the handover row CHF 6.25, at 0.70
- * CHF 7.00 and CHF 3.50, beside a set value that stays. The defaults are CHF 8.00 and CHF 4.00
- * now, the USD built at the day's rate as the session default CHF 5.00 is.
+ * w8j-carried-rest, wave 8 (W8j-chf-jobdefaults, never cut: money). When the person set no run cap
+ * for the monthly calibration or the handover test, Settings says the defaults, $8.00 and $4.00,
+ * and the runs are held to them.
  */
-describe("w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (W8j-chf-jobdefaults)", () => {
+describe("w8j-carried-rest, wave 8: the monthly jobs' default run caps are $8.00 and $4.00 (W8j-chf-jobdefaults)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  it("GET /settings, the calibration's run and the handover's run say CHF 8.00 and CHF 4.00 at 0.70, 0.80 and 1.25", async () => {
-    for (const rate of ["0.70", "0.80", "1.25"] as const) {
-      const home = mkdtempSync(join(tmpdir(), `fr-ui-real-w8j-jobdef-${rate}-`));
-      homes.push(home);
-      const day = await composeWithRolePlayer(
-        {},
-        {
-          env: {
-            FORERUNNER_HOME: home,
-            ...(rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
-          },
-          dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
-          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  it("GET /settings, the calibration's run and the handover's run say $8.00 and $4.00", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-jobdef-"));
+    homes.push(home);
+    const day = await composeWithRolePlayer(
+      {},
+      {
+        env: {
+          FORERUNNER_HOME: home,
         },
-      );
-      try {
-        const project = await day.client.createProject({ name: "Kite club", goal: "The pages" });
-        // The handover test turned on in Settings with no run cap of its own (its dialog's
-        // budget left as it came).
-        const on = await day.client.executeCommands({
-          commands: [
-            {
-              name: "settings.set",
-              params: {
-                key: "handover",
-                project: project.id,
-                value: { enabled: true, day: 2, time: "08:00" },
-              },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const project = await day.client.createProject({ name: "Kite club", goal: "The pages" });
+      // The handover test turned on in Settings with no run cap of its own (its dialog's
+      // budget left as it came).
+      const on = await day.client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: {
+              key: "handover",
+              project: project.id,
+              value: { enabled: true, day: 2, time: "08:00" },
             },
-          ],
-          source: "ui",
-          confirm: "tap",
-        });
-        expect(on.status, JSON.stringify(on)).toBe("done");
-        const rows = await day.client.settings({ scope: "project", scopeId: project.id });
-        const calibration = rows.find((s) => s.key === "human.calibration");
-        // Before: 12.5 at 1.25, 7 at 0.70. The USD beside it is what CHF 8.00 allows today,
-        // so the dialog sends the USD of the CHF typed at the day's rate.
-        expect(calibration?.value, rate).toMatchObject({
-          budget_chf: 8,
-          budget_usd: Math.round((8 / Number(rate)) * 100) / 100,
-        });
-        expect(calibration?.description).toBe(
-          "Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 8.00, grading the light review",
-        );
-        // Before: 6.25 at 1.25, 3.5 at 0.70.
-        const handover = rows.find((s) => s.key === "project.handover");
-        expect(handover?.value, rate).toMatchObject({
-          enabled: true,
-          budget_chf: 4,
-          budget_usd: Math.round((4 / Number(rate)) * 100) / 100,
-        });
-        // The caps the runs are held to: CHF 8.00 and CHF 4.00 at this day's rate.
-        const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
-        expect(calibrationSettingsOf(prefs, Number(rate)).budgetUsdMicro, rate).toBe(
-          Math.round(8_000_000 / Number(rate)),
-        );
-        const settings = (await day.rt.store.project.mustGet(project.id)).settings;
-        expect(handoverSettingsOf(settings, Number(rate))?.budgetUsdMicro, rate).toBe(
-          Math.round(4_000_000 / Number(rate)),
-        );
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
+          },
+        ],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(on.status, JSON.stringify(on)).toBe("done");
+      const rows = await day.client.settings({ scope: "project", scopeId: project.id });
+      const calibration = rows.find((s) => s.key === "human.calibration");
+      expect(calibration?.value).toMatchObject({ budget_usd: 8 });
+      expect(calibration?.description).toBe(
+        "Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about $8.00, grading the light review",
+      );
+      const handover = rows.find((s) => s.key === "project.handover");
+      expect(handover?.value).toMatchObject({
+        enabled: true,
+        budget_usd: 4,
+      });
+      // The caps the runs are held to.
+      const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
+      expect(calibrationSettingsOf(prefs).budgetUsdMicro).toBe(8_000_000);
+      const settings = (await day.rt.store.project.mustGet(project.id)).settings;
+      expect(handoverSettingsOf(settings)?.budgetUsdMicro).toBe(4_000_000);
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
     }
   }, 120_000);
 });
@@ -4138,7 +3423,7 @@ describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Rejec
       const card = async (id: string) =>
         (await client.inbox(me.id)).requests.find((r) => r.id === id);
       const cap = await client.executeCommands({
-        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 250 } }],
+        commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 250 } }],
         wordsUsed: "Settings: Monthly spending cap to 250",
         source: "ui",
       });
@@ -4157,7 +3442,7 @@ describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Rejec
       });
       await eventually(
         async () =>
-          /^Raised the monthly cap from CHF \d+\.\d\d to CHF 250\.00\.$/.test(
+          /^Raised the monthly cap from \$\d+\.\d\d to \$250\.00\.$/.test(
             (await card(open?.id ?? ""))?.outcome ?? "",
           ),
         "the Approve in the Inbox raised the monthly cap",
@@ -4166,7 +3451,7 @@ describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Rejec
       );
 
       const again = await client.executeCommands({
-        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 400 } }],
+        commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 400 } }],
         wordsUsed: "Settings: Monthly spending cap to 400",
         source: "ui",
       });
@@ -4190,9 +3475,9 @@ describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Rejec
 
 /**
  * A01 fixup1 (W8j-lce-budgetround; a sibling of the typed budgets the review of A01 did not name):
- * the subscription allowance is a CHF amount the person types. Before, POST /settings/plan-allowance
- * took 160.005 and kept CHF 160.01 (round2, half-up), a figure the person did not type; now it is
- * refused in the one sentence with `details.reason` "chf_decimals" and the allowance is unchanged,
+ * the subscription allowance is a dollar amount the person types. Before, POST /settings/plan-allowance
+ * took 160.005 and kept $160.01 (round2, half-up), a figure the person did not type; now it is
+ * refused in the one sentence with `details.reason` "usd_decimals" and the allowance is unchanged,
  * also after a restart. The fake answers the same (settings-plan-allowance.test.tsx).
  */
 describe("A01 fixup1: the allowance takes at most two decimals (W8j-lce-budgetround)", () => {
@@ -4203,7 +3488,7 @@ describe("A01 fixup1: the allowance takes at most two decimals (W8j-lce-budgetro
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-allow-"));
     homes.push(home);
     const over = {
-      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "0.8" },
+      env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
     };
@@ -4217,18 +3502,18 @@ describe("A01 fixup1: the allowance takes at most two decimals (W8j-lce-budgetro
       expect(refused).toMatchObject({
         status: 400,
         code: "validation",
-        message: "A CHF amount has at most two decimals, like 0.01 or 0.02.",
-        details: { reason: "chf_decimals" },
+        message: "A dollar amount has at most two decimals, like 0.01 or 0.02.",
+        details: { reason: "usd_decimals" },
       });
-      expect((await first.client.planAllowance()).chfMonthly).toBe(40);
-      expect(await first.client.setPlanAllowance(160.01)).toMatchObject({ chfMonthly: 160.01 });
+      expect((await first.client.planAllowance()).usdMonthly).toBe(40);
+      expect(await first.client.setPlanAllowance(160.01)).toMatchObject({ usdMonthly: 160.01 });
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
     const again = await composeWithRolePlayer({}, over);
     try {
-      expect((await again.client.planAllowance()).chfMonthly).toBe(160.01);
+      expect((await again.client.planAllowance()).usdMonthly).toBe(160.01);
     } finally {
       await settleSessions(again.rt);
       await again.rt.close();
@@ -4237,19 +3522,17 @@ describe("A01 fixup1: the allowance takes at most two decimals (W8j-lce-budgetro
 });
 
 // sk-carried-nc, SK (W8j-rvcr-allowdefault, never cut: a money figure). The default plan
-// allowance was USD 50 said at the day's rate, so Settings read "CHF 62.50 a month (the default)"
-// at 1.25 and CHF 35.00 at 0.70: the default the person is offered changed with the rate. It is
-// CHF 40.00 at every rate now (ADR 0008 point 2, amended 2026-12-04), its USD built at the day's
-// rate, and it stays so after a restart.
-describe("sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate (W8j-rvcr-allowdefault)", () => {
+// allowance is $40.00 where Settings reads it and where the plan share is worked out, and it stays
+// so after a restart.
+describe("sk-carried-nc, SK: the default plan allowance is $40.00 (W8j-rvcr-allowdefault)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  it("FORERUNNER_CHF_PER_USD=1.25: GET /settings/plan-allowance says CHF 40.00 (USD 32), the plan share is worked out on it, also after a restart", async () => {
+  it("GET /settings/plan-allowance says $40.00, the plan share is worked out on it, also after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-sk-allow-"));
     homes.push(home);
     const over = {
-      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
     };
@@ -4257,12 +3540,10 @@ describe("sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daem
     try {
       const view = await first.client.planAllowance();
       expect(view).toMatchObject({
-        chfMonthly: 40,
-        usdMonthly: 32,
-        chfPerUsd: 1.25,
+        usdMonthly: 40,
         origin: "default",
       });
-      expect(first.rt.billing.planAllowance.usdMicro).toBe(32_000_000);
+      expect(first.rt.billing.planAllowance.usdMicro).toBe(40_000_000);
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
@@ -4270,11 +3551,10 @@ describe("sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daem
     const again = await composeWithRolePlayer({}, over);
     try {
       expect(await again.client.planAllowance()).toMatchObject({
-        chfMonthly: 40,
-        usdMonthly: 32,
+        usdMonthly: 40,
         origin: "default",
       });
-      expect(again.rt.billing.planAllowance.usdMicro).toBe(32_000_000);
+      expect(again.rt.billing.planAllowance.usdMicro).toBe(40_000_000);
     } finally {
       await settleSessions(again.rt);
       await again.rt.close();
@@ -4282,27 +3562,24 @@ describe("sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daem
   });
 });
 
-// sk-carried-nc, SK (W8j-mg4-loglines, never cut: a money figure). ADR 0008 point 2: each ledger
-// entry keeps its CHF at the rate of its day, so what was spent never changes when the rate
-// moves. The session page's log lines, the task's spent figure, its runs in the drawer, the
-// project's spend, Costs, Settings' month on a credential and "Left this month" read the USD at
-// today's rate: a session booked at 1.25 read "Session over: 1 done. CHF 0.03." and "Critic
-// review ... CHF 0.02." there, and CHF 0.02 and CHF 0.01 at 0.70, beside a meter that kept CHF
-// 0.03. Every one of them reads the CHF booked now; a started line's estimate reads at the rate
-// its session's money was booked at (its start line's, when it booked nothing).
-describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate (W8j-mg4-loglines)", () => {
+// sk-carried-nc, SK (W8j-mg4-loglines, never cut: a money figure). What a session spent is the
+// amount its ledger booked, wherever it is read: the session page's log lines and its meter, the
+// task's spent figure, its runs in the drawer, the project's spend, Costs, Settings' month on a
+// credential and "Left this month". Before, the log lines said one figure beside a meter that said
+// another.
+describe("sk-carried-nc, SK: what was spent reads the amount booked, everywhere (W8j-mg4-loglines)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
 
-  it("a session booked at 1.25, read at 1.25 and after a restart at 0.70: every figure of what it spent says the same CHF", async () => {
+  it("every figure of what a session spent says the amount booked, also after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-sk-spent-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     let sessionId = "";
     let quietId = "";
@@ -4339,9 +3616,7 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
           project_id: project.id,
           trigger: "manual",
           plan: {},
-          // CHF 5.00 set at 1.25.
-          budget_cap_usd_micro: 4_000_000,
-          budget_cap_chf_micro: 5_000_000,
+          budget_cap_usd_micro: 5_000_000,
           step_cap: 100,
           spent_usd_micro: spent,
           steps: 3,
@@ -4351,11 +3626,10 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
           handoff: {},
           runner: "pc",
         } as never);
-      // Each start line as the runner writes it: the budget's CHF and its USD at 1.25.
+      // Each start line as the runner writes it.
       const startLine = {
         trigger: "manual",
-        budgetCapUsdMicro: 4_000_000,
-        budgetCapChfMicro: 5_000_000,
+        budgetCapUsdMicro: 5_000_000,
         stepCap: 100,
       };
       const session = await sessionOf(28_000);
@@ -4368,7 +3642,7 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
         model: "fake",
         cost_usd_micro: 12_000,
       } as never);
-      // The work (USD 0.012) and its review (USD 0.016), booked at 1.25: CHF 0.015 and CHF 0.02.
+      // The work ($0.012) and its review ($0.016).
       for (const [usd, runId] of [
         [12_000, run.id],
         [16_000, null],
@@ -4383,8 +3657,6 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
           billing_source_id: key.id,
           kind: "api",
           usd_micro: usd,
-          chf_micro: Math.round(usd * 1.25),
-          rate_chf_per_usd: 1.25,
           model: "fake",
           occurred_at: first.rt.clock.nowIso(),
         } as never);
@@ -4393,7 +3665,7 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
         taskId: task.id,
         title: task.title,
         specialist: "coder",
-        estimateUsdMicro: 160_000,
+        estimateUsdMicro: 200_000,
       };
       await first.rt.store.event.append(session.id, "task.started", started);
       await first.rt.store.event.append(session.id, "critic.review", {
@@ -4410,7 +3682,7 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
         completed: 1,
         spentUsdMicro: 28_000,
       });
-      // A session that booked nothing: its started line's estimate reads at its budget's rate.
+      // A session that booked nothing: its started line names the same estimate.
       const quiet = await sessionOf(0);
       quietId = quiet.id;
       await first.rt.store.event.append(quiet.id, "session.started", startLine);
@@ -4420,7 +3692,7 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
       await first.rt.close();
     }
     const about = (lines: string[]) =>
-      lines.map((l) => l.match(/about CHF [\d.]+/)?.[0]).find(Boolean);
+      lines.map((l) => l.match(/about \$[\d.]+/)?.[0]).find(Boolean);
     const read = async (client: DaemonClient) => {
       const lines = (await client.sessionEvents(sessionId)).map((e) => e.text);
       const spentTask = (await client.tasks(projectId)).find((t) => t.id === taskId)?.spent;
@@ -4430,40 +3702,39 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
         ended: lines.find((l) => l.startsWith("Session over")),
         estimate: about(lines),
         quietEstimate: about((await client.sessionEvents(quietId)).map((e) => e.text)),
-        meter: (await client.session(sessionId)).spent.chfMicro,
-        task: spentTask?.chfMicro,
-        run: (await client.task(taskId)).runs.map((r) => r.cost.chfMicro),
-        project: (await client.project(projectId)).spend.chfMicro,
+        meter: (await client.session(sessionId)).spent.usdMicro,
+        task: spentTask?.usdMicro,
+        run: (await client.task(taskId)).runs.map((r) => r.cost.usdMicro),
+        project: (await client.project(projectId)).spend.usdMicro,
         costs: [
-          costs.totals.chfMicro,
-          ...costs.byTask.map((b) => b.cost.chfMicro),
-          ...(costs.byCredential ?? []).map((b) => b.cost.chfMicro),
+          costs.totals.usdMicro,
+          ...costs.byTask.map((b) => b.cost.usdMicro),
+          ...(costs.byCredential ?? []).map((b) => b.cost.usdMicro),
         ],
         monthOnKey: (await client.billingOrder()).sources.find((x) => x.kind === "api_key")
-          ?.monthSpent.chfMicro,
-        monthLeft: (await client.startCheck(projectId)).monthLeft?.chfMicro,
+          ?.monthSpent.usdMicro,
+        monthLeft: (await client.startCheck(projectId)).monthLeft?.usdMicro,
       };
     };
     const booked = {
       review:
-        "Critic review of the price page (a light review): accepted, grade 90, 0 findings, CHF 0.02.",
-      // A01 (ADR 0008 amendment of 2026-12-09): the CHF 0.035 booked, cut to whole centimes
-      // (before: CHF 0.04, half-up).
-      ended: "Session over: 1 done. CHF 0.03.",
-      estimate: "about CHF 0.20",
-      quietEstimate: "about CHF 0.20",
-      meter: 35_000,
-      task: 35_000,
-      run: [15_000],
-      project: 35_000,
-      costs: [35_000, 35_000, 35_000],
-      monthOnKey: 35_000,
-      // CHF 150.00 less the CHF 0.035 booked, cut to whole centimes (A01, W8j-mgsk-leftcent;
-      // before: 149,965,000).
-      monthLeft: 149_960_000,
+        "Critic review of the price page (a light review): accepted, grade 90, 0 findings, $0.02.",
+      // The $0.028 booked, to the nearest cent.
+      ended: "Session over: 1 done. $0.03.",
+      estimate: "about $0.20",
+      quietEstimate: "about $0.20",
+      meter: 28_000,
+      task: 28_000,
+      run: [12_000],
+      project: 28_000,
+      costs: [28_000, 28_000, 28_000],
+      monthOnKey: 28_000,
+      // $150.00 less the $0.028 booked, cut down to whole cents (A01, W8j-mgsk-leftcent).
+      monthLeft: 149_970_000,
     };
-    for (const rate of ["1.25", "0.70"]) {
-      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
+    // Read by the daemon started again, twice: nothing it reads changes what was booked.
+    for (let start = 0; start < 2; start++) {
+      const at = await composeWithRolePlayer({}, overOf(home));
       try {
         expect(await read(at.client)).toEqual(booked);
       } finally {
@@ -4474,45 +3745,43 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
   });
 });
 
-// A01 (W8j-mgsk-leftcent, W8j-lce-budgetround, never cut: money; ADR 0008's amendment of
-// 2026-12-09). A figure of what is left, or of what may be spent, is never more than it is: it is
-// cut to whole centimes toward zero, and a Continue starts with exactly the figure its Update
-// names. Before, after a crash with 4,986,712 micro-CHF left the desktop's Update said "the CHF
-// 4.99 left" (half-up) while the phone's card said CHF 4.98 (floored on its own), the start check
-// said 4,986,712 left this month, and a Continue started with the USD left turned back to CHF at
-// the day's rate (CHF 5.61 at 0.70 after a spend booked at 0.80). A budget typed with more than
-// two decimals reached the store as it was.
-describe("A01: what is left is cut to whole centimes on every screen, and the Continue starts with that figure (W8j-mgsk-leftcent)", () => {
+// A01 (W8j-mgsk-leftcent, W8j-lce-budgetround, never cut: money). A figure of what is left, or of
+// what may be spent, is never more than it is: it is cut down to whole cents, and a Continue starts
+// with exactly the figure its Update names. Before, after a crash with 4,986,712 micro-dollars left
+// the desktop's Update said "the $4.99 left" (rounded up) while the phone's card said $4.98, the
+// start check said 4,986,712 left this month, and a Continue started with another amount again. A
+// budget typed with more than two decimals reached the store as it was.
+describe("A01: what is left is cut to whole cents on every screen, and the Continue starts with that figure (W8j-mgsk-leftcent)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
-  const overOf = (home: string, env: Record<string, string>) => ({
-    env: { FORERUNNER_HOME: home, ...env },
+  const overOf = (home: string) => ({
+    env: { FORERUNNER_HOME: home },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
   });
   /**
-   * A long history of calls booked at 0.80 (real prices, a half-centime every third call) whose
-   * CHF adds up to `totalChf`: the last call takes what is missing.
+   * A long history of calls (real prices, a half-cent every third call) that adds up to
+   * `totalUsd`: the last call takes what is missing.
    */
-  const history = (totalChf: number, perCallUsd: number) => {
-    const rows: Array<{ usd: number; chf: number }> = [];
-    let chf = 0;
+  const history = (totalUsd: number, perCallUsd: number) => {
+    const rows: Array<{ usd: number }> = [];
+    let booked = 0;
     for (let i = 0; i < 39; i++) {
-      const usd = perCallUsd + i * 2_011 + (i % 3 === 0 ? 6_250 : 0);
-      rows.push({ usd, chf: Math.round(usd * 0.8) });
-      chf += Math.round(usd * 0.8);
+      const usd = Math.round((perCallUsd + i * 2_011 + (i % 3 === 0 ? 6_250 : 0)) * 0.8);
+      rows.push({ usd });
+      booked += usd;
     }
-    const last = totalChf - chf;
+    const last = totalUsd - booked;
     expect(last).toBeGreaterThan(0);
-    rows.push({ usd: Math.round(last / 0.8), chf: last });
+    rows.push({ usd: last });
     return rows;
   };
   const book = async (
     rt: RuntimeApp,
-    rows: Array<{ usd: number; chf: number }>,
+    rows: Array<{ usd: number }>,
     where: { projectId?: string; sessionId?: string } = {},
   ) => {
-    for (const { usd, chf } of rows)
+    for (const { usd } of rows)
       await rt.store.costLedger.record({
         human_id: rt.human.id,
         agent_id: rt.agent.id,
@@ -4520,8 +3789,6 @@ describe("A01: what is left is cut to whole centimes on every screen, and the Co
         session_id: where.sessionId ?? null,
         kind: "api",
         usd_micro: usd,
-        chf_micro: chf,
-        rate_chf_per_usd: 0.8,
         model: "claude-sonnet-5-5",
         occurred_at: rt.clock.nowIso(),
       } as never);
@@ -4531,7 +3798,7 @@ describe("A01: what is left is cut to whole centimes on every screen, and the Co
       () => null,
       (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
     );
-  // CHF 10.00 set, CHF 5.013288 booked: 4,986,712 micro-CHF left.
+  // $10.00 set, $5.013288 booked: 4,986,712 micro-dollars left.
   const LEFT_EXACT = 4_986_712;
   const LEFT = 4_980_000;
   const task = {
@@ -4541,10 +3808,10 @@ describe("A01: what is left is cut to whole centimes on every screen, and the Co
     specialist: "coder",
   };
 
-  it("a session interrupted with 4,986,712 micro-CHF left: the Update says CHF 4.98 at 0.80 and after a restart at 1.25, and the Continue at 0.70 starts with CHF 4.98", async () => {
+  it("a session interrupted with 4,986,712 micro-dollars left: the Update says $4.98, also after another restart, and the Continue starts with $4.98", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-leftcent-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.80" }));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     let interruptedId = "";
     try {
@@ -4557,8 +3824,7 @@ describe("A01: what is left is cut to whole centimes on every screen, and the Co
         project_id: project.id,
         trigger: "manual",
         plan: {},
-        budget_cap_usd_micro: 12_500_000,
-        budget_cap_chf_micro: 10_000_000,
+        budget_cap_usd_micro: 10_000_000,
         step_cap: 100,
         spent_usd_micro: rows.reduce((n, r) => n + r.usd, 0),
         steps: 40,
@@ -4588,29 +3854,23 @@ describe("A01: what is left is cut to whole centimes on every screen, and the Co
         m.body.startsWith(INTERRUPTED_UPDATE_LEAD),
       )?.action;
     };
-    for (const rate of [0.8, 1.25]) {
-      const day = await composeWithRolePlayer(
-        {},
-        overOf(home, { FORERUNNER_CHF_PER_USD: String(rate) }),
-      );
+    for (const when of ["after a restart", "after another restart"]) {
+      const day = await composeWithRolePlayer({}, overOf(home));
       try {
         const action = await offered(day.client);
-        expect(action?.explain, `at ${rate}`).toBe(
-          "Opens Start with the rest of your last session and the CHF 4.98 left of its budget.",
+        expect(action?.explain, when).toBe(
+          "Opens Start with the rest of your last session and the $4.98 left of its budget.",
         );
-        // One figure: the CHF the Update names, and the USD that CHF allows at the day's rate.
-        expect(action?.budgetLeft, `at ${rate}`).toEqual({
-          chfMicro: LEFT,
-          usdMicro: Math.round(LEFT / rate),
-        });
+        // What the button carries is the amount the Update names.
+        expect(action?.budgetLeft, when).toEqual({ usdMicro: LEFT });
       } finally {
         await day.rt.close();
       }
     }
-    // At 0.70 the Continue, as the Start dialog sends it, starts with the CHF the Update names.
-    const last = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
+    // The Continue, as the Start dialog sends it, starts with the amount the Update names.
+    const last = await composeWithRolePlayer({}, overOf(home));
     try {
-      expect((await offered(last.client))?.budgetLeft?.chfMicro).toBe(LEFT);
+      expect((await offered(last.client))?.budgetLeft?.usdMicro).toBe(LEFT);
       const goesOn = await last.client.startSession({
         agentId: last.rt.agent.id,
         projectId,
@@ -4618,20 +3878,19 @@ describe("A01: what is left is cut to whole centimes on every screen, and the Co
       });
       expect(goesOn.result, JSON.stringify(goesOn)).toBe("started");
       expect(goesOn.session?.budgetCap).toEqual({
-        chfMicro: LEFT,
-        usdMicro: Math.round(LEFT / 0.7),
+        usdMicro: LEFT,
       });
-      expect(formatChf(goesOn.session?.budgetCap.chfMicro ?? 0)).toBe("CHF 4.98");
+      expect(formatUsd(goesOn.session?.budgetCap.usdMicro ?? 0)).toBe("$4.98");
     } finally {
       await settleSessions(last.rt);
       await last.rt.close();
     }
   }, 120_000);
 
-  it("a session stopped to wait for Claude with 4,986,712 micro-CHF left: its page's Continue says CHF 4.98 and carries 4,980,000", async () => {
+  it("a session stopped to wait for Claude with 4,986,712 micro-dollars left: its page's Continue says $4.98 and carries 4,980,000", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-waitleft-"));
     homes.push(home);
-    const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    const at = await composeWithRolePlayer({}, overOf(home));
     try {
       const project = await at.client.createProject({ name: "Bakery site", goal: "Pages" });
       await at.client.createTask(project.id, task);
@@ -4641,8 +3900,7 @@ describe("A01: what is left is cut to whole centimes on every screen, and the Co
         project_id: project.id,
         trigger: "manual",
         plan: {},
-        budget_cap_usd_micro: 8_000_000,
-        budget_cap_chf_micro: 10_000_000,
+        budget_cap_usd_micro: 10_000_000,
         step_cap: 100,
         spent_usd_micro: rows.reduce((n, r) => n + r.usd, 0),
         steps: 40,
@@ -4656,86 +3914,65 @@ describe("A01: what is left is cut to whole centimes on every screen, and the Co
       const block = (await at.client.session(waited.id)).waitBlock;
       expect(block?.state).toBe("stopped");
       expect(block?.explain).toBe(
-        "Opens Start with the rest of this session and the CHF 4.98 left of its budget.",
+        "Opens Start with the rest of this session and the $4.98 left of its budget.",
       );
-      expect(block?.budgetLeft).toEqual({ chfMicro: LEFT, usdMicro: Math.round(LEFT / 1.25) });
+      expect(block?.budgetLeft).toEqual({ usdMicro: LEFT });
     } finally {
       await settleSessions(at.rt);
       await at.rt.close();
     }
   }, 60_000);
 
-  it("4,986,712 micro-CHF left of the month's cap: the start check says 4,980,000 at 0.80 and after a restart at 1.25 and 0.70, CHF 4.99 is refused naming CHF 4.98, and CHF 4.98 starts", async () => {
+  it("4,986,712 micro-dollars left of the month's cap: the start check says 4,980,000 after a restart, $4.99 is refused naming $4.98, and $4.98 starts", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-monthleft-"));
     homes.push(home);
-    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.80" }));
+    const first = await composeWithRolePlayer({}, overOf(home));
     let projectId = "";
     try {
       const project = await first.client.createProject({ name: "Cap", goal: "A page" });
       projectId = project.id;
       await first.client.createTask(project.id, task);
-      // The default cap, CHF 150.00, less CHF 145.013288 booked this month.
+      // The default cap, $150.00, less $145.013288 booked this month.
       await book(first.rt, history(150_000_000 - LEFT_EXACT, 4_400_000));
     } finally {
       await first.rt.close();
     }
-    for (const rate of [0.8, 1.25, 0.7]) {
-      const day = await composeWithRolePlayer(
-        {},
-        overOf(home, { FORERUNNER_CHF_PER_USD: String(rate) }),
-      );
-      try {
-        const check = await day.client.startCheck(projectId);
-        expect(check.monthLeft, `at ${rate}`).toEqual({
-          chfMicro: LEFT,
-          usdMicro: Math.round(LEFT / rate),
+    const day = await composeWithRolePlayer({}, overOf(home));
+    try {
+      expect((await day.client.startCheck(projectId)).monthLeft).toEqual({ usdMicro: LEFT });
+      const start = (budgetUsdMicro: number) =>
+        day.client.startSession({
+          agentId: day.rt.agent.id,
+          projectId,
+          trigger: "manual",
+          budgetUsdMicro,
         });
-        expect(
-          await refusal(
-            day.client.startSession({
-              agentId: day.rt.agent.id,
-              projectId,
-              trigger: "manual",
-              budgetChfMicro: 4_990_000,
-            }),
-          ),
-          `at ${rate}`,
-        ).toBe(
-          "That is more than what is left of your monthly cap (CHF 4.98). Give the session less, or raise the cap in Settings.",
-        );
-        expect(await day.client.sessions({ projectId }), `at ${rate}`).toHaveLength(0);
-        if (rate === 0.7) {
-          const started = await day.client.startSession({
-            agentId: day.rt.agent.id,
-            projectId,
-            trigger: "manual",
-            budgetChfMicro: LEFT,
-          });
-          expect(started.result, JSON.stringify(started)).toBe("started");
-          expect(started.session?.budgetCap.chfMicro).toBe(LEFT);
-        }
-      } finally {
-        await settleSessions(day.rt);
-        await day.rt.close();
-      }
+      expect(await refusal(start(4_990_000))).toBe(
+        "That is more than what is left of your monthly cap ($4.98). Give the session less, or raise the cap in Settings.",
+      );
+      expect(await day.client.sessions({ projectId })).toHaveLength(0);
+      const started = await start(LEFT);
+      expect(started.result, JSON.stringify(started)).toBe("started");
+      expect(started.session?.budgetCap.usdMicro).toBe(LEFT);
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
     }
   }, 120_000);
 });
 
-// A01 (W8j-lce-budgetround, never cut: money; live-early finding 23). A task given CHF 0.015
-// "paused at its budget of CHF 0.02", and CHF 0.008 read "CHF 0.01": the stored limit was
-// rounded half-up, and every typed path took any number of decimals. A typed budget has at most
-// two decimals, refused in one sentence on every path; a limit already stored off a centime reads
-// cut to whole centimes, "less than CHF 0.01" under a centime.
-describe("A01: a typed CHF budget has at most two decimals, and a stored one off a centime never reads above it (W8j-lce-budgetround)", () => {
-  const SAID = "A CHF amount has at most two decimals, like 0.01 or 0.02.";
+// A01 (W8j-lce-budgetround, never cut: money; live-early finding 23). Every typed path took any
+// number of decimals. A typed budget has at most two decimals, refused in one sentence on every
+// path; a limit already stored off a cent reads to the nearest cent, "less than $0.01" under a cent.
+describe("A01: a typed dollar budget has at most two decimals, and a stored one off a cent reads to the nearest cent (W8j-lce-budgetround)", () => {
+  const SAID = "A dollar amount has at most two decimals, like 0.01 or 0.02.";
   const refusal = (p: Promise<unknown>) =>
     p.then(
       () => null,
       (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
     );
 
-  it("CHF 0.015 is refused on a task, a project, a start, budget.set and a monthly job's cap; nothing is kept", async () => {
+  it("$0.015 is refused on a task, a project, a start, budget.set and a monthly job's cap; nothing is kept", async () => {
     const { rt, client } = await composeWithRolePlayer({}, {}, {});
     try {
       const project = await client.createProject({ name: "Guide", goal: "A guide" });
@@ -4749,18 +3986,18 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
           client.createTask(project.id, {
             title: "Write the index",
             outcome: "index.md lists the parts",
-            budgetChfMicro: 15_000,
+            budgetUsdMicro: 15_000,
           }),
         ),
       ).toBe(SAID);
       expect(
         await refusal(
-          client.updateTask(t.id, { version: t.version, budgetChfMicro: 15_000 } as never),
+          client.updateTask(t.id, { version: t.version, budgetUsdMicro: 15_000 } as never),
         ),
       ).toBe(SAID);
       expect(
         await refusal(
-          client.createProject({ name: "Atlas", goal: "A map", budgetChfMicro: 8_000 } as never),
+          client.createProject({ name: "Atlas", goal: "A map", budgetUsdMicro: 8_000 } as never),
         ),
       ).toBe(SAID);
       expect(
@@ -4769,7 +4006,7 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
             agentId: rt.agent.id,
             projectId: project.id,
             trigger: "manual",
-            budgetChfMicro: 4_985_000,
+            budgetUsdMicro: 4_985_000,
           }),
         ),
       ).toBe(SAID);
@@ -4778,7 +4015,7 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
           commands: [
             {
               name: "budget.set",
-              params: { scope: "project", project: project.id, amountChf: 0.015 },
+              params: { scope: "project", project: project.id, amountUsd: 0.015 },
             },
           ],
           source: "ui",
@@ -4791,7 +4028,7 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
           commands: [
             {
               name: "settings.set",
-              params: { key: "calibration", value: { enabled: true, budget_chf: 0.015 } },
+              params: { key: "calibration", value: { enabled: true, budget_usd: 0.015 } },
             },
           ],
           source: "ui",
@@ -4799,8 +4036,8 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
         }),
       );
       expect(job).toContain(SAID);
-      // A01 (part b): the amount above which chat asks first is a CHF figure too; before, CHF
-      // 0.015 was kept and Settings said CHF 0.01 while chat went on without asking up to 0.015.
+      // A01 (part b): the amount above which chat asks first is a dollar figure too; before, 0.015
+      // was kept, a figure Settings could not say.
       const askAbove = JSON.stringify(
         await client.executeCommands({
           commands: [{ name: "settings.set", params: { key: "chat_ask_above", value: 0.015 } }],
@@ -4816,15 +4053,15 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
       // review removed the session.start and task refines with no case failing), answered as the
       // fake answers them (money-typed-a01.test.tsx runs the same probe against the fake).
       expect(
-        await probeChfRefusals(client, {
+        await probeUsdRefusals(client, {
           projectId: project.id,
           taskId: t.id,
           taskVersion: t.version,
           agentId: rt.agent.id,
         }),
-      ).toEqual(CHF_REFUSALS_EXPECTED);
+      ).toEqual(USD_REFUSALS_EXPECTED);
       expect((await client.tasks(project.id)).map((x) => x.title)).toEqual(["Write the guide"]);
-      expect((await rt.store.task.mustGet(t.id)).budget_chf_micro ?? 0).toBe(0);
+      expect((await rt.store.task.mustGet(t.id)).budget_usd_micro ?? 0).toBe(0);
       expect(await client.sessions({ projectId: project.id })).toHaveLength(0);
     } finally {
       await settleSessions(rt);
@@ -4832,72 +4069,61 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
     }
   }, 60_000);
 
-  for (const rate of [0.7, 0.8, 1.25]) {
-    it(`at ${rate}: a task stored with CHF 0.015 pauses "at its budget of CHF 0.01", one with CHF 0.008 at "less than CHF 0.01", and its row says no more`, async () => {
-      const { rt, client } = await composeWithRolePlayer(
-        {},
-        { env: { FORERUNNER_CHF_PER_USD: String(rate) } },
-      );
-      try {
-        const me = await client.me();
-        const project = await client.createProject({ name: "Guide", goal: "A guide" });
-        for (const [chf, said] of [
-          [15_000, "CHF 0.01"],
-          [8_000, "less than CHF 0.01"],
-        ] as const) {
-          const t = await client.createTask(project.id, {
-            title: `Write part ${chf}`,
-            outcome: "the part is written",
+  it('a task stored with $0.015 pauses "at its budget of $0.02", one with $0.008 at "less than $0.01"; its row carries the exact amount and the Continue offers whole cents', async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Guide", goal: "A guide" });
+      for (const [usd, said] of [
+        [15_000, "$0.02"],
+        [8_000, "less than $0.01"],
+      ] as const) {
+        const t = await client.createTask(project.id, {
+          title: `Write part ${usd}`,
+          outcome: "the part is written",
+          specialist: "coder",
+        });
+        // A budget stored before the rule (an earlier version took any decimals).
+        await rt.store.task.patch(t.id, { budget_usd_micro: usd } as never);
+        const row = await rt.store.task.mustGet(t.id);
+        await rt.store.task.transition(row.id, row.version, "needs_human", "paused", {
+          agentId: rt.agent.id,
+        });
+        const waiting = await rt.store.task.mustGet(t.id);
+        await fileBudgetStopCard({
+          store: rt.store,
+          task: waiting,
+          session: null,
+          humanId: me.id,
+          agentId: rt.agent.id,
+          runId: null,
+          stop: {
+            capUsdMicro: waiting.budget_usd_micro,
+            spentUsdMicro: waiting.budget_usd_micro,
+            source: "task_budget",
             specialist: "coder",
-          });
-          // A budget stored before the rule (an earlier version took any decimals).
-          await rt.store.task.patch(t.id, { budget_chf_micro: chf } as never);
-          const row = await rt.store.task.mustGet(t.id);
-          await rt.store.task.transition(row.id, row.version, "needs_human", "paused", {
-            agentId: rt.agent.id,
-          });
-          const waiting = await rt.store.task.mustGet(t.id);
-          await fileBudgetStopCard({
-            store: rt.store,
-            task: waiting,
-            session: null,
-            humanId: me.id,
-            agentId: rt.agent.id,
-            runId: null,
-            stop: {
-              capUsdMicro: waiting.budget_usd_micro,
-              spentUsdMicro: waiting.budget_usd_micro,
-              source: "task_budget",
-              specialist: "coder",
-              stoppedBy: "budget",
-            },
-            handoff: {
-              ...parseHandoff("Done.\n\nWhere I stopped: half.\n\nLeft to do:\n- the rest\n"),
-              stoppedBy: "budget",
-            },
-            now: new Date().toISOString(),
-            chfPerUsd: rate,
-          });
-          const card = (await client.inbox(me.id)).requests.find(
-            (r) => r.taskId === t.id && r.status === "open",
-          );
-          expect(card?.title, `${chf} at ${rate}`).toBe(
-            `"Write part ${chf}" paused at its budget of ${said}`,
-          );
-          const shown = (await client.tasks(project.id)).find((x) => x.id === t.id);
-          expect(shown?.budget.chfMicro).toBe(chf);
-          expect(formatMoney(shown?.budget ?? { usdMicro: 0, chfMicro: 0 })).not.toMatch(
-            /CHF 0\.02/,
-          );
-          // The limit is said cut to whole centimes; the Continue's raise stays a whole amount
-          // rounded up (ADR 0112: what it adds, never less than the run needs).
-          expect(card?.why).toBe(`${card?.title}.`);
-          expect(card?.choices?.[0]?.label).toMatch(/^Continue \(CHF \d+\.\d\d more\)$/);
-        }
-      } finally {
-        await settleSessions(rt);
-        await rt.close();
+            stoppedBy: "budget",
+          },
+          handoff: {
+            ...parseHandoff("Done.\n\nWhere I stopped: half.\n\nLeft to do:\n- the rest\n"),
+            stoppedBy: "budget",
+          },
+          now: new Date().toISOString(),
+        });
+        const card = (await client.inbox(me.id)).requests.find(
+          (r) => r.taskId === t.id && r.status === "open",
+        );
+        expect(card?.title, `${usd}`).toBe(`"Write part ${usd}" paused at its budget of ${said}`);
+        const shown = (await client.tasks(project.id)).find((x) => x.id === t.id);
+        expect(shown?.budget.usdMicro).toBe(usd);
+        // The Continue's raise is a whole amount rounded up (ADR 0112: what it adds, never less
+        // than the run needs).
+        expect(card?.why).toBe(`${card?.title}.`);
+        expect(card?.choices?.[0]?.label).toMatch(/^Continue \(\$\d+\.\d\d more\)$/);
       }
-    }, 60_000);
-  }
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
 });

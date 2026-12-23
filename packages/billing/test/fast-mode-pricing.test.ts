@@ -15,7 +15,6 @@ import {
   mergePricing,
   priceFor,
 } from "../src/pricing.ts";
-import { FixedRateSource } from "../src/rates.ts";
 import { InMemoryLedger } from "../src/sink.ts";
 import { BILLING_SOURCE_KINDS, makeBillingSource } from "../src/sources.ts";
 
@@ -123,7 +122,6 @@ describe("fast-mode price rows (D.20)", () => {
     const ledger = new CostLedger({
       sink: mem,
       query: mem,
-      rates: new FixedRateSource(0.8),
       clock,
     });
     const source = makeBillingSource({ id: "alice-api", kind: "api_key", humanId: "alice" });

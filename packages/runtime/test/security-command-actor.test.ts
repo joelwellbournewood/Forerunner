@@ -52,7 +52,7 @@ async function world() {
     handoff: {},
     runner: "pc",
   });
-  const loop = new CommandLoop({ store, clock, ports: { chfPerUsd: async () => 0.8 } });
+  const loop = new CommandLoop({ store, clock, ports: {} });
   const turn: CommandTurn = {
     humanId: human.id,
     agentId: alice.id,

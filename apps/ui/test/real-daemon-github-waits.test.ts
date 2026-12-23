@@ -2304,7 +2304,7 @@ describe("w8j-start-truth, wave 8: the header's count is what the Overview lists
 
 // w8j-start-truth, wave 8 (W8i-ma-dialogopens, never cut: a Start that does more than its dialog
 // says). On the bench, after a Redo with GitHub back, the dialog said only 'This session runs
-// "Write the about page in about.md" (about CHF 0.02).' while the session also opened the kept
+// "Write the about page in about.md" (about $0.02).' while the session also opened the kept
 // pull request of another task (the header said "1 pull request opens later" and Next said it
 // opens at the next Start). The dialog named kept pull requests only when nothing else ran.
 describe("w8j-start-truth, wave 8: the Start dialog names the kept pull request the Start opens beside its work (W8i-ma-dialogopens)", () => {
@@ -2396,10 +2396,10 @@ describe("w8j-start-truth, wave 8: the Start dialog names the kept pull request 
       const check = await client.startCheck(site.id);
       expect(check.runnable.map((t) => t.title)).toEqual([about.title]);
       expect(check.pullRequestsWaiting).toEqual([{ taskId: kept.id, title: kept.title }]);
-      // The dialog's plan names both (before: only "This session runs ... (about CHF ...).").
+      // The dialog's plan names both (before: only "This session runs ... (about $...).").
       const said = planSentence(check);
       expect(said).toMatch(
-        /^This session runs "Write the about page in about\.md" \(about CHF \d+\.\d\d\)\. /,
+        /^This session runs "Write the about page in about\.md" \(about \$\d+\.\d\d\)\. /,
       );
       expect(said).toContain(
         'It also opens the waiting pull request of "Write the offline note in offline.md" if GitHub answers; that costs nothing.',

@@ -23,7 +23,7 @@ describe("Home screen", () => {
     // says the one that blocks work.
     expect(screen.getByTestId("m-inbox-badge")).toHaveTextContent("3");
     expect(screen.getByTestId("m-blocking-banner")).toHaveTextContent(/1 request blocks work/);
-    expect(cards[0]).toHaveTextContent("CHF 10.00 of CHF 50.00");
+    expect(cards[0]).toHaveTextContent("$10.00 of $50.00");
   });
 
   it("tapping a project makes it the active one, persisted per install", async () => {

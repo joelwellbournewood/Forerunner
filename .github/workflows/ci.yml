@@ -57,7 +57,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Lint
-        run: pnpm lint && pnpm lint:paths
+        run: pnpm lint && pnpm lint:paths && pnpm lint:currency
       - name: Typecheck
         run: pnpm typecheck
       # The integration step's container cases (never cut) need three images: the helper case and

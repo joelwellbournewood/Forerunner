@@ -15,11 +15,11 @@ describe("l4-chat-final, run L4: an Update says no raw type (L4h-left-4)", () =>
     if (!first) throw new Error("fixture changed");
     first.type = "warning";
     first.body =
-      "The change you asked for was not made: the monthly cap (CHF 150.00 to CHF 400.00). Its card closed after 10 minutes without your yes; ask again if you still want it.";
+      "The change you asked for was not made: the monthly cap ($150.00 to $400.00). Its card closed after 10 minutes without your yes; ask again if you still want it.";
     renderApp("/inbox", harness);
     const message = (await screen.findAllByTestId("message"))[0] as HTMLElement;
     expect(message).toHaveTextContent(
-      "The change you asked for was not made: the monthly cap (CHF 150.00 to CHF 400.00).",
+      "The change you asked for was not made: the monthly cap ($150.00 to $400.00).",
     );
     expect(message.textContent ?? "").not.toMatch(/\bwarning\b/i);
     const dot = within(message).getByTestId("message-tone");

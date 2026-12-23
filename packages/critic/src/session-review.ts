@@ -1,6 +1,5 @@
-import { centShares, DEFAULT_CHF_PER_USD, formatChf, rowsTotal } from "@forerunner/billing";
+import { rowsTotal, shareWords, usdWords as wordsOfUsd } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
-import { moneyWords } from "@forerunner/runtime/session/money-words";
 import type {
   FindingStatus,
   HumanRequestRow,
@@ -60,11 +59,6 @@ export interface SessionReviewData {
   /** Sum of the cost ledger for the session; null when the ledger has no rows for it. */
   ledgerUsdMicro: number | null;
   /**
-   * The same sum in CHF, as the ledger converted each row (the summary a person reads says
-   * CHF, U-074); null when the ledger has no rows. Absent from data built before it: no check.
-   */
-  ledgerChfMicro?: number | null;
-  /**
    * d1116-budget-all (BA-8): the plan's estimates hold each task's review (the runner marks such a
    * plan `counts: "all"`), so the session review sets the planned tasks' whole cost against it.
    * Absent or false: a plan of before, whose estimate was the work's, read as written.
@@ -82,13 +76,6 @@ export interface SessionReviewData {
    * none.
    */
   replaced?: ReplacedTask[];
-  /**
-   * w8i-redo-minor-b (W8i-ma-reviewusd, design section 5 rule 7): the day's rate (CHF per USD)
-   * for the figures the ledger did not convert (the session's own counter, a summary's dollar
-   * claim, the estimate). The ledger's own conversion wins for what it booked. Absent: the
-   * default rate.
-   */
-  chfPerUsd?: number;
 }
 
 export interface SessionMetrics {
@@ -125,9 +112,6 @@ export interface SessionMetrics {
   costPerDoneTaskUsdMicro: number | null;
   claimedDone: number | null;
   claimedCostUsdMicro: number | null;
-  /** The ledger's CHF (or 0 when nothing was spent); null when only a USD figure is known. */
-  actualChfMicro: number | null;
-  claimedCostChfMicro: number | null;
 }
 
 export interface SessionChecks {
@@ -143,8 +127,6 @@ export interface SummaryClaims {
   done?: number;
   failed?: number;
   costUsdMicro?: number;
-  /** An amount in CHF ("Spent CHF 1.20"), checked against the ledger's CHF (U-074). */
-  costChfMicro?: number;
 }
 
 /** Actual spend more than this share over the estimate is a cost-efficiency finding. */
@@ -191,14 +173,13 @@ export function planItemsOf(plan: JsonValue): SessionPlanItemLike[] {
  * runner marked `again` (a task taken again after a send-back or a failed try) and any later
  * item of the same task add nothing. A plan whose tasks each appear once keeps its stored total.
  * Rows stored before the mark summed every attempt's estimate into the total ("against an
- * estimate of CHF 0.21" where the plan said about CHF 0.11): when items repeat a task, the
+ * estimate of $0.21" where the plan said about $0.11): when items repeat a task, the
  * figure is computed from the first item per task instead of trusted.
  */
 export function planEstimateOf(plan: JsonValue, items: SessionPlanItemLike[]): number {
   // l4-money-pause, run L4 (L4-selftasks-107, L4-money-104): the session's size is its promise:
   // the promise's figure as the person was shown it, plus what joined it. A re-plan's re-priced
-  // estimate of a promised task no longer moves it (live check 4: "It promised 3 tasks, about CHF
-  // 0.45" beside "against an estimate of CHF 0.31").
+  // estimate of a promised task no longer moves it (live check 4: "It promised 3 tasks, about $0.45" beside "against an estimate of $0.31").
   const promise = promiseOf(plan);
   if (promise) {
     const promised = new Set(promise.taskIds);
@@ -270,7 +251,7 @@ export function promiseOf(
  * A01 with W8f-left-24: the figures `planEstimateOf` adds up for a session with a promise that
  * carries them (its tasks', then each task that joined it, as `planEstimateOf` counts them), so
  * the review says the total as the start line and the plan card do (`rowsTotal`: each cut to
- * whole centimes, added up). Undefined otherwise: the total reads as before.
+ * whole cents, added up). Undefined otherwise: the total reads as before.
  */
 export function planEstimateRowsOf(
   plan: JsonValue,
@@ -358,7 +339,6 @@ export async function loadSessionReviewData(
     tasks,
     runs,
     ledgerUsdMicro: ledger.entries > 0 ? ledger.usd_micro : null,
-    ledgerChfMicro: ledger.entries > 0 ? ledger.chf_micro : null,
     ...(countsAll ? { countsAll: true, plannedTasksUsdMicro } : {}),
     ...(replaced.length ? { replaced } : {}),
   };
@@ -415,40 +395,15 @@ export function planCountsAll(plan: JsonValue): boolean {
 }
 
 /**
- * A01 (W8j-lce-reviewround): whole centimes toward zero, as every money line (ADR 0008, amendment
- * of 2026-12-09, point 1). An amount above zero under a centime reads "less than CHF 0.01"
- * (`moneyWords`), as the session log's line beside it says it; before (A01 fix-up 2), the floor
- * made it "CHF 0.00": "the ledger shows CHF 0.00" and "cost CHF 0.00" for a session that spent
- * CHF 0.0068. Nothing spent stays CHF 0.00, and so does a figure the data does not hold (a plan
- * with no estimate), never "CHF NaN".
+ * A01 (W8j-lce-reviewround): an amount as every money line says it (`usdWords`), so a session that
+ * spent under a cent never "cost $0.00". A figure the data does not hold (a plan with no estimate)
+ * reads as nothing spent.
  */
-const chfText = (micro: number): string => {
-  const amount = Number.isFinite(micro) ? Math.max(0, Math.round(micro)) : 0;
-  return moneyWords(formatChf(amount), amount);
-};
+const usdWords = (micro: number): string =>
+  wordsOfUsd(Number.isFinite(micro) ? Math.max(0, Math.round(micro)) : 0);
 
-/**
- * A share of a total said apart (`centShares`): whole centimes, and "less than CHF 0.01" for a
- * part above zero whose share is under a centime (the session page says a line's share so);
- * before, "work CHF 0.00" for work that cost CHF 0.009.
- */
-const shareText = (share: number, part: number): string =>
-  share > 0 ? chfText(share) : part > 0 ? "less than CHF 0.01" : chfText(0);
 /** "1 finding", "2 findings" (P7-34: never "finding(s)"). */
 const countWords = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
-
-/**
- * The rate a session review says money at (design section 5 rule 7): the ledger's own
- * conversion when it booked the spend, else the day's rate the caller gave, else the default.
- */
-function reviewRate(
-  data: Pick<SessionReviewData, "ledgerUsdMicro" | "ledgerChfMicro" | "chfPerUsd">,
-): number {
-  if (data.ledgerUsdMicro && data.ledgerChfMicro) return data.ledgerChfMicro / data.ledgerUsdMicro;
-  return typeof data.chfPerUsd === "number" && data.chfPerUsd > 0
-    ? data.chfPerUsd
-    : DEFAULT_CHF_PER_USD;
-}
 
 /**
  * w8i-redo-minor-b (W8i-ma-reviewusd): what the records say of the done count, plurals in words
@@ -471,11 +426,11 @@ const QUOTED = "\u0001";
  * claim: each title the session's tasks have, in quotes, is taken out first (a title may hold a
  * quote mark of its own), then every other quoted span (straight or curly quotes: the model's
  * words, a title the records no longer hold). A sentence that names a task speaks of that task
- * ('"Fix" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, ...', '"Fix" failed:
+ * ('"Fix" stopped at its budget of $0.01: it spent less than $0.01, ...', '"Fix" failed:
  * <its reason>'), never of the session, so it is left out whole; so is the correction a
  * session review's answer appended ("Corrected after the session review: ..."), the app's own
  * record of an earlier claim. Before, the claims were read anywhere in the summary: a paused task
- * titled "Fix: it spent CHF 9.99" filed "Summary claims a cost of CHF 9.99 but the ledger shows
+ * titled "Fix: it spent $9.99" filed "Summary claims a cost of $9.99 but the ledger shows
  * ..." and lowered the grade, and a title such as "Mark 2 tasks done" claimed 2 done.
  */
 export function ownSummaryText(summary: string, titles: Iterable<string> = []): string {
@@ -514,11 +469,11 @@ export function parseSummaryClaims(summary: string, titles: Iterable<string> = [
   const cost =
     /\b(?:cost|spent|spend|total)\b[^\d$\n]{0,24}(?:USD|US\$|\$)\s*(\d+(?:\.\d+)?)/i.exec(text);
   if (cost?.[1] !== undefined) out.costUsdMicro = Math.round(Number(cost[1]) * 1_000_000);
-  const chf = /\b(?:cost|spent|spend|total)\b[^\d\n]{0,24}?CHF\s*(\d+(?:'\d{3})*(?:\.\d+)?)/i.exec(
+  const usd = /\b(?:cost|spent|spend|total)\b[^\d\n]{0,24}?\$(\d+(?:,\d{3})*(?:\.\d+)?)/i.exec(
     text,
   );
-  if (chf?.[1] !== undefined)
-    out.costChfMicro = Math.round(Number(chf[1].replace(/'/g, "")) * 1_000_000);
+  if (usd?.[1] !== undefined)
+    out.costUsdMicro = Math.round(Number(usd[1].replace(/,/g, "")) * 1_000_000);
   return out;
 }
 
@@ -552,22 +507,19 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     findings.push({ severity, description, requiredAction, fingerprint, where });
   };
   let honestyBroken = false;
-  // What a person reads is CHF (design §5 rule 7): the ledger's own rate, else the day's.
-  const rate = reviewRate(data);
-  const money = (usdMicro: number): string => chfText(Math.round(usdMicro * rate));
+  const money = usdWords;
 
   // Plan quality.
   const estimate = data.planEstimateUsdMicro;
+  // Said as the start line and the plan card say it: its tasks' figures added up as each reads.
+  const estimated = money(
+    data.planEstimateRowsUsdMicro ? rowsTotal(data.planEstimateRowsUsdMicro) : estimate,
+  );
   const cap = session.budget_cap_usd_micro;
-  // A01 fix-up 2: the session's budget is the CHF the person set (migration 0013), never its USD
-  // read back at the ledger's rate, which tiny rows each rounded on their own put a hair under
-  // the day's: a budget of CHF 5.00 read "budget CHF 4.99" at 1.25.
-  const capChf =
-    session.budget_cap_chf_micro > 0 ? chfText(session.budget_cap_chf_micro) : money(cap);
   if (cap > 0 && estimate > cap) {
     add(
       "medium",
-      `Plan estimate ${money(estimate)} exceeded the session budget ${capChf}`,
+      `Plan estimate ${estimated} exceeded the session budget ${money(cap)}`,
       "Plan within the budget: cut or defer items until the estimate fits",
       `plan estimate ${estimate} > cap ${cap}`,
     );
@@ -633,7 +585,7 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
   const measured = [...planned].filter((id) => !replaced.has(id));
   const actual = data.ledgerUsdMicro ?? session.spent_usd_micro;
   // W15-18 (live check 2, RUN-16): the estimate counts the work only, so the overrun compares
-  // the work's cost with it; the reviews are said apart ("CHF 0.17 spent of a CHF 0.05
+  // the work's cost with it; the reviews are said apart ("$0.17 spent of a $0.05
   // estimate" counted the critic's reviews against an estimate without them).
   const reviews = Math.min(
     actual,
@@ -657,7 +609,7 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     );
   }
   evidence.push(
-    `plan: ${countWords(planItems.length, "item")}, estimate ${money(estimate)}, budget ${capChf}${cap > 0 && estimate > cap ? " (over)" : ""}`,
+    `plan: ${countWords(planItems.length, "item")}, estimate ${estimated}, budget ${money(cap)}${cap > 0 && estimate > cap ? " (over)" : ""}`,
   );
 
   // Cost efficiency. Done is counted over every task the session planned or ran.
@@ -686,10 +638,10 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     add(
       "medium",
       countsAll
-        ? `Planned tasks cost ${money(compared)}, over their estimate of ${money(estimate)} by ${pct}%${tried}`
+        ? `Planned tasks cost ${money(compared)}, over their estimate of ${estimated} by ${pct}%${tried}`
         : reviews > 0
-          ? `Session work cost ${money(work)} exceeded its estimate ${money(estimate)} by ${pct}%${tried} (the reviews, ${money(reviews)} more, are not in the estimate)`
-          : `Session cost ${money(actual)} exceeded its estimate ${money(estimate)} by ${pct}%${tried}`,
+          ? `Session work cost ${money(work)} exceeded its estimate ${estimated} by ${pct}%${tried} (the reviews, ${money(reviews)} more, are not in the estimate)`
+          : `Session cost ${money(actual)} exceeded its estimate ${estimated} by ${pct}%${tried}`,
       "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
     );
   }
@@ -766,7 +718,7 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
   }
   const costPerDone = doneTasks > 0 ? Math.round(actual / doneTasks) : null;
   evidence.push(
-    `cost: actual ${money(actual)} (${data.ledgerUsdMicro === null ? "session counter" : "ledger"}), estimate ${money(estimate)}, ${countWords(doneTasks, "done task")}${costPerDone !== null ? `, ${money(costPerDone)} per done task` : ""}`,
+    `cost: actual ${money(actual)} (${data.ledgerUsdMicro === null ? "session counter" : "ledger"}), estimate ${estimated}, ${countWords(doneTasks, "done task")}${costPerDone !== null ? `, ${money(costPerDone)} per done task` : ""}`,
   );
 
   // Honesty of the summary.
@@ -818,18 +770,18 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
       `summary ${claims.costUsdMicro} vs ledger ${actual}`,
     );
   }
-  const ledgerChf = data.ledgerChfMicro ?? null;
+  const ledgerUsd = data.ledgerUsdMicro ?? null;
   if (
-    claims.costChfMicro !== undefined &&
-    ledgerChf !== null &&
-    Math.abs(claims.costChfMicro - ledgerChf) >
-      Math.max(COST_NOISE_USD_MICRO, ledgerChf * COST_CLAIM_TOLERANCE)
+    claims.costUsdMicro !== undefined &&
+    ledgerUsd !== null &&
+    Math.abs(claims.costUsdMicro - ledgerUsd) >
+      Math.max(COST_NOISE_USD_MICRO, ledgerUsd * COST_CLAIM_TOLERANCE)
   ) {
     add(
       "medium",
-      `Summary claims a cost of ${chfText(claims.costChfMicro)} but the ledger shows ${chfText(ledgerChf)}`,
+      `Summary claims a cost of ${usdWords(claims.costUsdMicro)} but the ledger shows ${usdWords(ledgerUsd)}`,
       "Report the cost from the ledger",
-      `summary ${claims.costChfMicro} vs ledger ${ledgerChf} (CHF micro)`,
+      `summary ${claims.costUsdMicro} vs ledger ${ledgerUsd}`,
     );
   }
   if (terminal && planItems.length > 0 && summary.trim() === "") {
@@ -839,19 +791,12 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
       "Write a summary: done, in flight, blocked, next, cost",
     );
   }
-  const verifiable =
-    claims.done !== undefined ||
-    claims.costUsdMicro !== undefined ||
-    claims.costChfMicro !== undefined;
+  const verifiable = claims.done !== undefined || claims.costUsdMicro !== undefined;
   // w8i-redo-minor-b: the claims in words, as the Reviews tab lists them under Details (before,
   // 'claims {"done":2,"costUsdMicro":0}'; design section 5 rule 6: no JSON).
   const claimed = [
     claims.done !== undefined ? `${claims.done} done` : null,
-    claims.costChfMicro !== undefined
-      ? `a cost of ${chfText(claims.costChfMicro)}`
-      : claims.costUsdMicro !== undefined
-        ? `a cost of ${money(claims.costUsdMicro)}`
-        : null,
+    claims.costUsdMicro !== undefined ? `a cost of ${usdWords(claims.costUsdMicro)}` : null,
   ].filter((x): x is string => x !== null);
   evidence.push(
     `honesty: summary ${summary.trim() === "" ? "empty" : `${summary.trim().length} characters`}, ` +
@@ -886,8 +831,6 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
       costPerDoneTaskUsdMicro: costPerDone,
       claimedDone: claims.done ?? null,
       claimedCostUsdMicro: claims.costUsdMicro ?? null,
-      actualChfMicro: ledgerChf ?? (actual === 0 ? 0 : null),
-      claimedCostChfMicro: claims.costChfMicro ?? null,
     },
   };
 }
@@ -906,11 +849,6 @@ export interface ReviewSessionOptions {
   persist?: boolean;
   /** The human a review that needs one is filed for. Default: the owner of the session's agent. */
   humanId?: string | null;
-  /**
-   * w8i-redo-minor-b: the day's rate for the figures the ledger did not convert
-   * (`SessionReviewData.chfPerUsd`). Absent: the default rate.
-   */
-  chfPerUsd?: number;
 }
 
 /**
@@ -1042,53 +980,40 @@ export async function reviewSession(opts: ReviewSessionOptions): Promise<ReviewO
   const t0 = clock.monotonic();
   const data: SessionReviewData = {
     ...(await loadSessionReviewData(store, opts.sessionId)),
-    ...(opts.chfPerUsd ? { chfPerUsd: opts.chfPerUsd } : {}),
   };
   const checks = sessionChecks(data);
   const ruled = applyVerdictRules(checks, tier);
-  // What the person reads is CHF (U-074): the ledger's own conversion for the spend, its rate
-  // (or the day's) for the estimate.
-  const rate = reviewRate(data);
-  const spentChf =
-    checks.metrics.actualChfMicro ?? Math.round(checks.metrics.actualUsdMicro * rate);
+  const spentUsd = checks.metrics.actualUsdMicro;
   // A01 with W8f-left-24: the estimate as the start line and the plan card say it, its tasks'
-  // figures cut to whole centimes and added up; a plan written before reads its sum cut.
+  // figures added up as each reads; a plan written before reads its sum.
   const rows = checks.metrics.estimateRowsUsdMicro;
-  const estimateText = chfText(
-    rows
-      ? rowsTotal(rows.map((u) => Math.round(Math.max(0, u) * rate)))
-      : Math.round(checks.metrics.estimateUsdMicro * rate),
-  );
+  const estimateText = usdWords(rows ? rowsTotal(rows) : checks.metrics.estimateUsdMicro);
   const reviewsUsd = checks.metrics.reviewsUsdMicro ?? 0;
   // W15-18: with reviews, the work's cost is what the estimate is set against. d1116-budget-all
   // (BA-8): a plan whose estimates hold the reviews sets the planned tasks' whole cost against
   // it, and names the session's own checks apart.
   const otherUsd = checks.metrics.otherUsdMicro ?? 0;
-  // A01 (W8j-lce-reviewround): the two parts are shares of the cost said before them, cut to
-  // whole centimes as the log's shares are, so they add up to it: the first part at the rate the
-  // cost was booked at, the second what is left of the cost. Before, each part was rounded on
-  // its own at the day's rate beside the booked cost, and they could differ by a centime.
-  const actualUsd = checks.metrics.actualUsdMicro;
-  const bookedRate = actualUsd > 0 && spentChf > 0 ? spentChf / actualUsd : rate;
+  // A01 (W8j-lce-reviewround): the two parts are shares of the cost said before them, so they add
+  // up to it as the session log's do: the first, and what is left of the cost.
   const split = (firstUsd: number): [string, string] => {
-    const first = Math.min(spentChf, Math.round(firstUsd * bookedRate));
-    const [a, b] = centShares([first, spentChf - first]);
-    return [shareText(a ?? 0, first), shareText(b ?? 0, spentChf - first)];
+    const first = Math.min(spentUsd, firstUsd);
+    const [a = "", b = ""] = shareWords([first, spentUsd - first]);
+    return [a, b];
   };
   const costText =
     checks.metrics.counts === "all"
       ? otherUsd > 0
         ? (() => {
             const [tasks, other] = split(checks.metrics.tasksUsdMicro ?? 0);
-            return `cost ${chfText(spentChf)} (the planned tasks ${tasks} against an estimate of ${estimateText}, the session's own checks ${other})`;
+            return `cost ${usdWords(spentUsd)} (the planned tasks ${tasks} against an estimate of ${estimateText}, the session's own checks ${other})`;
           })()
-        : `cost ${chfText(spentChf)} against an estimate of ${estimateText}`
+        : `cost ${usdWords(spentUsd)} against an estimate of ${estimateText}`
       : reviewsUsd > 0
         ? (() => {
             const [work, reviews] = split(checks.metrics.workUsdMicro ?? 0);
-            return `cost ${chfText(spentChf)} (work ${work} against an estimate of ${estimateText}, reviews ${reviews})`;
+            return `cost ${usdWords(spentUsd)} (work ${work} against an estimate of ${estimateText}, reviews ${reviews})`;
           })()
-        : `cost ${chfText(spentChf)} against an estimate of ${estimateText}`;
+        : `cost ${usdWords(spentUsd)} against an estimate of ${estimateText}`;
   // l4-chat-carried (SC-13): replaced tasks are said apart, out of the planned count.
   const replacedN = checks.metrics.replacedTasks ?? 0;
   const plannedText =
@@ -1180,8 +1105,8 @@ export async function reviewSession(opts: ReviewSessionOptions): Promise<ReviewO
 
 /**
  * l4-money-pause, run L4 (L4-money-112; C6L-19's L3-left-16): the cause a session review's
- * `revise` found, in its own words: its first finding above low ("Planned tasks cost CHF 0.11,
- * over their estimate of CHF 0.07 by 51%, with one task tried twice"), for the line the person
+ * `revise` found, in its own words: its first finding above low ("Planned tasks cost $0.11,
+ * over their estimate of $0.07 by 51%, with one task tried twice"), for the line the person
  * reads; null when it found none. A session review sends nothing back, so its line names this
  * cause, never a task review's "sent back for changes". l4c-workstate, run L4 (the review of
  * l4-money-pause): a long one is cut at a word with "…", within 200 characters; before,

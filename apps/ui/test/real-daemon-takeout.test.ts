@@ -358,7 +358,7 @@ describe("the UI client against the real daemon: Open this version and Take this
     // Later work changed the same lines: nothing is pushed, one Inbox notice says so. Its task's
     // title holds a colon, as planners' titles often do (review of merged-actions: the card was
     // titled '"Set the price' with the rest of the title in its body).
-    const e = await doneTask(project.id, "Set the price: one franc", "price.ts", {
+    const e = await doneTask(project.id, "Set the price: one dollar", "price.ts", {
       content: "export const price = 1;\n",
     });
     const mergedE = await github.mergePullRequest(REPO, e.pr.number, { sha: e.pr.head.sha });
@@ -372,7 +372,7 @@ describe("the UI client against the real daemon: Open this version and Take this
     const branches = (await github.listBranches(REPO)).map((x) => x.name).sort();
     const conflict = await client.takeOutTask(e.task.id);
     const sentence =
-      '"Set the price: one franc" could not be taken out by itself. Later work changed the same lines in price.ts: undo it on GitHub by hand, or ask in Chat for a task that does it.';
+      '"Set the price: one dollar" could not be taken out by itself. Later work changed the same lines in price.ts: undo it on GitHub by hand, or ask in Chat for a task that does it.';
     expect(conflict).toEqual({ state: "conflict", sentence, number: null, url: null, builtOn: [] });
     expect((await github.listBranches(REPO)).map((x) => x.name).sort()).toEqual(branches);
     await client.takeOutTask(e.task.id);
@@ -382,7 +382,7 @@ describe("the UI client against the real daemon: Open this version and Take this
     // The Inbox and Home read its title and body (Home: "Kiosk: <title>").
     expect(notices[0]).toMatchObject({
       projectName: "Kiosk",
-      title: '"Set the price: one franc" could not be taken out',
+      title: '"Set the price: one dollar" could not be taken out',
       body: "Later work changed the same lines in price.ts: undo it on GitHub by hand, or ask in Chat for a task that does it.",
       reply: "none",
     });
@@ -886,7 +886,7 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
     }
   }, 240_000);
 
-  it("L4-github-116: a task moved by Make one project reads its own run and accept on the kept project's Costs (runs 1, accepted 1); redone there and run again it reads 2 and 2, its CHF figure is its two runs' and the closed project's ledger keeps its own; the same after the daemon starts again", async () => {
+  it("L4-github-116: a task moved by Make one project reads its own run and accept on the kept project's Costs (runs 1, accepted 1); redone there and run again it reads 2 and 2, its dollar figure is its two runs' and the closed project's ledger keeps its own; the same after the daemon starts again", async () => {
     const w = await repoWorld("w8ijoin");
     let { rt, client } = await w.compose();
     try {
@@ -923,7 +923,7 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
       expect(joined.status).toBe("done");
       const movedRow = async (c: DaemonClient) =>
         (await c.costs({ projectId: site.id })).byTask.find((x) => x.key === moved.id);
-      // The moved task's own run and accept, at the CHF it cost on Kite club.
+      // The moved task's own run and accept, at the amount it cost on Kite club.
       expect(await movedRow(client)).toMatchObject({
         runs: 1,
         accepted: 1,
@@ -941,8 +941,8 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
         const twice = await movedRow(c);
         // Before L4-github-116: "6 · 0 / 6 (0%)" (the ledger rows counted as runs).
         expect(twice).toMatchObject({ runs: 2, accepted: 2, tries: 2 });
-        // Its CHF figure is its two runs': the first one's, unchanged by the join, and more.
-        expect(twice?.cost.chfMicro ?? 0).toBeGreaterThan(before?.cost.chfMicro ?? 0);
+        // Its dollar figure is its two runs': the first one's, unchanged by the join, and more.
+        expect(twice?.cost.usdMicro ?? 0).toBeGreaterThan(before?.cost.usdMicro ?? 0);
         // The closed project's own ledger is as it was before the join.
         expect((await c.costs({ projectId: kite.id })).totals).toEqual(kiteTotals);
       };

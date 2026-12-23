@@ -25,7 +25,7 @@ const ctx: IntentContext = {
 describe("parseIntent: the scenario-9 sentence", () => {
   it("becomes project.switch, a temporary session budget.set and session.start on the PC", () => {
     const r = parseIntent(
-      "switch to the game, give it 15 francs until tomorrow and start a session on my PC",
+      "switch to the game, give it 15 dollars until tomorrow and start a session on my PC",
       ctx,
     );
     expect(r.matched).toBe("pattern");
@@ -38,7 +38,7 @@ describe("parseIntent: the scenario-9 sentence", () => {
     expect(r.commands[0]?.params).toEqual({ project: "proj_game" });
     expect(r.commands[1]?.params).toEqual({
       scope: "session",
-      amountChf: 15,
+      amountUsd: 15,
       project: "proj_game",
       // tomorrow 06:00 Zurich (CEST, UTC+2) = 04:00 UTC
       until: "2026-10-21T04:00:00.000Z",
@@ -47,10 +47,10 @@ describe("parseIntent: the scenario-9 sentence", () => {
   });
 
   it("applies later clauses to the project switched to, else to the active one", () => {
-    const r = parseIntent("give it 20 francs tonight", ctx);
+    const r = parseIntent("give it 20 dollars tonight", ctx);
     expect(r.commands[0]?.params).toMatchObject({
       scope: "session",
-      amountChf: 20,
+      amountUsd: 20,
       project: "proj_pharma",
     });
     expect(parseWhen("tonight", ctx)?.until).toBe("2026-10-21T04:00:00.000Z");
@@ -62,14 +62,14 @@ describe("parseIntent: the scenario-9 sentence", () => {
 
   it("understands German, dollars, the monthly cap and stop / pause / back / notes", () => {
     expect(
-      parseIntent("wechsle zum Space game und gib ihm 10 Franken bis morgen", ctx).commands,
+      parseIntent("wechsle zum Space game und gib ihm 10 Dollar bis morgen", ctx).commands,
     ).toEqual([
       { name: "project.switch", params: { project: "proj_game" } },
       {
         name: "budget.set",
         params: {
           scope: "session",
-          amountChf: 10,
+          amountUsd: 10,
           project: "proj_game",
           until: "2026-10-21T04:00:00.000Z",
         },
@@ -79,11 +79,11 @@ describe("parseIntent: the scenario-9 sentence", () => {
       parseIntent("set the project budget for PharmaWatch to 40 dollars", ctx).commands[0],
     ).toEqual({
       name: "budget.set",
-      params: { scope: "project", amountUsdMicro: 40_000_000, project: "proj_pharma" },
+      params: { scope: "project", amountUsd: 40, project: "proj_pharma" },
     });
-    expect(parseIntent("raise the monthly cap to 250 francs", ctx).commands[0]).toEqual({
+    expect(parseIntent("raise the monthly cap to 250 dollars", ctx).commands[0]).toEqual({
       name: "budget.set",
-      params: { scope: "month", amountChf: 250 },
+      params: { scope: "month", amountUsd: 250 },
     });
     expect(parseIntent("stop everything", ctx).commands[0]).toEqual({
       name: "session.stop",
@@ -103,11 +103,11 @@ describe("parseIntent: the scenario-9 sentence", () => {
       params: { text: "ship the trading loop and the docs", kind: "note" },
     });
     expect(
-      parseIntent("start a session on the supplement site with 5 francs on the cloud", ctx)
+      parseIntent("start a session on the supplement site with 5 dollars on the cloud", ctx)
         .commands[0],
     ).toEqual({
       name: "session.start",
-      params: { project: "proj_supp", runner: "cloud", budgetChf: 5 },
+      params: { project: "proj_supp", runner: "cloud", budgetUsd: 5 },
     });
   });
 
@@ -156,14 +156,14 @@ describe("parseIntent: the scenario-9 sentence", () => {
       { name: "session.start", params: { project: "proj_rock", runner: "pc" } },
     ]);
     expect(
-      parseIntent("give the Ship, then sell 5 francs tonight, then pause", { ...ctx, projects })
+      parseIntent("give the Ship, then sell 5 dollars tonight, then pause", { ...ctx, projects })
         .commands,
     ).toEqual([
       {
         name: "budget.set",
         params: {
           scope: "session",
-          amountChf: 5,
+          amountUsd: 5,
           project: "proj_ship",
           until: "2026-10-21T04:00:00.000Z",
         },
@@ -188,19 +188,19 @@ describe("parseIntent: the scenario-9 sentence", () => {
 });
 
 /**
- * A01 fixup1 (W8j-lce-budgetround, never cut): a CHF amount said on the phone has at most two
- * decimals. Before, every amount pattern took 0.015 as amountChf 0.015 (the card said CHF 0.01).
+ * A01 fixup1 (W8j-lce-budgetround, never cut): a dollar amount said on the phone has at most two
+ * decimals. Before, every amount pattern took 0.015 as amountUsd 0.015 (the card said $0.01).
  */
-describe("A01 fixup1: a CHF amount with more than two decimals is refused in the one sentence", () => {
-  const TWO = "A CHF amount has at most two decimals, like 0.01 or 0.02.";
+describe("A01 fixup1: a dollar amount with more than two decimals is refused in the one sentence", () => {
+  const TWO = "A dollar amount has at most two decimals, like 0.01 or 0.02.";
   for (const said of [
     "set the project budget to 0.015",
-    "set the session budget to 0.015 CHF until tomorrow",
-    "give it 0.015 francs",
-    "gib ihm 2,345 Franken heute Nacht",
+    "set the session budget to 0.015 dollars until tomorrow",
+    "give it 0.015 dollars",
+    "gib ihm 0,015 Dollar heute Nacht",
     "raise the monthly cap to 150.005",
-    "start a session with 2.345 chf",
-    "switch to the game, give it 0.015 francs and start a session on my PC",
+    "start a session with 2.345 dollars",
+    "switch to the game, give it 0.015 dollars and start a session on my PC",
   ]) {
     it(`"${said}": no command, the refusal`, () => {
       const r = parseIntent(said, ctx);
@@ -210,22 +210,65 @@ describe("A01 fixup1: a CHF amount with more than two decimals is refused in the
     });
   }
 
-  it("whole centimes are taken as said, a decimal comma included, and a USD amount is converted, not refused", () => {
-    expect(parseIntent("give it 1,50 francs", ctx).commands[0]?.params).toEqual({
+  it("1.000 could be a thousand or one: both are named, neither is taken", () => {
+    const r = parseIntent("set the monthly cap to 1.000", ctx);
+    expect(r.commands).toEqual([]);
+    expect(r.refusal).toBe('"1.000" could be $1,000 or $1.00. Type the one you mean.');
+  });
+
+  it.each([
+    ["set the project budget to 50 cents", 0.5],
+    ["give it 50 cents tonight", 0.5],
+    ["give it 5 bucks", 5],
+    ["set the session budget to 2k", 2000],
+    ["set the project budget to 1 250", 1250],
+  ])("%s is the amount it says", (said, amountUsd) => {
+    expect(parseIntent(said, ctx).commands[0]?.params).toMatchObject({ amountUsd });
+  });
+
+  it.each([
+    "set the project budget to 20 rappen",
+    "set the project budget to 1e3",
+    "set the session budget to 5 a day",
+    "give it 5 dollars a day",
+    "set the monthly cap to 1e3",
+  ])("%s: what is not understood is never left out, so nothing is changed", (said) => {
+    expect(parseIntent(said, ctx).commands).toEqual([]);
+  });
+
+  it("whole cents are taken as said, a decimal comma and thousands included, with or without the currency's name", () => {
+    expect(parseIntent("give it 1,50 dollars", ctx).commands[0]?.params).toEqual({
       scope: "session",
-      amountChf: 1.5,
+      amountUsd: 1.5,
       project: "proj_pharma",
     });
     expect(parseIntent("set the project budget to 0.01", ctx).commands[0]?.params).toEqual({
       scope: "project",
-      amountChf: 0.01,
+      amountUsd: 0.01,
       project: "proj_pharma",
     });
-    expect(parseIntent("start a session with 2.34 chf", ctx).commands[0]?.params).toMatchObject({
-      budgetChf: 2.34,
+    expect(parseIntent("start a session with 2.34 USD", ctx).commands[0]?.params).toMatchObject({
+      budgetUsd: 2.34,
     });
-    const usd = parseIntent("set the project budget to 0.015 USD", ctx);
-    expect(usd.refusal).toBeUndefined();
-    expect(usd.commands[0]?.params).toMatchObject({ amountUsdMicro: 15_000 });
+    for (const said of ["raise the monthly cap to $1,250", "set the monthly cap to 1,250"])
+      expect(parseIntent(said, ctx).commands[0]?.params, said).toEqual({
+        scope: "month",
+        amountUsd: 1250,
+      });
+    expect(
+      parseIntent("set the project budget to 1,250.50", ctx).commands[0]?.params,
+    ).toMatchObject({
+      amountUsd: 1250.5,
+    });
+  });
+
+  it("an amount in another currency is refused in words: no command, never taken as dollars", () => {
+    for (const said of ["start a session with 2.34 chf", "give it 20 euros tonight"]) {
+      const r = parseIntent(said, ctx);
+      expect(r.commands, said).toEqual([]);
+      expect(r.refusal, said).toBe(
+        'Forerunner counts in US dollars. Give the amount in dollars, like "$5".',
+      );
+    }
   });
 });

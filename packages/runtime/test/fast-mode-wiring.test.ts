@@ -113,7 +113,7 @@ describe("Opus fast mode wired into the daemon (D.20)", () => {
     expect(rt.pricingTable()["claude-opus-5-5-fast"]).toMatchObject(CORRECTED);
     const settings = (await (await req("/settings")).json()) as Json[];
     const row = settings.find((s) => s.key === "project.fast_mode" && s.scopeId === project);
-    expect(str(row?.description)).toContain("about CHF 24.00 / 120.00");
+    expect(str(row?.description)).toContain("about $30.00 / $150.00");
     const ctx = await rt.commands.contextFor({
       humanId: rt.human.id,
       agentId: rt.agent.id,
@@ -129,7 +129,7 @@ describe("Opus fast mode wired into the daemon (D.20)", () => {
     // P7-10: the value is the value; the price the person says yes to is in the read-back.
     // W15B-16 (w15-words): a yes/no setting reads "on" or "off" (before: "true").
     expect(planned.newValue).toBe("on");
-    expect(planned.ask).toContain("about CHF 24.00 / 120.00");
+    expect(planned.ask).toContain("about $30.00 / $150.00");
     expect(planned.ask).toContain("7.5x");
   });
 

@@ -86,7 +86,6 @@ async function world(
       cache_read_tokens: 0,
       cache_write_tokens: 0,
       cost_usd_micro: 0,
-      cost_chf_micro: 0,
       ttft_ms: null,
       duration_ms: null,
       outcome: "failed",
@@ -293,7 +292,7 @@ describe("the executor offers web search on the API key ('web-search')", () => {
     ]);
   });
 
-  // Review of 'web-search': the note read "it cost CHF X, not more than CHF Y as planned".
+  // Review of 'web-search': the note read "it cost $X, not more than $Y as planned".
   it("a step whose search results cost more than planned is one plain line of the log", async () => {
     const w = await world();
     const provider = new SearchingProvider(
@@ -324,7 +323,7 @@ describe("the executor offers web search on the API key ('web-search')", () => {
     const notes = w.steps.filter((s) => s.startsWith("Web search results were larger"));
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatch(
-      /^Web search results were larger than planned: this call cost CHF \d+\.\d\d, more than the CHF \d+\.\d\d planned, and the next one must fit what is left\.$/,
+      /^Web search results were larger than planned: this call cost \$\d+\.\d\d, more than the \$\d+\.\d\d planned, and the next one must fit what is left\.$/,
     );
   });
 });
@@ -445,7 +444,7 @@ describe("the critic's evidence of search results never opened ('web-search')", 
 });
 
 /**
- * w15-run, wave 15 (W15-17, live check 2's F5): the brief told a researcher at CHF 0.15 to "Use
+ * w15-run, wave 15 (W15-17, live check 2's F5): the brief told a researcher at $0.15 to "Use
  * web_search to find pages" while no call of its run could offer it (the loop pays searches only
  * from the money below the run's wrap-up line). The offer is now decided once, before the brief,
  * with the loop's own arithmetic (`searchOfferAtStart`).

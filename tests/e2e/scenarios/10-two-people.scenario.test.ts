@@ -443,7 +443,7 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
         priority: "high",
         status: "ready",
         dependsOn: [],
-        budgetUsdMicro: 45_000,
+        budgetUsdMicro: 50_000,
         specialist: "coder",
         riskTier: 1,
       });
@@ -502,7 +502,7 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
       const pauseCards = (await cardsAbout(ada, LONG)).filter((r) => r.taskId === guide.id);
       expect(pauseCards.length, JSON.stringify(await cardsAbout(ada, LONG))).toBe(1);
       const pauseCard = pauseCards[0];
-      const goOn = pauseCard?.options.find((o) => /^Continue \(CHF \d+\.\d\d more\)$/.test(o));
+      const goOn = pauseCard?.options.find((o) => /^Continue \(\$\d+\.\d\d more\)$/.test(o));
       expect(goOn, JSON.stringify(pauseCard?.options)).toBeTruthy();
       expect(pauseCard?.options).toContain("Cancel task");
       expect(await cardsAbout(bob, LONG)).toEqual([]);

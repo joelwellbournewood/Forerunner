@@ -8,7 +8,7 @@ import type {
   SessionView as SessionViewType,
   TaskView as TaskViewType,
 } from "@forerunner/runtime/daemon/api-types";
-import { chfOf, eventAudience, helperEventLine } from "@forerunner/runtime/daemon/event-lines";
+import { eventAudience, helperEventLine } from "@forerunner/runtime/daemon/event-lines";
 import { storedPlanTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
 import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
 import {
@@ -36,57 +36,39 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
-import { budgetAt } from "@forerunner/state/budget-chf";
 
 /**
  * Row -> view mapping. The phone and the approvals web page reuse the daemon API shapes
- * (ADR 0011) so one UI renders data from either source. Money crosses as USD micro-units
- * plus CHF micro-units; the ledger carries exact CHF per entry, and figures that only exist
- * in USD (budgets, estimates) are converted at the rate `chfPerUsd` the caller supplies
- * (the latest ledger rate when nothing better is configured).
+ * (ADR 0011) so one UI renders data from either source. Money crosses as whole
+ * micro-dollars.
  *
  * w8j-chf-budgets (W8i-mb-stateapichf): this service builds no text with an amount, so it has
- * no CHF to round to two decimals (design section 5). Money leaves as these whole micro-unit
- * pairs, which the phone words ("CHF 0.99", apps/ui/src/mobile/change-card.ts), and the push
+ * no amount to round to two decimals (design section 5). Money leaves as these whole
+ * micro-dollars, which the phone words ("$0.99", apps/ui/src/mobile/change-card.ts), and the push
  * notices (push/fanout.ts) say a share or a limit's name, never a figure: what goes to Google
- * is data-minimal. A card text with an amount built here would round as `chfText` does
- * (packages/runtime/src/money-words.ts).
+ * is data-minimal. A card text with an amount built here would round as `usdWords` does
+ * (packages/billing/src/cents.ts).
  * Test: test/push.test.ts "the state service builds no text with an amount".
  */
 export type Money = MoneyType;
 
-export function money(usdMicro: number, chfPerUsd: number): Money {
-  return { usdMicro: Math.round(usdMicro), chfMicro: Math.round(usdMicro * chfPerUsd) };
-}
-
-/** Rate from the most recent ledger entry, else the configured fallback, else 0. */
-export async function currentChfRate(
-  store: StateStore,
-  fallback: number | undefined,
-): Promise<number> {
-  const [latest] = await store.costLedger.list(undefined, {
-    orderBy: "occurred_at desc",
-    limit: 1,
-  });
-  if (latest && latest.rate_chf_per_usd > 0) return latest.rate_chf_per_usd;
-  return fallback ?? 0;
+export function money(usdMicro: number): Money {
+  return { usdMicro: Math.round(usdMicro) };
 }
 
 /** A ledger sum, as `costLedger.sum` and `byTaskOf` give it. */
 export interface BookedSum {
   usd_micro: number;
-  chf_micro: number;
   entries: number;
 }
 
 /**
- * A01 (SK-hv-17): what a task spent, its reviews included, is the CHF the ledger booked for it at
- * each entry's own rate (`bookedMoney`, as the daemon's task list says it); before, the phone had
- * no `spent` and read the task's USD at this service's rate.
+ * A01 (SK-hv-17): what a task spent, its reviews included, is the amount the ledger booked for it
+ * (`bookedMoney`, as the daemon's task list says it); before, the phone had no `spent`.
  */
-export function taskView(t: TaskRow, rate: number, booked?: BookedSum): TaskViewType {
+export function taskView(t: TaskRow, booked?: BookedSum): TaskViewType {
   return {
-    ...(booked && booked.entries > 0 ? { spent: bookedMoney(booked, rate) } : {}),
+    ...(booked && booked.entries > 0 ? { spent: bookedMoney(booked) } : {}),
     id: t.id,
     projectId: t.project_id,
     milestoneId: t.milestone_id,
@@ -100,20 +82,18 @@ export function taskView(t: TaskRow, rate: number, booked?: BookedSum): TaskView
     claimedBy: t.claimed_by,
     claimExpires: t.claim_expires,
     dependsOn: t.depends_on,
-    // w8j-chf-budgets (W8j-chf-task): the CHF set, and the USD it allows at this rate (this
-    // service's store reads rows with no rate of its own).
-    budget: budgetAt(t, rate),
-    estimate: money(t.est_cost_usd_micro, rate),
-    actual: money(t.actual_cost_usd_micro, rate),
+    budget: money(t.budget_usd_micro),
+    estimate: money(t.est_cost_usd_micro),
+    actual: money(t.actual_cost_usd_micro),
     // What stops the task's runs (U-042), as the daemon's `runCapOf`: what is left of its own
     // budget. This service holds no registry, so a task without a budget reads "unknown"
     // here; the daemon names the specialist's per-run limit.
     ...(t.budget_usd_micro > 0
       ? {
-          cap: money(Math.max(0, budgetAt(t, rate).usdMicro - t.actual_cost_usd_micro), rate),
+          cap: money(Math.max(0, t.budget_usd_micro - t.actual_cost_usd_micro)),
           capSource: "task_budget" as const,
         }
-      : { cap: money(0, rate), capSource: "unknown" as const }),
+      : { cap: money(0), capSource: "unknown" as const }),
     specialist: t.specialist,
     attempt: t.attempt,
     prUrl: t.pr_url,
@@ -161,7 +141,6 @@ export function messageView(m: MessageRow, fromAgentName: string): MessageViewTy
 export async function messageViews(
   store: StateStore,
   rows: readonly MessageRow[],
-  rate: number,
   nameOf: (agentId: string) => Promise<string>,
 ): Promise<MessageViewType[]> {
   const views: MessageViewType[] = [];
@@ -170,7 +149,6 @@ export async function messageViews(
       () => m.body,
     );
     const action = await crashContinueOf(store, m, {
-      chfPerUsd: rate,
       // As the daemon asks it of its own agent: a session of the Update's agent works on it now.
       projectWorks: async (projectId) =>
         (await store.session.active(m.from_agent_id)).some((s) => s.project_id === projectId),
@@ -214,14 +192,13 @@ type RequestContext = Parameters<typeof requestView>[3];
  *
  * sk-carried-nc (W8j-pm5-phoneplan): an open plan card carries `planTasks` as the desktop's does,
  * so the phone lists each task with its figure and the total: the figures the daemon priced the
- * card at when it filed it (`storedPlanTaskViews`), in CHF at `rate`. Before, the view's details
+ * card at when it filed it (`storedPlanTaskViews`), in dollars. Before, the view's details
  * were empty (the desktop draws the plan from the change card), and the phone showed a count of
  * tasks with no task, no figure and no decision.
  */
 export async function humanRequestViews(
   store: StateStore,
   rows: readonly HumanRequestRow[],
-  rate: number,
 ): Promise<HumanRequestViewType[]> {
   const contexts = await requestContexts(store, rows);
   return rows.map((r) => {
@@ -230,7 +207,7 @@ export async function humanRequestViews(
       taskTitle: null,
     };
     const view = humanRequestView(r, projectName, taskTitle, rest);
-    const planTasks = storedPlanTaskViews(r, rate);
+    const planTasks = storedPlanTaskViews(r);
     return planTasks ? { ...view, planTasks } : view;
   });
 }
@@ -238,7 +215,6 @@ export async function humanRequestViews(
 export function sessionView(
   s: SessionRow,
   agentName: string,
-  rate: number,
   currentTask: { id: string; title: string; specialist: string } | null,
   /** A01 (SK-hv-17): the session's ledger sum, for its spend as booked. */
   booked?: BookedSum,
@@ -252,18 +228,11 @@ export function sessionView(
     status: s.status,
     startedAt: s.started_at,
     endedAt: s.ended_at,
-    // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the person set (migration 0013) and the USD
-    // it allows at the service's rate, as a project's and a task's budget (`budgetAt`); before,
-    // the stored USD at the rate, another CHF figure once the rate moved.
-    budgetCap: budgetAt(
-      { budget_usd_micro: s.budget_cap_usd_micro, budget_chf_micro: s.budget_cap_chf_micro },
-      rate,
-    ),
-    // A01 (SK-hv-17): the CHF the ledger booked for the session at each entry's own rate, as the
+    budgetCap: money(s.budget_cap_usd_micro),
+    // A01 (SK-hv-17): the amount the ledger booked for the session at each entry's own rate, as the
     // desktop says it (`bookedMoney`); its counter at this service's rate only with no entry.
     // The session page reads its log lines' shares at this spend's rate.
-    spent:
-      booked && booked.entries > 0 ? bookedMoney(booked, rate) : money(s.spent_usd_micro, rate),
+    spent: booked && booked.entries > 0 ? bookedMoney(booked) : money(s.spent_usd_micro),
     stepCap: s.step_cap,
     steps: s.steps,
     currentTask,
@@ -280,14 +249,14 @@ function eventLevel(type: string): EventViewType["level"] {
   return "info";
 }
 
-function eventText(e: EventRow, rate: number): string {
+function eventText(e: EventRow): string {
   if (e.redacted) return `${e.type} (redacted)`;
   const p = e.payload;
   if (p && typeof p === "object" && !Array.isArray(p)) {
     // helpers-visible (HL-11): a helper's line is the daemon's own sentence (how it ended, what
     // it cost), never its type with no words.
     const helper = e.type.startsWith("helper.")
-      ? helperEventLine(e.type, p as Record<string, unknown>, (u) => chfOf(u, rate))
+      ? helperEventLine(e.type, p as Record<string, unknown>)
       : null;
     if (helper) return helper;
     const text = (p as { text?: unknown; message?: unknown; summary?: unknown }).text;
@@ -299,15 +268,15 @@ function eventText(e: EventRow, rate: number): string {
   return e.type;
 }
 
-export function eventView(e: EventRow, rate: number): EventViewType {
+export function eventView(e: EventRow): EventViewType {
   return {
     id: e.id,
     sessionId: e.session_id,
     seq: e.seq,
     type: e.type,
-    text: eventText(e, rate),
+    text: eventText(e),
     payload: e.redacted ? null : e.payload,
-    cost: money(e.cost_usd_micro, rate),
+    cost: money(e.cost_usd_micro),
     at: e.created_at,
     level: eventLevel(e.type),
     // The daemon's split (design §3.7): what a person follows by default, the rest in Details.
@@ -533,11 +502,11 @@ export function dataAssetView(a: DataAssetRow): DataAssetView {
   };
 }
 
-function bucket(b: CostBucket, label: string, rate: number): CostViewType["byModel"][number] {
+function bucket(b: CostBucket, label: string): CostViewType["byModel"][number] {
   return {
     key: b.key ?? "",
     label,
-    cost: { usdMicro: b.usd_micro, chfMicro: b.chf_micro || Math.round(b.usd_micro * rate) },
+    cost: { usdMicro: b.usd_micro },
     runs: b.entries,
     accepted: null,
   };
@@ -546,7 +515,6 @@ function bucket(b: CostBucket, label: string, rate: number): CostViewType["byMod
 export async function costView(
   store: StateStore,
   filter: CostFilter,
-  rate: number,
   range: { from: string; to: string },
 ): Promise<CostViewType> {
   const totals = await store.costLedger.sum(filter);
@@ -569,19 +537,17 @@ export async function costView(
     if (t) taskTitles.set(b.key, t.title);
   }
   return {
-    totals: { usdMicro: totals.usd_micro, chfMicro: totals.chf_micro },
+    totals: { usdMicro: totals.usd_micro },
     planUsageShare: totals.plan_usage_share,
-    byModel: byModel.map((b) => bucket(b, b.key ?? "unknown", rate)),
-    bySpecialist: bySpecialist.map((b) => bucket(b, b.key ?? "(none)", rate)),
-    byTask: byTask.map((b) => bucket(b, taskTitles.get(b.key ?? "") ?? b.key ?? "(none)", rate)),
-    byProject: byProject.map((b) =>
-      bucket(b, projectNames.get(b.key ?? "") ?? b.key ?? "(none)", rate),
-    ),
+    byModel: byModel.map((b) => bucket(b, b.key ?? "unknown")),
+    bySpecialist: bySpecialist.map((b) => bucket(b, b.key ?? "(none)")),
+    byTask: byTask.map((b) => bucket(b, taskTitles.get(b.key ?? "") ?? b.key ?? "(none)")),
+    byProject: byProject.map((b) => bucket(b, projectNames.get(b.key ?? "") ?? b.key ?? "(none)")),
     savings: {
       compressionTokens: 0,
       cacheTokens: totals.cache_read_tokens,
-      compression: { usdMicro: 0, chfMicro: 0 },
-      cache: { usdMicro: 0, chfMicro: 0 },
+      compression: { usdMicro: 0 },
+      cache: { usdMicro: 0 },
     },
     from: range.from,
     to: range.to,
@@ -592,7 +558,6 @@ export async function costView(
 export async function projectCard(
   store: StateStore,
   p: ProjectRow,
-  rate: number,
   now: string,
 ): Promise<ProjectCardType> {
   const [spend, openRequests, milestones, sessions, gradeRows] = await Promise.all([
@@ -610,8 +575,8 @@ export async function projectCard(
   const lastSession = sessions[0];
   const lastSessionAt = lastSession?.ended_at ?? lastSession?.started_at ?? null;
   const blocking = openRequests.some((r) => r.blocking);
-  // w8j-chf-budgets (W8j-chf-project): the budget is the CHF set; what it allows at this rate.
-  const budget = budgetAt(p, rate);
+  // w8j-chf-budgets (W8j-chf-project): the budget is the amount set; what it allows.
+  const budget = money(p.budget_usd_micro);
   const overBudget = budget.usdMicro > 0 && spend.usd_micro >= budget.usdMicro * 0.8;
   const idleMs = lastSessionAt
     ? Date.parse(now) - Date.parse(lastSessionAt)
@@ -633,11 +598,8 @@ export async function projectCard(
     autonomyLevel: Math.max(0, Math.min(4, p.autonomy_level)),
     nextMilestone: next ? { id: next.id, name: next.name, targetDate: next.target_date } : null,
     health,
-    spend: { usdMicro: spend.usd_micro, chfMicro: spend.chf_micro },
+    spend: { usdMicro: spend.usd_micro },
     budget,
-    // w8f-words-fake (W8h-st5-mobilerate): one US dollar at the service's rate, as the daemon's
-    // card carries it, so the phone converts at this rate, also with no budget set.
-    rate: money(1_000_000, rate),
     waitingOnYou: openRequests.length,
     latestCriticGrade: grade === undefined || grade === null ? null : Number(grade),
     lastSessionAt,

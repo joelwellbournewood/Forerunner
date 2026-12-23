@@ -1,6 +1,5 @@
 // Light imports only (the policy and money modules, never the billing or commands index, which
 // reach the state store): the UI's fake daemon builds the same view from these functions.
-import { formatChf } from "@forerunner/billing/money";
 import {
   CREDENTIAL_POLICIES,
   type CredentialPolicyId,
@@ -11,7 +10,7 @@ import {
   type WhenStopped,
 } from "@forerunner/billing/policy";
 import { clockTime } from "../session/credential-wait.ts";
-import { moneyWords } from "../session/money-words.ts";
+import { usdWords } from "../session/money-words.ts";
 
 /**
  * d1109-cred-screens (ADR 0120 amended 2026-11-16; D5, the owner's 7a: "It should also be
@@ -21,7 +20,7 @@ import { moneyWords } from "../session/money-words.ts";
  * the rows, the session page, the drawer and Costs read them from here; the cards' and the log's
  * sentences are in `session/credential-words.ts` (d1109-cred-engine).
  *
- * Design §5: one sentence read at a glance, CHF with two decimals and "about" for estimates,
+ * Design §5: one sentence read at a glance, dollars with two decimals and "about" for estimates,
  * times in the person's time zone, no ids, no raw states, no markdown; a sentence promises only
  * what the engine does.
  */
@@ -216,16 +215,16 @@ export function stateWords(
   }
 }
 
-/** This month's use (CS-1's rows): "34% of this month's allowance used", "CHF 2.10 this month". */
+/** This month's use (CS-1's rows): "34% of this month's allowance used", "$2.10 this month". */
 export function monthWords(
   kind: CredentialKind | string,
-  facts: { planShare: number | null; monthChf: string },
+  facts: { planShare: number | null; monthUsd: string },
 ): string {
   if (kind === "subscription") {
     const share = facts.planShare ?? 0;
     return `${Math.round(share * 100)}% of this month's allowance used`;
   }
-  return `${facts.monthChf} this month`;
+  return `${facts.monthUsd} this month`;
 }
 
 /**
@@ -335,14 +334,14 @@ export function grantNowLine(
  */
 export const ONE_OFF_UNDER_WAIT = true;
 
-/** Under next with the first choice out: "Your subscription is at its limit until 15:40, so this runs on your API key (about CHF 0.90)." */
+/** Under next with the first choice out: "Your subscription is at its limit until 15:40, so this runs on your API key (about $0.90)." */
 export function startRunOutLine(
   kind: CredentialKind | string,
   stop: StopFacts,
-  aboutChf: string,
+  aboutUsd: string,
   opts: ClockOpts,
 ): string {
-  return `${firstStoppedPhrase(kind, stop, opts)}, so this runs on ${short(otherOf(kind))} (${aboutChf}).`;
+  return `${firstStoppedPhrase(kind, stop, opts)}, so this runs on ${short(otherOf(kind))} (${aboutUsd}).`;
 }
 
 /**
@@ -370,21 +369,21 @@ export function startStoppedLine(
 }
 
 /**
- * 'Use API key': "Runs now on your API key until 15:40, about CHF 0.90; nothing passes this
+ * 'Use API key': "Runs now on your API key until 15:40, about $0.90; nothing passes this
  * session's budget." After a refusal (l4-cred-screens, L4-creds-25: "until a new sign-in is
  * saved, ...; nothing passes ..." ran past design §5's 100 characters) it says the step instead:
- * "Runs now on your API key until you sign in again, about CHF 0.90."
+ * "Runs now on your API key until you sign in again, about $0.90."
  */
 export function useApiKeyExplain(
   kind: CredentialKind | string,
   stop: StopFacts,
-  aboutChf: string,
+  aboutUsd: string,
   opts: ClockOpts,
 ): string {
   const other = short(otherOf(kind));
   if (stop.reason === "refused")
-    return `Runs now on ${other} ${kind === "subscription" ? "until you sign in again" : "until you save a new key"}, ${aboutChf}.`;
-  return `Runs now on ${other} ${untilClause(kind, stop, opts)}, ${aboutChf}; nothing passes this session's budget.`;
+    return `Runs now on ${other} ${kind === "subscription" ? "until you sign in again" : "until you save a new key"}, ${aboutUsd}.`;
+  return `Runs now on ${other} ${untilClause(kind, stop, opts)}, ${aboutUsd}; nothing passes this session's budget.`;
 }
 
 /** 'Start at 15:40' (at most three words): "Start at 15:40", "Start on 1 Dec". */
@@ -401,15 +400,15 @@ export function startLaterExplain(kind: CredentialKind | string): string {
   return `Runs on ${short(kind)} once it is back; nothing moves before.`;
 }
 
-/** With a yes standing: "You said yes to your API key until 15:40, so this runs on it (about CHF 0.90)." */
+/** With a yes standing: "You said yes to your API key until 15:40, so this runs on it (about $0.90)." */
 export function grantStartLine(
   stoppedKind: CredentialKind | string,
   to: CredentialKind | string,
   stop: StopFacts,
-  aboutChf: string,
+  aboutUsd: string,
   opts: ClockOpts,
 ): string {
-  return `You said yes to ${short(to)} ${untilClause(stoppedKind, stop, opts)}, so this runs on it (${aboutChf}).`;
+  return `You said yes to ${short(to)} ${untilClause(stoppedKind, stop, opts)}, so this runs on it (${aboutUsd}).`;
 }
 
 /** A session of the project already waits to go on: "Your session of 14:05 goes on by itself at 15:40." */
@@ -434,7 +433,7 @@ export function planCardLine(
   opts: ClockOpts & {
     granted?: boolean;
     /**
-     * l4-cred-screens (L4-creds-15): the waiting work's one figure ("about CHF 0.25", the ask
+     * l4-cred-screens (L4-creds-15): the waiting work's one figure ("about $0.25", the ask
      * card's and the Start dialog's), said where the API key would do the plan's work.
      */
     about?: string;
@@ -453,7 +452,7 @@ export function planCardLine(
     return `${head}: you said yes, so ${other} does the work meanwhile${otherKind === "api_key" && opts.about ? ` (${opts.about})` : ""}.`;
   if (rule.whenStopped === "ask") {
     // w8i-fake-drift (W8f-left-34; design §5 rule 1): one line within 100 characters. Before,
-    // "...: you are asked before your API key is used (about CHF 0.25)." ran to 104-117. The
+    // "...: you are asked before your API key is used (about $0.25)." ran to 104-117. The
     // figure is said where it fits; the ask card and the plan's total say it too.
     const base = `${head}: ${other} needs your yes`;
     const figured = opts.about ? `${base} (${opts.about}).` : `${base}.`;
@@ -465,51 +464,51 @@ export function planCardLine(
 
 // ── CS-6: the switch on the session page, the result and the drawer ──────────────────────────
 
-/** "On your API key since 14:20 (your subscription's limit): CHF 0.42 so far." */
+/** "On your API key since 14:20 (your subscription's limit): $0.42 so far." */
 export function sessionSwitchLine(
   to: CredentialKind | string,
   from: { kind: CredentialKind | string; reason: StopReason },
   at: string,
-  spentChf: string,
+  spentUsd: string,
   opts: ClockOpts,
 ): string {
-  return `On ${short(to)} since ${clockTime(at, opts.timezone, opts.nowMs)} (${stopNameWords(from.kind, from.reason)}): ${spentChf} so far.`;
+  return `On ${short(to)} since ${clockTime(at, opts.timezone, opts.nowMs)} (${stopNameWords(from.kind, from.reason)}): ${spentUsd} so far.`;
 }
 
-/** "Your API key took over at 14:20 (your subscription's limit): CHF 0.42 of CHF 0.62." */
+/** "Your API key took over at 14:20 (your subscription's limit): $0.42 of $0.62." */
 export function resultSwitchLine(
   to: CredentialKind | string,
   from: { kind: CredentialKind | string; reason: StopReason },
   at: string,
-  onItChf: string,
-  totalChf: string,
+  onItUsd: string,
+  totalUsd: string,
   opts: ClockOpts,
 ): string {
-  return `${capital(short(to))} took over at ${clockTime(at, opts.timezone, opts.nowMs)} (${stopNameWords(from.kind, from.reason)}): ${onItChf} of ${totalChf}.`;
+  return `${capital(short(to))} took over at ${clockTime(at, opts.timezone, opts.nowMs)} (${stopNameWords(from.kind, from.reason)}): ${onItUsd} of ${totalUsd}.`;
 }
 
-/** The task drawer's run: "On your API key after your subscription's limit · CHF 0.43". */
+/** The task drawer's run: "On your API key after your subscription's limit · $0.43". */
 export function drawerRunLine(
   to: CredentialKind | string,
   from: { kind: CredentialKind | string; reason: StopReason },
-  costChf: string,
+  costUsd: string,
 ): string {
-  return `On ${short(to)} after ${stopNameWords(from.kind, from.reason)} · ${costChf}`;
+  return `On ${short(to)} after ${stopNameWords(from.kind, from.reason)} · ${costUsd}`;
 }
 
 // ── CS-9: Costs by credential ────────────────────────────────────────────────────────────────
 
-/** "Your API key: CHF 1.20" / "Your Claude subscription: CHF 2.10 (estimate, 12% of its allowance)". */
+/** "Your API key: $1.20" / "Your Claude subscription: $2.10 (estimate, 12% of its allowance)". */
 export function costByCredentialWords(
   kind: CredentialKind | string,
-  chf: string,
+  usd: string,
   share: number | null,
 ): string {
   if (kind === "subscription")
-    return `Your Claude subscription: ${chf} (estimate${share !== null ? `, ${Math.round(share * 100)}% of its allowance` : ""})`;
-  if (kind === "plan_credits") return `Your plan credits: ${chf}`;
-  if (kind === "fake") return `The stand-in model: ${chf}`;
-  return `Your API key: ${chf}`;
+    return `Your Claude subscription: ${usd} (estimate${share !== null ? `, ${Math.round(share * 100)}% of its allowance` : ""})`;
+  if (kind === "plan_credits") return `Your plan credits: ${usd}`;
+  if (kind === "fake") return `The stand-in model: ${usd}`;
+  return `Your API key: ${usd}`;
 }
 
 // ── CS-1: the whole section from plain facts (the daemon's route and the UI's fake build it alike) ─
@@ -523,8 +522,8 @@ export interface CredentialFacts {
   stop: (StopFacts & { stopKey: string }) | null;
   /** The subscription's share of its allowance this month (0..1). */
   planShare: number | null;
-  /** This month's spend in CHF micro units. */
-  monthChfMicro: number;
+  /** This month's spend in micro-dollars units. */
+  monthUsdMicro: number;
   /** A standing yes on this (stopped) source: to that kind, for that stop. */
   grant: { to: CredentialKind; stopKey: string } | null;
 }
@@ -613,7 +612,7 @@ export function credentialPolicySection(input: {
       link: state.link,
       month: monthWords(c.kind, {
         planShare: c.planShare,
-        monthChf: moneyWords(formatChf(Math.max(0, c.monthChfMicro)), c.monthChfMicro),
+        monthUsd: usdWords(c.monthUsdMicro),
       }),
     });
     if (c.kind === firstKind && stop) first = { ...c, stop };

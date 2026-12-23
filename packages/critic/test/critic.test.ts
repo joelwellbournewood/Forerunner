@@ -233,7 +233,7 @@ describe("CriticService: checks run before the model reads (H.2, ADR 0104)", () 
   it("a review stopped while its checks run makes no model call, and one stopped before it begins runs nothing (L-8)", async () => {
     // Live check of phase C: a Cancel in the first moment of "Being reviewed" stopped the
     // review, but the critic's run started after the stop without the review's signal, so its
-    // calls ran on to an accept (CHF 0.03) before the review was thrown away.
+    // calls ran on to an accept ($0.03) before the review was thrown away.
     const stop = new AbortController();
     const seen: string[] = [];
     const checkRunner: CheckRunner = {

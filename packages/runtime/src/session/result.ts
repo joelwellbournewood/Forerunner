@@ -1,4 +1,4 @@
-import { formatChf } from "@forerunner/billing";
+import { aboutUsd, formatUsd, usdWords, usdWordsFirst } from "@forerunner/billing";
 import type { StateStore, TaskRow, WaitingTask } from "@forerunner/state";
 import { leftOutSentence, waitsForNextSessionSentence } from "../daemon/oversize-words.ts";
 import { plainReason } from "../daemon/task-words.ts";
@@ -16,7 +16,6 @@ import {
   prStillWaitsResultLine,
   prWaitsResultLine,
 } from "./github-wait.ts";
-import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
 import { keptHereSentence, namesOf } from "./recovery.ts";
 import {
   lineLevelOf,
@@ -31,10 +30,10 @@ import {
 /**
  * A session's result in the person's words (core-experience design §5, "Session result"):
  * at most three lines, what needs the person first, then what happened, then what is next and
- * the money, task names in quotes, CHF, no zero counts, computed at the end from the tasks as
+ * the money, task names in quotes, dollars, no zero counts, computed at the end from the tasks as
  * they stand then. Before, it was one paragraph of about fifteen templates that opened with a
  * waiting list captured before the work ran (tasks done minutes earlier read "(ready)"), ended
- * with six zero counts and gave the budget in USD; the same paragraph went to the session page,
+ * with six zero counts and gave the budget in another currency; the same paragraph went to the session page,
  * the Overview, an Inbox message and the notification.
  */
 
@@ -138,9 +137,9 @@ export interface LastSessionOutcome {
   stopReason: string;
   /**
    * The amount of the outer limit a pause ended the session at (`budget_month`,
-   * `budget_project`, ADR 0112), in CHF: the result's "Ended before this month's cap of CHF 0.23 ran out."
+   * `budget_project`, ADR 0112), in dollars: the result's "Ended before this month's cap of $0.23 ran out."
    */
-  stopCapChfMicro?: number;
+  stopCapUsdMicro?: number;
   /**
    * The work waits for a Claude credential (U-078): the sentence, as the session ended on it
    * ("Waits until 15:40 (your subscription's limit) and starts by itself.", "Waits for a new
@@ -149,7 +148,7 @@ export interface LastSessionOutcome {
   credentialWait?: string;
   /**
    * Tasks paused at a budget (budget-resume, ADR 0112 amended), each with the limit in words
-   * ("its budget of CHF 0.40"): their card offers Continue or Cancel. `waits`: a limit no
+   * ("its budget of $0.40"): their card offers Continue or Cancel. `waits`: a limit no
    * Continue lifts (the project's budget, this month's cap, the subscription's share), whose card
    * offers only Cancel and where the task goes on by itself once the limit is raised or resets.
    * Not in `needsYou`.
@@ -157,14 +156,14 @@ export interface LastSessionOutcome {
   paused?: PausedTask[];
   /**
    * Tasks the person cancelled while the session ran or reviewed them (W15-59): a session whose
-   * only task they cancelled said only its cost ("CHF 0.01.").
+   * only task they cancelled said only its cost ("$0.01.").
    */
   cancelled?: NamedTask[];
   /**
    * l4-starts-sessions (L4-money-214): tasks the person paused (the Tasks tab's Pause or Stop)
    * while the session ran them, still paused by them at its end: no card, needing nobody (design
    * §2 "Paused by you"), so not in `needsYou`. A session whose only task they paused said only its
-   * cost ("CHF 0.01."), as W15-59's cancel did.
+   * cost ("$0.01."), as W15-59's cancel did.
    */
   pausedByYou?: NamedTask[];
   /**
@@ -173,7 +172,7 @@ export interface LastSessionOutcome {
    * Absent otherwise, and on an outcome kept before.
    */
   endedOnError?: true;
-  spentChfMicro: number;
+  spentUsdMicro: number;
 }
 
 /** What the result is computed from: the session's lists and the project as it stands now. */
@@ -187,17 +186,17 @@ export interface ResultFacts {
    * larger than the session; `after_others` or absent, it did not fit after the others).
    */
   leftOutForBudget: (NamedTask & {
-    estimateChfMicro: number;
+    estimateUsdMicro: number;
     reason?: "after_others" | "after_large" | "no_room";
     after?: string;
   })[];
   /**
    * d1109-starts-engine (S-7): work made ready while the session ran that asked to join and did
    * not fit what the session promised (option C), still ready at its end: "Left for your next
-   * Start: "D" (about CHF 0.50)."
+   * Start: "D" (about $0.50)."
    */
   leftForNextStart?: (NamedTask & {
-    estimateChfMicro: number;
+    estimateUsdMicro: number;
     /**
      * d1109-selftasks-run (D7): the step it waits for, when a step the agent added before it did
      * not fit and took it out of the promise ("and "Publish", which waits for it").
@@ -209,19 +208,18 @@ export interface ResultFacts {
    * session, in order ("split", "added", "dropped", "reworded", "reordered"), by title.
    */
   tasksChanged?: TaskChangeFact[];
-  /** The session's cap, in CHF (the "this session's CHF 0.90 was used" line). */
-  sessionCapChfMicro: number;
+  /** The session's cap, in dollars (the "this session's $0.90 was used" line). */
+  sessionCapUsdMicro: number;
   /**
-   * What the session's tasks could spend (its cap less the review reserve), in CHF, when the plan
-   * left tasks out for it (W6-23: "more than this session's work budget of CHF 0.32").
+   * What the session's tasks could spend (its cap less the review reserve), in dollars, when the plan
+   * left tasks out for it (W6-23: "more than this session's work budget of $0.32").
    */
-  workBudgetChfMicro?: number;
+  workBudgetUsdMicro?: number;
   /**
    * l4-money-pause, run L4 (L4-money-102): what was left of that work budget when the session
-   * ended, as its budget counts it ('"B" (about CHF 0.06) waits for your next session: "X" left CHF
-   * 0.03 of this one.'); absent, the work budget less the session's spend.
+   * ended, as its budget counts it ('"B" (about $0.06) waits for your next session: "X" left $0.03 of this one.'); absent, the work budget less the session's spend.
    */
-  workLeftChfMicro?: number;
+  workLeftUsdMicro?: number;
   /** Open tasks of the project after the session (not done, not cancelled). */
   openTasks: number;
   /**
@@ -258,15 +256,15 @@ export interface TaskChangeFact {
  * S-7's "Left for your next Start" (d1109-starts-engine), with D7's case (d1109-selftasks-run): a
  * promised task that waits for a step the agent added, which did not fit, is named after that
  * step as the task "which waits for it", without an estimate of its own: 'Left for your next
- * Start: "Check the links" (about CHF 0.20) and "Publish", which waits for it.'
+ * Start: "Check the links" (about $0.20) and "Publish", which waits for it.'
  */
 export function leftForNextStartLine(
-  next: readonly (NamedTask & { estimateChfMicro: number; waitsFor?: string })[],
+  next: readonly (NamedTask & { estimateUsdMicro: number; waitsFor?: string })[],
 ): string {
   const steps = next.filter((t) => !t.waitsFor || !next.some((s) => s.title === t.waitsFor));
   const parts = steps.slice(0, 3).map((t) => {
     const after = next.filter((w) => w.waitsFor === t.title);
-    const est = `"${t.title}" (${aboutWords(formatChf(t.estimateChfMicro), t.estimateChfMicro)})`;
+    const est = `"${t.title}" (${aboutUsd(t.estimateUsdMicro)})`;
     if (!after.length) return est;
     const names = namesOf(after.map((w) => w.title));
     return `${est} and ${names}, which ${after.length === 1 ? "waits" : "wait"} for it`;
@@ -305,13 +303,13 @@ export type TaskCheckEnd =
 
 /**
  * The Details line of one check (ADR 0119 point 3): 'Checked the task list after "Create the
- * page": no change (CHF 0.03).'; 'Checked the task list: …' when it ran at the session's first
+ * page": no change ($0.03).'; 'Checked the task list: …' when it ran at the session's first
  * boundary on notes kept from before.
  */
 export function taskCheckedLine(
   after: string | null,
   end: TaskCheckEnd,
-  costChfMicro: number,
+  costUsdMicro: number,
 ): string {
   const what =
     end.kind === "no_change"
@@ -325,7 +323,7 @@ export function taskCheckedLine(
           : end.kind === "unreadable"
             ? "its reply could not be read, so nothing changed"
             : "the call did not answer, so nothing changed";
-  const money = moneyWords(formatChf(costChfMicro), costChfMicro);
+  const money = usdWords(costUsdMicro);
   return `Checked the task list${after ? ` after "${after}"` : ""}: ${what} (${money}).`;
 }
 
@@ -473,28 +471,27 @@ function holdGroups(list: readonly LeftToOther[]): {
 
 /**
  * How the session ended, in words, or "" when it simply ran out of work. A pause at an outer
- * limit names it, with its amount when known (`capChfMicro`, ADR 0112).
+ * limit names it, with its amount when known (`capUsdMicro`, ADR 0112).
  */
 export function stopWords(
   stopReason: string,
-  capChfMicro?: number,
-  spentChfMicro?: number,
+  capUsdMicro?: number,
+  spentUsdMicro?: number,
 ): string {
   // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when the session's spend reached the
   // limit (a call billed more than it was checked for), as its badge says (`outerLimitPassed`).
-  const passed = outerLimitPassed({ spentChfMicro, stopCapChfMicro: capChfMicro });
+  const passed = outerLimitPassed({ spentUsdMicro, stopCapUsdMicro: capUsdMicro });
   // R0-16 (U-116): the session finished its task and started no new one past an 80% line.
   const line = lineLevelOf(stopReason);
-  if (line) return lineSentence(line, capChfMicro, true);
+  if (line) return lineSentence(line, capUsdMicro, true);
   switch (stopReason) {
     // w8-l4-leftovers (L4i-left-28): the session ended before the limit ran out (a run under it
-    // is capped at what is left); before, "Stopped at the project's budget of CHF 0.06. CHF
-    // 0.04." read as all of it spent while part of it was left.
+    // is capped at what is left); before, "Stopped at the project's budget of $0.06. $0.04." read as all of it spent while part of it was left.
     case MONTH_CAP_STOP:
     case PROJECT_BUDGET_STOP:
       return passed
-        ? `Stopped at ${stopLimitWords(stopReason, capChfMicro)}.`
-        : `Ended before ${stopLimitWords(stopReason, capChfMicro)} ran out.`;
+        ? `Stopped at ${stopLimitWords(stopReason, capUsdMicro)}.`
+        : `Ended before ${stopLimitWords(stopReason, capUsdMicro)} ran out.`;
     case PLAN_SHARE_STOP:
       return "Ended before the share of your Claude subscription that Forerunner may use ran out.";
     case "you":
@@ -717,8 +714,8 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
         return [];
       // D4 (d1109-oversize-start): a task whose estimate alone is more than the session's work
       // budget is no reason nothing ran any more: the session takes it with what is left (its
-      // log says "Took ..."). Before (W6-23): 'Nothing could run: "X" needs about CHF 1.20, more
-      // than this session's work budget of CHF 0.32. Start a session with a larger budget.'
+      // log says "Took ..."). Before (W6-23): 'Nothing could run: "X" needs about $1.20, more
+      // than this session's work budget of $0.32. Start a session with a larger budget.'
       const w = o.waiting[0];
       if (w) return [`Nothing could run: "${w.title}" waits on ${w.waitsOn.join(" and ")}.`];
       // w8i-redo-minor-b (W8i-ma-holdthin): a ready task held by a hold an earlier session said
@@ -739,7 +736,7 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       // an error says so, and what to do; before, one that failed before its first task read only
       // '"X" is ready to continue.', as if it had simply not got to it.
       if (o.endedOnError) return [endedOnErrorSentence(f, o)];
-      const stop = stopWords(o.stopReason, o.stopCapChfMicro, o.spentChfMicro);
+      const stop = stopWords(o.stopReason, o.stopCapUsdMicro, o.spentUsdMicro);
       return stop ? [stop] : [];
     },
   },
@@ -750,12 +747,12 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       // D4: a task larger than the session's work budget that waits for the next session says
       // why in its own sentence (too little left after the tasks before it).
       const larger = f.leftOutForBudget.filter((t) => t.reason === "no_room");
-      const work = f.workBudgetChfMicro ?? 0;
+      const work = f.workBudgetUsdMicro ?? 0;
       const why = larger.slice(0, 3).map((t) =>
         leftOutSentence("no_room", {
           title: t.title,
-          estimate: { chfMicro: t.estimateChfMicro, text: formatChf(t.estimateChfMicro) },
-          workBudget: { chfMicro: work, text: formatChf(work) },
+          estimate: { usdMicro: t.estimateUsdMicro, text: formatUsd(t.estimateUsdMicro) },
+          workBudget: { usdMicro: work, text: formatUsd(work) },
         }),
       );
       // d1109-oversize-pause (OP-0): the tasks that came after a larger task that used the rest
@@ -767,16 +764,16 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       for (const t of f.leftOutForBudget)
         if (t.reason === "after_large" && t.after)
           behind.set(t.after, [...(behind.get(t.after) ?? []), t]);
-      const leftChf = Math.max(0, f.workLeftChfMicro ?? work - o.spentChfMicro);
-      const chf = (n: number) => ({ chfMicro: n, text: formatChf(n) });
+      const leftUsd = Math.max(0, f.workLeftUsdMicro ?? work - o.spentUsdMicro);
+      const usd = (n: number) => ({ usdMicro: n, text: formatUsd(n) });
       const after = [...behind].map(([big, tasks]) =>
         waitsForNextSessionSentence(
           tasks.map((t) => t.title),
           big,
           work > 0
             ? {
-                left: chf(leftChf),
-                ...(tasks[0] ? { estimate: chf(tasks[0].estimateChfMicro) } : {}),
+                left: usd(leftUsd),
+                ...(tasks[0] ? { estimate: usd(tasks[0].estimateUsdMicro) } : {}),
               }
             : undefined,
         ),
@@ -792,24 +789,21 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       if (fitting.length && o.stopReason !== "nothing_runnable") {
         const named = fitting
           .slice(0, 3)
-          .map(
-            (t) =>
-              `"${t.title}" (${aboutWords(formatChf(t.estimateChfMicro), t.estimateChfMicro)})`,
-          )
+          .map((t) => `"${t.title}" (${aboutUsd(t.estimateUsdMicro)})`)
           .join(", ");
         const more = fitting.length > 3 ? ` and ${fitting.length - 3} more` : "";
         // w8-l4-leftovers (L4i-left-30, the 'budget used' sibling of L4-money-102): "was used"
-        // only when the session's own budget ended it or its work budget has less than a centime
+        // only when the session's own budget ended it or its work budget has less than a cent
         // left; a larger task's pause (or an outer limit) that ended it with room left says why
         // the task was left out when the session was planned.
         const used =
           o.stopReason === "budget_exceeded" ||
           o.stopReason === "budget_finish_current" ||
-          (work > 0 && leftChf < 5_000);
+          (work > 0 && leftUsd < 5_000);
         const one = fitting.length === 1 && !more;
         return [
           used
-            ? `Left for next time: ${named}${more}; this session's ${moneyWords(formatChf(f.sessionCapChfMicro), f.sessionCapChfMicro)} was used.`
+            ? `Left for next time: ${named}${more}; this session's ${usdWords(f.sessionCapUsdMicro)} was used.`
             : `Left for next time: ${named}${more}; ${one ? "it" : "they"} did not fit this session's work budget after the tasks before ${one ? "it" : "them"}.`,
           ...why,
           // w8i-words-nc (W8h-wr7-leftboth): a task left for someone's pull request or for GitHub
@@ -922,16 +916,13 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
   {
     name: "cost",
     line: 3,
-    // W14-6: a spend under a centime reads "Less than CHF 0.01.", never "CHF 0.00."
+    // W14-6: a spend under a cent reads "Less than $0.01.", never "$0.00."
     // l4-cred-screens (L4-creds-26, C6L-8): a session that ended to wait and spent nothing says
-    // no money (design §5 rule 5: before, "Waits until 15:40 (...). CHF 0.00.").
+    // no money (design §5 rule 5: before, "Waits until 15:40 (...). $0.00.").
     // w8-carried-tail (W8d-left-20): nor does any other session that spent nothing, whatever it
     // ended on (before, a session that only held a task read '"X" needs your decision (Inbox).
-    // CHF 0.00.'); one with nothing else to say reads "Nothing ran." (`sessionResultLines`).
-    build: (_f, o) =>
-      o.spentChfMicro <= 0
-        ? []
-        : [`${moneyWordsFirst(formatChf(o.spentChfMicro), o.spentChfMicro)}.`],
+    // $0.00.'); one with nothing else to say reads "Nothing ran." (`sessionResultLines`).
+    build: (_f, o) => (o.spentUsdMicro <= 0 ? [] : [`${usdWordsFirst(o.spentUsdMicro)}.`]),
   },
   {
     // budget-resume: a task paused at a budget, by the limit its card names; its card is the
@@ -978,8 +969,8 @@ export type PausedTask = NamedTask & {
  * fixup-w8-l4-leftovers (L4i-left-28): whether a paused task paused before its limit ran out, as
  * its card's `pausedBeforeLimit` decided when the session ended (`before`: its run heard the
  * wrap-up, or it stopped under an outer limit with some of it left). Before, a hard stop under
- * the project's budget read '"X" paused at the project's budget of CHF 0.06' beside "Ended before
- * the project's budget of CHF 0.06 ran out." with half of it unspent. One rule for the result,
+ * the project's budget read '"X" paused at the project's budget of $0.06' beside "Ended before
+ * the project's budget of $0.06 ran out." with half of it unspent. One rule for the result,
  * the session's task rows and the Sessions row (`session-list.ts`).
  */
 export function pausedBefore(t: Pick<PausedTask, "before" | "reviewWaits">): boolean {
@@ -994,10 +985,10 @@ function checkNames(names: readonly string[]): string {
 }
 
 /**
- * '"Write the guide" paused at its budget of CHF 0.40: continue or cancel it in the Inbox.'; two
+ * '"Write the guide" paused at its budget of $0.40: continue or cancel it in the Inbox.'; two
  * or more: '"A" and "B" paused at a budget: continue or cancel them in the Inbox.'. At a limit no
  * Continue lifts (`waits`) it says how the task goes on, as its card does: '"X" paused at the
- * project's budget of CHF 0.01: it goes on by itself once that limit is raised or resets.' (the
+ * project's budget of $0.01: it goes on by itself once that limit is raised or resets.' (the
  * fixup's bench walk: it said "continue" to a card that offers only Cancel); a mix points to
  * the cards.
  */
@@ -1007,8 +998,8 @@ export function pausedSentences(paused: readonly PausedTask[], told?: ToldByCard
   if (!one) return [];
   const waiting = shown.filter((t) => t.waits).length;
   // L3-research-2: a run that heard the wrap-up paused before its limit ran out, as the log's
-  // line for it says ("paused before its budget of CHF 0.15 ran out: it spent CHF 0.09"); "paused
-  // at its budget of CHF 0.15" beside it read as all of it spent.
+  // line for it says ("paused before its budget of $0.15 ran out: it spent $0.09"); "paused
+  // at its budget of $0.15" beside it read as all of it spent.
   // L4-money-111: a task whose review waits for room is done, not paused at its budget.
   const how = one.reviewWaits
     ? `is done; its review waits for room in ${one.limit}`
@@ -1062,7 +1053,7 @@ export function sessionResultLines(f: ResultFacts, told?: ToldByCards): string[]
     .map((sentences) => sentences.join(" "))
     .slice(0, 3);
   // w8-carried-tail (W8d-left-20): the whole result of a session that did nothing and spent
-  // nothing is one sentence, never empty and never "CHF 0.00." (no news for an Update: `told`).
+  // nothing is one sentence, never empty and never "$0.00." (no news for an Update: `told`).
   // w8i-tests-carried (W8e-left-74): a last resort no daemon path is known to reach: a session
   // that ends on an error before its first task says so and its leftover line ('The session
   // stopped on an error before its first task: ... "X" is ready to continue.', the real-daemon
@@ -1152,11 +1143,11 @@ export function needsYouSentence(titles: readonly string[]): string {
 
 /**
  * Money, how the session ended and what waits: not news on their own in an Update. A spend
- * under a centime reads "Less than CHF 0.01." (`moneyWordsFirst`, W14-6): money too (the review
- * of polish-words: the Update read "Guides: Less than CHF 0.01." and nothing else).
+ * under a cent reads "Less than $0.01." (`moneyWordsFirst`, W14-6): money too (the review
+ * of polish-words: the Update read "Guides: Less than $0.01." and nothing else).
  */
 const NOT_NEWS =
-  /^(?:(?:(?:Less than )?CHF \d+\.\d{2}\.|Nothing ran\.|Stopped by you\.|Stopped: [^.]+\.|Stopped after the task, as asked\.|\d+ tasks? waits? on (?:it|other tasks)\.|You (?:cancelled|paused) .+?; nothing else ran\.)\s*)+$/;
+  /^(?:(?:(?:Less than )?\$\d+\.\d{2}\.|Nothing ran\.|Stopped by you\.|Stopped: [^.]+\.|Stopped after the task, as asked\.|\d+ tasks? waits? on (?:it|other tasks)\.|You (?:cancelled|paused) .+?; nothing else ran\.)\s*)+$/;
 
 /**
  * Whether a result line is news on its own (design §3.8, §5.10): more than money, how the
@@ -1191,7 +1182,7 @@ function cutGist(text: string, max: number): string {
  * removed as written, so a title with a dot or a quote in it is never cut; the runner passes
  * the lines without what any open card says, `sessionResultLines(f, told)`), and a session
  * that did nothing but what a card or the person's own stop says posts nothing: the card is
- * the one place for its news (design §4.3, §5.10). Before: "<Project>: CHF 0.00." after the
+ * the one place for its news (design §4.3, §5.10). Before: "<Project>: $0.00." after the
  * person stopped its only task (wave 1), and "<Project>: the session ended without finishing a
  * task." right under the card it did not name (phase E, C-32).
  */

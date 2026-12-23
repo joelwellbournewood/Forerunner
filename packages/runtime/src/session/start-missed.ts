@@ -8,10 +8,10 @@
  * fixup-w8f-start-money (the review of w8f-start-money, design §5 rule 4 "True now. Computed when
  * written or shown"): only the fact is stored; the words are computed when shown, from what is
  * left of the month's cap at that moment (`startMissedNow`). Before, the words were written once
- * at the reset and kept saying "this month's cap has CHF 2.40 left" after the person raised the
+ * at the reset and kept saying "this month's cap has $2.40 left" after the person raised the
  * cap, and after the month turned.
  */
-import { formatChf as formatChfMicro } from "@forerunner/billing";
+import { formatUsd } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import type { JsonObject, ProjectRow, StateStore } from "@forerunner/state";
 import { startMissedWords } from "../daemon/start-words.ts";
@@ -53,25 +53,22 @@ export function startMissedNow(
   missed: StartMissed,
   o: {
     leftUsdMicro: number | null;
-    /** sk-carried-nc (W8j-mg4-loglines): the CHF left as booked (`monthLeftMoney`), when read. */
-    leftChfMicro?: number | null;
-    chfPerUsd: number;
     timezone: string | undefined;
     nowMs: number;
-    formatChf: (usdMicro: number) => string;
+    formatUsd: (usdMicro: number) => string;
   },
 ): { status: string | null; next: string } {
   const short = o.leftUsdMicro !== null && missed.budgetUsdMicro > o.leftUsdMicro;
   return startMissedWords({
     continuation: missed.continuation,
     at: clockTime(missed.at, o.timezone, o.nowMs),
-    leftChf:
+    leftUsd:
       short && o.leftUsdMicro !== null
-        ? typeof o.leftChfMicro === "number"
-          ? formatChfMicro(o.leftChfMicro)
-          : o.formatChf(o.leftUsdMicro)
+        ? typeof o.leftUsdMicro === "number"
+          ? formatUsd(o.leftUsdMicro)
+          : o.formatUsd(o.leftUsdMicro)
         : null,
-    budgetChf: o.formatChf(missed.budgetUsdMicro),
+    budgetUsd: o.formatUsd(missed.budgetUsdMicro),
   });
 }
 

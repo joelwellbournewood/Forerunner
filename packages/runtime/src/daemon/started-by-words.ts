@@ -2,7 +2,7 @@
  * Who started a session, in words (l4-starts-sessions, L4-money-206): one map for the Sessions
  * row's "why it started" (`startedByWords`, session-list.ts) and the session page's first log
  * line (`personLine('session.started')`, event-lines.ts). Before, the page read only the trigger:
- * a session the hands-off setting started read "The session started with a budget of CHF 1.00."
+ * a session the hands-off setting started read "The session started with a budget of $1.00."
  * while its row said "started by itself when work was ready".
  */
 
@@ -54,7 +54,7 @@ export function startedLine(
     case "continuation":
       // w8i-words-nc (W8e-left-67, one place per fact): the line before it says that it goes on
       // ('Goes on with your session of 16:41.', `session.continues`); this one says its budget,
-      // the rest of that session's (before: 'It goes on with a budget of CHF 5.00.').
+      // the rest of that session's (before: 'It goes on with a budget of $5.00.').
       return `It has ${budget} left of its budget.`;
     default:
       return trigger === "manual" || trigger === "remote"

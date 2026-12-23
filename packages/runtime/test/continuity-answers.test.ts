@@ -152,7 +152,7 @@ describe("the person's answers reach the task that waited on them (phase C, live
         version: card?.version,
         answer: {
           answers: [
-            { question: Q_MENU, answer: "Zopf CHF 6.50, Nusstorte CHF 4.20" },
+            { question: Q_MENU, answer: "Zopf $6.50, Nusstorte $4.20" },
             { question: Q_HOURS, answer: "Tuesday to Saturday, 7:00 to 18:00" },
           ],
         },
@@ -185,7 +185,7 @@ describe("the person's answers reach the task that waited on them (phase C, live
       '## Answers from the person to "Owner supplies the bakery\'s real content"',
     );
     expect(brief).toContain(Q_MENU);
-    expect(brief).toContain("Zopf CHF 6.50, Nusstorte CHF 4.20");
+    expect(brief).toContain("Zopf $6.50, Nusstorte $4.20");
     expect(brief).toContain(Q_HOURS);
     expect(brief).toContain("Tuesday to Saturday, 7:00 to 18:00");
     expect(brief).toContain("These are the person's own answers");

@@ -24,7 +24,7 @@ function refused(r: ExecuteResult): Extract<ExecuteResult, { status: "refused" }
 }
 
 describe("w15-words, wave 15 run B", () => {
-  describe("W15B-16: a yes/no setting reads 'on' or 'off'; a session budget of 0 says CHF 0.00", () => {
+  describe("W15B-16: a yes/no setting reads 'on' or 'off'; a session budget of 0 says $0.00", () => {
     const RAW = /\b(true|false|unset)\b/;
 
     it("fast_mode: the card, the sentence and the undo question say on and off", async () => {
@@ -98,20 +98,20 @@ describe("w15-words, wave 15 run B", () => {
       expect(`${small.ask} ${small.sentence}`).not.toMatch(RAW);
     });
 
-    it("a session budget of 0 is refused with CHF 0.00 and what to do", async () => {
+    it("a session budget of 0 is refused with $0.00 and what to do", async () => {
       expect(ZERO_REFUSED.session).toBe(
-        "The budget per session must be more than CHF 0.00: a session plans its work within it. Enter the most a session may spend.",
+        "The budget per session must be more than $0.00: a session plans its work within it. Enter the most a session may spend.",
       );
       const w = await world();
       const r = refused(
         await w.executor.execute({
           name: "budget.set",
-          params: { scope: "session", amountChf: 0, project: "game" },
+          params: { scope: "session", amountUsd: 0, project: "game" },
           ctx: w.ctx(),
         }),
       );
       expect(JSON.stringify(r)).toContain(ZERO_REFUSED.session);
-      for (const words of Object.values(ZERO_REFUSED)) expect(words).not.toMatch(/CHF 0(?!\.00)/);
+      for (const words of Object.values(ZERO_REFUSED)) expect(words).not.toMatch(/\$0(?!\.00)/);
     });
   });
 });

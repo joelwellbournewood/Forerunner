@@ -383,7 +383,7 @@ const fitted = (w: RunWords & { projectName: string; nextProject?: string | null
  * then it goes on', with Cancel and no Stop. A Start the person kept for the reset and a held
  * hands-off start are said on their project's status line, not here (nothing runs for them yet).
  *
- * The words never carry an id or USD; task titles are data, quoted and shortened (design §5).
+ * The words never carry an id; task titles are data, quoted and shortened (design §5).
  * d1109-cred-screens (CS-7) adds the share and key-month forms of the waiting state in place of
  * the generic 'waiting for Claude, then it goes on', ' on your API key' after a running task that
  * went on with the credential the person's choice puts second, ' · 1 task waits for your answer'
@@ -426,8 +426,8 @@ export interface RunIndicatorDeps {
   pendingPersonStarts(): { agentId: string; projectId: string | null | undefined }[];
   /** The person's sessions waiting to go on after a credential wait (kept continuations). */
   waitingContinuations(): Promise<WaitingContinuation[]>;
-  /** The monthly check's budget in CHF and whether its calls run on the Claude plan. */
-  calibration(sessionId: string): Promise<{ budgetChfMicro: number; onPlan: boolean }>;
+  /** The monthly check's budget in dollars and whether its calls run on the Claude plan. */
+  calibration(sessionId: string): Promise<{ budgetUsdMicro: number; onPlan: boolean }>;
   /**
    * d1109-cred-screens (CS-7): the project's tasks that wait for the person's answer on the one
    * open ask card, and where the card is (`/inbox#card-<id>`); null when none waits on it.

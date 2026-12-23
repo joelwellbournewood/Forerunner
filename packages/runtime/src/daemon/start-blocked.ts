@@ -23,7 +23,6 @@ export interface StartBlockedFacts {
    */
   busy: boolean;
   projectId: string;
-  chfPerUsd: number;
   /**
    * The plan from the project's brief while no task is written yet: it waits for the person's
    * approval in the Inbox (`pending`) or is being drafted (`drafting`); null or absent otherwise
@@ -296,7 +295,7 @@ function firstBlocker(r: StartCheck, f: StartBlockedFacts): StartCheckView["bloc
     };
   // D4 (d1109-oversize-start): a task larger than the work budget is no blocker any more: the
   // session takes it with the whole work budget (`runsWork`), and the Start check's `oversized`
-  // warns. Before: "Nothing can run within this budget: "X" needs about CHF 6.00." with Start
+  // warns. Before: "Nothing can run within this budget: "X" needs about $6.00." with Start
   // off, and POST /sessions refused it.
   return {
     kind: "nothing_runnable",

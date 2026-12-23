@@ -69,7 +69,7 @@ import { streamChat } from "../src/api/chat-stream.ts";
 import { ApiError, createClient, type DaemonClient, describeError } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
 import { parseDaemonEvent, readSseStream, subscribeSessionEvents } from "../src/api/sse.ts";
-import { floorToCents, formatChf } from "../src/lib/money.ts";
+import { floorToCents, formatUsd } from "../src/lib/money.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 import { actionExplain, specialistName } from "../src/lib/task-actions.ts";
@@ -89,7 +89,7 @@ import {
   NO_ENGINE,
   REGISTRY,
   ShiftedClock,
-  setMonthlyCapChf,
+  setMonthlyCapUsd,
   untilAgentFree,
   WAITING_CALL,
 } from "./real-daemon-harness.ts";
@@ -337,7 +337,7 @@ describe("the UI client against the real daemon", () => {
       dependsOn: [],
       budgetUsdMicro: 0,
     });
-    // No budget and no specialist named: the planner's coder, whose registry limit is USD 3.
+    // No budget and no specialist named: the planner's coder, whose registry limit is $3.
     expect(open.capSource).toBe("specialist_limit");
     expect(open.cap.usdMicro).toBe(3_000_000);
     const listed = await client.tasks(projectId);
@@ -540,8 +540,8 @@ describe("the UI client against the real daemon", () => {
     expect(check.runnable.map((t) => t.title)).toEqual(["Create index.html"]);
     expect(check.later.map((t) => t.title)).toEqual(["Add script.js"]);
     expect(check.blocked).toBeNull();
-    expect(check.sessionBudget.chfMicro).toBeGreaterThan(0);
-    expect(check.monthLeft?.chfMicro).toBeGreaterThan(0);
+    expect(check.sessionBudget.usdMicro).toBeGreaterThan(0);
+    expect(check.monthLeft?.usdMicro).toBeGreaterThan(0);
     // Stop all: refused before Start with the reason and the button.
     await client.kill({ scope: "all", reason: "stop all from the UI" });
     expect((await client.startCheck(project.id)).blocked).toMatchObject({
@@ -1680,15 +1680,13 @@ describe("the UI client against the real daemon", () => {
     expect(await rt.vault.has("github_token")).toBe(false);
   });
 
-  it("Settings' subscription allowance: CHF in, USD stored, read back in CHF (U-052)", async () => {
+  it("Settings' subscription allowance: set, stored and read back in dollars (U-052)", async () => {
     const before = await client.planAllowance();
-    // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF 40.00, its USD at the day's rate.
-    expect(before).toMatchObject({ chfMonthly: 40, origin: "default", overridden: false });
-    expect(before.usdMonthly).toBeCloseTo(40 / before.chfPerUsd, 2);
+    // sk-carried-nc (W8j-rvcr-allowdefault): the default is $40.00.
+    expect(before).toMatchObject({ usdMonthly: 40, origin: "default", overridden: false });
     const saved = await client.setPlanAllowance(160);
     expect(saved.origin).toBe("config");
-    expect(saved.usdMonthly).toBeCloseTo(160 / saved.chfPerUsd, 2);
-    expect(saved.chfMonthly).toBeCloseTo(160, 1);
+    expect(saved.usdMonthly).toBe(160);
     expect(rt.billing.planAllowance.usdMonthly).toBe(saved.usdMonthly);
     expect((await client.planAllowance()).usdMonthly).toBe(saved.usdMonthly);
     const refused = await client.setPlanAllowance(0).then(
@@ -1697,7 +1695,7 @@ describe("the UI client against the real daemon", () => {
     );
     expect(refused).toBeInstanceOf(ApiError);
     expect((refused as ApiError).status).toBe(400);
-    expect((refused as ApiError).message).toContain("positive amount of CHF per month");
+    expect((refused as ApiError).message).toContain("positive amount of dollars per month");
   });
 
   it("Settings' Claude order: the credentials in order, an order posted is stored as the policy it maps onto and in Changes (U-078; d1109-cred-screens CS-2)", async () => {
@@ -1832,7 +1830,7 @@ describe("the UI client against the real daemon", () => {
 
   it("undo of a lowered monthly cap waits for this PC; Changes logs it as ui (U-057, U-061)", async () => {
     const lowered = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf: 90 } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 90 } }],
       source: "ui",
       confirm: "tap",
     });
@@ -2865,7 +2863,7 @@ describe("the UI client against the real daemon: the credential chooser says whe
           // The plan's first session names no figure for it (leftovers7-session: each plan task
           // carries the figure the Start dialog will show; none here).
           estimateUsdMicro: null,
-          // w8g-start-tail (W8g-sm2-rate): the same figure as Money at the daemon's rate; none.
+          // w8g-start-tail (W8g-sm2-rate): the same figure as Money; none.
           estimate: null,
           runsOn: null,
           // W15B-07: no limit of the project's to say.
@@ -3131,31 +3129,27 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         20_000,
       );
       const after = await rt.store.session.mustGet(second);
-      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): the rest of its budget is the
-      // CHF set less the CHF its ledger booked, cut to whole centimes toward zero (the figure its
-      // Continue names), its USD that CHF at the day's rate. Before: the USD cap less the USD
-      // spent (6,249,690 here, CHF 4.999752 at 0.80, more than the CHF 4.99 said).
-      const bookedFirst = (await rt.store.costLedger.sum({ sessionId: first })).chf_micro;
-      const capChf = row.budget_cap_chf_micro ?? 0;
-      expect(capChf).toBeGreaterThan(0);
-      const leftChf = floorToCents(capChf - bookedFirst);
-      expect(after.budget_cap_chf_micro).toBe(leftChf);
-      expect(after.budget_cap_usd_micro).toBe(Math.round(leftChf / rt.chfPerUsd()));
+      // A01 (W8j-mgsk-leftcent): the rest of its budget is the amount set less the amount its
+      // ledger booked, cut down to whole cents (the figure its Continue names). Before: the exact
+      // difference ($4.999752), more than the $4.99 said.
+      const bookedFirst = (await rt.store.costLedger.sum({ sessionId: first })).usd_micro;
+      const capUsd = row.budget_cap_usd_micro ?? 0;
+      expect(capUsd).toBeGreaterThan(0);
+      const leftUsd = floorToCents(capUsd - bookedFirst);
+      expect(after.budget_cap_usd_micro).toBe(leftUsd);
       expect((after.plan as { startedBy?: unknown }).startedBy).toMatchObject({
         by: "person",
         continues: first,
       });
       // A session that used its whole budget has nothing to go on with: its ledger booked the
-      // rest of its CHF (A01: what is left is read from the CHF booked, as its Update says it).
+      // rest of its amount (A01: what is left is read from the amount booked, as its Update says it).
       await rt.store.session.patch(first, { spent_usd_micro: row.budget_cap_usd_micro });
       await rt.store.costLedger.record({
         human_id: rt.human.id,
         project_id: project.id,
         session_id: first,
         kind: "api",
-        usd_micro: row.budget_cap_usd_micro - row.spent_usd_micro,
-        chf_micro: capChf - bookedFirst,
-        rate_chf_per_usd: rt.chfPerUsd(),
+        usd_micro: capUsd - bookedFirst,
         model: "fake",
       } as never);
       const refused = await client
@@ -3622,12 +3616,12 @@ describe("the UI client against the real daemon: research searches the web on th
       expect(lines).toContain("searched the web for compare the free tiers of static site hosts");
       expect(lines).toContain(`read the web page ${new URL(base).host}/hosts/alpha`);
       // Offering search leaves the run's wrap-up line where it is (review of 'web-search': ten
-      // searches' worst case had moved it to CHF 0.77, a reserve of CHF 1.23).
+      // searches' worst case had moved it to $0.96, a reserve of $1.54).
       expect(lines).toContain(
-        "This run may spend CHF 2.00: before a step that could take it past CHF 1.60 it is told to wrap up, keeping at least CHF 0.40 to finish.",
+        "This run may spend $2.50: before a step that could take it past $2.00 it is told to wrap up, keeping at least $0.50 to finish.",
       );
       expect(lines.some((l) => l?.startsWith("Told the researcher to wrap up"))).toBe(false);
-      // The run's cost holds the search's USD 0.01, and its row counts the task's searches.
+      // The run's cost holds the search's $0.01, and its row counts the task's searches.
       const work = (await rt.store.run.forTask(task.id)).find((r) => r.specialist === "researcher");
       expect(work?.artifacts).toContainEqual({ webSearches: 1 });
       expect(work?.cost_usd_micro ?? 0).toBeGreaterThan(10_000);
@@ -4521,50 +4515,50 @@ describe("polish-screens, wave 13", () => {
     expect(after.some((c) => /Switch project/.test(c.wordsUsed))).toBe(false);
   });
 
-  it("a fresh install's monthly cap reads CHF 150.00 through GET /settings (later #28)", async () => {
+  it("a fresh install's monthly cap reads $150.00 through GET /settings (later #28)", async () => {
     // A project, so its rows (fast mode's among them) are read too.
     await client.createProject({ name: "Fast price", goal: "One page" });
     const rows = await client.settings();
     const cap = rows.find((r) => r.key === "human.monthly_cap");
-    // Before: CHF 150.40 (USD 188 read back at the day's rate), while setup said CHF 150.
-    expect((cap?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(150_000_000);
+    // Before: $150.40, while setup said $150.
+    expect((cap?.value as { usdMicro?: number } | undefined)?.usdMicro).toBe(150_000_000);
     expect(cap?.risk).toBe("medium");
     expect(cap?.description).toContain("It cannot be 0");
-    // CHF, never USD, in every row (the calibration's run cap, later #38; fast mode's price at
-    // the day's rate, W15-47: no row is left out).
+    // "$", never "USD", in every row (the calibration's run cap, later #38; fast mode's price,
+    // W15-47: no row is left out).
     expect(rows.some((r) => r.key.endsWith("fast_mode"))).toBe(true);
     for (const r of rows) expect(`${r.description} ${JSON.stringify(r.value)}`).not.toMatch(/USD/);
-    expect(rows.find((r) => r.key.endsWith("fast_mode"))?.description).toContain("about CHF");
+    expect(rows.find((r) => r.key.endsWith("fast_mode"))?.description).toContain("about $");
     const calibration = rows.find((r) => r.key === "human.calibration");
-    expect((calibration?.value as { budget_chf?: number } | undefined)?.budget_chf).toBe(8);
+    expect((calibration?.value as { budget_usd?: number } | undefined)?.budget_usd).toBe(8);
   });
 
   it("budget.set with 0 on a project is no budget; GET /settings and the sentence say so (later #43)", async () => {
     const p = await client.createProject({ name: "Zero budget", goal: "One page" });
     const first = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "project", amountChf: 3, project: p.id } }],
+      commands: [{ name: "budget.set", params: { scope: "project", amountUsd: 3, project: p.id } }],
       wordsUsed: "Settings: Project budget to 3",
       source: "ui",
       confirm: "tap",
     });
     expect(first.status).toBe("done");
     const zero = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "project", amountChf: 0, project: p.id } }],
+      commands: [{ name: "budget.set", params: { scope: "project", amountUsd: 0, project: p.id } }],
       wordsUsed: "Settings: Project budget to no budget",
       source: "ui",
       confirm: "tap",
     });
     expect(zero.status).toBe("done");
     expect(zero.sentence).toBe(
-      "Set the project budget for Zero budget from CHF 3.00 to no budget: only the monthly cap limits its spending. Undo.",
+      "Set the project budget for Zero budget from $3.00 to no budget: only the monthly cap limits its spending. Undo.",
     );
     const row = (await client.settings()).find(
       (r) => r.key === "project.budget" && r.scopeId === p.id,
     );
-    expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(0);
+    expect((row?.value as { usdMicro?: number } | undefined)?.usdMicro).toBe(0);
     // The monthly cap's 0 is refused with why.
     const month = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf: 0 } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 0 } }],
       wordsUsed: "Settings: Monthly spending cap to 0",
       source: "ui",
     });
@@ -4642,15 +4636,15 @@ describe("polish-screens, wave 13", () => {
       [...wide.runnable, ...wide.overBudget].find((t) => t.title === title)?.estimate.usdMicro ?? 0;
     const [home, about, contact] = [price("Home page"), price("About page"), price("Contact page")];
     expect(contact).toBeLessThan(about);
-    // A work budget one micro-franc short of "Home" and "About": "About" does not fit after
+    // A work budget one micro-dollar short of "Home" and "About": "About" does not fit after
     // "Home", and "Contact", after it in the order, still does.
     const work = home + about - 1;
-    const check = await client.startCheck(p.id, { budgetUsdMicro: Math.floor(work / 0.8) });
+    const check = await client.startCheck(p.id, { budgetUsdMicro: Math.ceil(work / 0.8) });
     expect(check.runnable.map((t) => t.title)).toEqual(["Home page", "Contact page"]);
     expect(check.overBudget.map((t) => t.title)).toEqual(["About page"]);
     // What runs before it is "Home" alone, not "Home" and "Contact" (the dialog's sum before).
     expect(check.overBudget[0]?.ahead?.usdMicro).toBe(home);
-    expect(check.overBudget[0]?.ahead?.chfMicro).toBeGreaterThan(0);
+    expect(check.overBudget[0]?.ahead?.usdMicro).toBeGreaterThan(0);
   });
 });
 
@@ -4760,7 +4754,7 @@ describe("w15-words, wave 15 run B", () => {
           priority: "medium",
           status: "ready",
           dependsOn: [],
-          budgetUsdMicro: 5_000,
+          budgetUsdMicro: 10_000,
           specialist: "coder",
           riskTier: 1,
         });
@@ -4823,15 +4817,15 @@ describe("w15-words, wave 15 run B", () => {
           specialist: "coder",
           riskTier: 1,
         });
-      // As the bench's CHF 0.004 guide: its budget stops it before it writes anything. It runs
+      // As the bench's smallest guide: its budget stops it before it writes anything. It runs
       // first, so no task builds on the other guide's work in the folder.
       const empty = await make(
         "Write the guide for members in members.md",
         "members.md",
-        5_000,
+        10_000,
         "high",
       );
-      const wrote = await make("Write the guide in guide.md", "guide.md", 45_000, "low");
+      const wrote = await make("Write the guide in guide.md", "guide.md", 50_000, "low");
       const started = await client.startSession({ agentId: rt.agent.id, projectId: project.id });
       const sessionId = started.session?.id ?? "";
       expect(sessionId, JSON.stringify(started)).toBeTruthy();
@@ -5155,20 +5149,20 @@ describe("w15-words, wave 15 run B", () => {
         confirm: "tap",
       });
 
-    it("a session budget of 0 is refused with CHF 0.00 and what to do; the month and the session read as the fake's", async () => {
+    it("a session budget of 0 is refused with $0.00 and what to do; the month and the session read as the fake's", async () => {
       const project = await client.createProject({ name: "Atlas", goal: "A page" });
-      const zero = await run("budget.set", { scope: "session", amountChf: 0, project: project.id });
+      const zero = await run("budget.set", { scope: "session", amountUsd: 0, project: project.id });
       expect(zero.status).toBe("refused");
       expect(zero.reason).toBe(
-        "The budget per session must be more than CHF 0.00: a session plans its work within it. Enter the most a session may spend.",
+        "The budget per session must be more than $0.00: a session plans its work within it. Enter the most a session may spend.",
       );
       // The literals w15-words.test.tsx reads from the fake daemon (the session first: once the
-      // month is CHF 3.00, a session of CHF 8.00 is above it and asks for more than a tap).
+      // month is $3.00, a session of $8.00 is above it and asks for more than a tap).
       expect(
-        (await run("budget.set", { scope: "session", amountChf: 8, project: project.id })).sentence,
-      ).toBe("Raised the session budget for Atlas from CHF 5.00 to CHF 8.00. Undo.");
-      expect((await run("budget.set", { scope: "month", amountChf: 3 })).sentence).toBe(
-        "Lowered the monthly cap from CHF 150.00 to CHF 3.00. Undo.",
+        (await run("budget.set", { scope: "session", amountUsd: 8, project: project.id })).sentence,
+      ).toBe("Raised the session budget for Atlas from $5.00 to $8.00. Undo.");
+      expect((await run("budget.set", { scope: "month", amountUsd: 3 })).sentence).toBe(
+        "Lowered the monthly cap from $150.00 to $3.00. Undo.",
       );
     });
 
@@ -5296,7 +5290,7 @@ describe("w15-words, wave 15 run B", () => {
       // Settings > Project budget, as the UI sends it; the waiting review wakes.
       let raised = await client.executeCommands({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 5, project: project.id } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 5, project: project.id } },
         ],
         wordsUsed: "Settings: Project budget to 5",
         source: "ui",
@@ -5905,7 +5899,7 @@ describe("d1109-cred-screens, run C", () => {
       const out = await client.startCheck(project.id);
       expect(out.blocked).toBeNull();
       expect(out.credential?.line).toMatch(
-        /^Your subscription is at its limit until 11:40, so this runs on your API key \((about CHF \d+\.\d\d|less than CHF 0\.01)\)\.$/,
+        /^Your subscription is at its limit until 11:40, so this runs on your API key \((about \$\d+\.\d\d|less than \$0\.01)\)\.$/,
       );
       expect(out.credential?.runOut).toBeNull();
     } finally {
@@ -5951,7 +5945,7 @@ describe("d1109-cred-screens, run C", () => {
       });
       expect(runOut?.use.label).toBe("Use API key");
       expect(runOut?.use.explain).toMatch(
-        /^Runs now on your API key until 11:40, (about CHF \d+\.\d\d|less than CHF 0\.01); nothing passes this session's budget\.$/,
+        /^Runs now on your API key until 11:40, (about \$\d+\.\d\d|less than \$0\.01); nothing passes this session's budget\.$/,
       );
       expect(runOut?.goesOnLine).toBeNull();
       const agentId = (await first.client.agents())[0]?.id ?? "";
@@ -6027,7 +6021,7 @@ describe("d1109-cred-screens, run C", () => {
         "Your API key does the work until 11:40; your session goes on now.",
       );
       // C5-left-1 (C5's review: before, the log said only 'The session started with a budget
-      // of CHF 5.00.'): the session that went on says the work ran on the key and why, once.
+      // of $5.00.'): the session that went on says the work ran on the key and why, once.
       const later = (await first.rt.store.session.forProject(project.id, { limit: 10 })).filter(
         (s) => s.id !== sessionId,
       );
@@ -6042,7 +6036,7 @@ describe("d1109-cred-screens, run C", () => {
       await settleSessions(first.rt);
       const went = await client.session(later[0]?.id ?? "");
       expect(went.switchLine).toMatch(
-        /^Your API key took over at \d\d:\d\d \(your subscription's limit\): (CHF \d+\.\d\d|less than CHF 0\.01) of (CHF \d+\.\d\d|less than CHF 0\.01)\.$/,
+        /^Your API key took over at \d\d:\d\d \(your subscription's limit\): (\$\d+\.\d\d|less than \$0\.01) of (\$\d+\.\d\d|less than \$0\.01)\.$/,
       );
       const styleId = (await client.tasks(project.id)).find(
         (t) => t.title === "Style the page",
@@ -6053,7 +6047,7 @@ describe("d1109-cred-screens, run C", () => {
       expect(runLines.length).toBeGreaterThan(0);
       for (const l of runLines)
         expect(l).toMatch(
-          /^On your API key after your subscription's limit · (CHF \d+\.\d\d|less than CHF 0\.01)$/,
+          /^On your API key after your subscription's limit · (\$\d+\.\d\d|less than \$0\.01)$/,
         );
       expect((await client.session(sessionId)).switchLine).toBeNull();
       const source = (
@@ -6076,7 +6070,7 @@ describe("d1109-cred-screens, run C", () => {
       await addReady(second.client, projectId, "Add a footer");
       const check = await second.client.startCheck(projectId);
       expect(check.credential?.line).toMatch(
-        /^You said yes to your API key until 11:40, so this runs on it \((about CHF \d+\.\d\d|less than CHF 0\.01)\)\.$/,
+        /^You said yes to your API key until 11:40, so this runs on it \((about \$\d+\.\d\d|less than \$0\.01)\)\.$/,
       );
       expect(check.credential?.runOut).toBeNull();
     } finally {
@@ -6118,7 +6112,7 @@ describe("d1109-cred-screens, run C", () => {
       expect((await card())?.planCredentialLine).toMatch(
         new RegExp(
           // W8f-left-34: within 100 characters (was ": you are asked before your API key is used").
-          `^Your subscription is at its limit until ${at}: your API key needs your yes \\(about CHF \\d+\\.\\d\\d\\)\\.$`,
+          `^Your subscription is at its limit until ${at}: your API key needs your yes \\(about \\$\\d+\\.\\d\\d\\)\\.$`,
         ),
       );
       await setPolicyCs(client, "subscription_then_wait");
@@ -6333,7 +6327,7 @@ describe("d1109-cred-screens, run C", () => {
       // l4-cred-screens (L4-creds-15): the plan's figure says what it costs.
       expect(first?.planCredentialLine).toMatch(
         new RegExp(
-          `^Your subscription is at its limit until ${at}: your API key does the work meanwhile \\(about CHF \\d+\\.\\d\\d\\)\\.$`,
+          `^Your subscription is at its limit until ${at}: your API key does the work meanwhile \\(about \\$\\d+\\.\\d\\d\\)\\.$`,
         ),
       );
       const lines = (first?.planTasks ?? []).map((t) => t.runsOn?.line ?? null);
@@ -6388,7 +6382,7 @@ describe("d1109-cred-screens, run C", () => {
       );
       expect(held.oneOff?.label).toBe("Use API key");
       expect(held.oneOff?.explain).toMatch(
-        /^Answers this question on your API key: (about CHF \d+\.\d\d|less than CHF 0\.01)\.$/,
+        /^Answers this question on your API key: (about \$\d+\.\d\d|less than \$0\.01)\.$/,
       );
       expect(held.offer ?? null).toBeNull();
       expect(keyCalls()).toBe(0);
@@ -6424,7 +6418,7 @@ describe("d1109-cred-screens, run C", () => {
   // CS-9 (CE-11's CostView.byCredential): Costs splits the spend by the credential that paid it,
   // from the ledger, the rows adding up to the total; the subscription's row is an estimate with
   // its share of the allowance.
-  it("CS-9: GET /costs carries By credential: the key's CHF, the subscription's estimate and share, adding up to the total", async () => {
+  it("CS-9: GET /costs carries By credential: the key's amount, the subscription's estimate and share, adding up to the total", async () => {
     const { rt, client, clock } = await composeCs();
     try {
       const sources = await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 });
@@ -6434,8 +6428,7 @@ describe("d1109-cred-screens, run C", () => {
         human_id: rt.human.id,
         billing_source_id: key?.id ?? null,
         kind: "api",
-        usd_micro: 1_500_000,
-        chf_micro: 1_200_000,
+        usd_micro: 1_200_000,
         model: "claude-sonnet-5-5",
         occurred_at: clock.nowIso(),
       } as never);
@@ -6443,8 +6436,7 @@ describe("d1109-cred-screens, run C", () => {
         human_id: rt.human.id,
         billing_source_id: sub?.id ?? null,
         kind: "subscription",
-        usd_micro: 2_625_000,
-        chf_micro: 2_100_000,
+        usd_micro: 2_100_000,
         plan_usage_share: 0.12,
         model: "claude-sonnet-5-5",
         occurred_at: clock.nowIso(),
@@ -6454,9 +6446,9 @@ describe("d1109-cred-screens, run C", () => {
       expect(rows.map((r) => r.kind)).toEqual(["subscription", "api_key"]);
       expect(rows.reduce((a, r) => a + r.cost.usdMicro, 0)).toBe(costs.totals.usdMicro);
       expect(rows[0]?.words).toMatch(
-        /^Your Claude subscription: CHF \d+\.\d\d \(estimate, 12% of its allowance\)$/,
+        /^Your Claude subscription: \$\d+\.\d\d \(estimate, 12% of its allowance\)$/,
       );
-      expect(rows[1]?.words).toBe(`Your API key: ${formatChf(rows[1]?.cost.chfMicro ?? -1)}`);
+      expect(rows[1]?.words).toBe(`Your API key: ${formatUsd(rows[1]?.cost.usdMicro ?? -1)}`);
       expect(rows[0]?.share).toBe(0.12);
     } finally {
       await rt.close();
@@ -6485,7 +6477,7 @@ describe("d1109-cred-screens, run C", () => {
         [
           tight.id,
           expect.stringMatching(
-            /^"Add a footer line with the club's name to index\.html": its budget of CHF \d+\.\d\d may leave too little for its review, which then waits for Continue\.$/,
+            /^"Add a footer line with the club's name to index\.html": its budget of \$\d+\.\d\d may leave too little for its review, which then waits for Continue\.$/,
           ),
         ],
       ]);
@@ -6525,10 +6517,10 @@ describe("d1109-cred-screens, run C", () => {
         "Use API key",
       );
       // The month's cap has no room: nothing to offer either.
-      // W8i-chf-anchor: set as the person sets it. A01 (W8j-lce-budgetround): a typed CHF has at
-      // most two decimals, so the cap is CHF 0.02 below the CHF 0.024 booked (before: a cap of
-      // CHF 0.024, refused now in words).
-      await setMonthlyCapChf(client, 0.02);
+      // Set as the person sets it. A01 (W8j-lce-budgetround): a typed amount has at most two
+      // decimals, so the cap is $0.02, below the $0.024 booked (before: a cap of $0.024, refused
+      // now in words).
+      await setMonthlyCapUsd(client, 0.02);
       await rt.store.costLedger.record({
         human_id: rt.human.id,
         agent_id: rt.agent.id,
@@ -6537,15 +6529,14 @@ describe("d1109-cred-screens, run C", () => {
         task_id: null,
         run_id: null,
         kind: "api",
-        usd_micro: 30_000,
-        chf_micro: 24_000,
+        usd_micro: 24_000,
         model: "fake",
       });
       expect((await client.startCheck(project.id)).credential?.runOut ?? null).toBeNull();
       // Room again, but the session's budget is above what is left this month: refused in words,
       // and no yes is written for the stop (the key is not widened by a start that never ran).
-      // CHF 0.82 less the CHF 0.024 booked: CHF 0.79 left this month, cut to whole centimes.
-      await setMonthlyCapChf(client, 0.82, rt);
+      // $0.82 less the $0.024 booked: $0.79 left this month, cut to whole cents.
+      await setMonthlyCapUsd(client, 0.82, rt);
       const agentId = (await client.agents())[0]?.id ?? "";
       await expect(
         client.startSession({
@@ -6618,7 +6609,6 @@ describe("d1109-cred-screens, run C", () => {
         billing_source_id: sub?.id ?? null,
         kind: "subscription",
         usd_micro: 0,
-        chf_micro: 0,
         plan_usage_share: 0.95,
         model: "claude-sonnet-5-5",
       } as never);
@@ -6800,7 +6790,7 @@ describe("d1109-cred-screens, run C", () => {
       // l4-cred-screens (L4-creds-15): with the plan's figure, as the ask card says it.
       expect(after?.planCredentialLine).toMatch(
         new RegExp(
-          `^Your subscription is at its limit until ${at}: you said yes, so your API key does the work meanwhile \\(about CHF \\d+\\.\\d\\d\\)\\.$`,
+          `^Your subscription is at its limit until ${at}: you said yes, so your API key does the work meanwhile \\(about \\$\\d+\\.\\d\\d\\)\\.$`,
         ),
       );
       const lines = (after?.planTasks ?? []).map((t) => t.runsOn?.line ?? "");
@@ -6822,7 +6812,7 @@ describe("d1109-cred-screens, run C", () => {
   }, 120_000);
 
   // fixup-d1109-cred-screens (review blocking 3): with nothing to run, start-check still offered
-  // "Use API key" ("about CHF 0.00"), and pressing it wrote the person's standing yes for the
+  // "Use API key" ("about $0.00"), and pressing it wrote the person's standing yes for the
   // stop before the start was refused: every other project's work and chat then moved onto the
   // key. The offer needs a start that runs something, and the yes is written after every refusal.
   it("CS-3 (fix-up): Use API key is offered only for a start that runs something; a start refused for nothing to run or for Stop all writes no yes", async () => {
@@ -6848,7 +6838,7 @@ describe("d1109-cred-screens, run C", () => {
       const nothing = await client.startCheck(project.id);
       expect(nothing.blocked?.sentence).toBe("Nothing can run: no task is ready.");
       expect(nothing.credential?.runOut ?? null).toBeNull();
-      expect(JSON.stringify(nothing.credential ?? {})).not.toContain("CHF 0.00");
+      expect(JSON.stringify(nothing.credential ?? {})).not.toContain("$0.00");
       await expect(
         client.startSession({ agentId, projectId: project.id, useOtherCredential: true }),
       ).rejects.toThrow("Nothing can run: no task is ready.");
@@ -7073,7 +7063,7 @@ describe("l4-cred-engine, run L4", () => {
     };
     const { rt, client, keyCalls } = await daemon(clock, sdkQuery, "fr-ui-real-l4share-");
     try {
-      // USD 0.01 a month: the first call passes Forerunner's share of it.
+      // $0.01 a month: the first call passes Forerunner's share of it.
       await client.setPlanAllowance(0.01);
       const project = await client.createProject({ name: "Pond notes", goal: "Pond notes" });
       await client.createTask(project.id, {
@@ -7288,10 +7278,10 @@ describe("l4-cred-screens, run L4", () => {
     });
     return row.id;
   }
-  const chfIn = (s: string | null | undefined) => /about (CHF \d+\.\d\d)/.exec(s ?? "")?.[1];
+  const usdIn = (s: string | null | undefined) => /about (\$\d+\.\d\d)/.exec(s ?? "")?.[1];
 
-  // L4-creds-15 (live check 4, LC-C24: the ask card said about CHF 0.10, the Start dialog CHF
-  // 0.15 and the plan card CHF 0.37 for the same waiting work): one figure, the promise of the
+  // L4-creds-15 (live check 4, LC-C24: the ask card said about $0.10, the Start dialog
+  // $0.15 and the plan card $0.37 for the same waiting work): one figure, the promise of the
   // task that met the stop and its follower with their review parts.
   it("L4-creds-15: the ask card's figure and the Start dialog's Use API key say the same, A and its follower B with their review parts; the dialog still names both", async () => {
     const calls: string[] = [];
@@ -7315,17 +7305,17 @@ describe("l4-cred-screens, run L4", () => {
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.status === "open" && (r.title ?? "").startsWith("Use your API key"),
       );
-      const onCard = chfIn(card?.body);
+      const onCard = usdIn(card?.body);
       expect(onCard, card?.body ?? "no ask card").toBeDefined();
       const check = await client.startCheck(project.id);
       expect(check.runnable.map((t) => t.title)).toEqual(["Style the page"]);
       expect(check.later.map((t) => t.title)).toEqual(["Write the copy"]);
-      expect(chfIn(check.credential?.runOut?.use.explain)).toBe(onCard);
+      expect(usdIn(check.credential?.runOut?.use.explain)).toBe(onCard);
       const both = [...check.runnable, ...check.later].reduce(
-        (sum, t) => sum + t.estimate.chfMicro,
+        (sum, t) => sum + t.estimate.usdMicro,
         0,
       );
-      expect(Math.abs(Number(onCard?.slice(4)) - both / 1_000_000)).toBeLessThanOrEqual(0.011);
+      expect(Math.abs(Number(onCard?.slice(1)) - both / 1_000_000)).toBeLessThanOrEqual(0.011);
       expect(keyCalls()).toHaveLength(0);
     } finally {
       await settleSessions(rt);
@@ -7357,15 +7347,14 @@ describe("l4-cred-screens, run L4", () => {
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.projectId === project.id && r.status === "open" && r.planTasks,
       );
-      const figure = chfIn(card?.planCredentialLine);
+      const figure = usdIn(card?.planCredentialLine);
       expect(figure, card?.planCredentialLine ?? "no plan card").toBeDefined();
       const check = await client.startCheck(project.id);
-      const rate = check.workBudget.chfMicro / check.workBudget.usdMicro;
       const planned = Math.min(
         (card?.planTasks ?? []).reduce((s, t) => s + (t.estimateUsdMicro ?? 0), 0),
         check.workBudget.usdMicro,
       );
-      expect(Math.abs(Number(figure?.slice(4)) - (planned * rate) / 1_000_000)).toBeLessThan(0.011);
+      expect(Math.abs(Number(figure?.slice(1)) - planned / 1_000_000)).toBeLessThan(0.011);
     } finally {
       await settleSessions(rt);
       await rt.close();
@@ -7455,7 +7444,7 @@ describe("l4-cred-screens, run L4", () => {
       await restSource(rt, "api_key", resetAt);
       const check = await client.startCheck(project.id);
       expect(check.credential?.line).toMatch(
-        /^Your API key is at its limit until 11:40, so this runs on your subscription \((about CHF \d+\.\d\d|less than CHF 0\.01)\)\.$/,
+        /^Your API key is at its limit until 11:40, so this runs on your subscription \((about \$\d+\.\d\d|less than \$0\.01)\)\.$/,
       );
       expect(check.blocked).toBeNull();
       expect(check.credential?.runOut).toBeNull();
@@ -7487,7 +7476,7 @@ describe("l4-cred-screens, run L4", () => {
   // fixup-l4-cred-screens (the review's blocking #3; L4-creds-17, design §1 "what the app says is
   // true now"): under "API key first, then subscription" with the key resting, work that only the
   // key can do here does not run on the subscription; it waits for the key. The dialog said "...,
-  // so this runs on your subscription (about CHF 0.06)." beside "Nothing can run until 11:40
+  // so this runs on your subscription (about $0.06)." beside "Nothing can run until 11:40
   // (your API key's limit). ...". Both forms of such work: commands set to the API key, and a
   // task that needs the person's answers (the subscription cannot ask while it works).
   it("L4-creds-17: key first with the key resting and work only the key can do: the dialog says only that nothing can run until the key is back", async () => {
@@ -7559,7 +7548,7 @@ describe("l4-cred-screens, run L4", () => {
       const plain = await client.createProject({ name: "Quote page", goal: "A quote" });
       await addTask(client, plain.id, "Style the page");
       expect((await client.startCheck(plain.id)).credential?.line).toMatch(
-        /^Your API key is at its limit until 11:40, so this runs on your subscription \((about CHF \d+\.\d\d|less than CHF 0\.01)\)\.$/,
+        /^Your API key is at its limit until 11:40, so this runs on your subscription \((about \$\d+\.\d\d|less than \$0\.01)\)\.$/,
       );
       expect(calls).toHaveLength(0);
       expect(keyCalls()).toHaveLength(0);
@@ -7597,12 +7586,12 @@ describe("l4-cred-screens, run L4", () => {
         await restSource(rt, "api_key", resetAt);
         const plain = (await client.startCheck(alone.id)).credential?.line ?? "";
         expect(plain).toMatch(
-          /^Your API key is at its limit until 11:40, so this runs on your subscription \((about CHF \d+\.\d\d|less than CHF 0\.01)\)\.$/,
+          /^Your API key is at its limit until 11:40, so this runs on your subscription \((about \$\d+\.\d\d|less than \$0\.01)\)\.$/,
         );
         const check = await client.startCheck(mixed.id);
         const line = check.credential?.line ?? "";
         expect(line).toMatch(
-          /^Your API key is at its limit until 11:40, so this runs on your subscription \((about CHF \d+\.\d\d|less than CHF 0\.01)\)\. "Write the tool notes" waits for your API key\.$/,
+          /^Your API key is at its limit until 11:40, so this runs on your subscription \((about \$\d+\.\d\d|less than \$0\.01)\)\. "Write the tool notes" waits for your API key\.$/,
         );
         // The figure is the subscription's work alone, as for the project without the key's task.
         expect(/\((.*)\)\./.exec(line)?.[1]).toBe(/\((.*)\)\./.exec(plain)?.[1]);
@@ -7634,7 +7623,6 @@ describe("l4-cred-screens, run L4", () => {
         billing_source_id: sub?.id ?? null,
         kind: "subscription",
         usd_micro: 0,
-        chf_micro: 0,
         plan_usage_share: 0.95,
         model: "claude-sonnet-5-5",
       } as never);
@@ -7701,7 +7689,6 @@ describe("l4-cred-screens, run L4", () => {
         billing_source_id: sub?.id ?? null,
         kind: "subscription",
         usd_micro: 0,
-        chf_micro: 0,
         plan_usage_share: 0.95,
         model: "claude-sonnet-5-5",
       } as never);
@@ -7799,34 +7786,33 @@ describe("l4-cred-screens, run L4", () => {
     }
   }, 60_000);
 
-  // L4-creds-25 (live check 4's LC-C25: Costs said "Your API key: CHF 0.00" beside "less than
-  // CHF 0.01" for three small rows): By credential follows the money rule (design §5 rule 7).
-  it("L4-creds-25: GET /costs' By credential reads 'Your API key: less than CHF 0.01' for three small rows, and no CHF 0.00 for an amount above zero", async () => {
+  // L4-creds-25 (live check 4's LC-C25: Costs said "Your API key: $0.00" beside "less than
+  // $0.01" for three small rows): By credential follows the money rule (design §5 rule 7).
+  it("L4-creds-25: GET /costs' By credential reads 'Your API key: less than $0.01' for three small rows, and no $0.00 for an amount above zero", async () => {
     const { rt, client, clock } = await composeL4();
     try {
       const project = await client.createProject({ name: "Quote page", goal: "A quote" });
       const key = (
         await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })
       ).find((s) => s.kind === "api_key");
-      // The live check's three API rows: 1665, 181 and 189 micro CHF.
-      for (const chf of [1665, 181, 189])
+      // The live check's three API rows, each far under a cent.
+      for (const usd of [1665, 181, 189])
         await rt.store.costLedger.insert({
           human_id: rt.human.id,
           project_id: project.id,
           billing_source_id: key?.id ?? null,
           kind: "api",
-          usd_micro: Math.round(chf * 1.25),
-          chf_micro: chf,
+          usd_micro: usd,
           model: "claude-sonnet-5-5",
           occurred_at: clock.nowIso(),
         } as never);
       const costs = await client.costs({ projectId: project.id });
       const rows = costs.byCredential ?? [];
       expect(rows.map((r) => r.kind)).toEqual(["api_key"]);
-      expect(rows[0]?.cost.chfMicro ?? 0).toBeGreaterThan(0);
-      expect(rows[0]?.words).toBe("Your API key: less than CHF 0.01");
-      // Nothing the Costs tab shows in words reads CHF 0.00 for the spend above zero.
-      expect(rows.map((r) => r.words).join(" ")).not.toMatch(/CHF 0\.00/);
+      expect(rows[0]?.cost.usdMicro ?? 0).toBeGreaterThan(0);
+      expect(rows[0]?.words).toBe("Your API key: less than $0.01");
+      // Nothing the Costs tab shows in words reads $0.00 for the spend above zero.
+      expect(rows.map((r) => r.words).join(" ")).not.toMatch(/\$0\.00/);
     } finally {
       await rt.close();
     }
@@ -7933,7 +7919,7 @@ describe("l4-cred-screens, run L4", () => {
   // still shows the first question with its hold reply, and the answered one once.
   it("L4-creds-19: with two held questions, the press on the newest reaches the model with no hold reply in its history, after composing again too", async () => {
     const clock = new SimulatedClock("2026-03-05T08:00:00Z");
-    const scripted = new ScriptedProvider([{ text: "It has cost CHF 0.40 so far." }], clock);
+    const scripted = new ScriptedProvider([{ text: "It has cost $0.40 so far." }], clock);
     const standIn = messagesApiStandIn({ model: new AcceptingCriticProvider(scripted), clock });
     const first = await composeL4({ clock, standIn });
     const earlier = "which task is next?";
@@ -7960,7 +7946,7 @@ describe("l4-cred-screens, run L4", () => {
         oneOff: true,
         heldTurn: two.transcriptId,
       });
-      expect(answered.reply).toContain("It has cost CHF 0.40 so far.");
+      expect(answered.reply).toContain("It has cost $0.40 so far.");
       // The model's request: the pressed question once, and no line the model never wrote.
       const messages = modelSaw();
       expect(messages.filter((m) => m.role === "user" && m.text.includes(said))).toHaveLength(1);
@@ -7972,7 +7958,7 @@ describe("l4-cred-screens, run L4", () => {
       const turns = (await first.client.conversation(null)).turns;
       expect(turns.map((t) => t.said)).toEqual([earlier, said]);
       expect(turns[0]?.reply?.text).toMatch(/so I have not answered/);
-      expect(turns[1]?.reply?.text ?? "").toContain("It has cost CHF 0.40 so far.");
+      expect(turns[1]?.reply?.text ?? "").toContain("It has cost $0.40 so far.");
       await settleSessions(first.rt);
       home = first.home;
     } finally {
@@ -7990,12 +7976,12 @@ describe("l4-cred-screens, run L4", () => {
         text: "and what is left?",
         oneOff: true,
       });
-      expect(next.reply).toContain("It has cost CHF 0.40 so far.");
+      expect(next.reply).toContain("It has cost $0.40 so far.");
       const messages = modelSaw();
       expect(messages.some((m) => m.text.includes("so I have not answered"))).toBe(false);
       expect(messages.filter((m) => m.role === "user" && m.text.includes(said))).toHaveLength(1);
       expect(
-        messages.filter((m) => m.role === "assistant" && m.text.includes("CHF 0.40")),
+        messages.filter((m) => m.role === "assistant" && m.text.includes("$0.40")),
       ).toHaveLength(1);
       await settleSessions(second.rt);
     } finally {
@@ -8146,8 +8132,8 @@ describe("w8-carried-tail, wave 8", () => {
 
   // W8d-left-20 (design §5 rule 5, no zero figures): after a session that only held a task (the
   // access hold, W8-repo-1), the Overview's Last result read '"X" needs your decision (Inbox).
-  // CHF 0.00.'. A session that spent nothing names no money, whatever it ended on.
-  it("W8d-left-20: GET /projects/:id/summary after a session whose only task waited on the access hold: Last result says what needs the person and no CHF 0.00", async () => {
+  // $0.00.'. A session that spent nothing names no money, whatever it ended on.
+  it("W8d-left-20: GET /projects/:id/summary after a session whose only task waited on the access hold: Last result says what needs the person and no $0.00", async () => {
     const w = await sharedWorld("w8ctheld");
     homes.push(w.work);
     const { rt, client } = await w.compose();
@@ -8179,14 +8165,14 @@ describe("w8-carried-tail, wave 8", () => {
       expect((await client.projectSummary(project.id)).lastSession?.summary).toBe(held);
       expect((await client.session(sessionId)).summary).toBe(held);
       // fixup-w8-carried-tail (review finding 2): the same session's page named the money twice
-      // more: its log's end line read "Session over: 1 needs you. CHF 0.00." and the task's row
-      // "CHF 0.00". The session spent nothing, so neither names money.
-      expect((await client.session(sessionId)).spent.chfMicro).toBe(0);
+      // more: its log's end line read "Session over: 1 needs you. $0.00." and the task's row
+      // "$0.00". The session spent nothing, so neither names money.
+      expect((await client.session(sessionId)).spent.usdMicro).toBe(0);
       const person = (await client.sessionEvents(sessionId))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
       expect(person.at(-1)).toBe("Session over: 1 needs you.");
-      expect(person.join("\n")).not.toContain("CHF 0.00");
+      expect(person.join("\n")).not.toContain("$0.00");
       expect(
         (await client.sessionTasks(sessionId)).tasks.map((t) => [t.title, t.spentWords]),
       ).toEqual([["Write kite/about.txt about the club", ""]]);
@@ -8500,16 +8486,11 @@ describe("w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a 
   const cases: [string, unknown, string][] = [
     [
       "session_cap_usd_micro",
-      50_000_000,
-      "The session budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
-    ],
-    [
-      "session_cap_chf_micro",
       40_000_000,
       "The session budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
     ],
     [
-      "budget_chf_micro",
+      "budget_usd_micro",
       400_000_000,
       "The project's budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
     ],
@@ -8708,7 +8689,7 @@ describe("w8-own-devices, wave 8: the review-failed card's note is the person's 
 });
 
 // w8f-own-devices, wave 8 (W8e-left-24, never cut): PUT /projects/:id/settings still took the
-// planning call's hard cap (intake_budget_usd_micro: USD 99 per planning call answered 200) and
+// planning call's hard cap (intake_budget_usd_micro: $99 per planning call answered 200) and
 // the project's ownership and link records (members, shared_with, took_over, together and the
 // join records). No command owns them through this route, so it refuses each in words and
 // writes nothing; the fake daemon refuses them the same way (settings-route-refusals.test.ts).
@@ -10668,7 +10649,7 @@ describe("w8h-start-tests, wave 8: kept work is gone only where its session ran 
 // the session page and the Sessions row said when it was last seen, but the task its session
 // held still read "Running" on its Tasks row, in the Overview's Next, in the session page's
 // "Tasks in this session" and in chat's task list; chat's facts said "running_sessions: 1"; the
-// Sessions row said "CHF 0.00 so far"; and /health counted the other computer's session as this
+// Sessions row said "$0.00 so far"; and /health counted the other computer's session as this
 // computer's (the desktop's Quit asked whether to stop a session that runs elsewhere). One store,
 // the person's two desktops composed on it.
 describe("w8f-words-fake, wave 8: a task your gone computer's session holds is never called running (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit)", () => {
@@ -10822,7 +10803,7 @@ describe("w8f-words-fake, wave 8: a task your gone computer's session holds is n
     const listed = (await client.projectSessions(project.id)).working.find(
       (r) => r.id === sessionId,
     );
-    // w8i-words-nc (W8e-left-73): nothing spent, so no amount (before: "CHF 0.00").
+    // w8i-words-nc (W8e-left-73): nothing spent, so no amount (before: "$0.00").
     expect(listed).toMatchObject({ elsewhere: "gone", spentWords: "" });
     // W8h-od4-quit: still nothing of this computer's to stop.
     expect((await client.health()).activeSessions).toBe(0);
@@ -11247,18 +11228,18 @@ describe("w8i-fake-drift, wave 8: the commands name their project by its words (
           source: "ui",
           confirm: "tap",
         });
-      const none = await run("budget.set", { scope: "project", amountChf: 3 });
+      const none = await run("budget.set", { scope: "project", amountUsd: 3 });
       expect(none.status).toBe("refused");
       expect((none as { reason?: string }).reason).toBe(
         "No project is open; say which project it is for.",
       );
       for (const name of ["Atlas", "Kite club", "Kite shop"])
         await rt.store.project.insert({ name, goal: name, autonomy_level: 2 });
-      const set = await run("budget.set", { scope: "project", amountChf: 3, project: "atlas" });
+      const set = await run("budget.set", { scope: "project", amountUsd: 3, project: "atlas" });
       expect(set.status, JSON.stringify(set)).toBe("done");
       expect((set as { sentence?: string }).sentence).toMatch(/the project budget for Atlas/);
       for (const [name, params] of [
-        ["budget.set", { scope: "project", amountChf: 3, project: "Kite" }],
+        ["budget.set", { scope: "project", amountUsd: 3, project: "Kite" }],
         ["repo.create", { project: "Kite" }],
         ["repo.take_over", { project: "Kite" }],
         ["project.switch", { project: "Kite" }],

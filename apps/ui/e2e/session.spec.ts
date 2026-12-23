@@ -22,12 +22,12 @@ test("start a session from the project page and watch the live view fill over SS
   await expect(page).toHaveURL(/\/sessions\/sess_\d+$/);
   const calls = await recordedCalls(request);
   const started = calls.find((c) => c.path === "/sessions");
-  // w8j-start-truth (W8j-chf-queuedstart): the dialog sends the CHF typed; the daemon builds
-  // the USD at the rate of the day the session runs (before: USD 5.00, CHF 4 at 0.80).
+  // w8j-start-truth (W8j-chf-queuedstart): the dialog sends the amount typed; the daemon builds
+  // the USD at the rate of the day the session runs (before: USD 5.00, $4 at 0.80).
   expect(started?.body).toMatchObject({
     agentId: "agent_alice",
     projectId: "proj_atlas",
-    budgetChfMicro: 4_000_000,
+    budgetUsdMicro: 4_000_000,
     note: "browser test",
   });
   expect(started?.body).not.toHaveProperty("budgetUsdMicro");
@@ -55,7 +55,7 @@ test("start a session from the project page and watch the live view fill over SS
   await expect(escalation.getByTestId("level-badge")).toHaveAccessibleName("Needs you");
   await expect(escalation).not.toContainText("escalation");
   await expect(page.getByTestId("steps")).toHaveText("6");
-  await expect(page.getByTestId("session-spend")).toContainText("CHF 3.60");
+  await expect(page.getByTestId("session-spend")).toContainText("$3.60");
 
   // Details: the detail events in words and the level filters; the event types and the raw
   // payloads only behind "Show the raw events" (l3-small, run L3, L3-run-12).

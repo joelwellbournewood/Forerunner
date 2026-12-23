@@ -20,6 +20,7 @@ import { EnforcementHooks } from "../src/enforcement/hooks.ts";
 import { AllowAllCaps, NoSecrets } from "../src/enforcement/ports.ts";
 import {
   docsTaskFor,
+  formatHandoverReport,
   HANDOVER_AUDIT_TOOL,
   HandoverJob,
   type HandoverSessionRequest,
@@ -164,7 +165,7 @@ async function harness(replies: ScriptedReply[]): Promise<Harness> {
   const notifier = new FakeNotifier();
   // The specialist's hooks write their audit and ledger rows to the store, as the daemon's do:
   // the job reads the stuck places off those rows.
-  const ports = statePorts(w.store, { chfPerUsd: () => 0.8 });
+  const ports = statePorts(w.store);
   const hooks = new EnforcementHooks({
     tokens: w.tokens,
     caps: new AllowAllCaps(),
@@ -320,7 +321,7 @@ describe("monthly handover test job (P.15)", () => {
           agentId: fresh.id,
           projectId: w.project,
           taskId: report.taskId,
-          budgetCapUsdMicro: 5_000_000,
+          budgetCapUsdMicro: 4_000_000,
         },
       ]);
       const task = await w.store.task.mustGet(report.taskId);
@@ -416,8 +417,16 @@ describe("monthly handover test job (P.15)", () => {
       expect(said[0]).toBe(
         `Handover test on ${(await w.store.project.mustGet(w.project)).name}: a fresh agent with no memory tried "${SEED.title}" in the session of 09:00.`,
       );
-      // A01 (ADR 0008): this run cost under a centime, said so (before, half-up: "CHF 0.01").
-      expect(said[1]).toBe("It made the change. It cost less than CHF 0.01.");
+      // The run's exact cost is nearest to one cent.
+      expect(report.session.spentUsdMicro).toBeGreaterThanOrEqual(10_000);
+      expect(report.session.spentUsdMicro).toBeLessThan(15_000);
+      expect(said[1]).toBe("It made the change. It cost $0.01.");
+      // A01 (ADR 0008): a run that cost under a cent says so (before, half-up: "$0.01").
+      const underACent = formatHandoverReport({
+        ...report,
+        session: { ...report.session, spentUsdMicro: 9_999 },
+      });
+      expect(underACent.split("\n")[1]).toBe("It made the change. It cost less than $0.01.");
       expect(said.at(-1)).toBe(
         'Filed the docs task "Docs: where the handover agent got stuck (2026-10-20)"; it runs at your next Start.',
       );
@@ -1009,7 +1018,7 @@ describe("monthly handover test job (P.15)", () => {
       enabled: true,
       day: 1,
       time: "07:00",
-      budgetUsdMicro: 5_000_000,
+      budgetUsdMicro: 4_000_000,
       seed: null,
     });
     expect(

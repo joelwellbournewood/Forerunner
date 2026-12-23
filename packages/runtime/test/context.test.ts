@@ -144,8 +144,8 @@ describe("context: cache layout", () => {
     });
     expect(sys).toBe("You are the coder.\n\nProject X\n\n# Pinned lessons\n- use pnpm");
     expect(
-      volatilePreamble({ now: "2026-03-02T10:00:00Z", budgetLeftChf: 4.2, skip: undefined }),
-    ).toBe("# Now\n- now: 2026-03-02T10:00:00Z\n- budgetLeftChf: 4.2");
+      volatilePreamble({ now: "2026-03-02T10:00:00Z", budgetLeftUsd: 4.2, skip: undefined }),
+    ).toBe("# Now\n- now: 2026-03-02T10:00:00Z\n- budgetLeftUsd: 4.2");
   });
 });
 

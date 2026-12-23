@@ -1,4 +1,4 @@
-import { formatAmount } from "@forerunner/billing";
+import { formatUsd } from "@forerunner/billing/cents";
 import type { CommandOutcome, CommandScope, Risk } from "./types.ts";
 
 /**
@@ -12,7 +12,6 @@ export type ChangeDuration = "until reverted" | "permanent" | `until ${string}`;
 export interface ChangeImpact {
   /** Signed delta in potential spend, when the change is about money. */
   costUsdMicro?: number;
-  costChfMicro?: number;
   risk: Risk;
 }
 
@@ -77,21 +76,6 @@ export const SCOPE_LABELS: Record<CommandScope, string> = {
 export const UNDO_HINT = "Say undo or tap Undo in the change log.";
 export const NO_UNDO_HINT = "This cannot be undone.";
 
-/** "CHF 5", "CHF 12.50": the billing formatter without a trailing ".00". */
-export function formatChfShort(chfMicro: number): string {
-  const amount = formatAmount(chfMicro, { decimals: 2 });
-  return `CHF ${amount.endsWith(".00") ? amount.slice(0, -3) : amount}`;
-}
-
-/**
- * "CHF 5.00", "CHF 12.50": money in a sentence, two decimals (design section 5 rule 7).
- * w8h-words-redo (W8h-st5-chftwo): the card's read-back says "Spend impact: +CHF 15.00."; before,
- * `formatChfShort` cut it to "+CHF 15.".
- */
-export function formatChfExact(chfMicro: number): string {
-  return `CHF ${formatAmount(chfMicro, { decimals: 2 })}`;
-}
-
 export interface CardInput {
   command: string;
   what: string;
@@ -108,7 +92,6 @@ export interface CardInput {
   /** The rendered end of the window, e.g. "06:00"; required with expiresAt. */
   untilText?: string;
   costUsdMicro?: number;
-  costChfMicro?: number;
   /** The read-back as one question (`ChangeCard.ask`). */
   ask?: string;
   /** The card quotes text the person did not write (`ChangeCard.untrusted`). */
@@ -128,7 +111,6 @@ export function buildCard(input: CardInput): ChangeCard {
       : "permanent";
   const impact: ChangeImpact = { risk: input.risk };
   if (input.costUsdMicro !== undefined) impact.costUsdMicro = input.costUsdMicro;
-  if (input.costChfMicro !== undefined) impact.costChfMicro = input.costChfMicro;
   return {
     command: input.command,
     what: input.what,
@@ -177,14 +159,12 @@ export function mergeCards(parts: readonly ChangeCard[]): ChangeCard {
   const firstExpiry = expiring[0] ?? null;
   const first = parts.find((p) => p.expiresAt === firstExpiry);
   const costUsd = parts.reduce((n, p) => n + (p.impact.costUsdMicro ?? 0), 0);
-  const costChf = parts.reduce((n, p) => n + (p.impact.costChfMicro ?? 0), 0);
   const projectIds = new Set(parts.map((p) => p.projectId).filter((x): x is string => !!x));
   const projectNames = [
     ...new Set(parts.map((p) => p.projectName).filter((x): x is string => !!x)),
   ];
   const impact: ChangeImpact = { risk };
   if (parts.some((p) => p.impact.costUsdMicro !== undefined)) impact.costUsdMicro = costUsd;
-  if (parts.some((p) => p.impact.costChfMicro !== undefined)) impact.costChfMicro = costChf;
   return {
     command: "compose",
     what: parts.map((p) => p.what).join("; "),
@@ -261,8 +241,8 @@ export function renderChangeCard(card: ChangeCard, opts: RenderOptions = {}): st
   lines.push(scope);
   lines.push(`How long: ${card.duration}.`);
   const cost =
-    card.impact.costChfMicro !== undefined
-      ? ` Spend impact: ${card.impact.costChfMicro >= 0 ? "+" : "-"}${formatChfExact(Math.abs(card.impact.costChfMicro))}.`
+    card.impact.costUsdMicro !== undefined
+      ? ` Spend impact: ${card.impact.costUsdMicro >= 0 ? "+" : "-"}${formatUsd(Math.abs(card.impact.costUsdMicro))}.`
       : "";
   lines.push(`Risk: ${card.impact.risk}.${cost}`);
   lines.push(`Undo: ${card.undoHint}`);

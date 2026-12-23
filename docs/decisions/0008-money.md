@@ -1,7 +1,8 @@
 # 0008 — Money: USD micro-units in the ledger, CHF at a daily rate, plan usage as a share
 
 Date: 2026-10-20
-Status: accepted
+Status: accepted; its currency part (points 2 to 4 and the amendments on francs) is replaced by
+[ADR 0128](0128-us-dollars-everywhere.md), 2026-12-22: US dollars only, no exchange rate
 
 ## Context
 

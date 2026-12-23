@@ -10,7 +10,6 @@ import {
   type SavingsRun,
   type TaskOutcome,
 } from "../src/ledger.ts";
-import { FixedRateSource, type RateQuote, type RateSource, toRateDate } from "../src/rates.ts";
 import { InMemoryLedger } from "../src/sink.ts";
 import { makeBillingSource } from "../src/sources.ts";
 
@@ -28,10 +27,10 @@ describe("CostLedger", () => {
   beforeEach(() => {
     clock = new SimulatedClock("2026-10-20T10:00:00.000Z");
     mem = new InMemoryLedger(clock);
-    ledger = new CostLedger({ sink: mem, query: mem, rates: new FixedRateSource(0.8), clock });
+    ledger = new CostLedger({ sink: mem, query: mem, clock });
   });
 
-  it("records an API charge with USD from the table and CHF at the day's rate", async () => {
+  it("records an API charge at the price table's dollars, with what it was for", async () => {
     const r = await ledger.record({
       usage: { tokens_in: M, tokens_out: 0 },
       model: "claude-sonnet-4-5",
@@ -47,7 +46,6 @@ describe("CostLedger", () => {
       specialist: "coder",
     });
     expect(r.estimated).toBe(false);
-    expect(r.rate.origin).toBe("fixed");
     expect(r.entry).toMatchObject({
       human_id: "alice",
       agent_id: "a1",
@@ -58,8 +56,6 @@ describe("CostLedger", () => {
       billing_source_id: "alice-api",
       kind: "api",
       usd_micro: 3 * M,
-      chf_micro: 2_400_000,
-      rate_chf_per_usd: 0.8,
       plan_usage_share: null,
       model: "claude-sonnet-4-5",
       specialist: "coder",
@@ -118,40 +114,6 @@ describe("CostLedger", () => {
     ).rejects.toMatchObject({ code: "validation" });
   });
 
-  it("uses the rate for the day the charge occurred", async () => {
-    const byDay: RateSource = {
-      async chfPerUsd(d) {
-        return (await this.quote(d)).chfPerUsd;
-      },
-      async quote(d): Promise<RateQuote> {
-        const date = toRateDate(d);
-        return {
-          chfPerUsd: date === "2026-10-19" ? 0.5 : 0.9,
-          requestedDate: date,
-          rateDate: date,
-          origin: "frankfurter",
-          fetchedAt: d,
-        };
-      },
-    };
-    const l = new CostLedger({ sink: mem, query: mem, rates: byDay, clock });
-    const yesterday = await l.record({
-      usage: { tokens_in: M, tokens_out: 0 },
-      model: "claude-haiku-4-5",
-      source: aliceApi,
-      scope: { humanId: "alice" },
-      occurredAt: "2026-10-19T23:00:00.000Z",
-    });
-    const today = await l.record({
-      usage: { tokens_in: M, tokens_out: 0 },
-      model: "claude-haiku-4-5",
-      source: aliceApi,
-      scope: { humanId: "alice" },
-    });
-    expect(yesterday.entry.chf_micro).toBe(500_000);
-    expect(today.entry.chf_micro).toBe(900_000);
-  });
-
   it("sums per scope, per kind and per calendar month", async () => {
     const base = { model: "claude-haiku-4-5", usage: { tokens_in: M, tokens_out: 0 } };
     await ledger.record({
@@ -182,8 +144,8 @@ describe("CostLedger", () => {
     expect(s1.usd_micro).toBe(2 * M);
     expect(s1.entries).toBe(2);
     expect(s1.plan_usage_share).toBe(0.3);
-    expect(s1.byKind.api).toEqual({ usd_micro: M, chf_micro: 800_000, entries: 1 });
-    expect(s1.byKind.subscription).toEqual({ usd_micro: M, chf_micro: 800_000, entries: 1 });
+    expect(s1.byKind.api).toEqual({ usd_micro: M, entries: 1 });
+    expect(s1.byKind.subscription).toEqual({ usd_micro: M, entries: 1 });
     expect(s1.byKind.plan_credits.entries).toBe(0);
 
     expect((await ledger.totals({ taskId: "t1" })).usd_micro).toBe(M);
@@ -315,8 +277,6 @@ describe("CostLedger", () => {
       billing_source_id: null,
       kind: "api",
       usd_micro: 0,
-      chf_micro: 0,
-      rate_chf_per_usd: 0.8,
       model: "mystery-9",
       tokens_in: 0,
       tokens_out: 0,
@@ -334,24 +294,22 @@ describe("CostLedger", () => {
       tokensAfter: 20_050,
       tokensSaved: 30_050,
       usd_micro: 90_000,
-      chf_micro: 72_000,
     });
     expect(s.cache).toEqual({
       cacheReadTokens: 15_000,
       usdMicroAtFullPrice: 30_000,
       usdMicroPaid: 3_000,
       usd_micro: 27_000,
-      chf_micro: 21_600,
     });
-    expect(s.total).toEqual({ usd_micro: 117_000, chf_micro: 93_600 });
+    expect(s.total).toEqual({ usd_micro: 117_000 });
     expect(s.unpricedRuns).toBe(1);
     expect(s.filter).toEqual({ sessionId: "s1" });
     expect((await ledger.savings("nope")).total.usd_micro).toBe(0);
   });
 
-  it("prices Run rows at the run's own rate with ADR 0008 rounding and allocates by project, specialist and model", async () => {
-    // Ledger entries supply the CHF rate per run (cost_ledger.run_id); the Run rows carry the savings.
-    const entryFor = (run_id: string, project_id: string, rate: number, model: string) =>
+  it("prices Run rows from the price table, rounds each once and allocates by project, specialist and model", async () => {
+    // Ledger entries supply each run's project (cost_ledger.run_id); the Run rows carry the savings.
+    const entryFor = (run_id: string, project_id: string, model: string) =>
       mem.record({
         human_id: "alice",
         project_id,
@@ -360,8 +318,6 @@ describe("CostLedger", () => {
         billing_source_id: "alice-api",
         kind: "api",
         usd_micro: 1,
-        chf_micro: 1,
-        rate_chf_per_usd: rate,
         model,
         specialist: "coder",
         tokens_in: 1,
@@ -370,10 +326,10 @@ describe("CostLedger", () => {
         cache_write_tokens: 0,
         occurred_at: clock.nowIso(),
       });
-    await entryFor("r1", "p1", 0.8, "claude-haiku-5-5");
-    await entryFor("r2", "p2", 0.9, "claude-haiku-5-5");
-    await entryFor("r3", "p1", 0.9, "claude-sonnet-4-5");
-    await entryFor("r4", "p1", 0.8, "mystery-9");
+    await entryFor("r1", "p1", "claude-haiku-5-5");
+    await entryFor("r2", "p2", "claude-haiku-5-5");
+    await entryFor("r3", "p1", "claude-sonnet-4-5");
+    await entryFor("r4", "p1", "mystery-9");
     const runs: SavingsRun[] = [
       // 5 tokens x 0.1 USD/MTok = 0.5 micro -> 1 (half-up); 15 cache reads x 0.09 = 1.35 -> 1.
       {
@@ -399,7 +355,7 @@ describe("CostLedger", () => {
         cache_read_tokens: 0,
         context_transforms: ["logs"],
       },
-      // 60k tokens x 3 USD/MTok = 180_000 micro, CHF at this run's own 0.9 rate = 162_000.
+      // 60k tokens x 3 USD/MTok = 180_000 micro.
       {
         run_id: "r3",
         session_id: "s1",
@@ -419,7 +375,7 @@ describe("CostLedger", () => {
         tokens_after_compression: 5,
         cache_read_tokens: 100,
       },
-      // No ledger entry and no rate: quoted at the day's rate (0.8 here), no project.
+      // No ledger entry: no project. 1000 cache reads x 2.7 = 2700.
       {
         run_id: "r5",
         session_id: "s2",
@@ -435,7 +391,6 @@ describe("CostLedger", () => {
     const withRuns = new CostLedger({
       sink: mem,
       query: mem,
-      rates: new FixedRateSource(0.8),
       clock,
       runs: {
         async listRuns(filter) {
@@ -453,7 +408,7 @@ describe("CostLedger", () => {
       },
     });
     // The RunSource honours the filter in production; here it returns every run, and the ledger
-    // entries listed for the filter supply each run's rate and project.
+    // entries listed for the filter supply each run's project.
     const s = await withRuns.savings({ sessionId: "s1" });
     expect(seen).toEqual([{ sessionId: "s1" }]);
     expect(s.compression).toEqual({
@@ -462,7 +417,6 @@ describe("CostLedger", () => {
       tokensAfter: 42_005,
       tokensSaved: 60_014,
       usd_micro: 180_001,
-      chf_micro: 162_001,
     });
     // r1: 15 x 0.1 = 1.5 -> 2 at full price, 15 x 0.01 = 0.15 -> 0 paid; r5: 1000 x 3 = 3000, paid 300.
     expect(s.cache).toEqual({
@@ -470,17 +424,16 @@ describe("CostLedger", () => {
       usdMicroAtFullPrice: 3_002,
       usdMicroPaid: 300,
       usd_micro: 2_701,
-      chf_micro: 2_161,
     });
     expect(s.cacheWriteTokens).toBe(7);
-    expect(s.total).toEqual({ usd_micro: 182_702, chf_micro: 164_162 });
+    expect(s.total).toEqual({ usd_micro: 182_702 });
     expect(s.unpricedRuns).toBe(1);
     expect(s.transforms).toEqual({ logs: 2, truncate: 1 });
     expect(s.headroom).toEqual({ runs: 1, sessions: 2, tokensSaved: 750 });
-    expect(s.byProject.map((b) => [b.key, b.runs, b.total.usd_micro, b.total.chf_micro])).toEqual([
-      ["p1", 3, 180_002, 162_002],
-      [NO_PROJECT, 1, 2_700, 2_160],
-      ["p2", 1, 0, 0],
+    expect(s.byProject.map((b) => [b.key, b.runs, b.total.usd_micro])).toEqual([
+      ["p1", 3, 180_002],
+      [NO_PROJECT, 1, 2_700],
+      ["p2", 1, 0],
     ]);
     expect(s.bySpecialist.map((b) => [b.key, b.compressionTokens, b.cacheReadTokens])).toEqual([
       ["coder", 60_010, 115],
@@ -500,8 +453,6 @@ describe("CostLedger", () => {
       billing_source_id: null,
       kind: "api" as const,
       usd_micro: 0,
-      chf_micro: 0,
-      rate_chf_per_usd: 0.8,
       model: "claude-sonnet-4-5",
       tokens_in: 0,
       tokens_out: 0,

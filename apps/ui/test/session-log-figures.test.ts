@@ -1,29 +1,18 @@
 // @vitest-environment node
-import {
-  bookedMoney,
-  bookedRate,
-  eventViews,
-  reviewCostsOf,
-} from "@forerunner/runtime/daemon/views";
+import { bookedMoney, eventViews, reviewCostsOf } from "@forerunner/runtime/daemon/views";
 import { describe, expect, it } from "vitest";
-import {
-  BUILTIN_PRICING,
-  costOf,
-  formatChf,
-  usdToChfMicro,
-} from "../../../packages/billing/src/index.ts";
-import { chfOf } from "../../../packages/runtime/src/daemon/event-lines.ts";
+import { BUILTIN_PRICING, costOf, usdWords } from "../../../packages/billing/src/index.ts";
 import { pauseSentence } from "../../../packages/runtime/src/session/budget-pause.ts";
 import type { EventRow } from "../../../packages/state/src/types.ts";
 import { shownCost, shownFigures } from "../src/pages/SessionPage.tsx";
 
 /**
- * fixup2 live-early (N5, W8j-lce-retrylogcost): over many random sessions at real prices, the CHF
- * figures the session page shows add up, at the centimes shown, to the spend it shows, with
- * Details on and off; each line's figure is within a centime of its own and never "CHF 0.00";
+ * fixup2 live-early (N5, W8j-lce-retrylogcost): over many random sessions at real prices, the amount
+ * figures the session page shows add up, at the cents shown, to the spend it shows, with
+ * Details on and off; each line's figure is how far it moves the running total as it reads, and
+ * never "$0.00";
  * and a line whose text says its own figure says the one beside it. Each session books its runs
- * as the ledger does (each run's CHF at its day's rate, two days for a session over midnight),
- * and its lines are the daemon's own (`eventViews` at the session's booked rate, as
+ * as the ledger does, and its lines are the daemon's own (`eventViews`, as
  * `GET /sessions/:id/events` reads them). The screen: session.test.tsx 'fixup2 live-early'.
  */
 describe("fixup2 live-early: the session page's figures add up over random sessions at real prices (W8j-lce-retrylogcost)", () => {
@@ -46,21 +35,21 @@ describe("fixup2 live-early: the session page's figures add up over random sessi
     "claude-sonnet-4-5",
     "claude-opus-5-5-fast",
   ];
-  /** CHF per USD on days the rate has had (ADR 0008: the day's rate; the defaults 0.80, 1.25, 0.70). */
-  const RATES = [0.7712, 0.7958, 0.8, 0.8034, 0.8806, 0.9137, 1.25, 0.7];
-  const centimesOf = (words: string) => {
-    if (/^less than CHF 0\.01$/.test(words)) return 0;
-    const m = /^CHF (\d+)\.(\d\d)$/.exec(words.replace(/'/g, ""));
+  const centsOf = (words: string) => {
+    if (/^less than \$0\.01$/.test(words)) return 0;
+    const m = /^\$(\d+)\.(\d\d)$/.exec(words.replace(/,/g, ""));
     if (!m) throw new Error(`not a figure: ${words}`);
     return Number(m[1]) * 100 + Number(m[2]);
   };
 
+  /** A running total in the cents it reads: the nearest cent, and none until it holds one. */
+  const totalCents = (micro: number) => (micro < 10_000 ? 0 : Math.round(micro / 10_000));
+
   function session(seed: number) {
     const rnd = generator(seed);
     const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)] as T;
-    const days = [pick(RATES), pick(RATES)];
     const rows: EventRow[] = [];
-    const ledger = { usd_micro: 0, chf_micro: 0, entries: 0 };
+    const ledger = { usd_micro: 0, entries: 0 };
     const at = "2026-12-01T10:00:00.000Z";
     const row = (type: string, payload: Record<string, unknown>, cost: number): EventRow => ({
       id: `ev_${rows.length + 1}`,
@@ -76,7 +65,7 @@ describe("fixup2 live-early: the session page's figures add up over random sessi
       author_human: null,
       version: 1,
     });
-    /** A model call at a real price, booked as the ledger books it (CHF at its day's rate). */
+    /** A model call at a real price, booked as the ledger books it. */
     const call = (tokensScale: number) => {
       const usd = costOf(
         {
@@ -89,10 +78,6 @@ describe("fixup2 live-early: the session page's figures add up over random sessi
         BUILTIN_PRICING,
       );
       ledger.usd_micro += usd;
-      ledger.chf_micro += usdToChfMicro(
-        usd,
-        rnd() < 0.8 ? (days[0] as number) : (days[1] as number),
-      );
       ledger.entries += 1;
       return usd;
     };
@@ -100,7 +85,7 @@ describe("fixup2 live-early: the session page's figures add up over random sessi
     for (let i = 0; i < steps; i++) {
       const taskId = `t${i}`;
       const title = `Task ${i + 1}`;
-      // Some runs cost under a centime; most a few centimes to a franc.
+      // Some runs cost under a cent; most a few cents to a dollar.
       const run = call(rnd() < 0.2 ? 0.02 : 1);
       rows.push(row("task.started", { taskId, title, specialist: "coder" }, 0));
       rows.push(
@@ -138,8 +123,8 @@ describe("fixup2 live-early: the session page's figures add up over random sessi
         );
       }
     }
-    const spent = bookedMoney(ledger, 0.8);
-    const lines = eventViews(rows, bookedRate(ledger, 0.8), reviewCostsOf(rows));
+    const spent = bookedMoney(ledger);
+    const lines = eventViews(rows, reviewCostsOf(rows));
     return { spent, lines };
   }
 
@@ -148,41 +133,39 @@ describe("fixup2 live-early: the session page's figures add up over random sessi
     let checked = 0;
     for (let seed = 1; seed <= 600; seed++) {
       const { spent, lines } = session(seed);
-      const header = centimesOf(
-        formatChf(spent.chfMicro) === "CHF 0.00" && spent.chfMicro > 0
-          ? "less than CHF 0.01"
-          : formatChf(spent.chfMicro),
-      );
+      const header = centsOf(usdWords(spent.usdMicro));
       for (const details of [false, true]) {
         const view = details ? lines : lines.filter((e) => e.audience === "person");
         // The lines carry the whole spend (the daemon's sum, tested on its own runs in
         // real-daemon-session-log-money.test.ts).
         expect(view.reduce((s, e) => s + shownCost(e, details).usdMicro, 0)).toBe(spent.usdMicro);
-        const figures = shownFigures(view, details, spent);
+        const figures = shownFigures(view, details);
         const told = view
           .filter((e) => figures.has(e.id))
           .map(
             (e) =>
-              `${figures.get(e.id)?.words} (own ${shownCost(e, details).chfMicro}): ${figures.get(e.id)?.text}`,
+              `${figures.get(e.id)?.words} (own ${shownCost(e, details).usdMicro}): ${figures.get(e.id)?.text}`,
           )
           .join("\n");
-        const where = `session ${seed}, Details ${details ? "on" : "off"}, spent ${spent.chfMicro} µCHF:\n${told}`;
+        const where = `session ${seed}, Details ${details ? "on" : "off"}, spent ${spent.usdMicro} micro-dollars:\n${told}`;
         let sum = 0;
         let own = 0;
+        let run = 0;
         for (const e of view) {
           const cost = shownCost(e, details);
           const figure = figures.get(e.id);
-          if (!(cost.chfMicro > 0)) {
+          if (!(cost.usdMicro > 0)) {
             expect(figure, where).toBeUndefined();
             continue;
           }
           if (!figure) throw new Error(`no figure on a line with a cost: ${where}`);
-          expect(figure.words, where).not.toBe("CHF 0.00");
-          const c = centimesOf(figure.words);
+          expect(figure.words, where).not.toBe("$0.00");
+          const c = centsOf(figure.words);
           sum += c;
-          own += Math.round(cost.chfMicro / 10_000);
-          // Within a centime of the line's own CHF.
-          expect(Math.abs(c * 10_000 - cost.chfMicro), where).toBeLessThan(10_000 + 2);
+          own += Math.round(cost.usdMicro / 10_000);
+          // How far the line moves the running total as it reads.
+          expect(c, where).toBe(totalCents(run + cost.usdMicro) - totalCents(run));
+          run += cost.usdMicro;
           // A line that says its own figure says the one beside it, and no other.
           if (e.costQuote) {
             expect(
@@ -191,7 +174,7 @@ describe("fixup2 live-early: the session page's figures add up over random sessi
               where,
             ).toBe(true);
           }
-          const said = [...figure.text.matchAll(/(?:less than )?CHF \d+\.\d\d/g)].map((m) => m[0]);
+          const said = [...figure.text.matchAll(/(?:less than )?\$\d+\.\d\d/g)].map((m) => m[0]);
           expect(
             said.filter((w) => w !== figure.words),
             where,
@@ -211,12 +194,10 @@ describe("fixup2 live-early: the session page's figures add up over random sessi
 
 /**
  * A01 (W8j-lce-quotematch, W8j-lce-stopquote; ADR 0008 amendment of 2026-12-09): over many random
- * sessions of paused runs at real prices, the rates 0.70, 0.80 and 1.25 and half-centime caps,
- * each line says its part where its own sentence wrote its figure (never in a task's title that
+ * sessions of paused runs at real prices and half-cent caps, each line says its part where its own sentence wrote its figure (never in a task's title that
  * reads like it), no sentence reads past what it bounds (its budget less the room kept for its
- * review, a helper's cap, the task's spend in all: "this run spent CHF 0.13, CHF 0.13 in all"
- * before), and the parts still add up to the spend. Each run's sentence is written at the run's
- * day's rate and booked at the ledger's, as the daemon does.
+ * review, a helper's cap, the task's spend in all: "this run spent $0.13, $0.13 in all"
+ * before), and the parts still add up to the spend.
  */
 describe("A01: a paused run's part is said where its sentence wrote it, within what it bounds (W8j-lce-quotematch, W8j-lce-stopquote)", () => {
   function generator(seed: number) {
@@ -229,15 +210,14 @@ describe("A01: a paused run's part is said where its sentence wrote it, within w
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  const RATES = [0.7, 0.8, 1.25];
   const TITLES = [
-    "Fix: it spent CHF 9.99",
+    "Fix: it spent $9.99",
     "Write the guide",
-    "Say: this run spent CHF 0.01, CHF 0.02 in all",
+    "Say: this run spent $0.01, $0.02 in all",
   ];
-  const centimesOf = (words: string) => {
-    if (/^less than CHF 0\.01$/.test(words)) return 0;
-    const m = /^CHF (\d+)\.(\d\d)$/.exec(words.replace(/'/g, ""));
+  const centsOf = (words: string) => {
+    if (/^less than \$0\.01$/.test(words)) return 0;
+    const m = /^\$(\d+)\.(\d\d)$/.exec(words.replace(/,/g, ""));
     if (!m) throw new Error(`not a figure: ${words}`);
     return Number(m[1]) * 100 + Number(m[2]);
   };
@@ -251,11 +231,8 @@ describe("A01: a paused run's part is said where its sentence wrote it, within w
   function session(seed: number) {
     const rnd = generator(seed);
     const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)] as T;
-    const said = pick(RATES);
-    // Booked at the day's rate of each call: the run's own, or the next day's (a run over midnight).
-    const booked = rnd() < 0.7 ? said : said * (rnd() < 0.5 ? 1.004 : 0.996);
     const rows: EventRow[] = [];
-    const ledger = { usd_micro: 0, chf_micro: 0, entries: 0 };
+    const ledger = { usd_micro: 0, entries: 0 };
     const at = "2026-12-09T10:00:00.000Z";
     const row = (type: string, payload: Record<string, unknown>, cost: number): EventRow => ({
       id: `ev_${rows.length + 1}`,
@@ -273,30 +250,28 @@ describe("A01: a paused run's part is said where its sentence wrote it, within w
     });
     const book = (usd: number) => {
       ledger.usd_micro += usd;
-      ledger.chf_micro += usdToChfMicro(usd, booked);
       ledger.entries += 1;
       return usd;
     };
-    /** A Sonnet call's USD (3 per million in, 15 out) near `chf` at the run's rate. */
-    const near = (chf: number) => {
-      const usd = Math.max(1_000, Math.round((chf * 1_000_000) / said));
+    /** A Sonnet call's cost ($3 per million in, $15 out) near `dollars`, in micro-dollars. */
+    const near = (dollars: number) => {
+      const micro = Math.max(1_000, Math.round(dollars * 1_000_000));
       const out = Math.floor(rnd() * 2_000);
-      return Math.max(1, Math.round((usd - out * 15) / 3)) * 3 + out * 15;
+      return Math.max(1, Math.round((micro - out * 15) / 3)) * 3 + out * 15;
     };
-    const chf = (u: number) => chfOf(u, said);
     const steps = 2 + Math.floor(rnd() * 10);
     for (let i = 0; i < steps; i++) {
       const taskId = `t${i}`;
       const title = pick(TITLES);
-      const budgetCentimes = 3 + Math.floor(rnd() * 40);
-      const room = rnd() < 0.5 ? Math.floor(budgetCentimes / 4) + rnd() * 0.009 : 0;
-      // The run spends just under what it may, to the half-centime.
-      const own = near(Math.max(0.004, (budgetCentimes - room) / 100 - rnd() * 0.012));
+      const budgetCents = 3 + Math.floor(rnd() * 40);
+      const room = rnd() < 0.5 ? Math.floor(budgetCents / 4) + rnd() * 0.009 : 0;
+      // The run spends just under what it may, to the half-cent.
+      const own = near(Math.max(0.004, (budgetCents - room) / 100 - rnd() * 0.012));
       const earlier = rnd() < 0.4 ? near(0.001 + rnd() * 0.012) : 0;
       const helper = rnd() < 0.35 ? near(0.002 + rnd() * 0.02) : 0;
       // An earlier run of the task was in an earlier session: in its spend in all, not here.
       if (helper) {
-        const cap = Math.round((((helper * said) / 1_000_000 + rnd() * 0.006) * 1_000_000) / said);
+        const cap = Math.round(helper + rnd() * 6_000);
         rows.push(
           row(
             "helper.finished",
@@ -314,15 +289,14 @@ describe("A01: a paused run's part is said where its sentence wrote it, within w
         );
       }
       book(own);
-      const budget = Math.round((budgetCentimes * 10_000) / said);
+      const budget = budgetCents * 10_000;
       const summary = pauseSentence(
         rnd() < 0.7 ? wrapUp : capStop,
-        `its budget of ${chf(budget)}`,
+        `its budget of ${usdWords(budget)}`,
         own,
-        Math.round(((budgetCentimes - room) * 10_000) / said),
-        chf,
+        Math.round((budgetCents - room) * 10_000),
         earlier + own + helper,
-        Math.round((room * 10_000) / said),
+        Math.round(room * 10_000),
         { usdMicro: helper, count: helper ? 1 : 0 },
       );
       rows.push(row("task.started", { taskId, title, specialist: "coder" }, 0));
@@ -334,8 +308,8 @@ describe("A01: a paused run's part is said where its sentence wrote it, within w
         ),
       );
     }
-    const spent = bookedMoney(ledger, 0.8);
-    const lines = eventViews(rows, bookedRate(ledger, 0.8), reviewCostsOf(rows));
+    const spent = bookedMoney(ledger);
+    const lines = eventViews(rows, reviewCostsOf(rows));
     return { spent, lines };
   }
 
@@ -344,31 +318,29 @@ describe("A01: a paused run's part is said where its sentence wrote it, within w
     let collapsed = 0;
     for (let seed = 1; seed <= 400; seed++) {
       const { spent, lines } = session(seed);
-      const header = centimesOf(
-        formatChf(spent.chfMicro) === "CHF 0.00" && spent.chfMicro > 0
-          ? "less than CHF 0.01"
-          : formatChf(spent.chfMicro),
-      );
+      const header = centsOf(usdWords(spent.usdMicro));
       const view = lines.filter((e) => e.audience === "person");
-      const figures = shownFigures(view, false, spent);
+      const figures = shownFigures(view, false);
       const where = `session ${seed}:\n${view
         .filter((e) => figures.has(e.id))
         .map(
           (e) =>
-            `${figures.get(e.id)?.words} (own ${e.cost.chfMicro}, most ${e.costQuoteMost}): ${figures.get(e.id)?.text}`,
+            `${figures.get(e.id)?.words} (own ${e.cost.usdMicro}, most ${e.costQuoteMost}): ${figures.get(e.id)?.text}`,
         )
         .join("\n")}`;
       let sum = 0;
+      let run = 0;
       for (const e of view) {
         const figure = figures.get(e.id);
         if (!figure) continue;
-        const c = centimesOf(figure.words);
+        const c = centsOf(figure.words);
         sum += c;
-        // Within a centime of the line's own CHF, or at the most its sentence allows where that
-        // sentence was written at another day's rate than the ledger booked (a run over
-        // midnight): its sentence stays true, and the centime goes to another line.
-        if (!(c === e.costQuoteMost && c * 10_000 < e.cost.chfMicro))
-          expect(Math.abs(c * 10_000 - e.cost.chfMicro), where).toBeLessThan(10_000 + 2);
+        // Within a cent of the line's own figure; the line that takes the total past its first
+        // cent also carries what the lines before it left unsaid (under a cent), so it is within
+        // a cent and a half.
+        const most = run < 10_000 ? 15_000 : 10_000;
+        expect(Math.abs(c * 10_000 - e.cost.usdMicro), where).toBeLessThanOrEqual(most);
+        run += e.cost.usdMicro;
         const title = (e.payload as { title?: string } | undefined)?.title;
         // A title that reads like the run's sentence stays as the person wrote it.
         if (title && e.type === "task.finished")
@@ -391,18 +363,17 @@ describe("A01: a paused run's part is said where its sentence wrote it, within w
           expect(c, where).toBeLessThanOrEqual(e.costQuoteMost);
           if (c === e.costQuoteMost) bound += 1;
         }
-        // Never one figure said twice in the run's sentence ("CHF 0.13, CHF 0.13 in all"), nor
+        // Never one figure said twice in the run's sentence ("$0.13, $0.13 in all"), nor
         // the run's with its helpers' over the task's in all.
         const pair =
-          /this run spent ((?:less than )?CHF [\d.]+)(?: and its helpers? ((?:less than )?CHF [\d.]+))?, ((?:less than )?CHF [\d.]+) in all/.exec(
+          /this run spent ((?:less than )?\$[\d.]+)(?: and its helpers? ((?:less than )?\$[\d.]+))?, ((?:less than )?\$[\d.]+) in all/.exec(
             figure.text,
           );
         if (pair?.[1] && pair[3]) {
           expect(pair[1], where).not.toBe(pair[3]);
-          expect(
-            centimesOf(pair[1]) + (pair[2] ? centimesOf(pair[2]) : 0),
-            where,
-          ).toBeLessThanOrEqual(centimesOf(pair[3]));
+          expect(centsOf(pair[1]) + (pair[2] ? centsOf(pair[2]) : 0), where).toBeLessThanOrEqual(
+            centsOf(pair[3]),
+          );
         }
       }
       expect(sum, where).toBe(header);

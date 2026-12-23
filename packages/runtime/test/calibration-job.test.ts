@@ -532,7 +532,7 @@ describe("monthly critic calibration job (H.7)", () => {
       enabled: true,
       day: 1,
       time: "06:00",
-      budgetUsdMicro: 10_000_000,
+      budgetUsdMicro: 8_000_000,
       tier: 1,
       specialists: null,
     });

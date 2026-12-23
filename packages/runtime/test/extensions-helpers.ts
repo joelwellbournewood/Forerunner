@@ -198,7 +198,6 @@ export async function registryHarness(
     reservedTools: () => RESERVED_TOOLS,
     events: (e) => events.push(e),
     fetch: opts.fetch,
-    chfPerUsd: () => 0.8,
     ledgerCost: opts.ledgerCost ? ledgerCostByExtension(store.costLedger) : undefined,
   });
   return {

@@ -23,8 +23,6 @@ import {
 export const START = "2026-10-20T18:00:00.000Z";
 /** 06:00 Europe/Zurich the next morning. */
 export const TOMORROW_0600 = "2026-10-21T04:00:00.000Z";
-/** CHF per USD in every test: CHF 20 = USD 25. */
-export const RATE = 0.8;
 export const TZ = "Europe/Zurich";
 
 /** A lesson the fake memory port holds (the runtime's port is `MemoryLoop`). */
@@ -147,7 +145,6 @@ export async function world(
         if (lesson) lesson.status = "retired";
       },
     },
-    chfPerUsd: async () => RATE,
     startSession: async (req) => {
       if (ports.failStart) throw ports.failStart;
       ports.starts.push(req);

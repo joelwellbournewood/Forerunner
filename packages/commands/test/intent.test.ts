@@ -35,9 +35,9 @@ function ctx(overrides: Partial<IntentContext> = {}): IntentContext {
 const parser = new IntentParser(defaultRegistry());
 
 describe("IntentParser: the spec sentences", () => {
-  it("'Work on the supplement site now and give it 20 francs tonight' -> project.switch + temporary budget.set", async () => {
+  it("'Work on the supplement site now and give it 20 dollars tonight' -> project.switch + temporary budget.set", async () => {
     const r = await parser.parse(
-      "Work on the supplement site now and give it 20 francs tonight",
+      "Work on the supplement site now and give it 20 dollars tonight",
       ctx(),
     );
     expect(r.matched).toBe("pattern");
@@ -46,21 +46,21 @@ describe("IntentParser: the spec sentences", () => {
       { name: "project.switch", params: { project: supplement.id } },
       {
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, project: supplement.id, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 20, project: supplement.id, until: TOMORROW_0600 },
       },
     ]);
   });
 
   it("the Android sentence -> three commands on the game, the session on the PC", async () => {
     const r = await parser.parse(
-      "switch to the game, give it 15 francs until tomorrow and start a session on my PC",
+      "switch to the game, give it 15 dollars until tomorrow and start a session on my PC",
       ctx(),
     );
     expect(r.commands).toEqual([
       { name: "project.switch", params: { project: game.id } },
       {
         name: "budget.set",
-        params: { scope: "session", amountChf: 15, project: game.id, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 15, project: game.id, until: TOMORROW_0600 },
       },
       { name: "session.start", params: { project: game.id, runner: "pc" } },
     ]);
@@ -97,8 +97,8 @@ describe("IntentParser: English and German phrases", () => {
       { name: "session.start", params: { project: game.id, runner: "cloud" } },
     ],
     [
-      "start a session with 10 francs",
-      { name: "session.start", params: { project: pharma.id, budgetChf: 10 } },
+      "start a session with 10 dollars",
+      { name: "session.start", params: { project: pharma.id, budgetUsd: 10 } },
     ],
     [
       "Starte eine Session auf meinem PC",
@@ -110,62 +110,74 @@ describe("IntentParser: English and German phrases", () => {
     ["pause the session", { name: "session.pause", params: {} }],
     [
       "raise the monthly cap to 200",
-      { name: "budget.set", params: { scope: "month", amountChf: 200 } },
+      { name: "budget.set", params: { scope: "month", amountUsd: 200 } },
     ],
     [
-      "Erhöhe das Monatslimit auf 200 Franken",
-      { name: "budget.set", params: { scope: "month", amountChf: 200 } },
+      "set the monthly cap to 1,000",
+      { name: "budget.set", params: { scope: "month", amountUsd: 1000 } },
+    ],
+    [
+      "set the monthly cap to 50 cents",
+      { name: "budget.set", params: { scope: "month", amountUsd: 0.5 } },
+    ],
+    [
+      "set the monthly cap to 2k",
+      { name: "budget.set", params: { scope: "month", amountUsd: 2000 } },
+    ],
+    [
+      "Erhöhe das Monatslimit auf 200 Dollar",
+      { name: "budget.set", params: { scope: "month", amountUsd: 200 } },
     ],
     [
       "raise the monthly cap to 300 dollars",
-      { name: "budget.set", params: { scope: "month", amountUsdMicro: 300_000_000 } },
+      { name: "budget.set", params: { scope: "month", amountUsd: 300 } },
     ],
     [
-      "set the project budget for the game to 50 francs",
-      { name: "budget.set", params: { scope: "project", amountChf: 50, project: game.id } },
+      "set the project budget for the game to 50 dollars",
+      { name: "budget.set", params: { scope: "project", amountUsd: 50, project: game.id } },
     ],
     [
-      "give the game 10 francs",
-      { name: "budget.set", params: { scope: "session", amountChf: 10, project: game.id } },
+      "give the game 10 dollars",
+      { name: "budget.set", params: { scope: "session", amountUsd: 10, project: game.id } },
     ],
     [
-      "gib ihm 15 Franken bis morgen",
+      "gib ihm 15 Dollar bis morgen",
       {
         name: "budget.set",
-        params: { scope: "session", amountChf: 15, project: pharma.id, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 15, project: pharma.id, until: TOMORROW_0600 },
       },
     ],
     [
-      "give it 20 francs until 06:00",
+      "give it 20 dollars until 06:00",
       {
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, project: pharma.id, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 20, project: pharma.id, until: TOMORROW_0600 },
       },
     ],
     [
-      "give it 20 francs until 22:00",
+      "give it 20 dollars until 22:00",
       {
         name: "budget.set",
         params: {
           scope: "session",
-          amountChf: 20,
+          amountUsd: 20,
           project: pharma.id,
           until: "2026-10-20T20:00:00.000Z",
         },
       },
     ],
     [
-      "gib ihm 20 Franken heute Nacht",
+      "gib ihm 20 Dollar heute Nacht",
       {
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, project: pharma.id, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 20, project: pharma.id, until: TOMORROW_0600 },
       },
     ],
     [
-      "gib ihm 20 Franken über Nacht",
+      "gib ihm 20 Dollar über Nacht",
       {
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, project: pharma.id, until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 20, project: pharma.id, until: TOMORROW_0600 },
       },
     ],
     [
@@ -226,6 +238,21 @@ describe("IntentParser: English and German phrases", () => {
     const r = await parser.parse(text, ctx());
     expect(r.question).toBeUndefined();
     expect(r.commands).toEqual([expected]);
+  });
+
+  it.each([
+    "give it 20 francs",
+    "give it 20 francs tonight",
+    "gib ihm 20 Franken",
+    "raise the monthly cap to CHF 200",
+    "set the project budget for the game to 50 francs",
+    "start a session with 10 euros",
+  ])("%s: another currency is asked about, never taken as dollars", async (text) => {
+    const r = await parser.parse(text, ctx());
+    expect(r.commands).toEqual([]);
+    expect(r.question?.text).toBe(
+      'Forerunner counts in US dollars. Give the amount in dollars, like "$5".',
+    );
   });
 
   it("'add a task: …' creates a ready task, so the next session takes it (U-015)", async () => {
@@ -359,7 +386,7 @@ describe("IntentParser: ambiguity, questions and refusals", () => {
   });
 
   it("asks which project when a budget has no project and nothing is active", async () => {
-    const r = await parser.parse("give it 20 francs", ctx({ activeProjectId: null }));
+    const r = await parser.parse("give it 20 dollars", ctx({ activeProjectId: null }));
     expect(r.question).toEqual({
       text: "Which project?",
       options: ["PharmaWatch", "Supplement Site", "Game"],
@@ -394,11 +421,14 @@ describe("IntentParser: ambiguity, questions and refusals", () => {
     expect(r.unmatched).toEqual(["tell me what happened"]);
     // The stop alone runs: while part of the line is unclear, nothing else in it is acted on,
     // and every other clause is reported so the human can say it again.
-    const all = await parser.parse("stop everything, give it 20 francs and paint the fence", ctx());
+    const all = await parser.parse(
+      "stop everything, give it 20 dollars and paint the fence",
+      ctx(),
+    );
     expect(all.commands).toEqual([{ name: "session.stop", params: { scope: "all" } }]);
-    expect(all.unmatched).toEqual(["give it 20 francs", "paint the fence"]);
+    expect(all.unmatched).toEqual(["give it 20 dollars", "paint the fence"]);
     // A fully understood line still runs every command, the stop among them.
-    const both = await parser.parse("stop and give it 20 francs tonight", ctx());
+    const both = await parser.parse("stop and give it 20 dollars tonight", ctx());
     expect(both.commands.map((c) => c.name)).toEqual(["session.stop", "budget.set"]);
     expect(both.unmatched).toEqual([]);
     // Not a stop: a stop word inside a clause, a note that mentions one, pasted data.
@@ -518,10 +548,10 @@ describe("parseWhen in the human's time zone", () => {
 
 describe("IntentParser: a budget clause never loses its tail", () => {
   it.each([
-    "give it 20 francs for two hours",
-    "give it 20 francs next week",
-    "give it 20 francs tonight at the latest",
-    "set the session budget to 20 francs for the rest of the month",
+    "give it 20 dollars for two hours",
+    "give it 20 dollars next week",
+    "give it 20 dollars tonight at the latest",
+    "set the session budget to 20 dollars for the rest of the month",
   ])("'%s' asks until when instead of setting a permanent cap", async (text) => {
     const r = await parser.parse(text, ctx());
     expect(r.commands).toEqual([]);
@@ -531,7 +561,10 @@ describe("IntentParser: a budget clause never loses its tail", () => {
   });
 
   it("a project budget with a time window asks which budget was meant", async () => {
-    const r = await parser.parse("set the project budget for the game to 50 francs tonight", ctx());
+    const r = await parser.parse(
+      "set the project budget for the game to 50 dollars tonight",
+      ctx(),
+    );
     expect(r.commands).toEqual([]);
     expect(r.question?.text).toMatch(/project budget/i);
     expect(r.question?.options).toEqual([
@@ -542,14 +575,14 @@ describe("IntentParser: a budget clause never loses its tail", () => {
   });
 
   it("a clause whose parameters fail validation becomes a question, not an exception", async () => {
-    const r = await parser.parse("give it 0 francs", ctx());
+    const r = await parser.parse("give it 0 dollars", ctx());
     expect(r.commands).toEqual([]);
     // W15-35: the schema's own sentence, without the command's or the field's name.
     expect(r.question?.text).toBe(
-      // W15B-16 (w15-words): CHF 0.00 and what to do.
-      "The budget per session must be more than CHF 0.00: a session plans its work within it. Enter the most a session may spend. Which value did you mean?",
+      // W15B-16 (w15-words): $0.00 and what to do.
+      "The budget per session must be more than $0.00: a session plans its work within it. Enter the most a session may spend. Which value did you mean?",
     );
-    expect(r.question?.text).not.toMatch(/budget\.set|amountChf/);
+    expect(r.question?.text).not.toMatch(/budget\.set|amountUsd/);
     expect(r.matched).toBe("pattern");
   });
 

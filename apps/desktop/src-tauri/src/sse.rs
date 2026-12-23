@@ -340,7 +340,7 @@ mod tests {
     fn bytes_split_inside_a_multibyte_character_are_decoded_whole() {
         let event_line = "event: notification\n";
         let frame =
-            format!("{event_line}data: {{\"title\":\"Überprüfen\",\"body\":\"CHF 1’200…\"}}\n\n");
+            format!("{event_line}data: {{\"title\":\"Überprüfen\",\"body\":\"$1,200 für…\"}}\n\n");
         let bytes = frame.as_bytes();
         let cut = frame.find('Ü').expect("umlaut") + 1; // between the two bytes of 'Ü'
         let mut p = SseParser::new();
@@ -354,7 +354,7 @@ mod tests {
         match parse_daemon_event(&frames[0]) {
             Some(DaemonEvent::Notification(n)) => {
                 assert_eq!(n.title, "Überprüfen");
-                assert_eq!(n.body, "CHF 1’200…");
+                assert_eq!(n.body, "$1,200 für…");
             }
             other => panic!("unexpected {other:?}"),
         }
@@ -367,7 +367,7 @@ mod tests {
         assert_eq!(frames.len(), 1);
         assert_eq!(
             frames[0].data,
-            "{\"title\":\"Überprüfen\",\"body\":\"CHF 1’200…\"}"
+            "{\"title\":\"Überprüfen\",\"body\":\"$1,200 für…\"}"
         );
         assert_eq!(p.buffered_bytes(), 0);
     }

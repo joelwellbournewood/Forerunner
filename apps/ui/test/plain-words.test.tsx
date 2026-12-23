@@ -12,9 +12,9 @@ describe("plain words (U-074)", () => {
   it("drops the voice and email hints the app has buttons for", () => {
     expect(
       inAppText(
-        "Change: the monthly cap. From CHF 150 to CHF 200. Say yes to confirm, or reply yes to the email.",
+        "Change: the monthly cap. From $150 to $200. Say yes to confirm, or reply yes to the email.",
       ),
-    ).toBe("Change: the monthly cap. From CHF 150 to CHF 200.");
+    ).toBe("Change: the monthly cap. From $150 to $200.");
     expect(inAppText("Undo: Say undo or tap Undo in the change log.")).toBe(
       "Undo: Undo it from Changes.",
     );
@@ -32,11 +32,11 @@ describe("plain words (U-074)", () => {
     const user = userEvent.setup();
     const harness = createHarness();
     harness.daemon.state.nextChatReply =
-      "Raised tonight's session budget for Atlas from CHF 5 to CHF 20, until 06:00. Undo.";
+      "Raised tonight's session budget for Atlas from $5 to $20, until 06:00. Undo.";
     harness.daemon.state.nextChatActions = [
       {
         kind: "budget.set",
-        summary: "Raised tonight's session budget for Atlas from CHF 5 to CHF 20",
+        summary: "Raised tonight's session budget for Atlas from $5 to $20",
         id: "chg_2",
         undoToken: "chg_2",
       },
@@ -53,7 +53,7 @@ describe("plain words (U-074)", () => {
     await user.click(screen.getByTestId("chat-send"));
     const agent = await screen.findByTestId("chat-agent");
     await waitFor(() => expect(agent).toHaveAttribute("data-streaming", "false"));
-    expect(agent).toHaveTextContent("from CHF 5 to CHF 20, until 06:00.");
+    expect(agent).toHaveTextContent("from $5 to $20, until 06:00.");
     expect(agent).not.toHaveTextContent("Undo.");
     await user.click(within(agent).getByTestId("chat-undo"));
     await waitFor(() => expect(postedCalls(harness, "/changes/chg_2/undo")).toHaveLength(1));

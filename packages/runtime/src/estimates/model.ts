@@ -320,7 +320,7 @@ export const PLAN_ESTIMATE_BOUND = 1.5;
 /**
  * W15-18 (live check 2, RUN-16): the starting estimates are one typical task's work, so a coder
  * task writing four files and their tests ("Write the Swiss pairing tool with tests", USD 0.21
- * of work) and a one-line footer (USD 0.03) were both "about CHF 0.03". `taskSizeFactor` reads
+ * of work) and a one-line footer (USD 0.03) were both "about $0.03". `taskSizeFactor` reads
  * the task's outcome and criteria, deterministically and without a model call, and scales the
  * starting figure (and the band a plan's guess is kept in) by it: each file the task names
  * beyond the first, tests to write (not for the tester, whose starting figure is test work),
@@ -1489,8 +1489,8 @@ export function reviewOnlyPriceUsdMicro(
 
 /**
  * An estimate no larger than what is left of the task's own budget (U-042: the budget caps its
- * runs, so a run never spends more). Live walk 2 (phase C): a task with a budget of CHF 0.80
- * was estimated at about CHF 1.00, and the Start dialog and the plan counted the larger figure.
+ * runs, so a run never spends more). Live walk 2 (phase C): a task with a budget of $0.80
+ * was estimated at about $1.00, and the Start dialog and the plan counted the larger figure.
  * A task without a budget keeps the estimate.
  */
 export function withinTaskBudget(

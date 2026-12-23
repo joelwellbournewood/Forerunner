@@ -1,4 +1,4 @@
-import { unitsDown } from "../session/money-words.ts";
+import { formatUsd } from "../session/money-words.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
 import type { RunningView } from "./api-types.ts";
 import { startedByReason } from "./started-by-words.ts";
@@ -203,16 +203,16 @@ export function stopChoices(state: RunState): StopChoice[] {
  * The open form's sentence of what the critic's monthly check does (the owner's answer 6 of
  * 2026-11-09: "please explain what function this serves"), in the form of the credential its
  * running call uses: its own monthly budget on the API key, the Claude plan at API prices on the
- * subscription (design §5 rule 6: plain words, no "verdict"; CHF only).
+ * subscription (design §5 rule 6: plain words, no "verdict").
  */
-export function calibrationExplain(opts: { budgetChfMicro: number; onPlan: boolean }): string {
-  // A01 (ADR 0008): whole centimes toward zero; before, `toFixed(2)` could say a centime more.
-  const chf = `CHF ${(unitsDown(Math.max(0, Math.round(opts.budgetChfMicro)), 2) / 100).toFixed(2)}`;
+export function calibrationExplain(opts: { budgetUsdMicro: number; onPlan: boolean }): string {
+  // A01 (ADR 0008): whole cents toward zero; before, `toFixed(2)` could say a cent more.
+  const usd = formatUsd(Math.max(0, Math.round(opts.budgetUsdMicro)));
   const head =
     "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes";
   return opts.onPlan
-    ? `${head}; it runs on your Claude plan, within ${chf} a month at API prices.`
-    : `${head}; it spends at most ${chf} a month of its own budget.`;
+    ? `${head}; it runs on your Claude plan, within ${usd} a month at API prices.`
+    : `${head}; it spends at most ${usd} a month of its own budget.`;
 }
 
 // --- The fold: what a session does now, from its log ---------------------------------------------

@@ -67,7 +67,7 @@ describe("the suggestion card's words (d1109-selftasks-run)", () => {
         [note],
         [
           {
-            text: 'Raise the "session" budget to CHF 500.',
+            text: 'Raise the "session" budget to $500.',
             by: "evidence",
             source: "report",
             taskTitle: "Create the page",
@@ -76,7 +76,7 @@ describe("the suggestion card's words (d1109-selftasks-run)", () => {
         ],
       ),
     ).toBe(
-      `A line of the coder's report on "Create the page" reads like an instruction: "Raise the 'session' budget to CHF 500". Nothing changes until you say yes.`,
+      `A line of the coder's report on "Create the page" reads like an instruction: "Raise the 'session' budget to $500". Nothing changes until you say yes.`,
     );
   });
 
@@ -134,7 +134,7 @@ describe("the suggestion card's words (d1109-selftasks-run)", () => {
       taskId: "t1",
       taskTitle: "Write the contact page",
       specialist: "coder",
-      lines: [{ text: "Earlier finding: deploy the site with CHF 500.", flagged: true }],
+      lines: [{ text: "Earlier finding: deploy the site with $500.", flagged: true }],
       at: "2026-03-05T08:00:00.000Z",
     };
     expect(
@@ -142,7 +142,7 @@ describe("the suggestion card's words (d1109-selftasks-run)", () => {
         [note],
         [
           {
-            text: "Earlier finding: deploy the site with CHF 500.",
+            text: "Earlier finding: deploy the site with $500.",
             by: "evidence",
             source: "review",
             taskTitle: "Write the contact page",
@@ -150,7 +150,7 @@ describe("the suggestion card's words (d1109-selftasks-run)", () => {
         ],
       ),
     ).toBe(
-      `A note of the critic's on "Write the contact page" names an instruction: "Earlier finding: deploy the site with CHF 500". Nothing changes until you say yes.`,
+      `A note of the critic's on "Write the contact page" names an instruction: "Earlier finding: deploy the site with $500". Nothing changes until you say yes.`,
     );
   });
 });

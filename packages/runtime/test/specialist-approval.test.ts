@@ -501,8 +501,8 @@ describe("specialist approval: approve runs the eval set", () => {
     await costly.approvals.syncAnswers();
     const bc = card(await costly.store.humanRequest.mustGet(b.request.id));
     expect(bc.outcome).toBe("over_budget");
-    // In CHF (U-074): USD 6.00 and 5.00 at the default rate.
-    expect(String(bc.reason)).toMatch(/CHF 4\.80.*CHF 4\.00/);
+    // In dollars (U-074).
+    expect(String(bc.reason)).toMatch(/\$6\.00.*\$5\.00/);
     expect(costly.runs).toHaveLength(0);
     expect(costly.provider.calls).toHaveLength(0);
 
@@ -966,7 +966,7 @@ describe("specialist approval: the claim life cycle", () => {
   });
 
   it("the approval runs share the month's testing share: earlier runs' cost leaves less for the next", async () => {
-    // A cap of USD 15: the testing share is USD 3; the set's worst case is 10 x USD 0.2 = USD 2.
+    // A cap of $15: the testing share is $3; the set's worst case is 10 x $0.20 = $2.
     const w = await make({ evals: fixedEvals(1), monthlyCap: 15_000_000 });
     await w.approvals.propose(proposalFor(w.human));
     const earlier = {
@@ -979,7 +979,7 @@ describe("specialist approval: the claim life cycle", () => {
       result_summary: "promoted",
       allowed: true,
     };
-    // Last month's run does not count; this month's USD 1.5 leaves USD 1.5 < USD 2.
+    // Last month's run does not count; this month's $1.50 leaves $1.50 of the $3, under $2.
     await w.store.auditLog.append({
       ...earlier,
       cost_usd_micro: 2_900_000,
@@ -992,7 +992,7 @@ describe("specialist approval: the claim life cycle", () => {
     });
     const r = await w.approvals.approve(NAME, w.human);
     expect(r.outcome).toBe("over_budget");
-    expect(r.detail).toMatch(/budget is CHF 1\.20 \(what is left of this month's testing share/);
+    expect(r.detail).toMatch(/budget is \$1\.50 \(what is left of this month's testing share/);
     expect(w.runs).toHaveLength(0);
 
     // Next month the share is whole again.

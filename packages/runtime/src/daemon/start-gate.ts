@@ -33,15 +33,15 @@
  * that budget is above what is left of the cap (`monthPause`): in `GET /projects/:id/start-check`
  * asked without a budget, in `POST /sessions`' answer and on the phone's row.
  */
-import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
-import { monthlyCapAt, removedProjectRefusal } from "@forerunner/commands";
+import { formatUsd, monthWindow } from "@forerunner/billing";
+import { removedProjectRefusal } from "@forerunner/commands";
 import { type Clock, ForerunnerError } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
-import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
+
 import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
-import { bookedChfOf, leftMoney, sessionCapChf } from "./left-money.ts";
+import { bookedUsdOf, leftMoney, sessionCapUsd } from "./left-money.ts";
 import { monthRefusalSentence } from "./month-words.ts";
 import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
 import { monthKeptAtSentence, monthKeptSentence, monthPauseSentence } from "./start-words.ts";
@@ -57,11 +57,6 @@ export interface GateRequest {
   projectId?: string | undefined;
   /** The session budget asked for; absent: the project's session budget. */
   budgetUsdMicro?: number | undefined;
-  /**
-   * w8j-start-truth (W8j-chf-queuedstart): the same budget as the person typed it, in micro-CHF
-   * (`budgetUsdMicro` is what it allows at the rate of the press). A kept start keeps this figure.
-   */
-  budgetChfMicro?: number | undefined;
   /** Continue: the earlier session this one goes on with. */
   continues?: string | undefined;
 }
@@ -71,8 +66,6 @@ export interface GatePassed {
   agentId: string;
   projectId?: string | undefined;
   budgetUsdMicro?: number | undefined;
-  /** w8j-start-truth (W8j-chf-queuedstart): that budget in micro-CHF, as typed (or left). */
-  budgetChfMicro?: number | undefined;
   continues?: string | undefined;
   /** The start check read for the refusals (null without a project). */
   check: StartCheck | null;
@@ -96,18 +89,12 @@ export interface StartGateDeps {
   humanId: string;
   /** This install's agent (Stop all is read for it). */
   agentId: string;
-  chfPerUsd: () => number;
   /** Tasks paused at a limit the person raised are made ready before anything is read. */
   wakeLimitWaits: () => Promise<unknown>;
   /**
-   * The composed start check (the Start dialog's figures). sk-carried-nc (W8j-rvpw-floorpaths):
-   * with the CHF set beside its USD, so the check's CHF figures are built from that CHF.
+   * The composed start check (the Start dialog's figures).
    */
-  startCheck: (
-    projectId: string,
-    budgetUsdMicro?: number,
-    budgetChfMicro?: number,
-  ) => Promise<StartCheck>;
+  startCheck: (projectId: string, budgetUsdMicro?: number) => Promise<StartCheck>;
   /** The project's session budget, when the start names none. */
   sessionCapOf: (project: ProjectRow) => number;
   /** The refused credential's sentence for a start of the project, or null. */
@@ -120,7 +107,7 @@ export interface StartGateDeps {
     keepStart(
       projectId: string,
       agentId: string,
-      opts: { budgetChfMicro?: number; continues?: string; note?: string; id?: string },
+      opts: { budgetUsdMicro?: number; continues?: string; note?: string; id?: string },
     ): Promise<string | null>;
   };
   /** The credential waits' wake: a stop that has ended lets a waiting session go on now. */
@@ -159,10 +146,10 @@ export interface StartGate {
   /** What is left of the month's cap, or null without a cap. */
   monthLeftUsdMicro(): Promise<number | null>;
   /**
-   * sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): the same as money: the CHF set less the
-   * CHF booked this month (each entry's own), never the spend at today's rate; null without a cap.
+   * sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): the same as money: the amount set less what
+   * the ledger booked this month; null without a cap.
    */
-  monthLeftMoney?(): Promise<{ usdMicro: number; chfMicro: number } | null>;
+  monthLeftMoney?(): Promise<{ usdMicro: number } | null>;
   /** The month's cap sentence for a budget above what is left, or null. */
   monthRefusal(budgetUsdMicro: number | undefined): Promise<string | null>;
   /**
@@ -223,7 +210,6 @@ export interface StartGate {
 }
 
 export function createStartGate(deps: StartGateDeps): StartGate {
-  const chf = () => deps.chfPerUsd();
   const lapseClaims = async (): Promise<void> => {
     try {
       await deps.lapseClaims?.();
@@ -233,37 +219,23 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       });
     }
   };
-  /**
-   * What is left of the month's cap. W8i-chf-anchor: the cap is the CHF figure the person set.
-   * sk-carried-nc (W8j-mg4-loglines): the CHF left is that figure less the CHF booked with each
-   * ledger entry (ADR 0008 point 2: a spent amount keeps the CHF of its day), and the USD left
-   * is that CHF at today's rate, so a budget is refused exactly where "Left this month" says.
-   * Before, the USD left was the cap's USD at today's rate less the USD spent: after a move from
-   * 0.80 to 1.25 the check showed CHF 70.00 left but refused only above CHF 53.13.
-   */
+  /** What is left of the month's cap: the amount set less the amount booked; null without a cap. */
   const monthLeftMoney = async () => {
     const human = await deps.store.human.get(deps.humanId).catch(() => undefined);
-    const rate = chf();
-    const cap = human ? monthlyCapAt(human, rate) : null;
-    if (!cap || !(cap.usdMicro > 0)) return null;
+    const cap = human?.monthly_cap_usd_micro ?? 0;
+    if (!(cap > 0)) return null;
     const spent = await deps.store.costLedger.sum({
       humanId: deps.humanId,
       ...monthWindow(deps.clock.now()),
     });
-    // A01 (W8j-mgsk-leftcent): cut to whole centimes toward zero, the figure "Left this month"
-    // shows and the words name; before, 4,986,712 micro-CHF was left and allowed.
-    return leftMoney(cap.chfMicro, bookedChfOf(spent, spent.usd_micro, rate), rate);
+    // A01 (W8j-mgsk-leftcent): cut to whole cents toward zero, the figure "Left this month"
+    // shows and the words name; before, 4,986,712 micro-dollars was left and allowed.
+    return leftMoney(cap, bookedUsdOf(spent, spent.usd_micro));
   };
   const monthLeftUsdMicro = async () => (await monthLeftMoney())?.usdMicro ?? null;
-  /**
-   * sk-carried-nc (W8j-mg4-loglines): what is left of the month in the words, its CHF as
-   * `monthLeftMoney` reads it (the CHF set less the CHF booked), never the USD left at today's
-   * rate: the sentence says the figure the start check's "Left this month" shows.
-   */
+  /** What is left of the month in words, the figure the start check's "Left this month" shows. */
   const leftWords = async (leftUsd: number) =>
-    formatChf(
-      (await monthLeftMoney().catch(() => null))?.chfMicro ?? usdToChfMicro(leftUsd, chf()),
-    );
+    formatUsd((await monthLeftMoney().catch(() => null))?.usdMicro ?? leftUsd);
   const monthRefusal = async (budgetUsdMicro: number | undefined) => {
     if (budgetUsdMicro === undefined) return null;
     const left = await monthLeftUsdMicro();
@@ -284,7 +256,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     const left = await monthLeftUsdMicro();
     const budget = await budgetOf(req);
     if (left === null || budget === undefined || budget <= left) return null;
-    return monthKeptSentence(formatChf(usdToChfMicro(budget, chf())), await leftWords(left));
+    return monthKeptSentence(formatUsd(budget), await leftWords(left));
   };
   /** W8f-left-25: `monthKept`'s words for the stopped bar, before Continue (see the interface). */
   const monthKeptAt = async (req: GateRequest, startLabel: string) => {
@@ -296,12 +268,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     if (left === null || budget === undefined || budget <= left) return null;
     const project = await deps.store.project.get(req.projectId).catch(() => undefined);
     if (!project) return null;
-    return monthKeptAtSentence(
-      project.name,
-      when,
-      formatChf(usdToChfMicro(budget, chf())),
-      await leftWords(left),
-    );
+    return monthKeptAtSentence(project.name, when, formatUsd(budget), await leftWords(left));
   };
   /** The budget the session would run with: the one asked for, else the project's. */
   const budgetOf = async (req: GateRequest) => {
@@ -358,7 +325,6 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       hasModel: deps.hasModel(),
       busy: busyHere(deps.activeStart(agentId), projectId),
       projectId,
-      chfPerUsd: chf(),
       plan: plan === "pending" || plan === "drafting" || plan === "waiting" ? plan : null,
       planWait: intake?.wait ?? null,
       needsYou: check.ready === 0 ? (held?.needsYou ?? null) : null,
@@ -376,12 +342,10 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     // its budget (its cap less its booked spend), never more; refused when nothing is left.
     if (req.continues) {
       const earlier = await deps.store.session.mustGet(req.continues);
-      const rate = chf();
       const booked = async (s: { id: string; spent_usd_micro: number }) =>
-        bookedChfOf(
+        bookedUsdOf(
           await deps.store.costLedger.sum({ sessionId: s.id }).catch(() => null),
           s.spent_usd_micro,
-          rate,
         );
       // l4-starts-sessions: a session that already went on with this one took its rest (its
       // cap was that rest), so a second Continue of the same session never takes all of it again.
@@ -391,13 +355,11 @@ export function createStartGate(deps: StartGateDeps): StartGate {
             (s) => s.id !== earlier.id && continuesOf(s) === earlier.id,
           )
         : [])
-        taken += s.ended_at ? await booked(s) : sessionCapChf(s, rate);
-      // A01 (W8j-mgsk-leftcent): the CHF set less the CHF booked, cut to whole centimes, as the
-      // Update and the session page's Continue name it; its USD at the day's rate. Before, the
-      // USD left turned back into CHF at the day's rate: CHF 5.61 at 0.70 where the Update said
-      // CHF 4.99 for a spend booked at 0.80.
-      const left = leftMoney(sessionCapChf(earlier, rate), (await booked(earlier)) + taken, rate);
-      if (left.chfMicro <= 0)
+        taken += s.ended_at ? await booked(s) : sessionCapUsd(s);
+      // A01 (W8j-mgsk-leftcent): the amount set less the amount booked, cut to whole cents, as the
+      // Update and the session page's Continue name it.
+      const left = leftMoney(sessionCapUsd(earlier), (await booked(earlier)) + taken);
+      if (left.usdMicro <= 0)
         throw new ForerunnerError(
           "validation",
           "That session used its whole budget: start a new one to go on.",
@@ -405,8 +367,6 @@ export function createStartGate(deps: StartGateDeps): StartGate {
         );
       req.projectId ??= earlier.project_id ?? undefined;
       req.budgetUsdMicro = left.usdMicro;
-      // w8j-start-truth (W8j-chf-queuedstart): the rest as CHF, kept as such if the start is kept.
-      req.budgetChfMicro = left.chfMicro;
     }
     // W15B-02: a removed project (its creation undone) starts nothing, before any yes is written.
     if (req.projectId) {
@@ -458,7 +418,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     // Nothing a session could run (design §3.6, §4.8: nothing runnable means no session).
     let check: StartCheck | null = null;
     if (req.projectId) {
-      check = await deps.startCheck(req.projectId, req.budgetUsdMicro, req.budgetChfMicro);
+      check = await deps.startCheck(req.projectId, req.budgetUsdMicro);
       const found = await blocked(check, req.projectId, req.agentId, {
         ...(opts.evenStopped ? { evenStopped: true } : {}),
       });
@@ -471,7 +431,6 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       agentId: req.agentId,
       ...(req.projectId ? { projectId: req.projectId } : {}),
       ...(req.budgetUsdMicro !== undefined ? { budgetUsdMicro: req.budgetUsdMicro } : {}),
-      ...(req.budgetChfMicro !== undefined ? { budgetChfMicro: req.budgetChfMicro } : {}),
       ...(req.continues ? { continues: req.continues } : {}),
       check,
       monthPause: pause,
@@ -510,13 +469,8 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       if (!(passed.check.runnable.length > 0 || passed.check.oversized) || deps.frozen())
         return null;
       return deps.continuations.keepStart(passed.projectId, passed.agentId, {
-        // w8j-start-truth (W8j-chf-queuedstart): kept as the CHF typed (or left), so it runs at
-        // the reset on that CHF at the rate of then; a USD-only start keeps its CHF at now's rate.
-        ...(passed.budgetChfMicro
-          ? { budgetChfMicro: passed.budgetChfMicro }
-          : passed.budgetUsdMicro
-            ? { budgetChfMicro: budgetChfOfUsd(passed.budgetUsdMicro, chf()) }
-            : {}),
+        // w8j-start-truth: kept with the amount typed (or left), which it runs on at the reset.
+        ...(passed.budgetUsdMicro ? { budgetUsdMicro: passed.budgetUsdMicro } : {}),
         ...(passed.continues ? { continues: passed.continues } : {}),
         ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
         ...(opts.id ? { id: opts.id } : {}),

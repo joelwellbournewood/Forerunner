@@ -361,7 +361,7 @@ describe("d1109-oversize-start, run C: a task larger than the work budget runs a
     expect(b.items.map((i) => i.taskId)).toEqual(["Big"]);
     expect(b.oversized?.taskId).toBe("Big");
     expect(b.leftOutForBudget?.map((i) => [i.taskId, i.reason])).toEqual([["Big2", "after_large"]]);
-    // The tasks before it leave CHF 0.70 of 4.00, less than a fifth: no larger task starts.
+    // The tasks before it leave $0.70 of 4.00, less than a fifth: no larger task starts.
     const c = cutPlanToBudget(planOf(item("A", 2), item("B", 1.3), item("Big", 6)), usd(4));
     expect(c.items.map((i) => i.taskId)).toEqual(["A", "B"]);
     expect(c.oversized).toBeUndefined();
@@ -518,7 +518,7 @@ describe("d1109-oversize-start, run C: a task larger than the work budget runs a
     ]);
     // OS-7: the result says why it waits, in its one sentence; never "Nothing could run".
     expect(r.summary).toMatch(
-      /"Big two" needs about CHF [\d.]+, more than this session's work budget: the tasks before it leave too little to start it, so it waits for the next session\./,
+      /"Big two" needs about \$[\d.]+, more than this session's work budget: the tasks before it leave too little to start it, so it waits for the next session\./,
     );
     expect(r.summary).not.toMatch(/one task that large|Nothing could run/);
     await store.close();
@@ -598,7 +598,7 @@ describe("d1109-oversize-start, run C: a task larger than the work budget runs a
     expect(filed.stopReason).toBe("plan_awaiting_approval");
     expect(ran).toEqual([]);
     const [req] = await store.humanRequest.list({ session_id: filed.sessionId } as never);
-    expect(req?.steps).toEqual(["Build the shop (coder, about CHF 6.40)"]);
+    expect(req?.steps).toEqual(["Build the shop (coder, about $8.00)"]);
     const planId = (req?.change_card as { plan_id?: string } | null)?.plan_id;
     expect(planId).toBeTruthy();
     const approved = await start({ planApproved: planId });
@@ -753,7 +753,7 @@ describe("d1109-oversize-pause, run C: the larger task in its turn (OP-0)", () =
     // l4-money-pause (L4-money-102): what the larger task left of the work budget (USD 0.05 of
     // USD 1.60), less than B's estimate (before: "used the rest of this one").
     expect(r.summary).toContain(
-      '"B" (about CHF 0.24) waits for your next session: "Build the shop" left CHF 0.04 of this one.',
+      '"B" (about $0.30) waits for your next session: "Build the shop" left $0.05 of this one.',
     );
     expect(r.summary).not.toContain("budget is used");
     expect(r.summary).not.toMatch(
@@ -777,7 +777,7 @@ describe("d1109-oversize-pause, run C: the larger task in its turn (OP-0)", () =
     expect(ran).toEqual(["Build the shop"]);
     expect(r.plan?.leftOutForBudget?.map((i) => i.title)).toEqual(["A", "B"]);
     expect(r.summary).toContain(
-      '"A" and 1 more wait for your next session: "Build the shop" left CHF 0.08 of this one.',
+      '"A" and 1 more wait for your next session: "Build the shop" left $0.10 of this one.',
     );
     await store.close();
   });
@@ -801,10 +801,7 @@ describe("d1109-oversize-pause, run C: the larger task in its turn (OP-0)", () =
     const filed = await start();
     expect(filed.stopReason).toBe("plan_awaiting_approval");
     const [req] = await store.humanRequest.list({ session_id: filed.sessionId } as never);
-    expect(req?.steps).toEqual([
-      "Build the shop (coder, about CHF 6.40)",
-      "B (coder, about CHF 0.24)",
-    ]);
+    expect(req?.steps).toEqual(["Build the shop (coder, about $8.00)", "B (coder, about $0.30)"]);
     await store.close();
   });
 });
@@ -862,7 +859,6 @@ describe("d1109-oversize-pause, run C: the next Start continues a session-budget
       },
       handoff: { stopped: "Half of it.", leftToDo: ["The rest"], stoppedBy: "wrap_up" },
       now: clock.nowIso(),
-      chfPerUsd: 0.8,
     });
     if (over.noProgress)
       await store.humanRequest.patch(request.id, {
@@ -902,7 +898,7 @@ describe("d1109-oversize-pause, run C: the next Start continues a session-budget
     // Before the start: the card's Continue and the task row say the next Start takes it.
     const before = requestWords(shop.card, { taskTitle: "Build the shop" });
     expect(before.choices[0]?.explain).toBe(
-      "Starts a session now with CHF 0.80; without it, your next Start takes it in its turn.",
+      "Starts a session now with $1.00; without it, your next Start takes it in its turn.",
     );
     expect(budgetPauseDetail("session")).toBe(
       "Your next Start goes on with it, or Continue in the Inbox.",

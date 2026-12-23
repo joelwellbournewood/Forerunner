@@ -1,7 +1,7 @@
 import { requireScope, resolveHumanId } from "../auth/principal.ts";
 import { ApiError } from "../errors.ts";
 import { type App, principal, type RouteContext } from "../http.ts";
-import { costView, currentChfRate } from "../views.ts";
+import { costView } from "../views.ts";
 
 function isoOrThrow(value: string | undefined, name: string): string | undefined {
   if (value === undefined || value === "") return undefined;
@@ -24,7 +24,6 @@ export function registerCostRoutes(app: App, ctx: RouteContext): void {
       new Date(now - 30 * 24 * 3600 * 1000).toISOString();
     // `to` is exclusive in the ledger query; the default window includes entries made this millisecond.
     const to = isoOrThrow(c.req.query("to"), "to") ?? new Date(now + 1).toISOString();
-    const rate = await currentChfRate(ctx.store, ctx.chfPerUsd);
     const view = await costView(
       ctx.store,
       {
@@ -34,7 +33,6 @@ export function registerCostRoutes(app: App, ctx: RouteContext): void {
         from,
         to,
       },
-      rate,
       { from, to },
     );
     return c.json(view);

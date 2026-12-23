@@ -818,7 +818,7 @@ describe("Undo of a cancel after the session's next task changed the same file (
 
 /**
  * w15-run, wave 15 (W15-59, live check 2's RUN-10): a session whose only task the person cancelled
- * during its review ended with the result "CHF 0.01." and nothing else. The session page reads the
+ * during its review ended with the result "$0.01." and nothing else. The session page reads the
  * result from GET /sessions/:id.
  */
 describe("w15-run, wave 15: the result of a session whose only task you cancelled (W15-59)", () => {
@@ -895,14 +895,14 @@ describe("w15-run, wave 15: the result of a session whose only task you cancelle
     const summary = String(ended.summary ?? "");
     expect(summary.split("\n")[0]).toBe('You cancelled "About page"; nothing else ran.');
     expect(summary).toMatch(
-      /^You cancelled "About page"; nothing else ran\.\n(?:Less than )?CHF \d+\.\d{2}\.$/,
+      /^You cancelled "About page"; nothing else ran\.\n(?:Less than )?\$\d+\.\d{2}\.$/,
     );
   }, 60_000);
 });
 
 /**
  * l4-starts-sessions, run L4 (L4-money-214, live check 4 L4-l3-8): Redo a task, Start, then Stop
- * it from its drawer while it runs: the session's result was "CHF 0.01." and nothing else, the
+ * it from its drawer while it runs: the session's result was "$0.01." and nothing else, the
  * Sessions row read "Nothing finished." and the status note "Ended: 1 task needs you." The
  * person's own pause is said as theirs, is no news, and needs nobody.
  */
@@ -979,7 +979,7 @@ describe("l4-starts-sessions, run L4: the result of a session whose only task yo
     await settleSessions(rt);
     const summary = String(ended.summary ?? "");
     expect(summary).toMatch(
-      /^You paused "About page"; nothing else ran\.\n(?:Less than )?CHF \d+\.\d{2}\.$/,
+      /^You paused "About page"; nothing else ran\.\n(?:Less than )?\$\d+\.\d{2}\.$/,
     );
     // Its own click is not news: no Update for the session in the Inbox.
     const inbox = (await (await req("/inbox")).json()) as Json;
@@ -990,9 +990,9 @@ describe("l4-starts-sessions, run L4: the result of a session whose only task yo
       join(projectWorkspaceDir(join(rt.dirs.data, "projects"), project.id), "docs", "status.md"),
       "utf8",
     );
-    // l4-starts-carried (L4g-left-3): the money in the result's words ("less than CHF 0.01").
-    expect(status).toMatch(/- Note: Done\. Spent (?:less than )?CHF \d+\.\d{2}\.\n/);
-    expect(status).not.toContain("CHF 0.00");
+    // l4-starts-carried (L4g-left-3): the money in the result's words ("less than $0.01").
+    expect(status).toMatch(/- Note: Done\. Spent (?:less than )?\$\d+\.\d{2}\.\n/);
+    expect(status).not.toContain("$0.00");
     expect(status).not.toMatch(/needs? you/);
     // The session page's badge and the Sessions row say it as the person's pause.
     expect(String(ended.statusText)).not.toMatch(/needs? you/);

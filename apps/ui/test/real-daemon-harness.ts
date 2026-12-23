@@ -803,21 +803,18 @@ export function daemonEventSource(
 }
 
 /**
- * w8i-fake-drift, wave 8 (W8i-chf-anchor, never cut: money; ADR 0008 point 2): the monthly cap as
- * the person sets it, in CHF through budget.set as Settings sends it (a lowering with a tap, a
- * raise confirmed on this PC). The cap is the CHF figure and its USD is built at the day's rate,
- * so a case that lowered the cap by its USD amount alone sets the same figure at its rate instead
- * (USD 2.00 at 0.80 is CHF 1.60) and keeps its intent: no start above the cap.
+ * w8i-fake-drift, wave 8 (never cut: money): the monthly cap as the person sets it, in dollars
+ * through budget.set as Settings sends it (a lowering with a tap, a raise confirmed on this PC).
  */
-export async function setMonthlyCapChf(
+export async function setMonthlyCapUsd(
   client: DaemonClient,
-  amountChf: number,
+  amountUsd: number,
   rt?: RuntimeApp,
 ): Promise<void> {
   const me = await client.me();
-  const raise = amountChf * 1_000_000 > me.monthlyCap.chfMicro;
+  const raise = amountUsd * 1_000_000 > me.monthlyCap.usdMicro;
   const sent = await client.executeCommands({
-    commands: [{ name: "budget.set", params: { scope: "month", amountChf } }],
+    commands: [{ name: "budget.set", params: { scope: "month", amountUsd } }],
     source: "ui",
     ...(raise ? {} : { confirm: "tap" as const }),
   });

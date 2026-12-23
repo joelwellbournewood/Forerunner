@@ -5,14 +5,7 @@ import { z } from "zod";
 import { requireScope, requireSigned } from "../auth/principal.ts";
 import { ApiError, forbidden, notFound } from "../errors.ts";
 import { type App, announce, intParam, parseBody, principal, type RouteContext } from "../http.ts";
-import {
-  currentChfRate,
-  dataAssetView,
-  decisionView,
-  projectCard,
-  queueItemView,
-  taskView,
-} from "../views.ts";
+import { dataAssetView, decisionView, projectCard, queueItemView, taskView } from "../views.ts";
 
 const TransitionBody = z.object({
   version: z.number().int(),
@@ -46,18 +39,15 @@ function sampleClientId(sample: JsonValue | null | undefined): string | null {
 
 /** Projects, tasks, decisions, the next-session queue and uploads. */
 export function registerProjectRoutes(app: App, ctx: RouteContext): void {
-  const rate = () => currentChfRate(ctx.store, ctx.chfPerUsd);
-
   app.get("/projects", async (c) => {
     requireScope(principal(c), "read");
     const includeInactive = c.req.query("all") === "1";
     const rows = includeInactive
       ? await ctx.store.project.list(undefined, { orderBy: "name" })
       : await ctx.store.project.active();
-    const r = await rate();
     const now = ctx.clock.nowIso();
     const cards = [];
-    for (const p of rows) cards.push(await projectCard(ctx.store, p, r, now));
+    for (const p of rows) cards.push(await projectCard(ctx.store, p, now));
     return c.json({ projects: cards });
   });
 
@@ -65,7 +55,7 @@ export function registerProjectRoutes(app: App, ctx: RouteContext): void {
     requireScope(principal(c), "read");
     const p = await ctx.store.project.get(c.req.param("id"));
     if (!p) throw notFound("project", c.req.param("id"));
-    return c.json(await projectCard(ctx.store, p, await rate(), ctx.clock.nowIso()));
+    return c.json(await projectCard(ctx.store, p, ctx.clock.nowIso()));
   });
 
   app.get("/projects/:id/milestones", async (c) => {
@@ -100,7 +90,6 @@ export function registerProjectRoutes(app: App, ctx: RouteContext): void {
       offset: intParam(c.req.query("offset"), 0, 100_000),
       orderBy: [{ column: "priority", direction: "desc" }, { column: "created_at" }],
     });
-    const r = await rate();
     // A01 (SK-hv-17): what each task spent, its reviews included, as the ledger booked it (the
     // daemon's task list reads the same `byTaskOf`).
     const booked = new Map(
@@ -108,14 +97,14 @@ export function registerProjectRoutes(app: App, ctx: RouteContext): void {
         .filter((b) => b.key !== null)
         .map((b) => [b.key as string, b] as const),
     );
-    return c.json({ tasks: rows.map((t) => taskView(t, r, booked.get(t.id))) });
+    return c.json({ tasks: rows.map((t) => taskView(t, booked.get(t.id))) });
   });
 
   app.get("/tasks/:id", async (c) => {
     requireScope(principal(c), "read");
     const t = await ctx.store.task.get(c.req.param("id"));
     if (!t) throw notFound("task", c.req.param("id"));
-    return c.json(taskView(t, await rate(), await ctx.store.costLedger.sum({ taskId: t.id })));
+    return c.json(taskView(t, await ctx.store.costLedger.sum({ taskId: t.id })));
   });
 
   // Phone edits of a task's status go through the same workflow graph and version check as
@@ -134,7 +123,7 @@ export function registerProjectRoutes(app: App, ctx: RouteContext): void {
       projectId: row.project_id,
       payload: { status: row.status, claimedBy: row.claimed_by },
     });
-    return c.json(taskView(row, await rate(), await ctx.store.costLedger.sum({ taskId: row.id })));
+    return c.json(taskView(row, await ctx.store.costLedger.sum({ taskId: row.id })));
   });
 
   app.get("/projects/:id/decisions", async (c) => {

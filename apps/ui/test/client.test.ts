@@ -387,7 +387,7 @@ describe("daemon client", () => {
     expect(confirmed.status).toBe("done");
     expect(confirmed.undoToken).toBe(confirmed.changeLogId);
     const high = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf: 500 } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 500 } }],
     });
     expect(high.decision).toBe("needs_device");
     const refused = await client.confirmCommand(high.pendingId ?? "", { answer: "yes" });
@@ -409,7 +409,7 @@ describe("daemon client", () => {
     const cancelled = await client.cancelCommand(high.pendingId ?? "");
     expect(cancelled.status).toBe("cancelled");
     const secondHigh = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf: 500 } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 500 } }],
     });
     const onThisPc = await client.confirmCommand(secondHigh.pendingId ?? "", {
       answer: "device",
@@ -418,7 +418,7 @@ describe("daemon client", () => {
     expect(onThisPc.status).toBe("done");
     // The literal `desktop` an older settings screen sent is this PC, as on the daemon's route.
     const thirdHigh = await client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf: 600 } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 600 } }],
     });
     const literal = await client.confirmCommand(thirdHigh.pendingId ?? "", {
       answer: "device",

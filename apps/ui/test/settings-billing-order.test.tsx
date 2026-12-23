@@ -31,8 +31,8 @@ describe("Settings: the person's Claude credentials (U-078; d1109-cred-screens)"
           },
           {
             kind: "api_key",
-            monthSpent: { usdMicro: 5_250_000, chfMicro: 4_200_000 },
-            monthlyCap: { usdMicro: 62_500_000, chfMicro: 50_000_000 },
+            monthSpent: { usdMicro: 4_200_000 },
+            monthlyCap: { usdMicro: 50_000_000 },
           },
         ],
       },
@@ -51,9 +51,7 @@ describe("Settings: the person's Claude credentials (U-078; d1109-cred-screens)"
     );
     const key = within(section).getByTestId("credential-row-api_key");
     expect(within(key).getByTestId("credential-row-state")).toHaveTextContent("Works now");
-    expect(within(key).getByTestId("credential-row-month")).toHaveTextContent(
-      "CHF 4.20 this month",
-    );
+    expect(within(key).getByTestId("credential-row-month")).toHaveTextContent("$4.20 this month");
   });
 
   it("a key or sign-in Anthropic refused reads Refused, with where to save a new one", async () => {

@@ -31,8 +31,9 @@
  * dedupe across restarts (the scheduler's fired keys are the first line); `force` runs again. A project below autonomy 2 is skipped with the reason
  * (a level 0 or 1 session only files its plan and runs nothing).
  */
+
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
+import { usdMicro, usdWords } from "@forerunner/billing";
 import {
   type Clock,
   errorMessage,
@@ -60,7 +61,6 @@ import { handoverReport as handoverReportNotification } from "../notifications/p
 import { TOOL_UNMAPPED_AUDIT } from "../registry/tools.ts";
 import { HANDOVER_CLAUDE_STOP } from "../session/credential-wait.ts";
 import { prNumberOfUrl } from "../session/github-wait.ts";
-import { moneyWords } from "../session/money-words.ts";
 import type { Planner, PlannerContext, SessionPlan, SessionResult } from "../session/runner.ts";
 import {
   localParts,
@@ -68,7 +68,7 @@ import {
   type Scheduler,
   type StartRequest,
 } from "../session/triggers.ts";
-import { jobBudgetUsdMicro, jobDefaultUsdMicro } from "./calibration.ts";
+import { jobBudgetUsdMicro } from "./calibration.ts";
 import { defaultHandoverSeed, type HandoverSeed, handoverSeedOf } from "./handover-seed.ts";
 
 /**
@@ -85,12 +85,8 @@ export const HANDOVER_SETTINGS_KEY = "handover";
 export const HANDOVER_AUDIT_TOOL = "handover.run";
 export const DEFAULT_HANDOVER_DAY = 1;
 export const DEFAULT_HANDOVER_TIME = "07:00";
-/**
- * w8j-carried-rest (W8j-chf-jobdefaults; ADR 0008 point 2): the handover run's cap when the
- * person set none is CHF 4.00, its USD built at the day's rate (`jobDefaultUsdMicro`). Before, a
- * USD 5 constant (CHF 6.25 at 1.25, CHF 3.50 at 0.70).
- */
-export const DEFAULT_HANDOVER_RUN_CHF = 4;
+/** The handover run's cap when the person set none, in dollars. */
+export const DEFAULT_HANDOVER_RUN_USD = 4;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const STUCK_KINDS = [
   "reread",
@@ -120,7 +116,6 @@ export interface HandoverSettings {
 /** `settings.handover` of a project; null unless `enabled` is exactly true (off by default). */
 export function handoverSettingsOf(
   settings: JsonObject | null | undefined,
-  chfPerUsd?: number,
 ): HandoverSettings | null {
   const raw = settings?.[HANDOVER_SETTINGS_KEY];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -131,10 +126,7 @@ export function handoverSettingsOf(
       ? Math.min(31, Math.max(1, Math.trunc(s.day)))
       : DEFAULT_HANDOVER_DAY;
   const time = typeof s.time === "string" && HHMM.test(s.time) ? s.time : DEFAULT_HANDOVER_TIME;
-  // w8j-chf-budgets: the CHF typed in Settings at the day's rate, else the stored USD; none set,
-  // CHF 4.00 at the day's rate (W8j-chf-jobdefaults).
-  const budgetUsdMicro =
-    jobBudgetUsdMicro(s, chfPerUsd) ?? jobDefaultUsdMicro(DEFAULT_HANDOVER_RUN_CHF, chfPerUsd);
+  const budgetUsdMicro = jobBudgetUsdMicro(s) ?? usdMicro(DEFAULT_HANDOVER_RUN_USD);
   return { enabled: true, day, time, budgetUsdMicro, seed: handoverSeedOf(s.seed) };
 }
 
@@ -514,8 +506,6 @@ export interface HandoverReport {
     inReview?: string[];
     skipped?: string[];
     spentUsdMicro: number;
-    /** The ledger's CHF for the spend (U-074); absent on reports written before it. */
-    spentChfMicro?: number;
     summary: string;
   };
   task: { status: TaskStatus; prUrl: string | null };
@@ -573,8 +563,6 @@ export interface HandoverSessionRequest {
 }
 
 export interface HandoverJobDeps {
-  /** w8j-chf-budgets: the day's rate the run's cap set in CHF is read at. */
-  chfPerUsd?: () => number;
   store: StateStore;
   clock: Clock;
   humanId: string;
@@ -606,14 +594,12 @@ export interface HandoverJobDeps {
  * w8h-words-redo (W8h-st5-handoverreport; design section 5 rules 3 and 6): names and plain words:
  * the session's time, what became of the change, the docs task's title. Before, it showed the
  * session's id, a raw state ("completed", "task ready"), the docs task's id and the report file's
- * path ('Session 01a23784-... completed: ...; task ready; CHF 0.00.', 'Docs task filed: 01a2...',
+ * path ('Session 01a23784-... completed: ...; task ready; $0.00.', 'Docs task filed: 01a2...',
  * 'Report: /tmp/.../handover-2026-12-02.json'); the file and the ids stay in the report itself.
  */
 export function formatHandoverReport(r: HandoverReport): string {
-  const chf =
-    r.session.spentChfMicro ??
-    usdToChfMicro(Math.max(0, Math.round(r.session.spentUsdMicro)), DEFAULT_CHF_PER_USD);
-  const cost = chf > 0 ? ` It cost ${moneyWords(formatChf(chf), chf)}.` : "";
+  const usd = r.session.spentUsdMicro;
+  const cost = usd > 0 ? ` It cost ${usdWords(usd)}.` : "";
   const at = r.sessionTime ?? (r.startedAt ?? `${r.date}T00:00`).slice(11, 16);
   const pr = prNumberOfUrl(r.task.prUrl);
   const lines = [
@@ -725,7 +711,7 @@ export class HandoverJob {
       };
     };
     const project = await store.project.mustGet(projectId);
-    const settings = handoverSettingsOf(project.settings, this.deps.chfPerUsd?.());
+    const settings = handoverSettingsOf(project.settings);
     if (!settings) return skip("not_enabled");
     if (!opts.force && this.reportThisMonth(projectId, monthKey, timezone))
       return skip("already_ran");
@@ -874,7 +860,6 @@ export class HandoverJob {
         inReview: result.inReview,
         skipped: result.skipped,
         spentUsdMicro: result.spentUsdMicro,
-        ...(result.spentChfMicro !== undefined ? { spentChfMicro: result.spentChfMicro } : {}),
         summary: result.summary,
       },
       task: { status: taskAfter.status, prUrl: taskAfter.pr_url },

@@ -1,13 +1,14 @@
 # Billing
 
 `packages/billing`: billing sources, routing between them, the pricing table, the cost ledger
-with its CHF view and plan-usage view, hard caps with the 80/100 rule and the review reserve,
-and estimate-versus-actual tracking. ADR 0008 records the money decisions.
+with its plan-usage view, hard caps with the 80/100 rule and the review reserve,
+and estimate-versus-actual tracking. ADR 0008 records the money
+decisions, ADR 0128 the one currency: US dollars.
 
 ## Purpose
 
 Every model call is paid by exactly one billing source of the human who owns the agent, is
-priced in USD micro-units, converted to CHF at the day's rate, and written to the cost ledger.
+priced in whole micro-dollars (1 USD = 1 000 000) and written to the cost ledger.
 The runtime asks `CapChecker` before each call whether the human's caps allow it. A prompt may
 ask for budget; only this code and the runtime hooks can grant it.
 
@@ -28,32 +29,18 @@ the value), `enabled`, `priority` (lower first within a kind), `limits`
 (`monthlyUsdMicro`, `planShareCap`, `planUsdMicro`, `personalRunner`, `restingUntil`). `planUsdMicro` is a
 subscription's allowance as an estimated API-equivalent per UTC month: the daemon computes the
 plan usage share from the month's "subscription" ledger rows over it, and a share a probe or a
-run reported wins when larger; the daemon always seeds one (`fr setup --plan-chf-monthly` or
-its question in CHF, `fr setup --plan-usd-monthly`, `FORERUNNER_PLAN_USD_MONTHLY`, `config.json`,
-else USD 50; ADR 0044 item 8), so the plan level
+run reported wins when larger; the daemon always seeds one (`fr setup --plan-usd-monthly` or
+its question, `FORERUNNER_PLAN_USD_MONTHLY`, `config.json`, else $40.00; ADR 0044 item 8), so the plan level
 is never silently absent. In the app it is Settings → Claude subscription allowance (U-052):
-the person enters CHF a month, `POST /settings/plan-allowance` converts at the day's rate and
-writes USD to `config.json` (`subscription.planUsdMonthly`) and to the subscription row's
+the person enters dollars a month, `POST /settings/plan-allowance`
+writes them to `config.json` (`subscription.planUsdMonthly`) and to the subscription row's
 `limits.planUsdMicro`, so the next pick and plan share use it and the next start resolves it. `BillingSourceProbe.status(source)`
 returns `{ available, planUsageShare?, monthSpentUsdMicro?, reason? }`; `FakeProbe` is the
 test double, the daemon's probe is `VaultLedgerProbe` in the runtime (below).
 
-**Limits set in CHF are the CHF set (w8j-chf-budgets, W8j-chf-credcap, 2026-12-03; ADR 0008's
-amendment of 2026-12-03).** `limits` also takes `planChfMicro` (the allowance as the person set it)
-and `monthlyChfMicro` (a key's monthly cap in CHF). When one is there it is the stored value: the
-store's `BillingSourceRepo` rebuilds `planUsdMicro` / `monthlyUsdMicro` from it at the daemon's rate
-as each row is read (`budgetAt`, `@forerunner/state/budget-chf`), so the pick, the plan share and
-every screen compare against the USD it allows today. `POST /settings/plan-allowance` keeps the CHF
-typed (`config.json` `subscription.planChfMonthly`, the row's `planChfMicro`) beside the USD at the
-rate of the save. A stop on such a limit is keyed by the CHF figure (`limitKey` in policy.ts:
-`chf<micro>`, else the USD), so a rate move does not open a second stop for the same limit. A limit
-with no CHF figure keeps its USD, said at the day's rate (an operator's allowance from
-`FORERUNNER_PLAN_USD_MONTHLY` or `fr setup --plan-usd-monthly`; the setup question and
-`--plan-chf-monthly` keep the CHF typed, w8j-carried-rest). An earlier version's Settings save is read as
-the CHF it typed: the daemon's start writes that save's CHF (its audit row) to config.json and the
-row (ADR 0008's amendment of 2026-12-04; runtime `fillPlanChfOfSettingsSave`). No screen writes
-`monthlyChfMicro` yet. Tests: packages/state/test/budget-chf.test.ts ("billing limits set in CHF"),
-test/policy.test.ts ("a stop on a limit set in CHF"), and the runtime's plan-allowance-route.test.ts.
+`monthlyUsdMicro` is a key's own monthly cap; no screen writes it yet. A stop on a limit is keyed by its
+amount (`limitKey` in policy.ts), so raising the limit opens a new question and the same limit does
+not ask twice. Tests: test/policy.test.ts and the runtime's plan-allowance-route.test.ts.
 
 ### Routing policy (`src/router.ts`)
 
@@ -246,35 +233,34 @@ overridden (the row is then marked `source: "override"`); a new model needs all 
 }
 ```
 
-### CHF conversion (`src/rates.ts`, `src/money.ts`)
+### Amounts (`src/money.ts`, `src/cents.ts`)
 
-Amounts are integers in micro-units (`usdMicro`, `chfMicro`, `fromCents`, `formatChf`,
-`formatUsd` with two decimals). Conversions round half-up, ties away from zero. A figure shown
-is cut to whole centimes toward zero (A01, ADR 0008's amendment of 2026-12-09): `formatAmount`
-cuts with `unitsDown`, and `src/cents.ts` (dependency free, so the UI reaches it through
-`@forerunner/runtime/session/money-words`) holds the one rule: `floorToCents`, `isWholeCents`,
-`hasMoreThanTwoDecimals` and `numberHasMoreThanTwoDecimals` (a typed CHF amount has at most two
-decimals, refused with `CHF_TWO_DECIMALS`) and `centShares` (the parts of one total, each the
-running total cut to whole centimes less the one before, so they add up to the cut total) and
-`rowsTotal` (a total of estimates as its rows read: each cut, added up, the exact sum when that
-is under a centime; the plan card, the start line and the review's estimate, ADR 0008 point 5).
-Tests: `test/money.test.ts` ("A01: the edges ..."), the runtime's `test/promise-total-a01.test.ts`.
-`RateSource.quote(dateIso)` gives `{ chfPerUsd, requestedDate, rateDate, origin, fetchedAt }`.
-`FrankfurterRateSource` fetches `https://api.frankfurter.app/latest?from=USD&to=CHF` (or
-`/<date>` for past days), caches each day's rate in `<appDirs().cache>/rates-usd-chf.json`
-(atomic write, newest 400 days kept) and never throws for lack of network: `origin` is
-`frankfurter` (live), `cache` (today's cached value), `fallback` (newest cached day on or before
-the requested one) or `default` (`DEFAULT_CHF_PER_USD = 0.80`, only when the cache is empty).
-`FixedRateSource(rate)` is for tests and pinned rates. The ledger stores `rate_chf_per_usd`
-with every entry, so CHF totals never move after the fact.
+Every amount is US dollars in whole micro-dollars (ADR 0128); `usdMicro`, `fromCents` and `toCents`
+make and read them, rounding half away from zero once. `src/cents.ts` has no imports, so the UI
+reaches it through `@forerunner/runtime/session/money-words`. It holds the one set of words:
+
+- `formatUsd` is the figure to the nearest cent, "$1,250.00". `usdWords` and `usdWordsFirst` are for a
+  cost: above zero and under a cent it reads "less than $0.01" (`UNDER_A_CENT`). `aboutUsd` is for an
+  estimate.
+- What a button offers to spend and what is left of a budget is cut with `floorToCents` first, so it is
+  never more than there is. "At most" figures use `ceilToCents`.
+- `centShares` and `shareWords` split one total into lines that add up to it as read; `rowsTotal` is a
+  total of estimates as its rows read (the plan card, the start line and the review's estimate).
+- `parseUsd` reads what a person types ("5", "$5", "5.50", "5,50", "USD 5") and `amountProblem` says what
+  is wrong with it: another currency (`DOLLARS_ONLY`) or more than two decimals (`TWO_DECIMALS`).
+
+There is no exchange rate. `pnpm lint:currency` refuses one, and the word for another currency,
+outside the files named in `scripts/one-currency.mjs`. An install that kept its limits in francs is
+converted once by the runtime (runtime.md, "An install in francs").
+Tests: `test/money.test.ts`, the runtime's `test/promise-total-a01.test.ts`.
 
 ### Ledger and the plan-usage view (`src/ledger.ts`, `src/sink.ts`)
 
 `CostLedger.record({ usage, model, source, scope, specialist?, planUsageShare?, occurredAt?,
 tokensBeforeCompression?, tokensAfterCompression?, usdMicroActual? })` prices the run (a
-provider-reported `usdMicroActual` wins), converts at the rate for `occurredAt`, sets `kind`
+provider-reported `usdMicroActual` wins), sets `kind`
 from the source kind and writes through `LedgerSink.record`. It returns
-`{ entry, rate, estimated }`; `estimated` is true for subscription entries, which the UI labels
+`{ entry, estimated }`; `estimated` is true for subscription entries, which the UI labels
 "plan usage, est. API-equivalent" and shows next to `plan_usage_share`. `totals(filter)` sums any
 combination of human, project, session, task, run and time window with a per-kind split;
 `monthTotals(humanId)` uses the UTC calendar month. `allocation({ projectId }, outcomeLookup)`
@@ -289,9 +275,7 @@ stays spend-only and nothing in it is netted. Three lines are kept apart: `compr
 read price), `cacheSavingsUsdMicro`, with `usdMicroAtFullPrice` / `usdMicroPaid` and the
 `cacheWriteTokens` beside it because writes cost 1.25x) and `headroom` (the proxy's own count
 from `session.headroom_saved_tokens`, tokens only because a session spans models). Each run is
-rounded half-up once in USD micro (ADR 0008) and converted to CHF at `rate_chf_per_usd` of the
-run's own ledger entry (`cost_ledger.run_id`; a run without an entry is quoted for its day), then
-the integers are summed. `byProject`, `bySpecialist` and `byModel` allocate the same fields
+rounded half-up once in USD micro (ADR 0008), then the integers are summed. `byProject`, `bySpecialist` and `byModel` allocate the same fields
 (`SavingsBucket`), `transforms` counts how often each context transform fired, `unpricedRuns`
 counts runs whose model has no price row (tokens shown, money honestly zero). A price correction
 changes past savings figures, never past spend; that is why savings are not ledger entries.
@@ -321,10 +305,10 @@ session, task, run and month caps as the ledger says, and the plan level is chec
 ### A longer chat answer's budget (d1109-chat-depth, ADR 0091 amended)
 
 A chat answer that thinks longer (`packages/runtime/src/conversation/agent.ts`) runs within its
-own `SessionBudget`: min(the person's `chat_ask_above` at the day's rate, the outer room) when it
+own `SessionBudget`: min(the person's `chat_ask_above`, the outer room) when it
 goes ahead without asking (fixup-d1109-chat-depth: before, also twice the median, so cheap past
 answers made a pass wrap up early), min(the "at most" its ask line or Think it through's press
-named, the room) after a yes. "At most" is twice the estimate rounded up to the centime; the estimate is the
+named, the room) after a yes. "At most" is twice the estimate rounded up to the cent; the estimate is the
 median cost of the last 20 answers on that rung and model, else five worst cases of the pass's
 first call; the floor is three worst cases (below it nothing runs). The outer room is
 `CapChecker.room` over the month cap and the project's budget (the smaller names the cap line).
@@ -336,11 +320,9 @@ API-equivalent figures are used.
 
 `Caps = { monthUsdMicro, projectUsdMicro?, sessionUsdMicro, taskUsdMicro?, runUsdMicro?,
 reserveShare (0.15..0.25, default 0.2), planShareCap (default 0.95) }`. Defaults come from
-`capsFromChf({}, rate)`: CHF 150 per human per month and CHF 5 per session, converted at the
-day's rate when the caps are built. `defaultSessionCapUsdMicro(rate)` is the default session cap
-alone (CHF 5.00 at the rate): the daemon's `sessionCapNow`, commands' `sessionBudgetOf` and the
-cloud runner read it for a session with no budget of its own (w8i-redo-words,
-W8i-chf-sessiondefault, 2026-12-03; before, the daemon and the runner kept USD 6.25). `CapChecker.check(scope, estimateUsdMicro, { phase })`
+`capsFromUsd({})`: $150.00 per human per month and $5.00 per session. `defaultSessionCapUsdMicro()`
+is the default session cap alone: the daemon's `sessionCapNow`, commands' `sessionBudgetOf` and the
+cloud runner read it for a session with no budget of its own. `CapChecker.check(scope, estimateUsdMicro, { phase })`
 sums the ledger per level the scope names (month by human and UTC month, project, session,
 task, run) and adds the estimate:
 
@@ -428,8 +410,6 @@ so it stays free of Node modules).
   `test/fast-mode-pricing.test.ts`.
 - **Thresholds:** `FINISH_CURRENT_AT`, `STOP_AT`, `DEFAULT_RESERVE_SHARE`, the reserve range
   and `DEFAULT_PLAN_SHARE_CAP` are constants; `CapChecker` accepts per-instance thresholds.
-- **Another currency:** `money.ts` is currency-agnostic; `rates.ts` would need a second pair
-  and the ledger a column.
 
 ## Tests
 
@@ -438,15 +418,15 @@ so it stays free of Node modules).
 twice the standard row, `source: "list"`, not called a research preview; the 4.6 list row, the variant naming, costs and estimates at the variant's rate, an override of the
 variant alone, the API-only rule, the ledger and `allocation().byModel` listing the variant
 apart); money
-rounding and formatting; rate fetch, cache, fallback and default flag with an injected fetch;
+rounding, words and typed amounts;
 pricing math including cache tokens, unknown model, id normalisation and overrides; source
 validation and the credential-shaped `credentialRef` rejection; every routing rule and the
 cross-human invariant, the person's order for every purpose (and the defaults unchanged without
 one), the `cooldown` skip and the stored order's reading (`billingOrderOf`); ledger record, totals, month window, allocation and savings with the
 in-memory sink, plus savings from Run rows through a `RunSource` (ADR 0008 half-up rounding at
-the 0.5 micro boundary, CHF at each run's own rate, allocation by project / specialist / model,
+the 0.5 micro boundary, allocation by project / specialist / model,
 transform counts, Headroom session totals, `entriesAsRuns` folding); cap boundaries (79.9 / 80 /
-100%), every level, the reserve, plan share and determinism; the estimate tracker and the CHF
+100%), every level, the reserve, plan share and determinism; the estimate tracker and the
 defaults. All time comes from `SimulatedClock`. The runtime's `views.test.ts` and
 `executor-context.test.ts` prove the cost view prices a compressed run through the state store.
 

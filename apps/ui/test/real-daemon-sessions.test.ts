@@ -150,9 +150,9 @@ describe("the UI client against the real daemon: a task a session is running", (
     expect(await statusOf(first.id)).toBe("cancelled");
     expect(await statusOf(second.id)).toBe("done");
     // The result names the work done; the person's own Cancel is not echoed (design §5.11).
-    // W14-6 (polish-words): an amount above zero never reads "CHF 0.00".
+    // W14-6 (polish-words): an amount above zero never reads "$0.00".
     expect((await client.session(sessionId)).summary).toBe(
-      'Did 1 task: "Second task".\nNothing left. Less than CHF 0.01.',
+      'Did 1 task: "Second task".\nNothing left. Less than $0.01.',
     );
   });
 
@@ -361,8 +361,8 @@ describe("the UI client against the real daemon: the Tasks tab's Stop while a se
     // The session went on with the second task; the person's own Stop is not news, and the
     // paused task has no card, so nothing says it needs a decision in the Inbox.
     const session = await client.session(sessionId);
-    // W14-6 (polish-words): an amount above zero never reads "CHF 0.00".
-    expect(session.summary).toBe('Did 1 task: "Second task".\nLess than CHF 0.01.');
+    // W14-6 (polish-words): an amount above zero never reads "$0.00".
+    expect(session.summary).toBe('Did 1 task: "Second task".\nLess than $0.01.');
     const inbox = await client.inbox(me.id);
     expect(inbox.requests.filter((r) => r.projectId === project.id)).toEqual([]);
     const lines = inbox.messages.filter((m) => m.projectId === project.id).map((m) => m.body);
@@ -442,7 +442,7 @@ describe("the UI client against the real daemon: Stop all and the chat's stop wh
       statusText: "Stopped: Stop all",
       currentTask: null,
     });
-    // w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... CHF 0.00.").
+    // w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... $0.00.").
     expect(view.summary.split("\n").at(-1)).toBe(
       'Stopped: Stop all. "Write one.html" and "Write two.html" are ready to continue.',
     );
@@ -672,7 +672,7 @@ describe("the UI client against the real daemon: Continue where it stopped start
       // The chat starts a session on the first project, and its run begins.
       let calls = provider.calls.length;
       const asked = await client.executeCommands({
-        commands: [{ name: "session.start", params: { project: undone.id, budgetChf: 5 } }],
+        commands: [{ name: "session.start", params: { project: undone.id, budgetUsd: 5 } }],
         wordsUsed: "start a session on Undone start",
         source: "text",
         projectId: undone.id,
@@ -872,7 +872,7 @@ describe("the UI client against the real daemon: what the bench walks (phase E, 
    * has no learned estimates. The daemon keeps on the card the figure each task had when it filed
    * it (`plan_figures`), the one GET /inbox prices it at, and the service's view
    * (`humanRequestViews`) carries those figures as the desktop's `planTasks` do, so the phone's card
-   * (`intakeCardTotal`, the desktop's own reading) says each task's CHF and the total the desktop's
+   * (`intakeCardTotal`, the desktop's own reading) says each task's amount and the total the desktop's
    * card says. Before, the service's view had no `planTasks` and the phone listed no task.
    */
   it("sk-carried-nc (W8j-pm5-phoneplan): the state service's view of the plan card says each task's figure and the total the desktop's card says", async () => {
@@ -883,9 +883,9 @@ describe("the UI client against the real daemon: what the bench walks (phase E, 
     expect(deskTasks.length).toBeGreaterThan(0);
     const row = await rt.store.humanRequest.get(card.id);
     if (!row) throw new Error("no card row");
-    const [phone] = await humanRequestViews(rt.store, [row], rt.chfPerUsd());
+    const [phone] = await humanRequestViews(rt.store, [row]);
     const tasks = [...desk.milestones.flatMap((m) => m.tasks), ...desk.looseTasks];
-    // Each task's figure, in CHF at the rate, is the desktop's.
+    // Each task's figure is the desktop's.
     expect(phone?.planTasks?.map((t) => [t.title, t.estimate])).toEqual(
       deskTasks.map((t) => [t.title, t.estimate]),
     );
@@ -899,7 +899,7 @@ describe("the UI client against the real daemon: what the bench walks (phase E, 
     );
     expect(tasks.some((t) => phoneShown.rowWords(t) !== null)).toBe(true);
     expect(phoneShown.totalWords).toBe(deskShown.totalWords);
-    expect(phoneShown.totalWords).toMatch(/^About CHF \d+\.\d\d for the \d+ tasks?\.$/);
+    expect(phoneShown.totalWords).toMatch(/^About \$\d+\.\d\d for the \d+ tasks?\.$/);
   });
 
   it("Change the plan with the stand-in: the new plan card shows the change the person typed", async () => {
@@ -989,7 +989,7 @@ describe("the UI client against the real daemon: Cancel in the first moment of '
   it("the review stops at once: no critic call after the Cancel, its files leave the folder, the line is true", async () => {
     // Live check of phase C (2026-11-02), c9b: Cancel pressed about 0.1 s into "Being
     // reviewed" (the page was being opened in a browser): the kill switch stopped the review,
-    // yet two critic calls ran after it to an accept (CHF 0.03), and credits.html stayed in
+    // yet two critic calls ran after it to an accept ($0.03), and credits.html stayed in
     // Files about 6 s, until the review ended. 3 s in, it worked. The critic's own run never
     // got the review's signal: only a run already going was stopped.
     let release: () => void = () => undefined;
@@ -1696,16 +1696,16 @@ describe("d1109-oversize-start, run C", () => {
       // Before: blocked "Nothing can run within this budget: ..." and Start off.
       expect(check.blocked).toBeNull();
       expect(check.runnable).toEqual([]);
-      // d1116-budget-all (BA-6): its price holds its review part, USD 0.03 for a light review
-      // (before: 8_000_000, CHF 6.40).
+      // d1116-budget-all (BA-6): its price holds its review part, $0.03 for a light review
+      // (before: $8.00).
       expect(check.oversized).toEqual({
         taskId: big.id,
         title: "Build the shop",
-        estimate: { usdMicro: 8_030_000, chfMicro: 6_424_000 },
-        room: { usdMicro: 1_600_000, chfMicro: 1_280_000 },
+        estimate: { usdMicro: 8_030_000 },
+        room: { usdMicro: 1_600_000 },
         after: false,
         sentence:
-          '"Build the shop" needs about CHF 6.42, more than this session\'s work budget of CHF 1.28: it works until that budget is used, keeps its work, and asks you to continue.',
+          '"Build the shop" needs about $8.03, more than this session\'s work budget of $1.60: it works until that budget is used, keeps its work, and asks you to continue.',
         // d1109-oversize-pause (OP-0): nothing comes after it.
         comesAfter: [],
         afterSentence: null,
@@ -1733,26 +1733,13 @@ describe("d1109-oversize-start, run C", () => {
       const said = (await client.sessionEvents(sessionId))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
-      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): what is left when it takes the
-      // task is cut to whole centimes toward zero. It is the whole USD 1.60 of the check (the
-      // stand-in's planning spends nothing of the work budget), said at the session's booked
-      // rate (`sessionBookedRate`: its ledger's CHF over USD). Each ledger row is booked at 0.8
-      // and rounded to the micro-CHF, so the rows' sum moves that rate a hair either side of 0.8:
-      // CHF 1.27 under it, CHF 1.28 at or over it. F24 (U-104, the join of parts A, B and C):
-      // a prompt a few characters longer or shorter moved it across (part C's submit_review
-      // sentence turned 1.27 into 1.28 on its branch), so the figure is read from this
-      // session's own ledger here, never typed in.
-      const booked = await rt.store.costLedger.sum({ sessionId });
-      expect(booked.entries).toBeGreaterThan(0);
-      const bookedRate = booked.chf_micro / booked.usd_micro;
-      expect(Math.abs(bookedRate - 0.8)).toBeLessThan(0.001);
-      const leftChf = `CHF ${(Math.floor(Math.round(1_600_000 * bookedRate) / 10_000) / 100).toFixed(2)}`;
-      expect(["CHF 1.27", "CHF 1.28"]).toContain(leftChf);
+      // A01 (W8j-mgsk-leftcent): what is left when it takes the task is the whole $1.60 of the
+      // check (the stand-in's planning spends nothing of the work budget).
       expect(
         said.filter((l) => l.startsWith('Took "Build the shop"')),
         said.join(" | "),
       ).toEqual([
-        `Took "Build the shop", larger than this session's work budget, with about ${leftChf} left.`,
+        'Took "Build the shop", larger than this session\'s work budget, with about $1.60 left.',
       ]);
       const ended = await client.session(sessionId);
       expect(ended.summary ?? "").not.toContain("Nothing could run");
@@ -1778,14 +1765,14 @@ describe("d1109-oversize-start, run C", () => {
         "Write the intro",
         "Write the about page",
       ]);
-      // USD 1.60 less 0.46 (each task USD 0.20 and its review part USD 0.03, d1116-budget-all
-      // BA-6; before: less 0.40, CHF 0.96): USD 1.14, CHF 0.91.
-      expect(check.oversized?.room).toEqual({ usdMicro: 1_140_000, chfMicro: 912_000 });
+      // $1.60 less $0.46 (each task $0.20 and its review part $0.03, d1116-budget-all BA-6;
+      // before: less $0.40, $1.20): $1.14.
+      expect(check.oversized?.room).toEqual({ usdMicro: 1_140_000 });
       // d1109-oversize-pause (OP-0): the tasks before it by name, and the second larger task
       // after it (before: "after the other tasks", and "one_large" with 'one task that large
       // runs a session, so it waits for the next one.').
       expect(check.oversized?.sentence).toBe(
-        '"Build the shop" needs about CHF 6.42, more than this session\'s work budget of CHF 1.28: after "Write the intro" and "Write the about page" it works with about CHF 0.91, keeps its work, and asks you to continue.',
+        '"Build the shop" needs about $8.03, more than this session\'s work budget of $1.60: after "Write the intro" and "Write the about page" it works with about $1.14, keeps its work, and asks you to continue.',
       );
       const second = check.overBudget.find((t) => t.title === "Big two");
       expect(second?.why).toBe("after_large");
@@ -1814,7 +1801,7 @@ describe("d1109-oversize-start, run C", () => {
         (await client.inbox(me.id)).requests.find(
           (r) => r.projectId === project.id && r.status === "open",
         )?.planTasks ?? [];
-      // Under the default session budget (CHF 5.00) every task fits: no note.
+      // Under the default session budget ($5.00) every task fits: no note.
       const first = await planTasks();
       expect(first.length).toBeGreaterThan(1);
       expect(first.every((t) => (t.oversized ?? null) === null)).toBe(true);
@@ -1831,8 +1818,8 @@ describe("d1109-oversize-start, run C", () => {
         settings: { ...row.settings, session_cap_usd_micro: Math.ceil(work / 0.8) },
       });
       const after = await planTasks();
-      const workChf = Math.round(Math.floor(Math.ceil(work / 0.8) * 0.8) * 0.8);
-      const note = `More than a session's work budget (CHF ${(workChf / 1_000_000).toFixed(2)}): it pauses with its work kept and asks you to continue.`;
+      const workUsd = Math.floor(Math.ceil(work / 0.8) * 0.8);
+      const note = `More than a session's work budget ($${(workUsd / 1_000_000).toFixed(2)}): it pauses with its work kept and asks you to continue.`;
       expect(after.find((t) => t.specialist === "researcher")?.oversized).toBe(note);
       expect(
         after.filter((t) => t.specialist !== "researcher").map((t) => t.oversized ?? null),
@@ -1846,7 +1833,7 @@ describe("d1109-oversize-start, run C", () => {
     const { rt, client } = await composeWithRolePlayer({});
     try {
       const project = await client.createProject({ name: "Shop chat", goal: "A shop page" });
-      // USD 8.00 against the default session's work budget of USD 5.00 (CHF 4.00).
+      // $8.00 against the default session's work budget ($4.00 of its $5.00).
       await task(rt, client, project.id, "Build the shop", 8);
       const me = await client.me();
       const say = (text: string) =>
@@ -1862,7 +1849,7 @@ describe("d1109-oversize-start, run C", () => {
       // Before: refused with "Nothing can run within this budget: "Build the shop" needs ...".
       expect(asked.reply).not.toMatch(/Nothing can run/);
       expect(asked.pendingConfirmation?.readback).toBe(
-        'Start a session on Shop chat (up to CHF 5.00)? "Build the shop" needs more than its work budget of CHF 4.00: it pauses with its work kept and asks you to continue.',
+        'Start a session on Shop chat (up to $5.00)? "Build the shop" needs more than its work budget of $4.00: it pauses with its work kept and asks you to continue.',
       );
       const yes = await say("yes");
       expect(yes.reply).toMatch(/^Started a session on Shop chat/);
@@ -2100,11 +2087,9 @@ describe("d1109-sessions, run C", () => {
         working: true,
         endedWords: null,
       });
-      // w8i-words-nc (W8e-left-73): no amount while it has spent nothing (before: "CHF 0.00 so far").
-      expect(view.working[0]?.spentWords).toMatch(
-        /^((CHF \d+\.\d{2}|less than CHF 0\.01) so far)?$/,
-      );
-      expect(view.working[0]?.spentWords).not.toContain("CHF 0.00");
+      // w8i-words-nc (W8e-left-73): no amount while it has spent nothing (before: "$0.00 so far").
+      expect(view.working[0]?.spentWords).toMatch(/^((\$\d+\.\d{2}|less than \$0\.01) so far)?$/);
+      expect(view.working[0]?.spentWords).not.toContain("$0.00");
       expect(view.rows.map((r) => r.id)).toEqual([stoppedId, doneSession?.id, planningRow?.id]);
       expect(view.count).toBe(4);
       expect(view).not.toHaveProperty("total");
@@ -2129,9 +2114,9 @@ describe("d1109-sessions, run C", () => {
         endedWords: null,
       });
       // The stand-in pays from no credential: the figure alone.
-      // w8i-words-nc (W8e-left-73): a session that spent nothing names no amount ("CHF 0.00" before).
+      // w8i-words-nc (W8e-left-73): a session that spent nothing names no amount ("$0.00" before).
       for (const r of view.rows)
-        expect(r.spentWords).toMatch(/^(CHF \d+\.\d{2}|less than CHF 0\.01)?$/);
+        expect(r.spentWords).toMatch(/^(\$\d+\.\d{2}|less than \$0\.01)?$/);
       readsPlain(view);
       // SL-8: the Overview counts what the list holds.
       expect((await client.projectSummary(project.id)).sessionCount).toBe(4);
@@ -2193,7 +2178,7 @@ describe("d1109-sessions, run C", () => {
     }
   }, 120_000);
 
-  it("SL-5: one figure per session, the ledger's as booked, read when shown: a rate change, a late booking and a restart change no screen apart", async () => {
+  it("SL-5: one figure per session, the ledger's as booked, read when shown: a late booking and a restart change no screen apart", async () => {
     const w = await world();
     let { rt, client } = await w.open();
     try {
@@ -2215,30 +2200,23 @@ describe("d1109-sessions, run C", () => {
         const booked = await rt.store.costLedger.sum({ sessionId });
         return { row, page, last, booked };
       };
-      const chfIn = (text: string | undefined) => {
-        const m = /CHF (\d+\.\d{2})\.\s*$/.exec(text ?? "");
+      const usdIn = (text: string | undefined) => {
+        const m = /\$(\d+\.\d{2})\.\s*$/.exec(text ?? "");
         return m ? Math.round(Number(m[1]) * 100) : null;
       };
-      // A01 (ADR 0008 amendment of 2026-12-09): the figure said is cut to whole centimes toward
-      // zero (before: half-up).
-      const cents = (micro: number) => Math.floor(micro / 10_000);
+      // The figure said is the exact amount to the nearest cent.
+      const cents = (micro: number) => Math.round(micro / 10_000);
       const check = async () => {
         const t = await three();
-        expect(t.row?.spent.chfMicro).toBe(t.booked.chf_micro);
-        expect(t.page.spent.chfMicro).toBe(t.booked.chf_micro);
+        expect(t.row?.spent.usdMicro).toBe(t.booked.usd_micro);
+        expect(t.page.spent.usdMicro).toBe(t.booked.usd_micro);
         expect(t.last?.id).toBe(sessionId);
-        expect(chfIn(t.last?.summary)).toBe(cents(t.booked.chf_micro));
-        expect(chfIn(t.page.summary)).toBe(cents(t.booked.chf_micro));
+        expect(usdIn(t.last?.summary)).toBe(cents(t.booked.usd_micro));
+        expect(usdIn(t.page.summary)).toBe(cents(t.booked.usd_micro));
         return t;
       };
       const before = await check();
       expect(before.booked.entries).toBeGreaterThan(0);
-      // Today's rate moves: the figure is what was booked, not the counter at the new rate.
-      const rate = rt.chfPerUsd;
-      rt.chfPerUsd = () => 2.5;
-      const moved = await check();
-      expect(moved.page.spent.chfMicro).toBe(before.page.spent.chfMicro);
-      rt.chfPerUsd = rate;
       // A stopped run's usage booked after the end (R-lateusage books it to the session's
       // ledger): every screen follows, the stored texts stay as they were written.
       const storedRow = await rt.store.session.mustGet(sessionId);
@@ -2255,13 +2233,12 @@ describe("d1109-sessions, run C", () => {
         task_id: run?.task_id ?? null,
         run_id: run?.id ?? null,
         kind: "api",
-        usd_micro: 25_000,
-        chf_micro: 20_000,
+        usd_micro: 20_000,
         model: "fake",
       });
       const late = await check();
-      expect(late.booked.chf_micro).toBe(before.booked.chf_micro + 20_000);
-      expect(late.row?.spentWords).toBe(`CHF ${(cents(late.booked.chf_micro) / 100).toFixed(2)}`);
+      expect(late.booked.usd_micro).toBe(before.booked.usd_micro + 20_000);
+      expect(late.row?.spentWords).toBe(`$${(cents(late.booked.usd_micro) / 100).toFixed(2)}`);
       expect((await rt.store.session.mustGet(sessionId)).summary).toBe(storedRow.summary);
       expect(
         JSON.stringify(
@@ -2287,7 +2264,7 @@ describe("d1109-sessions, run C", () => {
       await rt.store.run.insert({ session_id: old.id, specialist: "coder", model: "fake" });
       const oldRunning = await rt.store.session.setStatus(old.id, old.version, "running");
       await rt.store.session.setStatus(oldRunning.id, oldRunning.version, "completed", {
-        summary: "Did 1 task. Spent CHF 0.04 in all.",
+        summary: "Did 1 task. Spent $0.04 in all.",
         handoff: { done: [], stop_reason: "completed" } as never,
       });
       await rt.store.costLedger.record({
@@ -2295,18 +2272,17 @@ describe("d1109-sessions, run C", () => {
         project_id: project.id,
         session_id: old.id,
         kind: "api",
-        usd_micro: 50_000,
-        chf_micro: 40_000,
+        usd_micro: 40_000,
         model: "fake",
       });
-      expect((await client.session(old.id)).summary).toBe("Did 1 task. Spent CHF 0.04 in all.");
-      expect((await client.session(old.id)).spent.chfMicro).toBe(40_000);
+      expect((await client.session(old.id)).summary).toBe("Did 1 task. Spent $0.04 in all.");
+      expect((await client.session(old.id)).spent.usdMicro).toBe(40_000);
     } finally {
       await rt.close();
     }
   }, 120_000);
 
-  it("SL-9: the session page lists the tasks it worked on, what each did there and what it is now, each with its CHF from the ledger", async () => {
+  it("SL-9: the session page lists the tasks it worked on, what each did there and what it is now, each with its amount from the ledger", async () => {
     const w = await world({ FORERUNNER_BENCH_FAIL_MODE: "error" });
     const { rt, client } = await w.open();
     try {
@@ -2366,7 +2342,7 @@ describe("d1109-sessions, run C", () => {
       ] as const)
         for (const t of view.tasks) {
           const booked = await rt.store.costLedger.sum({ sessionId, taskId: t.id });
-          expect(t.spent.chfMicro).toBe(booked.chf_micro);
+          expect(t.spent.usdMicro).toBe(booked.usd_micro);
           expect(t.projectId).toBe(project.id);
         }
       expect(first.tasks[0]?.id).toBe(a.id);
@@ -2511,17 +2487,17 @@ describe("d1109-sessions, run C", () => {
       expect(after.count).toBe(before);
       const booked = await rt.store.costLedger.chatSpendForProject(project.id);
       expect(booked.entries).toBeGreaterThan(0);
-      expect(after.chat?.spent.chfMicro).toBe(booked.chf_micro);
+      expect(after.chat?.spent.usdMicro).toBe(booked.usd_micro);
       expect(after.chat?.words).toMatch(
-        /^Chat about this project: (CHF \d+\.\d{2}|less than CHF 0\.01)\.$/,
+        /^Chat about this project: (\$\d+\.\d{2}|less than \$0\.01)\.$/,
       );
     } finally {
       await rt.close();
     }
   }, 120_000);
 
-  it("SL-9 while a task runs: its CHF is the ledger's for the session and the task as each model call is booked, the figure the session's spend shows", async () => {
-    // Review of d1109-sessions (bench step 11): the session page read "Running CHF 0.00" for
+  it("SL-9 while a task runs: its amount is the ledger's for the session and the task as each model call is booked, the figure the session's spend shows", async () => {
+    // Review of d1109-sessions (bench step 11): the session page read "Running $0.00" for
     // the whole run while "Spent of this session's budget" grew. The page reads this route
     // again when the session's spend moves; this is what the route answers mid-run.
     const w = await world();
@@ -2551,21 +2527,21 @@ describe("d1109-sessions, run C", () => {
       const mid = await client.sessionTasks(sessionId);
       expect(mid.tasks.map((t) => [t.title, t.here, t.now])).toEqual([[title, "Running", null]]);
       const midBooked = await booked();
-      expect(midBooked.chf_micro).toBeGreaterThan(0);
-      expect(mid.tasks[0]?.spent.chfMicro).toBe(midBooked.chf_micro);
+      expect(midBooked.usd_micro).toBeGreaterThan(0);
+      expect(mid.tasks[0]?.spent.usdMicro).toBe(midBooked.usd_micro);
       // The session page's "Spent of this session's budget" and this row read one ledger.
-      expect((await client.session(sessionId)).spent.chfMicro).toBe(
-        (await rt.store.costLedger.sum({ sessionId })).chf_micro,
+      expect((await client.session(sessionId)).spent.usdMicro).toBe(
+        (await rt.store.costLedger.sum({ sessionId })).usd_micro,
       );
-      expect(mid.tasks[0]?.spentWords).toMatch(/^(CHF \d+\.\d{2}|less than CHF 0\.01)$/);
+      expect(mid.tasks[0]?.spentWords).toMatch(/^(\$\d+\.\d{2}|less than \$0\.01)$/);
       // The run goes on: the figure moves with each booking, and at the end equals the ledger.
       release();
       await endOf(client, sessionId);
       const end = await client.sessionTasks(sessionId);
       const endBooked = await booked();
-      expect(endBooked.chf_micro).toBeGreaterThan(midBooked.chf_micro);
+      expect(endBooked.usd_micro).toBeGreaterThan(midBooked.usd_micro);
       expect(end.tasks.map((t) => [t.title, t.here])).toEqual([[title, "Done"]]);
-      expect(end.tasks[0]?.spent.chfMicro).toBe(endBooked.chf_micro);
+      expect(end.tasks[0]?.spent.usdMicro).toBe(endBooked.usd_micro);
     } finally {
       release();
       await rt.close();
@@ -2618,8 +2594,9 @@ describe("d1109-oversize-pause, run C", () => {
       expect(check.blocked).toBeNull();
       expect(check.runnable.map((t) => t.title)).toEqual(["Write the intro"]);
       expect(check.oversized?.sentence).toMatch(
-        // d1116-budget-all (BA-6): with its review part (before: CHF 6.40).
-        /^"Build the shop" needs about CHF 6\.42, more than this session's work budget of CHF 1\.28: after "Write the intro" it works with about CHF 1\.2\d, keeps its work, and asks you to continue\.$/,
+        // d1116-budget-all (BA-6): with its review part of $0.03 (before: $8.00). The work
+        // budget is 80% of $2.00; the intro takes $0.05 and its own review part of it.
+        /^"Build the shop" needs about \$8\.03, more than this session's work budget of \$1\.60: after "Write the intro" it works with about \$1\.52, keeps its work, and asks you to continue\.$/,
       );
       expect(check.oversized?.comesAfter).toEqual(["Write the notes"]);
       expect(check.oversized?.afterSentence).toBe(
@@ -2693,7 +2670,6 @@ describe("d1109-oversize-pause, run C", () => {
           },
           handoff: { stopped: "Half of it.", leftToDo: ["The rest"], stoppedBy: "wrap_up" },
           now: new Date().toISOString(),
-          chfPerUsd: 0.8,
         });
         return { task: t, card: request };
       };
@@ -2701,7 +2677,7 @@ describe("d1109-oversize-pause, run C", () => {
       const own = await pausedTask("Own budget task", "task_budget");
       const card = (await client.inbox(me.id)).requests.find((r) => r.id === next.card.id);
       expect(card?.choices?.[0]?.explain).toBe(
-        "Starts a session now with CHF 0.80; without it, your next Start takes it in its turn.",
+        "Starts a session now with $1.00; without it, your next Start takes it in its turn.",
       );
       const rows = await client.tasks(project.id);
       expect(rows.find((t) => t.id === next.task.id)?.display?.detail).toBe(
@@ -2824,7 +2800,7 @@ describe("d1109-starts-engine, run C", () => {
         version: (await rt.store.task.mustGet(whole.id)).version,
         dependsOn: [intro.id],
       });
-      // CHF 0.20 a session: its work budget holds the intro, not the manual after it.
+      // $0.20 a session: its work budget holds the intro, not the manual after it.
       const check = await client.startCheck(project.id, { budgetUsdMicro: 250_000 });
       expect(check.runnable.map((t) => t.title)).toEqual(["Write the intro"]);
       expect(check.later).toEqual([]);
@@ -3311,8 +3287,9 @@ describe("d1109-run-visible, run C", () => {
         stop: ["now", "all"],
         cancel: false,
         nextProject: null,
-        // The loop's source here is the API key's form: its own monthly budget, in CHF.
-        explain: `Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it spends at most CHF ${(10 * rt.chfPerUsd()).toFixed(2)} a month of its own budget.`,
+        // The loop's source here is the API key's form: its own monthly budget ($8.00).
+        explain:
+          "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it spends at most $8.00 a month of its own budget.",
       });
       expect(check?.explain).not.toMatch(/verdict|USD/);
       // The bar hears it start, with no reload: a run.changed frame names the check.
@@ -3748,7 +3725,7 @@ describe("d1109-run-visible, run C: the page of a session that ended to wait (V-
       );
       await settleSessions(rt);
       const ended = await client.session(sessionId);
-      const left = `CHF ${(ended.budgetCap.chfMicro - ended.spent.chfMicro) / 1_000_000}`;
+      const left = `$${(ended.budgetCap.usdMicro - ended.spent.usdMicro) / 1_000_000}`;
       expect(ended.waitBlock).toMatchObject({
         state: "goes_on",
         text: 'Waiting until 11:40 (your subscription\'s limit), then it goes on with "Write note A" and 1 more.',
@@ -3800,12 +3777,12 @@ describe("d1109-run-visible, run C: the page of a session that ended to wait (V-
         action: "continue",
       });
       expect(stopped.waitBlock?.explain).toMatch(
-        /^Opens Start with the rest of this session and the CHF \d+\.\d{2} left of its budget\.$/,
+        /^Opens Start with the rest of this session and the \$\d+\.\d{2} left of its budget\.$/,
       );
-      expect(stopped.waitBlock?.budgetLeft.chfMicro).toBe(
-        ended.budgetCap.chfMicro - ended.spent.chfMicro,
+      expect(stopped.waitBlock?.budgetLeft.usdMicro).toBe(
+        ended.budgetCap.usdMicro - ended.spent.usdMicro,
       );
-      expect(left).toMatch(/^CHF /);
+      expect(left).toMatch(/^\$/);
       // C3-left-8: the result no longer promises that the session goes on.
       expect(stopped.summary.split("\n")[0]).toBe(
         "Waits until 11:40 (your subscription's limit); then it runs at your next Start.",
@@ -4147,7 +4124,7 @@ describe("l4-starts-sessions, run L4", () => {
         (e) => e.audience === "person" && e.type === "session.started",
       );
       expect(firstLine?.text).toMatch(
-        /^Started by itself when work was ready \(this project's setting\), with a budget of CHF \d+\.\d{2}\.$/,
+        /^Started by itself when work was ready \(this project's setting\), with a budget of \$\d+\.\d{2}\.$/,
       );
       const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === started?.id);
       expect(row?.startedBy).toBe("started by itself when work was ready");
@@ -4157,8 +4134,8 @@ describe("l4-starts-sessions, run L4", () => {
     }
   }, 120_000);
 
-  // L4-money-203 (live check 4, LC-C18): in a CHF 1.00 session Make ready on a draft priced about
-  // CHF 1.10 said '... is ready. It joins this session if budget is left after its own tasks,
+  // L4-money-203 (live check 4, LC-C18): in a $1.00 session Make ready on a draft priced about
+  // $1.10 said '... is ready. It joins this session if budget is left after its own tasks,
   // else your next Start.'; it could never join (the admit gave 'no_room' to a task above the
   // whole work budget and to one that only lacked room now).
   it("L4-money-203: Make ready on a draft larger than the running session's budget says it runs at your next Start, and the session never runs it", async () => {
@@ -4194,8 +4171,8 @@ describe("l4-starts-sessions, run L4", () => {
       const project = await client.createProject({ name: "Garden club", goal: "A club page" });
       const intro = await readyTask(client, project.id, "Write the intro");
       await rt.store.task.patch(intro.id, { est_cost_usd_micro: 50_000 });
-      // CHF 1.00 a session at the stand-in's rate of 0.8 (its work budget a fifth less).
-      const capUsdMicro = 1_250_000;
+      // $1.00 a session (its work budget a fifth less).
+      const capUsdMicro = 1_000_000;
       const started = await client.startSession({
         agentId: rt.agent.id,
         projectId: project.id,
@@ -4214,7 +4191,7 @@ describe("l4-starts-sessions, run L4", () => {
         specialist: "coder",
         riskTier: 0,
       });
-      // Priced above the CHF 0.80 work budget however the learned estimate weighs it.
+      // Priced above the $0.80 work budget however the learned estimate weighs it.
       await rt.store.task.patch(draft.id, { est_cost_usd_micro: 5_000_000 });
       const row = await rt.store.task.mustGet(draft.id);
       const made = await client.taskAction(draft.id, {
@@ -4226,7 +4203,7 @@ describe("l4-starts-sessions, run L4", () => {
       );
       expect(made.change?.sentence).not.toMatch(/joins/);
       release();
-      await ended(client, sessionId, "the CHF 1.00 session");
+      await ended(client, sessionId, "the $1.00 session");
       await settleSessions(rt);
       // It never ran here, and the session stayed within its budget.
       expect(
@@ -4236,7 +4213,7 @@ describe("l4-starts-sessions, run L4", () => {
       expect((await client.task(draft.id)).task.status).toBe("ready");
       const s = await client.session(sessionId);
       expect(s.summary ?? "").toMatch(
-        /Left for your next Start: "Research local garden suppliers" \(about CHF \d+\.\d{2}\)/,
+        /Left for your next Start: "Research local garden suppliers" \(about \$\d+\.\d{2}\)/,
       );
       expect((await rt.store.session.mustGet(sessionId)).spent_usd_micro).toBeLessThanOrEqual(
         capUsdMicro,
@@ -4257,8 +4234,8 @@ describe("l4-starts-sessions, run L4", () => {
       const me = await client.me();
       const project = await client.createProject({ name: "Club motto", goal: "A motto" });
       const motto = await readyTask(client, project.id, "Write the club motto in motto.txt");
-      // Paused at the project's budget of CHF 0.06, as the run left it.
-      await rt.store.project.patch(project.id, { budget_usd_micro: 75_000 });
+      // Paused at the project's budget of $0.06, as the run left it.
+      await rt.store.project.patch(project.id, { budget_usd_micro: 60_000 });
       await rt.store.task.patch(motto.id, { status: "needs_human", reason: "paused" });
       await fileBudgetStopCard({
         store: rt.store,
@@ -4268,7 +4245,7 @@ describe("l4-starts-sessions, run L4", () => {
         agentId: rt.agent.id,
         runId: null,
         stop: {
-          capUsdMicro: 75_000,
+          capUsdMicro: 60_000,
           spentUsdMicro: 20_000,
           source: "project",
           specialist: "coder",
@@ -4278,15 +4255,15 @@ describe("l4-starts-sessions, run L4", () => {
       });
       // l4-starts-carried (L4g-left-1): before the raise the check says the limit and what
       // changes it (it said "needs your answer" though the card asks nothing).
-      // fixup-w8-l4-leftovers (L4i-left-28): CHF 0.02 of the CHF 0.06 was spent, so its card says
-      // it paused before the budget ran out (before: "paused at the project's budget of CHF 0.06").
+      // fixup-w8-l4-leftovers (L4i-left-28): $0.02 of the $0.06 was spent, so its card says
+      // it paused before the budget ran out (before: "paused at the project's budget of $0.06").
       expect((await client.startCheck(project.id)).blocked?.sentence).toBe(
         'Nothing can run: "Write the club motto in motto.txt" paused before the project\'s budget ran out; raise it in Settings.',
       );
-      // Settings: Project budget to CHF 0.50, with its yes.
+      // Settings: Project budget to $0.50, with its yes.
       const asked = await client.executeCommands({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 0.5, project: project.id } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 0.5, project: project.id } },
         ],
         wordsUsed: "Settings: Project budget to 0.50",
         source: "ui",
@@ -4520,7 +4497,7 @@ describe("l4-starts-sessions, run L4", () => {
 
   it("L4-money-207: once a later session of the project began, the crash Update offers no Continue, and a Continue sent after it gets only what is left", async () => {
     // Review of run L4g (bench walk 7): a session interrupted by a crash; Continue, then Stop
-    // now on the continuation (its task Ready again): the Update offered 'the CHF 1.00 left of
+    // now on the continuation (its task Ready again): the Update offered 'the $1.00 left of
     // its budget' again for the interrupted session, and a second Continue started another
     // session with all of it, so the two could spend more than was left.
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-l4starts-207-"));
@@ -4589,10 +4566,10 @@ describe("l4-starts-sessions, run L4", () => {
       expect(offered).toMatchObject({ kind: "continue", label: "Continue", projectId });
       const interruptedId = offered?.sessionId ?? "";
       const interrupted = await second.client.session(interruptedId);
-      // A01 (W8j-mgsk-leftcent): what is left is the CHF set less the CHF booked, cut to whole
-      // centimes (before: the USD cap less the USD spent).
-      const left = floorToCents(interrupted.budgetCap.chfMicro - interrupted.spent.chfMicro);
-      expect(offered?.budgetLeft?.chfMicro).toBe(left);
+      // A01 (W8j-mgsk-leftcent): what is left is the amount set less the amount booked, cut to whole
+      // cents (before: the USD cap less the USD spent).
+      const left = floorToCents(interrupted.budgetCap.usdMicro - interrupted.spent.usdMicro);
+      expect(offered?.budgetLeft?.usdMicro).toBe(left);
       // The Continue, as the Start dialog sends it; the critic takes its time, so the
       // continuation is still at work when the person presses Stop now on its page.
       second.bench.criticDelayMs = 60_000;
@@ -4603,7 +4580,7 @@ describe("l4-starts-sessions, run L4", () => {
       });
       expect(goesOn.result, JSON.stringify(goesOn)).toBe("started");
       const continuationId = goesOn.session?.id ?? "";
-      expect(goesOn.session?.budgetCap.chfMicro).toBe(left);
+      expect(goesOn.session?.budgetCap.usdMicro).toBe(left);
       const row = async () => (await second.client.tasks(projectId)).find((t) => t.id === taskId);
       // w8h-own-devices-rest (W8h-ghwd-recovery; changed for the design): the finished work was
       // kept for its review through the crash, so the continuation reviews it with no coder call
@@ -4632,7 +4609,7 @@ describe("l4-starts-sessions, run L4", () => {
       // A Continue of the interrupted session sent after that (a Start dialog left open, the
       // phone) goes on with what is left of its promise: the continuation's spend is taken from
       // it, never the whole of it again.
-      const spentByContinuation = (await second.client.session(continuationId)).spent.chfMicro;
+      const spentByContinuation = (await second.client.session(continuationId)).spent.usdMicro;
       expect(spentByContinuation).toBeGreaterThan(0);
       const again = await second.client.startSession({
         agentId: second.rt.agent.id,
@@ -4640,9 +4617,9 @@ describe("l4-starts-sessions, run L4", () => {
         continues: interruptedId,
       });
       expect(again.result, JSON.stringify(again)).toBe("started");
-      expect(again.session?.budgetCap.chfMicro).toBe(
+      expect(again.session?.budgetCap.usdMicro).toBe(
         floorToCents(
-          interrupted.budgetCap.chfMicro - interrupted.spent.chfMicro - spentByContinuation,
+          interrupted.budgetCap.usdMicro - interrupted.spent.usdMicro - spentByContinuation,
         ),
       );
       await ended(second.client, again.session?.id ?? "", "the second continuation");
@@ -4683,7 +4660,7 @@ describe("l4-starts-carried, run L4", () => {
       humanId: rt.human.id,
       agentId: rt.agent.id,
       runId: null,
-      stop: { capUsdMicro: 75_000, spentUsdMicro: 75_000, source: "project", specialist: "coder" },
+      stop: { capUsdMicro: 60_000, spentUsdMicro: 60_000, source: "project", specialist: "coder" },
       handoff: { stopped: "Half of it.", leftToDo: ["The rest"], stoppedBy: "budget" },
       now: rt.clock.nowIso(),
     });
@@ -4697,10 +4674,10 @@ describe("l4-starts-carried, run L4", () => {
     try {
       const project = await client.createProject({ name: "Club motto", goal: "A motto" });
       const motto = await readyTask(client, project.id, "Write the club motto");
-      await rt.store.project.patch(project.id, { budget_usd_micro: 75_000 });
+      await rt.store.project.patch(project.id, { budget_usd_micro: 60_000 });
       await pausedAtProjectBudget(rt, motto.id);
       const said =
-        'Nothing can run: "Write the club motto" paused at the project\'s budget of CHF 0.06; raise it in Settings.';
+        'Nothing can run: "Write the club motto" paused at the project\'s budget of $0.06; raise it in Settings.';
       const check = await client.startCheck(project.id);
       expect(check.blocked).toEqual({
         kind: "nothing_runnable",
@@ -4722,7 +4699,7 @@ describe("l4-starts-carried, run L4", () => {
       const rules = await readyTask(client, project.id, "Write the club rules", [motto.id]);
       const waiting = await client.startCheck(project.id);
       expect(waiting.blocked?.sentence).toBe(
-        'Nothing can run: "Write the club rules" waits on "Write the club motto", paused at the project\'s budget of CHF 0.06; raise it in Settings.',
+        'Nothing can run: "Write the club rules" waits on "Write the club motto", paused at the project\'s budget of $0.06; raise it in Settings.',
       );
       expect(waiting.blocked?.action).toEqual({
         kind: "link",
@@ -4762,7 +4739,7 @@ describe("l4-starts-carried, run L4", () => {
     try {
       const project = await client.createProject({ name: "Club motto", goal: "A motto" });
       const motto = await readyTask(client, project.id, "Write the club motto");
-      await rt.store.project.patch(project.id, { budget_usd_micro: 75_000 });
+      await rt.store.project.patch(project.id, { budget_usd_micro: 60_000 });
       await pausedAtProjectBudget(rt, motto.id);
       // Nothing else: the blocker names the limit and says a task holds the work.
       const alone = await client.startCheck(project.id);
@@ -4779,7 +4756,7 @@ describe("l4-starts-carried, run L4", () => {
           status: "needs_human",
           held: {
             why: "limit",
-            state: "paused at the project's budget of CHF 0.06",
+            state: "paused at the project's budget of $0.06",
             advice:
               "Raise the project's budget in Settings, or change what it waits for on the Tasks tab.",
           },
@@ -4810,8 +4787,8 @@ describe("l4-starts-carried, run L4", () => {
         agentId: rt.agent.id,
         runId: null,
         stop: {
-          capUsdMicro: 75_000,
-          spentUsdMicro: 75_000,
+          capUsdMicro: 60_000,
+          spentUsdMicro: 60_000,
           source: "task_budget",
           specialist: "coder",
         },
@@ -4844,7 +4821,7 @@ describe("l4-starts-carried, run L4", () => {
     }
   }, 120_000);
 
-  // L4g-left-2 (sibling of L4-money-203): while a CHF 1.00 session ran, chat's read-back of
+  // L4g-left-2 (sibling of L4-money-203): while a $1.00 session ran, chat's read-back of
   // "make it ready" for a draft larger than its whole work budget said 'It joins this session if
   // budget is left after its own tasks, else your next Start.': the preview had no estimate.
   it("L4g-left-2: chat's read-back of Make ready on a draft larger than the running session's budget says it runs at your next Start, as the press does", async () => {
@@ -4884,7 +4861,7 @@ describe("l4-starts-carried, run L4", () => {
       const started = await client.startSession({
         agentId: rt.agent.id,
         projectId: project.id,
-        budgetUsdMicro: 1_250_000,
+        budgetUsdMicro: 1_000_000,
       });
       const sessionId = started.session?.id ?? "";
       await reachedP;
@@ -4935,7 +4912,7 @@ describe("l4-starts-carried, run L4", () => {
           ["completed", "stopped", "failed", "killed"].includes(
             (await client.session(sessionId)).status,
           ),
-        "the CHF 1.00 session to end (30 s)",
+        "the $1.00 session to end (30 s)",
         async () => (await client.session(sessionId)).status,
         30_000,
       );
@@ -5057,7 +5034,7 @@ describe("l4-starts-carried, run L4", () => {
   }, 120_000);
 
   // L4a-left-5 (L4-creds-8 part 3, never on the cut line since L4a): chat's "run it now" while
-  // the subscription rests read back 'Start a session on Map notes (up to CHF 5.00)?' and the
+  // the subscription rests read back 'Start a session on Map notes (up to $5.00)?' and the
   // session then ended at once to wait (nothing moved or was spent). The Start dialog keeps such
   // a start for the reset ("Start at 11:40"); chat's start does the same, with its own read-back
   // and an Undo that drops it.
@@ -5151,7 +5128,7 @@ describe("l4-starts-carried, run L4", () => {
       const asked = await say();
       expect(asked.status, JSON.stringify(asked)).toBe("pending");
       expect((asked as { readback?: string }).readback).toMatch(
-        /^Start a session on Map notes at 11:40 \(up to CHF \d+\.\d{2}\)\?$/,
+        /^Start a session on Map notes at 11:40 \(up to \$\d+\.\d{2}\)\?$/,
       );
       const done = await client.confirmCommand(asked.pendingId ?? "", { answer: "tap" });
       expect(done.status, JSON.stringify(done)).toBe("done");
@@ -5378,9 +5355,9 @@ describe("w8-l4-leftovers, wave 8: a review that waits is said one way on the se
         plan: { startedBy: { by: "person" } } as never,
         reason: "who asked for the session",
         author_agent: rt.agent.id,
-        budget_cap_usd_micro: 6_250_000,
+        budget_cap_usd_micro: 5_000_000,
         step_cap: 100,
-        spent_usd_micro: 25_000,
+        spent_usd_micro: 20_000,
         steps: 15,
         status: "planned",
         summary: "",
@@ -5403,7 +5380,7 @@ describe("w8-l4-leftovers, wave 8: a review that waits is said one way on the se
               {
                 id: pond.id,
                 title: pond.title,
-                limit: "its budget of CHF 0.01",
+                limit: "its budget of $0.01",
                 reviewWaits: true,
               },
             ],
@@ -5411,7 +5388,7 @@ describe("w8-l4-leftovers, wave 8: a review that waits is said one way on the se
             waiting: [],
             waitingForDocker: [],
             stopReason: "completed",
-            spentChfMicro: 20_000,
+            spentUsdMicro: 20_000,
           },
         } as never,
       });
@@ -5592,9 +5569,9 @@ describe("w8g-start-money, wave 8: a continuation's Sessions row while it plans 
 });
 
 // w8i-words-nc, wave 8 (W8e-left-73; design section 5 rule 5): a session that spent nothing named
-// "CHF 0.00" on its Sessions row (GET /projects/:id/sessions spentWords) beside a summary that
+// "$0.00" on its Sessions row (GET /projects/:id/sessions spentWords) beside a summary that
 // names no money. Its row names no amount now; one that spent something keeps its figure. (The
-// real-daemon regexes that accepted "CHF 0.00" elsewhere accept "" now.)
+// real-daemon regexes that accepted "$0.00" elsewhere accept "" now.)
 describe("w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)", () => {
   it("GET /projects/:id/sessions: no amount for the session that spent nothing; the figure for one that spent", async () => {
     const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
@@ -5623,8 +5600,8 @@ describe("w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)", () 
       const some = await insert(400_000);
       const rows = (await client.projectSessions(project.id)).rows;
       expect(rows.find((r) => r.id === none.id)?.spentWords).toBe("");
-      expect(rows.find((r) => r.id === some.id)?.spentWords).toMatch(/^CHF 0\.\d{2}$/);
-      expect(JSON.stringify(rows)).not.toContain("CHF 0.00");
+      expect(rows.find((r) => r.id === some.id)?.spentWords).toMatch(/^\$0\.\d{2}$/);
+      expect(JSON.stringify(rows)).not.toContain("$0.00");
     } finally {
       await settleSessions(rt);
       await rt.close();
@@ -5639,7 +5616,7 @@ describe("w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)", () 
 // says that, and "Nothing ran." stays only as the result's last resort (session/result.ts).
 // w8i-redo-minor-b (W8i-tc-failedresult): it also says it stopped on an error, and what to do.
 describe("w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74)", () => {
-  it("a session that ended on an error before any task: the Overview's Last result says it stopped on an error and its task is ready to continue, no CHF; its Sessions row names no amount", async () => {
+  it("a session that ended on an error before any task: the Overview's Last result says it stopped on an error and its task is ready to continue, no amount; its Sessions row names no amount", async () => {
     const { rt, client } = await composeWithRolePlayer({});
     try {
       const project = await client.createProject({ name: "Quiet notes", goal: "Notes in files" });
@@ -5670,10 +5647,10 @@ describe("w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left
       );
       const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === id);
       expect(row?.spentWords).toBe("");
-      expect(JSON.stringify(summary.lastSession)).not.toContain("CHF 0.00");
+      expect(JSON.stringify(summary.lastSession)).not.toContain("$0.00");
       // Its page's log ends without an amount either.
       const ended = (await client.sessionEvents(id)).filter((e) => e.audience === "person");
-      expect(ended.at(-1)?.text).not.toMatch(/CHF/);
+      expect(ended.at(-1)?.text).not.toMatch(/\$/);
     } finally {
       await settleSessions(rt);
       await rt.close();
@@ -5928,20 +5905,19 @@ describe("w8j-start-truth, wave 8: a Start that finds every task done says nothi
 });
 
 /**
- * w8j-plain-words, wave 8: what the person reads says what is true, in CHF as set, with no ids
+ * w8j-plain-words, wave 8: what the person reads says what is true, in dollars as set, with no ids
  * or raw codes. Never-cut items first: the session page's status of a Start that found every
- * task done (W8j-rvst-nothingran), the start check's CHF built from the CHF (W8j-fxst-floorfirst)
+ * task done (W8j-rvst-nothingran), the start check's work budget (W8j-fxst-floorfirst)
  * and the first log line of a session an earlier version started (W8j-mg3-startedline).
  */
-describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline)", () => {
+describe("w8j-plain-words, wave 8: one sentence for one fact, the amount as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  /** The daemon on `home` at `rate` CHF per USD (a start of the app on a day at that rate). */
+  /** The daemon on `home` (a start of the app). */
   async function composeAt(
     home: string,
     clock: SimulatedClock,
-    rate: number,
     script: ConstructorParameters<typeof ScriptedProvider>[0] = [
       { text: "Wrote it. Lesson: none." },
     ],
@@ -5954,7 +5930,6 @@ describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8
       dirs: appDirs({ env }),
       config: null,
       clock,
-      chfPerUsd: rate,
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
       vault: new MemoryVault(),
       provider: new AcceptingCriticProvider(provider),
@@ -6048,22 +6023,18 @@ describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8
     }
   }, 120_000);
 
-  // W8j-fxst-floorfirst (never cut: money; the w8j-start-truth fixup on the bench at 0.70 and
-  // merge-3's old-store check). The start check's work budget was the session's USD less the
-  // review reserve, floored, then turned back into CHF: CHF 8.00 at 0.70 gave USD 9_142_856 and
-  // CHF 6_399_999, one micro short of the CHF 6.40 the person's CHF 8.00 leaves. The CHF figures
-  // are now built from the CHF: the budget's CHF less the reserve's CHF.
+  // W8j-fxst-floorfirst (never cut: money; the w8j-start-truth fixup on the bench). The start
+  // check's work budget was once a micro short of the $6.40 the person's $8.00 leaves. It is
+  // exactly the budget set less the fifth kept for reviews.
   it.each([
-    [0.7, 5_000_000, 4_000_000],
-    [0.7, 8_000_000, 6_400_000],
-    [1.25, 5_000_000, 4_000_000],
-    [1.25, 8_000_000, 6_400_000],
+    [5_000_000, 4_000_000],
+    [8_000_000, 6_400_000],
   ])(
-    "GET start-check at %s with CHF %i: the work budget is exactly CHF %i",
-    async (rate, chfAsked, workChf) => {
+    "GET start-check with a session budget of %i micro-dollars: the work budget is exactly %i",
+    async (usdAsked, workUsd) => {
       const home = mkdtempSync(join(tmpdir(), "fr-ui-real-pw-floor-"));
       const clock = new SimulatedClock("2026-03-05T08:00:00Z");
-      const { rt, client } = await composeAt(home, clock, rate);
+      const { rt, client } = await composeAt(home, clock);
       try {
         const project = await client.createProject({ name: "Quote page", goal: "A note" });
         await client.createTask(project.id, {
@@ -6076,14 +6047,14 @@ describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8
           dependsOn: [],
           budgetUsdMicro: 0,
         });
-        // CHF 5.00 is the project's default: asked without a figure, as the dialog opens.
+        // $5.00 is the project's default: asked without a figure, as the dialog opens.
         const check =
-          chfAsked === 5_000_000
+          usdAsked === 5_000_000
             ? await client.startCheck(project.id)
-            : await client.startCheck(project.id, { budgetChfMicro: chfAsked });
-        expect(check.sessionBudget.chfMicro).toBe(chfAsked);
-        expect(check.workBudget.chfMicro).toBe(workChf);
-        // The USD the work may use is still the session's USD less the reserve, never more.
+            : await client.startCheck(project.id, { budgetUsdMicro: usdAsked });
+        expect(check.sessionBudget.usdMicro).toBe(usdAsked);
+        expect(check.workBudget.usdMicro).toBe(workUsd);
+        // What the work may use is the session's budget less the reserve, never more.
         expect(check.workBudget.usdMicro).toBe(
           Math.floor(check.sessionBudget.usdMicro * (1 - 0.2)),
         );
@@ -6095,21 +6066,18 @@ describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8
     60_000,
   );
 
-  // W8j-mg3-startedline (never cut: money and a false sentence; merge-3's old-store check). A
-  // session started before migration 0013 has a `session.started` event with only the USD, so
-  // its first log line turned that USD into CHF at the day's rate: a CHF 7.00 session started at
-  // 0.80 (USD 8.75) read "CHF 10.94" at 1.25 and "CHF 6.13" at 0.70, while its meter beside it
-  // read CHF 7.00 (the row's CHF, filled by 0013). The line reads the row's CHF first.
-  it("a session an earlier version started (its started line USD only) says the CHF it was set to at every rate, after a restart", async () => {
+  // W8j-mg3-startedline (never cut: money and a false sentence; merge-3's old-store check). The
+  // first log line said another amount than the meter beside it: both say the budget the
+  // session was set to.
+  it("a session's first log line says the budget it was set to, as its meter does, before and after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-pw-started-"));
     const clock = new SimulatedClock("2026-03-05T08:00:00Z");
     let sessionId = "";
-    for (const rate of [1.25, 0.7]) {
-      const { rt, client } = await composeAt(home, clock, rate);
+    for (const when of ["first start", "after a restart"]) {
+      const { rt, client } = await composeAt(home, clock);
       try {
         if (!sessionId) {
           const project = await client.createProject({ name: "Notes", goal: "Notes" });
-          // As an earlier version wrote it at 0.80, then migration 0013 filled the row's CHF.
           const row = await rt.store.session.insert({
             agent_id: rt.agent.id,
             project_id: project.id,
@@ -6117,8 +6085,7 @@ describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8
             plan: { startedBy: { by: "person" } },
             reason: "who asked for the session",
             author_agent: rt.agent.id,
-            budget_cap_usd_micro: 8_750_000,
-            budget_cap_chf_micro: 7_000_000,
+            budget_cap_usd_micro: 7_000_000,
             step_cap: 10,
             spent_usd_micro: 0,
             steps: 0,
@@ -6127,20 +6094,17 @@ describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8
           await rt.store.event.append(row.id, "session.started", {
             trigger: "manual",
             by: "person",
-            budgetCapUsdMicro: 8_750_000,
+            budgetCapUsdMicro: 7_000_000,
             stepCap: 10,
             autonomy: 1,
           });
         }
         const page = await client.session(sessionId);
-        expect(page.budgetCap?.chfMicro).toBe(7_000_000);
+        expect(page.budgetCap?.usdMicro).toBe(7_000_000);
         const started = (await client.sessionEvents(sessionId)).find(
           (e) => e.type === "session.started",
         );
-        // Before: "You started the session with a budget of CHF 10.94." at 1.25, "CHF 6.13" at 0.70.
-        expect(started?.text, `at ${rate}`).toBe(
-          "You started the session with a budget of CHF 7.00.",
-        );
+        expect(started?.text, when).toBe("You started the session with a budget of $7.00.");
       } finally {
         await settleSessions(rt);
         await rt.close();

@@ -248,7 +248,7 @@ describe("Start dialog: full-review tasks wait for Docker (U-079)", () => {
     const tasks = harness.daemon.state.tasks;
     const ready = tasks.find((t) => t.id === "task_3");
     if (!ready) throw new Error("fixture changed");
-    ready.estimate = money(100_000);
+    ready.estimate = money(80_000);
     ready.riskTier = 0;
     tasks.push({
       ...ready,

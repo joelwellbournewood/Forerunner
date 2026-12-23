@@ -970,7 +970,7 @@ export class LoopAgentDriver {
             // ledger row and the session's budget (`afterModelCall`, after the stop: Stop has
             // already revoked the token), then a `model_call_end`, from which the runner books
             // the task's cost and the executor the Run row's. Before, only the run's total had
-            // it: the task read CHF 0.01 while the session, Costs and the month read CHF 0.00.
+            // it: the task read $0.01 while the session, Costs and the month read $0.00.
             // A call that reported nothing costs nothing and says no end, as before; a failed
             // booking is logged and never hides the stop. The end carries `CUT_OFF_STOP_REASON`,
             // so a reader of call ends (a spoken turn's sentence gate, the time to first token)

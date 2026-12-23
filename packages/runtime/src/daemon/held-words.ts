@@ -18,7 +18,7 @@ export type HeldTask =
       why: "limit";
       clause: string;
       to: string;
-      /** The limit alone ("paused at the project's budget of CHF 0.06"), the clause's first half. */
+      /** The limit alone ("paused at the project's budget of $0.06"), the clause's first half. */
       limit: string;
       /** What changes it, with its noun ("Raise the project's budget in Settings"). */
       raise: string;
@@ -32,8 +32,8 @@ export type HeldTask =
 /**
  * What holds a task paused at a limit no answer lifts (this month's cap, the project's budget,
  * the subscription's share): the card's own title after the task's name ("paused at the
- * project's budget of CHF 0.06", `budgetStopTitle`) and what changes it, with the Settings link:
- * 'paused at the project's budget of CHF 0.06; raise it in Settings'. Null for any other card: a
+ * project's budget of $0.06", `budgetStopTitle`) and what changes it, with the Settings link:
+ * 'paused at the project's budget of $0.06; raise it in Settings'. Null for any other card: a
  * card that asks something (Continue at the task's own budget, the question after a pause that
  * got no further) needs the person's answer.
  */
@@ -84,7 +84,7 @@ function limitWords(card: JsonObject, source: "project" | "month" | "plan"): str
 
 /**
  * The Start check's sentence and button for a held task (`HeldTask`): '"X" paused at the
- * project's budget of CHF 0.06; raise it in Settings.' [Open Settings]; with the task that waits
+ * project's budget of $0.06; raise it in Settings.' [Open Settings]; with the task that waits
  * on it ('"B" waits on "A", paused at ...'), or '"B" waits on "A", which you paused.' [Open
  * Tasks]; else '"X" needs your answer.' [Open it].
  */
@@ -137,7 +137,7 @@ function pausedState(h: { byYou?: boolean }): string {
 /**
  * fixup-l4-starts-carried (L4g-left-1 on the Start dialog's waiting list): how the list says a
  * dependency that waits on the person, by what holds it, as `heldBlocker` does: its state after
- * its name ('"B" waits on "A", paused at the project's budget of CHF 0.06, so it cannot run.')
+ * its name ('"B" waits on "A", paused at the project's budget of $0.06, so it cannot run.')
  * and what to do ('Raise the project's budget in Settings, or change what it waits for on the
  * Tasks tab.'). "needs your answer" only when its card asks; before, every such dependency read
  * "which needs your answer ... Answer it in the Inbox", also one the person paused (no card).

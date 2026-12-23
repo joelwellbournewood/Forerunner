@@ -2,14 +2,14 @@
 // reserve hears the wrap-up and pauses with its report kept, and a tiny budget pauses with the
 // save only. Run on a bench started with --provider bench (and, for the long task,
 // --env FORERUNNER_BENCH_LONG=guide so the stand-in keeps writing until it hears the wrap-up):
-//   node scripts/bench/journeys/budget.cjs <bench> <label> [--long-chf 0.08] [--tiny-chf 0.009]
-//     [--below-chf 0.0005]
-// --below-chf adds a third task whose budget is below even its first call's worst case: no call
+//   node scripts/bench/journeys/budget.cjs <bench> <label> [--long-usd 0.10] [--tiny-usd 0.01]
+//     [--below-usd 0.0005]
+// --below-usd adds a third task whose budget is below even its first call's worst case: no call
 // runs, and the run's log line says so ("less than its first step may cost": save only).
 // Steps are <bench>/steps/NN-<label>-*.png and .txt; the result (checks, the run's budget line,
 // the wrap-up requests, the critic calls per task, the next brief's previous-attempt section) is
 // <bench>/steps/<label>-budget.json.
-//   node scripts/bench/journeys/budget.cjs <bench> <label> --month [--month-margin-chf 0.02]
+//   node scripts/bench/journeys/budget.cjs <bench> <label> --month [--month-margin-usd 0.02]
 // instead lowers the monthly spending cap (as Settings does) to this month's spend plus the
 // margin, starts a session without a typed budget on a long task with a large budget of its own,
 // and checks that the task, its card, the session (badge, result, log), the Inbox Update and the
@@ -26,15 +26,14 @@ const arg = (flag, fallback) => {
   const i = process.argv.indexOf(flag);
   return i > 0 && process.argv[i + 1] ? Number(process.argv[i + 1]) : fallback;
 };
-const LONG_CHF = arg("--long-chf", 0.08);
-// C4b-left-4: CHF 0.004 is now below the stand-in's first step's worst case, so that run was
-// refused before its first step (the --below-chf path) and "the tiny task's log line says it
-// pauses and keeps its work" failed in every walk since wave 15; CHF 0.009 lies between one
+const LONG_USD = arg("--long-usd", 0.1);
+// C4b-left-4: $0.004 is now below the stand-in's first step's worst case, so that run was
+// refused before its first step (the --below-usd path) and "the tiny task's log line says it
+// pauses and keeps its work" failed in every walk since wave 15; $0.01 lies between one
 // step's worst case and two (no wrap-up, the code-side save only).
-const TINY_CHF = arg("--tiny-chf", 0.009);
-const BELOW_CHF = arg("--below-chf", 0);
-// The bench's rate (compose's default): CHF 0.80 per USD.
-const usdMicro = (chf) => Math.round((chf / 0.8) * 1_000_000);
+const TINY_USD = arg("--tiny-usd", 0.01);
+const BELOW_USD = arg("--below-usd", 0);
+const usdMicro = (usd) => Math.round(usd * 1_000_000);
 const WRAP_UP = "Wrap up now:";
 
 const result = { label: LABEL, checks: [], tasks: {} };
@@ -59,7 +58,7 @@ async function main() {
     name: `Budget walk (${LABEL} ${new Date().toISOString().slice(11, 19)})`,
     goal: "Notes and a guide, each within its budget",
   });
-  const create = (title, outcome, file, chf) =>
+  const create = (title, outcome, file, usd) =>
     R.api(NAME, "POST", `/projects/${enc(project.id)}/tasks`, {
       title,
       outcome,
@@ -67,19 +66,19 @@ async function main() {
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: usdMicro(chf),
+      budgetUsdMicro: usdMicro(usd),
       specialist: "coder",
       riskTier: 1,
     });
-  const long = await create("Write the guide", "guide.md explains the club", "guide.md", LONG_CHF);
-  const tiny = await create("Write the notes", "notes.md lists the meetings", "notes.md", TINY_CHF);
+  const long = await create("Write the guide", "guide.md explains the club", "guide.md", LONG_USD);
+  const tiny = await create("Write the notes", "notes.md lists the meetings", "notes.md", TINY_USD);
   const below =
-    BELOW_CHF > 0
-      ? await create("Write the summary", "summary.md sums up", "summary.md", BELOW_CHF)
+    BELOW_USD > 0
+      ? await create("Write the summary", "summary.md sums up", "summary.md", BELOW_USD)
       : null;
   out(
-    `project ${project.id}: "${long.title}" CHF ${LONG_CHF}, "${tiny.title}" CHF ${TINY_CHF}${
-      below ? `, "${below.title}" CHF ${BELOW_CHF}` : ""
+    `project ${project.id}: "${long.title}" ${LONG_USD}, "${tiny.title}" ${TINY_USD}${
+      below ? `, "${below.title}" ${BELOW_USD}` : ""
     }`,
   );
   const all = [long, tiny, ...(below ? [below] : [])];
@@ -225,14 +224,14 @@ async function main() {
   );
   check(
     "the run's log line names the reserve",
-    lines.some((l) => /keeping at least CHF [\d.]+ to finish/.test(l)),
+    lines.some((l) => /keeping at least \$[\d.]+ to finish/.test(l)),
     lines.join(" | "),
   );
   // Said by what was spent and the reserve, never "about a fifth is left" (review of budget-stop).
   check(
     "the wrap-up's log line says what was spent and the reserve kept",
     lines.some((l) =>
-      /^Told the coder to wrap up: it spent CHF [\d.]+ of CHF [\d.]+, and its next step could take it past CHF [\d.]+(, keeping CHF [\d.]+ to finish)?\.$/.test(
+      /^Told the coder to wrap up: it spent \$[\d.]+ of \$[\d.]+, and its next step could take it past \$[\d.]+(, keeping \$[\d.]+ to finish)?\.$/.test(
         l,
       ),
     ) && !lines.some((l) => /a fifth of this task's budget is left/.test(l)),
@@ -241,7 +240,7 @@ async function main() {
   check(
     "the tiny task's log line says it pauses and keeps its work",
     lines.some((l) =>
-      /too little to wrap up \(two steps may cost CHF [\d.]+\): it pauses at its budget and keeps its work/.test(
+      /too little to wrap up \(two steps may cost \$[\d.]+\): it pauses at its budget and keeps its work/.test(
         l,
       ),
     ),
@@ -278,7 +277,7 @@ async function main() {
 /** The month-cap walk (`--month`): the session a pause at this month's cap ends names it. */
 async function monthWalk() {
   const b = R.bench(NAME);
-  const margin = arg("--month-margin-chf", 0.02);
+  const margin = arg("--month-margin-usd", 0.02);
   const me = await R.api(NAME, "GET", "/me");
   const project = await R.api(NAME, "POST", "/projects", {
     name: `Month cap walk (${LABEL} ${new Date().toISOString().slice(11, 19)})`,
@@ -299,14 +298,14 @@ async function monthWalk() {
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
   const costs = await R.api(NAME, "GET", `/costs?from=${enc(monthStart)}`);
-  const spentChf = (costs?.totals?.chfMicro ?? 0) / 1_000_000;
-  const capChf = Math.ceil((spentChf + margin) * 100) / 100;
+  const spentUsd = (costs?.totals?.usdMicro ?? 0) / 1_000_000;
+  const capUsd = Math.ceil((spentUsd + margin) * 100) / 100;
   const set = await R.api(NAME, "POST", "/commands/execute", {
-    commands: [{ name: "budget.set", params: { scope: "month", amountChf: capChf } }],
+    commands: [{ name: "budget.set", params: { scope: "month", amountUsd: capUsd } }],
     source: "ui",
     confirm: "tap",
   });
-  out(`monthly cap CHF ${capChf.toFixed(2)} (spent CHF ${spentChf.toFixed(4)}): ${set.status}`);
+  out(`monthly cap ${capUsd.toFixed(2)} (spent ${spentUsd.toFixed(4)}): ${set.status}`);
   const started = await R.api(NAME, "POST", "/sessions", {
     agentId: me.agent.id,
     projectId: project.id,
@@ -344,10 +343,10 @@ async function monthWalk() {
   } finally {
     await browser.close();
   }
-  const cap = `CHF ${capChf.toFixed(2)}`;
+  const cap = `${capUsd.toFixed(2)}`;
   const month = {
     label: LABEL,
-    capChf,
+    capUsd,
     checks: [],
     session: { status: view.status, statusText: view.statusText, summary: view.summary },
     lines: lines.filter((l) => /month|budget|paus|Stopped/i.test(l)),

@@ -106,7 +106,7 @@ describe("d1109-starts-engine S-9: the explain of an option that prepares work",
   ])("%s", (_what, ctx, clause) => {
     expect(preparedExplain(ctx)).toBe(clause);
     expect(tryAgain(ctx).length).toBeLessThanOrEqual(100);
-    expect(tryAgain(ctx)).not.toMatch(/CHF|USD|\$|[0-9a-f]{8}-/);
+    expect(tryAgain(ctx)).not.toMatch(/USD|\$|[0-9a-f]{8}-/);
   });
 
   it("the facts are read as prepareWork meets them, read-only", async () => {
@@ -195,7 +195,7 @@ describe("l4-starts-sessions, run L4: the questions card's options say what pres
     });
     for (const line of [without?.explain ?? "", words.submit?.explain ?? ""]) {
       expect(line.length).toBeLessThanOrEqual(100);
-      expect(line).not.toMatch(/CHF|USD|\$|[0-9a-f]{8}-/);
+      expect(line).not.toMatch(/USD|\$|[0-9a-f]{8}-/);
     }
     // The critic's questions read the same.
     expect(requestWords(card("critic"), ctx).submit?.explain).toBe(

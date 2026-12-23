@@ -7,19 +7,20 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { continueLabel, continueUsdMicro } from "../src/session/budget-card.ts";
+import { usdWords } from "../src/session/money-words.ts";
 import { closingReply, submitReply } from "./loop-helpers.ts";
 
 /**
- * Live walk 2 part 3 (B2, 2026-11-01): a task over its own budget ("Contact page", CHF 0.01)
+ * Live walk 2 part 3 (B2, 2026-11-01): a task over its own budget ("Contact page", $0.01)
  * stopped "after spending $0.00" and became needs_human with no card. The session's result
  * said '"Contact page" needs your decision (Inbox).' while the Inbox said "Nothing needs you";
- * the Tasks tab said "Paused"; the drawer spoke USD on a CHF screen and told the person to edit
+ * the Tasks tab said "Paused"; the drawer spoke USD on a screen of another currency and told the person to edit
  * the budget, press Resume and Start again.
  *
- * Now the stop files one Inbox card: '"Contact page" paused at its budget of CHF 0.01.' with
- * Continue (CHF N more), which gives it that much more and starts the session that continues
+ * Now the stop files one Inbox card: '"Contact page" paused at its budget of $0.01.' with
+ * Continue ($N more), which gives it that much more and starts the session that continues
  * it (budget-resume; before, Raise the budget set a budget and a session "tried again"), and
- * Cancel task; the result, the Tasks tab and the Inbox agree; every amount is in CHF; the card
+ * Cancel task; the result, the Tasks tab and the Inbox agree; every amount is in dollars; the card
  * survives a restart without a second copy.
  */
 const REGISTRY = join(process.cwd(), "evals", "registry");
@@ -91,7 +92,7 @@ async function waitFor<T>(
   }
 }
 
-describe("a task stopped at its budget asks the person once, in CHF (live walk 2, B2)", () => {
+describe("a task stopped at its budget asks the person once, in dollars (live walk 2, B2)", () => {
   const clock = new SimulatedClock("2026-11-01T09:00:00Z");
   const home = mkdtempSync(join(tmpdir(), "fr-continuity-budget-"));
   const fake = provider(clock);
@@ -118,7 +119,7 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
         })
       ).json()) as Json
     ).id as string;
-    // What New task sends with a budget of CHF 0.01 (USD 0.0125 at the test's rate of 0.8).
+    // What New task sends with a budget of $0.01.
     const created = await req(`/projects/${projectId}/tasks`, {
       method: "POST",
       body: JSON.stringify({
@@ -128,7 +129,7 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
         priority: "high",
         status: "ready",
         dependsOn: [],
-        budgetUsdMicro: 12_500,
+        budgetUsdMicro: 10_000,
         specialist: "coder",
         riskTier: 1,
       }),
@@ -140,7 +141,7 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
     await rt?.close();
   });
 
-  it("the stop files one card; the result, the Tasks tab and the Inbox agree, in CHF", async () => {
+  it("the stop files one card; the result, the Tasks tab and the Inbox agree, in dollars", async () => {
     const started = await req("/sessions", {
       method: "POST",
       body: JSON.stringify({ agentId: rt.agent.id, projectId, trigger: "manual" }),
@@ -160,12 +161,12 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
     expect(cards).toHaveLength(1);
     const card = cards[0] as Json;
     // budget-resume: a pause names its limit and offers Continue with the amount it adds.
-    expect(card.title).toBe('"Contact page" paused at its budget of CHF 0.01');
+    expect(card.title).toBe('"Contact page" paused at its budget of $0.01');
     expect(card.choices).toEqual([
       expect.objectContaining({
-        label: expect.stringMatching(/^Continue \(CHF \d+\.\d\d more\)$/),
+        label: expect.stringMatching(/^Continue \(\$\d+\.\d\d more\)$/),
         explain: expect.stringMatching(
-          /^Adds CHF \d+\.\d\d to its budget and starts a session that goes on from where it stopped\.$/,
+          /^Adds \$\d+\.\d\d to its budget and starts a session that goes on from where it stopped\.$/,
         ),
         tone: "primary",
       }),
@@ -173,7 +174,7 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
     ]);
     // The session's result points at a card that is there, as a pause.
     expect(String(ended.summary)).toContain(
-      '"Contact page" paused at its budget of CHF 0.01: continue or cancel it in the Inbox.',
+      '"Contact page" paused at its budget of $0.01: continue or cancel it in the Inbox.',
     );
     // The Tasks tab says the same as the Inbox, with the card to open. ADR 0112: a stop at a
     // budget is a pause (before: "Needs your decision: its budget is used").
@@ -185,10 +186,10 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
       detail: "Continue or cancel in the Inbox.",
       blocker: { kind: "card", requestId: card.id, cardKind: "budget" },
     });
-    // CHF everywhere a person reads it: no dollar amounts.
+    // Dollars as "$" everywhere a person reads them: no currency's code.
     for (const text of [card.title, card.body, view.reason, JSON.stringify(view.display)])
-      expect(String(text)).not.toMatch(/\$|USD/);
-    expect(String(view.reason)).toContain("CHF 0.01");
+      expect(String(text)).not.toMatch(/USD|CHF/);
+    expect(String(view.reason)).toContain("$0.01");
   }, 60_000);
 
   it("the card survives a restart with no second copy", async () => {
@@ -218,13 +219,12 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
     const more = continueUsdMicro(
       before,
       { capUsdMicro: before.budget_usd_micro, source: "task_budget" },
-      0.8,
       { needsUsdMicro: stored.needs_usd_micro as number },
     );
     expect(raised.budget_usd_micro).toBe(
       Math.max(before.budget_usd_micro, before.actual_cost_usd_micro) + more,
     );
-    expect(choice.label).toBe(`Continue (CHF ${((more * 0.8) / 1e6).toFixed(2)} more)`);
+    expect(choice.label).toBe(`Continue (${usdWords(more)} more)`);
     const done = await waitFor(
       async () => {
         const t = await rt.store.task.mustGet(taskId);
@@ -238,7 +238,7 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
     expect(done.status).toBe("done");
     expect(await openCards()).toEqual([]);
     const after = (await inbox()).requests.find((r) => r.id === card.id) as Json | undefined;
-    expect(String(after?.outcome)).toMatch(/^Gave "Contact page" CHF \d+\.\d\d more: /);
+    expect(String(after?.outcome)).toMatch(/^Gave "Contact page" \$\d+\.\d\d more: /);
   }, 60_000);
 
   // Review of 'cost' (ADR 0112, ADR 0019): a task whose run stopped at its budget is no sample of
@@ -298,12 +298,12 @@ describe("a task stopped at its budget asks the person once, in CHF (live walk 2
 });
 
 describe("how much Continue adds (budget-resume)", () => {
-  it("the same amount again: the budget, the specialist's limit per run or the session's budget, at least the estimate, in steps of CHF 0.01", () => {
-    // A budget of USD 0.50: USD 0.50 more.
+  it("the same amount again: the budget, the specialist's limit per run or the session's budget, at least the estimate, in steps of $0.01", () => {
+    // A budget of $0.50: $0.50 more.
     expect(
       continueUsdMicro({ est_cost_usd_micro: 0 }, { capUsdMicro: 500_000, source: "task_budget" }),
     ).toBe(500_000);
-    // No budget of its own, paused at the coder's USD 3.00 per run: USD 3.00 more (its next run
+    // No budget of its own, paused at the coder's $3.00 per run: $3.00 more (its next run
     // continues from its work in progress, so the same room goes further).
     expect(
       continueUsdMicro(
@@ -311,27 +311,25 @@ describe("how much Continue adds (budget-resume)", () => {
         { capUsdMicro: 3_000_000, source: "specialist_limit" },
       ),
     ).toBe(3_000_000);
-    // A session's budget of USD 2.50: a session of USD 2.50.
+    // A session's budget of $2.50: a session of $2.50.
     expect(
       continueUsdMicro({ est_cost_usd_micro: 0 }, { capUsdMicro: 2_500_000, source: "session" }),
     ).toBe(2_500_000);
-    // A tiny budget: at least the estimate (CHF 0.9872), rounded up to a step of CHF 0.01 at the
-    // default rate of CHF 0.80 per USD: CHF 0.99, USD 1.2375.
+    // A tiny budget: at least the estimate ($1.234), rounded up to a step of $0.01: $1.24.
     expect(
       continueUsdMicro(
         { est_cost_usd_micro: 1_234_000 },
-        { capUsdMicro: 12_500, source: "task_budget" },
+        { capUsdMicro: 10_000, source: "task_budget" },
       ),
-    ).toBe(1_237_500);
-    // A budget of CHF 0.01 (USD 0.0125): CHF 0.01 more, as its button says (USD steps made the
-    // button say CHF 0.02).
+    ).toBe(1_240_000);
+    // A budget of $0.01: $0.01 more, as its button says.
     expect(
-      continueUsdMicro({ est_cost_usd_micro: 0 }, { capUsdMicro: 12_500, source: "task_budget" }),
-    ).toBe(12_500);
-    expect(continueLabel(12_500, 0.8)).toBe("Continue (CHF 0.01 more)");
+      continueUsdMicro({ est_cost_usd_micro: 0 }, { capUsdMicro: 10_000, source: "task_budget" }),
+    ).toBe(10_000);
+    expect(continueLabel(10_000)).toBe("Continue ($0.01 more)");
     // At least one step.
     expect(
       continueUsdMicro({ est_cost_usd_micro: 0 }, { capUsdMicro: 0, source: "task_budget" }),
-    ).toBe(12_500);
+    ).toBe(10_000);
   });
 });

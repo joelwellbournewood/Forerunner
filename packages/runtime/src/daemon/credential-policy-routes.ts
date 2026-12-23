@@ -50,7 +50,7 @@ export async function credentialPolicyView(
       enabled,
       stop,
       planShare: s.planShare,
-      monthChfMicro: s.monthSpent.chfMicro,
+      monthUsdMicro: s.monthSpent.usdMicro,
       grant: g ? { to: g.to as CredentialFacts["kind"], stopKey: g.stopKey } : null,
     });
   }

@@ -125,7 +125,7 @@ describe("w15-chat, wave 15", () => {
     const two = sessionEnded("h-1", {
       ...facts,
       summary:
-        'Did 2 tasks: "Write the meeting notes in notes.md" and "Write the summary in summary.md". Nothing left. CHF 0.20.',
+        'Did 2 tasks: "Write the meeting notes in notes.md" and "Write the summary in summary.md". Nothing left. $0.20.',
     });
     expect(two.title.length).toBeLessThanOrEqual(60);
     const names = [...two.title.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -136,7 +136,7 @@ describe("w15-chat, wave 15", () => {
     const quote = sessionEnded("h-1", {
       ...facts,
       projectName: "Quote page",
-      summary: 'Did 2 tasks: "Create index.html" and "Write script.js". Nothing left. CHF 0.20.',
+      summary: 'Did 2 tasks: "Create index.html" and "Write script.js". Nothing left. $0.20.',
     });
     expect(quote.title).toBe('Quote page: did 2 tasks: "Create…" and "Write script.js"');
     // Two names with a common start each keep the word that tells them apart when they fit.

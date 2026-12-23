@@ -80,7 +80,7 @@ describe("repo.create: the card and who confirms", () => {
       activeProjectId: project.id,
       store,
       clock,
-      ports: { chfPerUsd: async () => 0.8, repos },
+      ports: { repos },
       source: "ui",
       wordsUsed: "",
       timezone: TZ,

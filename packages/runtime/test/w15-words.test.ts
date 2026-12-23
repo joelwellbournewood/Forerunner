@@ -1,4 +1,4 @@
-import { formatChf, usdToChfMicro } from "@forerunner/billing";
+import { aboutUsd } from "@forerunner/billing";
 import { emptyChangeSummary } from "@forerunner/capabilities/githost/pr-executor";
 import { signoffCard } from "@forerunner/critic";
 import type { HumanRequestRow, TaskRow } from "@forerunner/state";
@@ -27,12 +27,8 @@ import {
   waitThenStartSentence,
 } from "../src/session/credential-wait.ts";
 import { flaggedSearchNote } from "../src/session/executor.ts";
-import { aboutWords } from "../src/session/money-words.ts";
 import { sessionResultLines, stopWords } from "../src/session/result.ts";
 import { blockedOfHandoff, endedStatusText } from "../src/session/stop-words.ts";
-
-/** USD micro to CHF text at the test's rate, as the executor's chfText (before moneyWords). */
-const chf = (usdMicro: number) => formatChf(usdToChfMicro(usdMicro, 0.8));
 
 /**
  * w15-words (wave 15 run B): each sentence a person reads, at the function that writes it
@@ -46,7 +42,7 @@ describe("w15-words, wave 15 run B", () => {
         id: "t1",
         title: "Write the guide for members",
         status: "needs_human",
-        reason: '"Write the guide for members" paused at its budget of CHF 0.01.',
+        reason: '"Write the guide for members" paused at its budget of $0.01.',
         depends_on: [],
         pr_url: null,
         author_agent: "agent_1",
@@ -56,18 +52,17 @@ describe("w15-words, wave 15 run B", () => {
       ({
         id: "req_1",
         kind: "approval",
-        why: '"Write the guide for members" paused at its budget of CHF 0.01.',
+        why: '"Write the guide for members" paused at its budget of $0.01.',
         steps: [],
-        options: ["Continue (CHF 0.01 more)", "Cancel task"],
+        options: ["Continue ($0.01 more)", "Cancel task"],
         status: "open",
         answer: null,
         change_card: {
           key: "task:budget_stop",
           task_id: "t1",
-          title: '"Write the guide for members" paused at its budget of CHF 0.01',
+          title: '"Write the guide for members" paused at its budget of $0.01',
           source: "task_budget",
           continue_usd_micro: 12_500,
-          chf_per_usd: 0.8,
           done: "",
           left: [],
           ...extra,
@@ -130,26 +125,26 @@ describe("w15-words, wave 15 run B", () => {
     });
   });
 
-  describe("W15-74: an amount under a centime never reads CHF 0.00", () => {
-    // USD 0.004 is CHF 0.0032 at the test's rate: above zero, under a centime.
+  describe("W15-74: an amount under a cent never reads $0.00", () => {
+    // $0.004: above zero, under a cent.
     const tiny = 4_000;
 
-    it("aboutWords: an estimate says 'about' only where it adds something", () => {
-      expect(aboutWords("CHF 0.40", 400_000)).toBe("about CHF 0.40");
-      expect(aboutWords("CHF 0.00", 3_200)).toBe("less than CHF 0.01");
-      expect(aboutWords("CHF 0.00", 0)).toBe("about CHF 0.00");
+    it("aboutUsd: an estimate says 'about' only where it adds something", () => {
+      expect(aboutUsd(400_000)).toBe("about $0.40");
+      expect(aboutUsd(3_200)).toBe("less than $0.01");
+      expect(aboutUsd(0)).toBe("about $0.00");
     });
 
     it("the budget card's title, button and reasons", () => {
       const stop = { capUsdMicro: tiny, source: "task_budget" as const, specialist: "coder" };
-      expect(budgetStopTitle({ title: "Write the note" }, stop, 0.8)).toBe(
-        '"Write the note" paused at its budget of less than CHF 0.01',
+      expect(budgetStopTitle({ title: "Write the note" }, stop)).toBe(
+        '"Write the note" paused at its budget of less than $0.01',
       );
-      expect(budgetStopTitle({ title: "Write the note" }, { ...stop, capUsdMicro: 0 }, 0.8)).toBe(
-        '"Write the note" paused at its budget of CHF 0.00',
+      expect(budgetStopTitle({ title: "Write the note" }, { ...stop, capUsdMicro: 0 })).toBe(
+        '"Write the note" paused at its budget of $0.00',
       );
-      expect(continueLabel(tiny, 0.8)).toBe("Continue (less than CHF 0.01 more)");
-      expect(continueLabel(12_500, 0.8)).toBe("Continue (CHF 0.01 more)");
+      expect(continueLabel(tiny)).toBe("Continue (less than $0.01 more)");
+      expect(continueLabel(12_500)).toBe("Continue ($0.01 more)");
       // The card's Continue line reads the same rule.
       const words = requestWords(
         {
@@ -157,14 +152,13 @@ describe("w15-words, wave 15 run B", () => {
           kind: "approval",
           why: "",
           steps: [],
-          options: ["Continue (less than CHF 0.01 more)", "Cancel task"],
+          options: ["Continue (less than $0.01 more)", "Cancel task"],
           status: "open",
           answer: null,
           change_card: {
             key: "task:budget_stop",
             source: "task_budget",
             continue_usd_micro: tiny,
-            chf_per_usd: 0.8,
             done: "",
             left: [],
           },
@@ -172,21 +166,22 @@ describe("w15-words, wave 15 run B", () => {
         {},
       );
       expect(words.choices[0]?.explain).toBe(
-        "Adds less than CHF 0.01 to its budget and starts a session that goes on from where it stopped.",
+        "Adds less than $0.01 to its budget and starts a session that goes on from where it stopped.",
       );
     });
 
     it("the session log's start and plan lines, and the session's result", () => {
-      const started = describeEvent(
-        "task.started",
-        { taskId: "t1", title: "Write the note", specialist: "coder", estimateUsdMicro: tiny },
-        0.8,
-      );
-      expect(started).toContain("(less than CHF 0.01)");
-      expect(started).not.toMatch(/CHF 0\.00|about less/);
-      const planned = describeEvent("session.planned", { items: 1, estimateUsdMicro: tiny }, 0.8);
-      expect(planned).toContain("less than CHF 0.01");
-      expect(planned).not.toMatch(/CHF 0\.00|about less/);
+      const started = describeEvent("task.started", {
+        taskId: "t1",
+        title: "Write the note",
+        specialist: "coder",
+        estimateUsdMicro: tiny,
+      });
+      expect(started).toContain("(less than $0.01)");
+      expect(started).not.toMatch(/\$0\.00|about less/);
+      const planned = describeEvent("session.planned", { items: 1, estimateUsdMicro: tiny });
+      expect(planned).toContain("less than $0.01");
+      expect(planned).not.toMatch(/\$0\.00|about less/);
       const base = {
         outcome: {
           done: [{ id: "t0", title: "Write the intro" }],
@@ -196,43 +191,43 @@ describe("w15-words, wave 15 run B", () => {
           waiting: [],
           waitingForDocker: [],
           stopReason: "budget_exceeded",
-          spentChfMicro: 3_000,
+          spentUsdMicro: 3_000,
         },
         inReview: [],
-        leftOutForBudget: [{ id: "t1", title: "Write the note", estimateChfMicro: 3_200 }],
-        sessionCapChfMicro: 4_000,
+        leftOutForBudget: [{ id: "t1", title: "Write the note", estimateUsdMicro: 3_200 }],
+        sessionCapUsdMicro: 4_000,
         openTasks: 1,
       };
       const left = sessionResultLines(base as never).join(" ");
       expect(left).toContain(
-        'Left for next time: "Write the note" (less than CHF 0.01); this session\'s less than CHF 0.01 was used.',
+        'Left for next time: "Write the note" (less than $0.01); this session\'s less than $0.01 was used.',
       );
-      expect(left).not.toContain("CHF 0.00");
+      expect(left).not.toContain("$0.00");
       // d1109-oversize-start (D4): a task larger than the work budget runs, so the W6-23 line
-      // ('Nothing could run: "Write the note" needs less than CHF 0.01, more than this
-      // session's work budget of less than CHF 0.01.') is gone; one the tasks before it leave too
+      // ('Nothing could run: "Write the note" needs less than $0.01, more than this
+      // session's work budget of less than $0.01.') is gone; one the tasks before it leave too
       // little for says why it waits, with the same money rule (d1109-oversize-pause, OP-0: the
       // second larger task of before, "one_large", now comes after the first).
       const waits = sessionResultLines({
         ...base,
         leftOutForBudget: [
-          { id: "t1", title: "Write the note", estimateChfMicro: 3_200, reason: "no_room" },
+          { id: "t1", title: "Write the note", estimateUsdMicro: 3_200, reason: "no_room" },
         ],
-        workBudgetChfMicro: 3_000,
+        workBudgetUsdMicro: 3_000,
       } as never).join(" ");
       expect(waits).toContain(
-        '"Write the note" needs less than CHF 0.01, more than this session\'s work budget: the tasks before it leave too little to start it, so it waits for the next session.',
+        '"Write the note" needs less than $0.01, more than this session\'s work budget: the tasks before it leave too little to start it, so it waits for the next session.',
       );
-      expect(waits).not.toContain("CHF 0.00");
+      expect(waits).not.toContain("$0.00");
       expect(stopWords("budget_project", 3_000)).toBe(
-        "Ended before the project's budget of less than CHF 0.01 ran out.",
+        "Ended before the project's budget of less than $0.01 ran out.",
       );
     });
 
     it("the Start check no longer refuses a task larger than the budget (d1109-oversize-start, D4)", () => {
-      // Before: 'Nothing can run within this budget: "Write the note" needs less than CHF 0.01.'
+      // Before: 'Nothing can run within this budget: "Write the note" needs less than $0.01.'
       // with Start off. Now the session takes it (`oversized`), and the warning is the daemon's
-      // sentence of it (oversize-words.test.ts says "less than CHF 0.01" for such an amount).
+      // sentence of it (oversize-words.test.ts says "less than $0.01" for such an amount).
       const blocked = startBlocked(
         {
           runnable: [],
@@ -249,32 +244,30 @@ describe("w15-words, wave 15 run B", () => {
             after: false,
           },
         } as never,
-        { stopped: false, hasModel: true, projectId: "p1", chfPerUsd: 0.8 } as never,
+        { stopped: false, hasModel: true, projectId: "p1" } as never,
       );
       expect(blocked).toBeNull();
     });
 
-    it("the wrap-up note says 'less than CHF 0.01' at most once (W15B-77)", () => {
+    it("the wrap-up note says 'less than $0.01' at most once (W15B-77)", () => {
       const line = { capUsdMicro: 6_000, lineUsdMicro: 4_000, reserveUsdMicro: 2_000 } as never;
-      const tinyAll = wrapUpSentWords("coder", 3_000, 6_000, line, chf);
+      const tinyAll = wrapUpSentWords("coder", 3_000, 6_000, line);
       expect(tinyAll).toBe(
-        "Told the coder to wrap up: it may spend less than CHF 0.01, and its next step could leave too little to finish.",
+        "Told the coder to wrap up: it may spend less than $0.01, and its next step could leave too little to finish.",
       );
-      expect(tinyAll.match(/less than CHF 0\.01/g)).toHaveLength(1);
-      expect(wrapUpSentWords("coder", 3_000, 6_000, undefined, chf)).toBe(
-        "Told the coder to wrap up: it may spend less than CHF 0.01.",
+      expect(tinyAll.match(/less than \$0\.01/g)).toHaveLength(1);
+      expect(wrapUpSentWords("coder", 3_000, 6_000, undefined)).toBe(
+        "Told the coder to wrap up: it may spend less than $0.01.",
       );
-      // One amount under a centime: each amount said, that one once.
+      // One amount under a cent: each amount said, that one once.
       expect(
-        wrapUpSentWords(
-          "coder",
-          3_000,
-          500_000,
-          { capUsdMicro: 500_000, lineUsdMicro: 400_000, reserveUsdMicro: 100_000 } as never,
-          chf,
-        ),
+        wrapUpSentWords("coder", 3_000, 400_000, {
+          capUsdMicro: 400_000,
+          lineUsdMicro: 320_000,
+          reserveUsdMicro: 80_000,
+        } as never),
       ).toBe(
-        "Told the coder to wrap up: it spent less than CHF 0.01 of CHF 0.40, and its next step could take it past CHF 0.32.",
+        "Told the coder to wrap up: it spent less than $0.01 of $0.40, and its next step could take it past $0.32.",
       );
     });
   });
@@ -402,7 +395,6 @@ describe("w15-words, wave 15 run B", () => {
           stopped: false,
           hasModel: true,
           projectId: "p1",
-          chfPerUsd: 0.8,
           credentialWait: { text: waitSentence(resting, words), save: null },
         } as never,
       );
@@ -499,19 +491,15 @@ describe("w15-words, wave 15 run B", () => {
 
   describe("W15B-14 (+W15B-79): the session log's lines name the right card", () => {
     const verdict = (card: string | undefined, couldNot?: string) =>
-      personLine(
-        "critic.verdict",
-        {
-          taskId: "t1",
-          title: "Write the page",
-          specialist: "writer-marketing",
-          decision: "human",
-          verdict: "revise",
-          ...(card ? { card } : {}),
-          ...(couldNot !== undefined ? { couldNot } : {}),
-        },
-        0.8,
-      );
+      personLine("critic.verdict", {
+        taskId: "t1",
+        title: "Write the page",
+        specialist: "writer-marketing",
+        decision: "human",
+        verdict: "revise",
+        ...(card ? { card } : {}),
+        ...(couldNot !== undefined ? { couldNot } : {}),
+      });
 
     it("a questions card reads as its card does; a sign-off as one; a decision as a decision", () => {
       expect(verdict("questions")).toBe('"Write the page": the specialist asks you (Inbox).');
@@ -531,30 +519,26 @@ describe("w15-words, wave 15 run B", () => {
       expect(REVIEW_RESUMED_EVENT).not.toBe("task.started");
       expect(eventAudience(REVIEW_RESUMED_EVENT, { title: "Notes page" })).toBe("person");
       expect(
-        personLine(
-          REVIEW_RESUMED_EVENT,
-          { taskId: "t1", title: "Notes page", specialist: "critic" },
-          0.8,
-        ),
+        personLine(REVIEW_RESUMED_EVENT, {
+          taskId: "t1",
+          title: "Notes page",
+          specialist: "critic",
+        }),
       ).toBe('The critic reviews "Notes page": its work was done in an earlier session.');
-      expect(describeEvent(REVIEW_RESUMED_EVENT, { title: "Notes page" }, 0.8)).toBe(
+      expect(describeEvent(REVIEW_RESUMED_EVENT, { title: "Notes page" })).toBe(
         'The critic reviews "Notes page": its work was done in an earlier session.',
       );
     });
 
     it("a run that ended waiting says 'has questions for you' only when it asked", () => {
       const finished = (summary: string) =>
-        personLine(
-          "task.finished",
-          {
-            taskId: "t1",
-            title: "Write the footer",
-            specialist: "coder",
-            outcome: "needs_human",
-            summary,
-          },
-          0.8,
-        );
+        personLine("task.finished", {
+          taskId: "t1",
+          title: "Write the footer",
+          specialist: "coder",
+          outcome: "needs_human",
+          summary,
+        });
       expect(
         finished("The coder asked you 2 questions; the task waits for your answers in the Inbox."),
       ).toBe('The coder has questions for you about "Write the footer" (Inbox).');
@@ -579,17 +563,13 @@ describe("w15-words, wave 15 run B", () => {
 
     it("a task only you can do waits for your answers; it never 'could not run' (fixup)", () => {
       // The executor's summary of a person task (U-022): its questions went to the Inbox.
-      const line = personLine(
-        "task.finished",
-        {
-          taskId: "t2",
-          title: "Confirm the colours with the human",
-          specialist: "person",
-          outcome: "needs_human",
-          summary: "Waiting for your answers in the Inbox (2 question(s)); no specialist ran.",
-        },
-        0.8,
-      );
+      const line = personLine("task.finished", {
+        taskId: "t2",
+        title: "Confirm the colours with the human",
+        specialist: "person",
+        outcome: "needs_human",
+        summary: "Waiting for your answers in the Inbox (2 question(s)); no specialist ran.",
+      });
       // Before: '"Confirm the colours with the human" could not run: Waiting for your answers in
       // the Inbox (2 questions); no specialist ran (Inbox).'
       expect(line).toBe('"Confirm the colours with the human" waits for your answers (Inbox).');
@@ -606,14 +586,13 @@ describe("w15-words, wave 15 run B", () => {
           kind: "approval",
           why: "",
           steps: [],
-          options: ["Continue (CHF 0.20 more)", "Cancel task"],
+          options: ["Continue ($0.20 more)", "Cancel task"],
           status: "open",
           answer: null,
           change_card: {
             key: "task:budget_stop",
             source: "task_budget",
-            continue_usd_micro: 250_000,
-            chf_per_usd: 0.8,
+            continue_usd_micro: 200_000,
             done,
             left,
           },
@@ -670,96 +649,70 @@ describe("w15-words, wave 15 run B", () => {
     // The events as live check 2 (RUN-11) recorded them, run through the daemon's words.
     it("a killed run, a retry's start, a finished run with its report, the plan line", () => {
       expect(
-        describeEvent(
-          "task.finished",
-          {
-            taskId: "t1",
-            title: "Write the notes",
-            specialist: "coder",
-            outcome: "killed",
-            costUsdMicro: 12_500,
-            summary: "run stopped by its caller",
-          },
-          0.8,
-        ),
-      ).toBe('Stopped by you during "Write the notes" (CHF 0.01).');
-      const retry = describeEvent(
-        "task.started",
-        {
+        describeEvent("task.finished", {
           taskId: "t1",
           title: "Write the notes",
           specialist: "coder",
-          estimateUsdMicro: 25_000,
-          again: true,
-        },
-        0.8,
-      );
-      expect(retry).toBe('The coder started "Write the notes" (about CHF 0.02).');
-      const done = describeEvent(
-        "task.finished",
-        {
-          taskId: "t1",
-          title: "Write the notes",
-          specialist: "coder",
-          outcome: "done",
-          costUsdMicro: 75_000,
-          summary: "**Summary**\nWrote notes.md with the three parts.",
-        },
-        0.8,
-      );
-      expect(done).toBe('The coder finished "Write the notes" (CHF 0.06).');
+          outcome: "killed",
+          costUsdMicro: 12_500,
+          summary: "run stopped by its caller",
+        }),
+      ).toBe('Stopped by you during "Write the notes" ($0.01).');
+      const retry = describeEvent("task.started", {
+        taskId: "t1",
+        title: "Write the notes",
+        specialist: "coder",
+        estimateUsdMicro: 20_000,
+        again: true,
+      });
+      expect(retry).toBe('The coder started "Write the notes" (about $0.02).');
+      const done = describeEvent("task.finished", {
+        taskId: "t1",
+        title: "Write the notes",
+        specialist: "coder",
+        outcome: "done",
+        costUsdMicro: 60_000,
+        summary: "**Summary**\nWrote notes.md with the three parts.",
+      });
+      expect(done).toBe('The coder finished "Write the notes" ($0.06).');
       expect(done).not.toMatch(/Summary|Wrote notes/);
-      const plan = describeEvent(
-        "session.planned",
-        {
-          items: 1,
-          estimateUsdMicro: 25_000,
-          summary: "the first session you approved with the project plan: 1 task in its order",
-        },
-        0.8,
-      );
+      const plan = describeEvent("session.planned", {
+        items: 1,
+        estimateUsdMicro: 20_000,
+        summary: "the first session you approved with the project plan: 1 task in its order",
+      });
       expect(plan).toBe(
-        "Plan: 1 task, about CHF 0.02. The first session you approved with the project plan: 1 task in its order.",
+        "Plan: 1 task, about $0.02. The first session you approved with the project plan: 1 task in its order.",
       );
       expect(plan).not.toContain("(s)");
     });
 
     it("W15B-19: the session review sets the work against the estimate and names the reviews apart", () => {
       expect(
-        describeEvent(
-          "critic.session_review_metrics",
-          {
-            metrics: {
-              plannedDoneTasks: 1,
-              plannedTasks: 2,
-              actualUsdMicro: 125_000,
-              workUsdMicro: 62_500,
-              reviewsUsdMicro: 62_500,
-              estimateUsdMicro: 287_500,
-            },
+        describeEvent("critic.session_review_metrics", {
+          metrics: {
+            plannedDoneTasks: 1,
+            plannedTasks: 2,
+            actualUsdMicro: 100_000,
+            workUsdMicro: 50_000,
+            reviewsUsdMicro: 50_000,
+            estimateUsdMicro: 230_000,
           },
-          0.8,
-        ),
+        }),
       ).toBe(
-        "Session review measured: 1 of 2 planned tasks done; the work cost CHF 0.05 against an estimate of CHF 0.23, and the reviews CHF 0.05.",
+        "Session review measured: 1 of 2 planned tasks done; the work cost $0.05 against an estimate of $0.23, and the reviews $0.05.",
       );
       // An event written before W15-18 has no split: it reads as before.
       expect(
-        describeEvent(
-          "critic.session_review_metrics",
-          {
-            metrics: {
-              plannedDoneTasks: 1,
-              plannedTasks: 1,
-              actualUsdMicro: 125_000,
-              estimateUsdMicro: 287_500,
-            },
+        describeEvent("critic.session_review_metrics", {
+          metrics: {
+            plannedDoneTasks: 1,
+            plannedTasks: 1,
+            actualUsdMicro: 100_000,
+            estimateUsdMicro: 230_000,
           },
-          0.8,
-        ),
-      ).toBe(
-        "Session review measured: 1 of 1 planned task done, CHF 0.10 spent of a CHF 0.23 estimate.",
-      );
+        }),
+      ).toBe("Session review measured: 1 of 1 planned task done, $0.10 spent of a $0.23 estimate.");
     });
   });
   describe("W15B-10: the session's chip says paused tasks as paused", () => {
@@ -834,20 +787,20 @@ describe("w15-words, wave 15 run B", () => {
   describe("W15-43 (+W15B-78): a specialist is named in words, never by its registry key", () => {
     it("the budget card, the limit, the wrap-up note and the flagged-search note", () => {
       const stop = {
-        capUsdMicro: 500_000,
+        capUsdMicro: 400_000,
         source: "specialist_limit" as const,
         specialist: "writer-marketing",
       };
-      expect(budgetStopTitle({ title: "Write the flyer" }, stop, 0.8)).toBe(
-        '"Write the flyer" paused at the writer\'s limit of CHF 0.40 per run',
+      expect(budgetStopTitle({ title: "Write the flyer" }, stop)).toBe(
+        '"Write the flyer" paused at the writer\'s limit of $0.40 per run',
       );
-      expect(limitWords("specialist_limit", 500_000, chf, "writer-marketing")).toBe(
-        "the writer's limit of CHF 0.40 per run (it has no budget of its own)",
+      expect(limitWords("specialist_limit", 400_000, "writer-marketing")).toBe(
+        "the writer's limit of $0.40 per run (it has no budget of its own)",
       );
-      expect(wrapUpSentWords("writer-marketing", 100_000, 500_000, undefined, chf)).toBe(
-        "Told the writer to wrap up: it spent CHF 0.08 of CHF 0.40.",
+      expect(wrapUpSentWords("writer-marketing", 80_000, 400_000, undefined)).toBe(
+        "Told the writer to wrap up: it spent $0.08 of $0.40.",
       );
-      expect(wrapUpSentWords("data-analyst", 100_000, 500_000, undefined, chf)).toMatch(
+      expect(wrapUpSentWords("data-analyst", 80_000, 400_000, undefined)).toMatch(
         /^Told the data analyst to wrap up/,
       );
     });
@@ -903,11 +856,11 @@ describe("w15-words, wave 15 run B", () => {
           waiting: [],
           waitingForDocker: [],
           stopReason: "queue_empty",
-          spentChfMicro: 20_000,
+          spentUsdMicro: 20_000,
         },
         inReview: [],
         leftOutForBudget: [],
-        sessionCapChfMicro: 1_000_000,
+        sessionCapUsdMicro: 1_000_000,
         openTasks: 1,
       } as never);
       const failed = lines.find((l) => l.startsWith('"Write the page" failed')) ?? "";
@@ -918,7 +871,7 @@ describe("w15-words, wave 15 run B", () => {
 });
 
 // l4-selftasks-check, run L4 (L4-selftasks-101; live check 4's LC-C30: the plan card said "about
-// CHF 0.08" for a task whose budget of CHF 0.08 then left no room for its review; the owner's
+// $0.08" for a task whose budget of $0.08 then left no room for its review; the owner's
 // answer 8: "it should get a warning, but it should get done anyway").
 describe("l4-selftasks-check, run L4: the plan card warns of a review that may wait", () => {
   it("a task whose budget is below its estimate with its review gets the Start dialog's line; one with room gets none", async () => {
@@ -938,7 +891,7 @@ describe("l4-selftasks-check, run L4: the plan card warns of a review that may w
                   outcome: "README.md says what the page is",
                   acceptanceCriteria: ["README.md exists"],
                   specialist: "coder",
-                  budgetUsdMicro: 100_000,
+                  budgetUsdMicro: 80_000,
                 },
                 {
                   key: "page",
@@ -970,13 +923,13 @@ describe("l4-selftasks-check, run L4: the plan card warns of a review that may w
               ? Math.min(t.budget_usd_micro, t.est_cost_usd_micro + 60_000)
               : t.est_cost_usd_micro + 60_000,
         },
-        workBudget: { usdMicro: async () => 4_000_000, chfPerUsd: 0.8 },
+        workBudget: { usdMicro: async () => 4_000_000 },
       },
     );
     // w8i-fake-drift (W8f-left-34): the note sits under the task's own row, so it no longer
     // repeats the title (`reviewMayWaitUnderRow`); the Start dialog keeps the title.
     expect(views?.map((v) => v.note)).toEqual([
-      "Its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.",
+      "Its budget of $0.08 may leave too little for its review, which then waits for Continue.",
       null,
     ]);
   });

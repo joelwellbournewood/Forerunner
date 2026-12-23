@@ -42,7 +42,7 @@ import {
   standInFetch,
 } from "../../../testenv/src/provider/messages-api.ts";
 import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts";
-import { formatChf, formatMoney } from "../src/lib/money.ts";
+import { formatMoney, formatUsd } from "../src/lib/money.ts";
 import { intakeCardOf, intakeCardTotal } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { taskCapWords } from "../src/pages/project/TasksTab.tsx";
@@ -52,7 +52,7 @@ import {
   NO_ENGINE,
   REGISTRY,
   ShiftedClock,
-  setMonthlyCapChf,
+  setMonthlyCapUsd,
   untilAgentFree,
   WAITING_CALL,
 } from "./real-daemon-harness.ts";
@@ -107,7 +107,7 @@ describe("the UI client against the real daemon: estimates start where the work 
     await rt?.close();
   });
 
-  it("GET /projects/:id/start-check runs three tasks a person made in a CHF 0.50 session", async () => {
+  it("GET /projects/:id/start-check runs three tasks a person made in a $0.50 session", async () => {
     const project = await client.createProject({ name: "Notes site", goal: "A notes site" });
     // As New task sends them: no estimate and no budget of their own.
     for (const title of ["Write the home page", "Write the about page", "Write the contact page"])
@@ -120,10 +120,9 @@ describe("the UI client against the real daemon: estimates start where the work 
         dependsOn: [],
         specialist: "coder",
       });
-    // The Start dialog's CHF 0.50 at about the day's rate (USD 0.61).
-    const check = await client.startCheck(project.id, { budgetUsdMicro: 610_000 });
-    // Before: each started at half the coder's registry cap and "needs about CHF 0.82, more
-    // than this session's work budget of CHF 0.40": nothing could run.
+    const check = await client.startCheck(project.id, { budgetUsdMicro: 500_000 });
+    // Before: each started at half the coder's registry cap and "needs about $0.82, more
+    // than this session's work budget of $0.40": nothing could run.
     expect(check.overBudget).toEqual([]);
     expect(check.runnable.map((t) => t.title)).toEqual([
       "Write the home page",
@@ -303,8 +302,6 @@ describe("d1116-budget-all, run C", () => {
           task_id: task.id,
           kind: "api",
           usd_micro: usd,
-          chf_micro: Math.round(usd * 0.8),
-          rate_chf_per_usd: 0.8,
           model: "claude-sonnet",
           specialist,
         });
@@ -318,8 +315,6 @@ describe("d1116-budget-all, run C", () => {
         project_id: site.id,
         kind: "api",
         usd_micro: 100_000,
-        chf_micro: 80_000,
-        rate_chf_per_usd: 0.8,
         model: "claude-sonnet",
       });
       const joined = await client.executeCommands({
@@ -430,9 +425,9 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
         status: "ready",
         budgetUsdMicro: 0,
       });
-      await setMonthlyCapChf(client, 1.6);
+      await setMonthlyCapUsd(client, 1.6);
       const said =
-        "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+        "That is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.";
       const refusal = (p: Promise<unknown>) =>
         p.then(
           () => null,
@@ -475,7 +470,7 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
   it("Approve and start above the month's cap writes the tasks and starts nothing; the plan card's answered line says why in the start check's words", async () => {
     const { rt, client } = await composeWithRolePlayer({});
     try {
-      await setMonthlyCapChf(client, 1.6);
+      await setMonthlyCapUsd(client, 1.6);
       const brief = "A page that shows a random quote";
       const project = await client.createProject({
         name: "Capped quote",
@@ -491,11 +486,10 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       if (!card) throw new Error("no plan card");
       await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
       const after = (await client.inbox(me.id)).requests.find((r) => r.id === card.id);
-      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): the planning call booked a
-      // part of a centime, so what is left of the CHF 1.60 cap is cut to CHF 1.59 (before: CHF
-      // 1.60, half-up, a centime more than there was).
+      // A01 (W8j-mgsk-leftcent): the planning call booked a part of a cent, so what is left of
+      // the $1.60 cap is cut down to $1.59 (before: $1.60, more than there was).
       expect(after?.outcome).toBe(
-        "Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.59).",
+        "Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap ($1.59).",
       );
       expect((await client.tasks(project.id)).map((t) => t.status)).toEqual(["ready", "ready"]);
       // The planning call has a session row of its own; no work session started.
@@ -718,9 +712,9 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
  */
 describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-8)", () => {
   const PAUSE =
-    "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.";
+    "This month's cap has $1.60 left: the work pauses there until you raise the cap or the month ends.";
   const REFUSED =
-    "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+    "That is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.";
   const refusal = (p: Promise<unknown>) =>
     p.then(
       () => null,
@@ -751,8 +745,8 @@ describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-
       };
       const api = await made("Paused by the cap");
       const phoneProject = await made("Paused on the phone");
-      // CHF 1.60 left of the month (the cap is USD 2.00); the project's session budget is above.
-      await setMonthlyCapChf(client, 1.6);
+      // $1.60 left of the month; the project's session budget is above.
+      await setMonthlyCapUsd(client, 1.6);
       const asked = await client.startCheck(api.id);
       expect(asked.monthPause).toBe(PAUSE);
       expect(asked.blocked).toBeNull();
@@ -783,7 +777,7 @@ describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-
       expect(done.status, JSON.stringify(done.result)).toBe("done");
       expect((done.result as { monthPause?: string }).monthPause).toBe(PAUSE);
       // Under the cap, no sentence: the project's budget fits what is left.
-      await setMonthlyCapChf(client, 400);
+      await setMonthlyCapUsd(client, 400);
       expect((await client.startCheck(api.id)).monthPause).toBeNull();
     } finally {
       await settleSessions(rt);
@@ -811,7 +805,7 @@ describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-
         status: "ready",
         budgetUsdMicro: 0,
       });
-      await setMonthlyCapChf(client, 1.6);
+      await setMonthlyCapUsd(client, 1.6);
       // The Start dialog: its budget (the project's, prefilled) is named.
       expect(
         await refusal(
@@ -819,7 +813,7 @@ describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-
             agentId,
             projectId: project.id,
             trigger: "manual",
-            budgetUsdMicro: 6_250_000,
+            budgetUsdMicro: 5_000_000,
           }),
         ),
       ).toBe(REFUSED);
@@ -855,7 +849,7 @@ describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-
       const done = await rt.store.remoteCommand.mustGet(row.id);
       expect(done.status).toBe("failed");
       expect((done.result as { error?: string }).error).toBe(REFUSED);
-      // Continue on a budget card: the CHF 2.00 it names is above the CHF 1.60 left.
+      // Continue on a budget card: the $2.00 it names is above the $1.60 left.
       const paused = await client.createTask(project.id, {
         title: "Long report",
         outcome: "report.md is written",
@@ -881,24 +875,23 @@ describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-
         agentId,
         runId: null,
         stop: {
-          capUsdMicro: 2_500_000,
-          spentUsdMicro: 2_500_000,
+          capUsdMicro: 2_000_000,
+          spentUsdMicro: 2_000_000,
           source: "session",
           specialist: "coder",
           stoppedBy: "wrap_up",
         },
         handoff: { stopped: "Half of it.", leftToDo: ["The rest"], stoppedBy: "wrap_up" },
         now: new Date().toISOString(),
-        chfPerUsd: 0.8,
       });
       await client.answerRequest(request.id, {
         version: request.version,
-        answer: "Continue (CHF 2.00 more)",
+        answer: "Continue ($2.00 more)",
       });
       await rt.syncApprovals();
       const answered = (await client.inbox(me.id)).requests.find((r) => r.id === request.id);
       expect(answered?.outcome).toBe(
-        'Gave "Long report" CHF 2.00 more: no session started, as it needs more than what is left of your monthly cap (CHF 1.60).',
+        'Gave "Long report" $2.00 more: no session started, as it needs more than what is left of your monthly cap ($1.60).',
       );
       expect(await client.sessions({ projectId: project.id })).toEqual([]);
     } finally {
@@ -1016,11 +1009,11 @@ describe("w8f-start-money, wave 8: the 'When work is ready' row says the tasks r
  * w8f-start-money, wave 8 (W8e-left-11; W8b-left-27's never-cut line "a start line whose working
  * estimate differs from the card's either matches it or says it changed"): with a learned
  * estimate (a first session taught the coder's ratio), the plan card's figure from GET /inbox and
- * the session's start line ("It promised 2 tasks, about CHF X.") from GET /sessions/:id/events
+ * the session's start line ("It promised 2 tasks, about $X.") from GET /sessions/:id/events
  * are one figure; a start line that repriced silently fails here.
  */
 describe("w8f-start-money, wave 8: the start line's figure is the plan card's (W8e-left-11)", () => {
-  it("learned estimate: Approve and start's start line reads 'It promised N tasks, about CHF X.' with the plan card's tasks and figure as the card shows them, read through GET /inbox and GET /sessions/:id/events (w8g-start-money, W8f-left-24)", async () => {
+  it("learned estimate: Approve and start's start line reads 'It promised N tasks, about $X.' with the plan card's tasks and figure as the card shows them, read through GET /inbox and GET /sessions/:id/events (w8g-start-money, W8f-left-24)", async () => {
     const { rt, client } = await composeWithRolePlayer({});
     try {
       const agentId = rt.agent.id;
@@ -1067,13 +1060,13 @@ describe("w8f-start-money, wave 8: the start line's figure is the plan card's (W
       if (!card?.planTasks) throw new Error("no plan card");
       // w8g-start-money (W8f-left-24, never cut): the card's figure as the person reads it on the
       // card (`intakeCardTotal`, the IntakeCard's own rule: the rows' figures, each rounded to the
-      // centime, added up), never the payload's numbers.
+      // cent, added up), never the payload's numbers.
       const shown = intakeCardOf(card.changeCard);
       if (!shown) throw new Error("no plan card view");
       const onCard = intakeCardTotal(shown, card.planTasks);
-      expect(onCard.shownChfMicro).toBeGreaterThan(0);
+      expect(onCard.shownUsdMicro).toBeGreaterThan(0);
       expect(onCard.totalWords).toBe(
-        `About ${formatChf(onCard.shownChfMicro)} for the ${onCard.agentTasks} tasks.`,
+        `About ${formatUsd(onCard.shownUsdMicro)} for the ${onCard.agentTasks} tasks.`,
       );
       await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
       await settleSessions(rt);
@@ -1088,7 +1081,7 @@ describe("w8f-start-money, wave 8: the start line's figure is the plan card's (W
       const events = await client.sessionEvents(sessions[0]?.id ?? "");
       const startLine = events.filter((e) => e.type === "session.promised").map((e) => e.text);
       expect(startLine).toEqual([
-        `It promised ${onCard.agentTasks} tasks, about ${formatChf(onCard.shownChfMicro)}.`,
+        `It promised ${onCard.agentTasks} tasks, about ${formatUsd(onCard.shownUsdMicro)}.`,
       ]);
     } finally {
       await settleSessions(rt);
@@ -1109,7 +1102,7 @@ describe("fixup-w8f-start-money, wave 8: GET /kill says the month's cap before C
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
   const PAUSE =
-    "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.";
+    "This month's cap has $1.60 left: the work pauses there until you raise the cap or the month ends.";
 
   async function compose(home: string) {
     const env = { FORERUNNER_HOME: home };
@@ -1193,8 +1186,8 @@ describe("fixup-w8f-start-money, wave 8: GET /kill says the month's cap before C
         stoppedProjects: [a.id],
         monthPause: null,
       });
-      // CHF 1.60 left of the month (the cap is USD 2.00); the project's session budget is above.
-      await setMonthlyCapChf(client, 1.6);
+      // $1.60 left of the month; the project's session budget is above.
+      await setMonthlyCapUsd(client, 1.6);
       expect(await client.killState()).toEqual({
         killActive: true,
         stoppedProjects: [a.id],
@@ -1258,13 +1251,13 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are
         status: "ready",
         budgetUsdMicro: 0,
       });
-      // CHF 1.60 left (USD 2.00 cap); the Start kept for 10:02 had a CHF 4.00 budget.
-      await setMonthlyCapChf(client, 1.6);
+      // $1.60 left (a $1.60 cap); the Start kept for 10:02 had a $4.00 budget.
+      await setMonthlyCapUsd(client, 1.6);
       const at = "2026-10-31T09:02:00.000Z";
       await noteStartMissed(rt.store, project.id, {
         at,
         continuation: false,
-        budgetUsdMicro: 5_000_000,
+        budgetUsdMicro: 4_000_000,
       });
       const tz = rt.human.timezone;
       const when = clockTime(at, tz, Date.now());
@@ -1274,11 +1267,11 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are
         `Not started at ${when}: raise this month's cap in Settings`,
       );
       expect((await client.projectSummary(project.id)).next?.[0]).toBe(
-        `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`,
+        `Your Start at ${when} did not run: this month's cap has $1.60 left, below its $4.00 budget.`,
       );
       // Raised as Settings raises it: this computer's OK.
       const raise = await client.executeCommands({
-        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 80 } }],
+        commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 80 } }],
         source: "ui",
       });
       expect(raise.status).toBe("pending");
@@ -1291,7 +1284,7 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are
       expect(next?.[0]).toBe(
         `Your Start at ${when} did not run: the month's cap had too little left then.`,
       );
-      expect(JSON.stringify(next)).not.toContain("CHF 1.60");
+      expect(JSON.stringify(next)).not.toContain("$1.60");
       // The next start of the project clears it.
       const started = await client.startSession({
         agentId,
@@ -1329,7 +1322,7 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
     removeHomes(done);
     for (const home of done) expect(existsSync(home), `${home} is left`).toBe(false);
   });
-  it("GET /kill: 'Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' (w8g-start-tail, W8g-sm2-monthkept: what Continue does, at most 100 characters); Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
+  it("GET /kill: 'Continue starts Kept page at 09:30 if this month's cap has $5.00 left ($2.40 now).' (w8g-start-tail, W8g-sm2-monthkept: what Continue does, at most 100 characters); Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
     const key = ["sk-ant-api03-", "keptcontinue", "8".repeat(40)].join(""); // not-a-secret
     const clock = new SimulatedClock("2026-11-09T08:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-kept-continue-"));
@@ -1389,7 +1382,7 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
         project_id: project.id,
         trigger: "manual",
         plan: {},
-        budget_cap_usd_micro: 6_250_000,
+        budget_cap_usd_micro: 5_000_000,
         step_cap: 10,
         spent_usd_micro: 0,
         steps: 0,
@@ -1415,8 +1408,8 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
         stoppedProjects: [project.id],
         monthPause: null,
       });
-      // CHF 2.40 left of the month (USD 3.00); the project's session budget is CHF 5.00.
-      await setMonthlyCapChf(client, 2.4);
+      // $2.40 left of the month; the project's session budget is $5.00.
+      await setMonthlyCapUsd(client, 2.4);
       // w8g-start-tail (W8g-sm2-monthkept, never cut): the bar's sentence says what Continue does
       // (Allow sessions again starts nothing), within design section 5's 100 characters. Before:
       // 'A session of Kept page starts at 09:30 only if ...' (108), a start stated as a fact.
@@ -1425,7 +1418,7 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
         killActive: true,
         stoppedProjects: [project.id],
         monthPause:
-          "Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).",
+          "Continue starts Kept page at 09:30 if this month's cap has $5.00 left ($2.40 now).",
       });
       expect(bar.monthPause?.length).toBeLessThanOrEqual(100);
       // Continue where it stopped, as the bar sends it: the resume, then a start with no budget.
@@ -1442,11 +1435,11 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
         session: null,
         sentence: "A session of Kept page starts at 09:30.",
         monthPause:
-          "It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).",
+          "It starts then only if this month's cap has its $5.00 budget left ($2.40 now).",
       });
-      // Stopped again with the cap raised to USD 80: the bar says nothing of the cap.
+      // Stopped again with the cap raised to $64: the bar says nothing of the cap.
       await client.kill({ scope: "all", reason: "stop all from the UI" });
-      await setMonthlyCapChf(client, 64, rt);
+      await setMonthlyCapUsd(client, 64, rt);
       expect((await client.killState()).monthPause).toBeNull();
     } finally {
       await rt.kill.stop("all", "test over", { by: "you", freeze: false }).catch(() => undefined);
@@ -1475,15 +1468,15 @@ describe("w8g-start-money, wave 8: the missed-start line says what to do and nev
         status: "ready",
         budgetUsdMicro: 0,
       });
-      await setMonthlyCapChf(client, 1.6);
+      await setMonthlyCapUsd(client, 1.6);
       const at = "2026-10-31T09:02:00.000Z";
       await noteStartMissed(rt.store, project.id, {
         at,
         continuation: false,
-        budgetUsdMicro: 5_000_000,
+        budgetUsdMicro: 4_000_000,
       });
       const when = clockTime(at, rt.human.timezone, Date.now());
-      const missedNext = `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`;
+      const missedNext = `Your Start at ${when} did not run: this month's cap has $1.60 left, below its $4.00 budget.`;
       expect((await client.project(project.id)).statusLine).toMatchObject({
         text: `Not started at ${when}: raise this month's cap in Settings`,
         action: { kind: "link", label: "Open Settings", to: "/settings" },
@@ -1518,7 +1511,7 @@ describe("w8g-start-money, wave 8: the missed-start line says what to do and nev
 // cut as the Tasks row cuts it. The plan case goes the whole way: a plan approved while this
 // month's cap is below the project's session budget, so the approval sync's start is refused.
 describe("w8g-start-money, wave 8: a start that could not follow an answer is said in two sentences (W8f-left-29)", () => {
-  it("GET /inbox: 'The plan you approved for Plan cap could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.'", async () => {
+  it("GET /inbox: 'The plan you approved for Plan cap could not be started: that is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.'", async () => {
     const { rt, client } = await composeWithRolePlayer({}, {});
     try {
       const project = await client.createProject({
@@ -1549,8 +1542,8 @@ describe("w8g-start-money, wave 8: a start that could not follow an answer is sa
       if (!card) throw new Error("no plan card");
       const approve = card.options.find((o) => /approve/i.test(o)) ?? "";
       expect(approve).not.toBe("");
-      // CHF 1.60 left this month; the project's session budget is CHF 5.00.
-      await setMonthlyCapChf(client, 1.6);
+      // $1.60 left this month; the project's session budget is $5.00.
+      await setMonthlyCapUsd(client, 1.6);
       await client.answerRequest(card.id, { version: card.version, answer: approve });
       await rt.syncApprovals();
       await settleSessions(rt);
@@ -1558,7 +1551,7 @@ describe("w8g-start-money, wave 8: a start that could not follow an answer is sa
         .filter((m) => m.projectId === project.id && m.type === "warning")
         .map((m) => m.body);
       expect(warnings).toEqual([
-        "The plan you approved for Plan cap could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.",
+        "The plan you approved for Plan cap could not be started: that is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.",
       ]);
     } finally {
       await settleSessions(rt);
@@ -1735,7 +1728,7 @@ describe("w8g-start-tail, wave 8: a review kept on your other computer is priced
       expect(desk.specialistCalls.length).toBeGreaterThan(0);
       const events = await desk.client.sessionEvents(started.session?.id ?? "");
       expect(events.filter((e) => e.type === "session.promised").map((e) => e.text)).toEqual([
-        `It promised 1 task, about ${formatChf(Math.round(estimate.usdMicro * desk.rt.chfPerUsd()))}.`,
+        `It promised 1 task, about ${formatUsd(estimate.usdMicro)}.`,
       ]);
     } finally {
       if (desk) {
@@ -2172,13 +2165,13 @@ describe("w8i-carried-minor, wave 8: every reader of the estimates reads them as
       // Before (no fold on this path): the read-back said no warning, the task at its learned
       // figure under the work budget.
       expect(asked.pendingConfirmation?.readback).toMatch(
-        /^Start a session on Notes \(up to CHF \d+\.\d\d\)\? "Write notes\/a\.txt with one line" needs more than its work budget of CHF \d+\.\d\d: it pauses with its work kept and asks you to continue\.$/,
+        /^Start a session on Notes \(up to \$\d+\.\d\d\)\? "Write notes\/a\.txt with one line" needs more than its work budget of \$\d+\.\d\d: it pauses with its work kept and asks you to continue\.$/,
       );
       // The Start dialog, read after: the same task is the larger one.
       const check = await client.startCheck(project.id);
       expect(check.oversized?.title).toBe(spec.title);
       expect(asked.pendingConfirmation?.readback).toContain(
-        `work budget of CHF ${(check.workBudget.chfMicro / 1_000_000).toFixed(2)}:`,
+        `work budget of $${(check.workBudget.usdMicro / 1_000_000).toFixed(2)}:`,
       );
       // Nothing starts: the person says no.
       await say("no");
@@ -2309,7 +2302,7 @@ describe("w8i-carried-minor, wave 8: every reader of the estimates reads them as
       const asked = await say();
       expect(asked.status, JSON.stringify(asked)).toBe("pending");
       expect((asked as { readback?: string }).readback).toMatch(
-        /^Start a session on Map notes at 11:40 \(up to CHF \d+\.\d{2}\)\?$/,
+        /^Start a session on Map notes at 11:40 \(up to \$\d+\.\d{2}\)\?$/,
       );
       await client.cancelCommand(asked.pendingId ?? "");
       expect(await client.sessions({ projectId: project.id })).toHaveLength(1);
@@ -2399,7 +2392,7 @@ describe("w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc
 // w8i-carried-minor), but each per-reader case opened the Start dialog (or another screen that
 // refreshes) before the start, so none showed a start alone reading the fresh figure. Here a Redo
 // is followed straight by POST /sessions, chat's start and the phone's start, with nothing read
-// between: the session's start line ("It promised 1 task, about CHF X.") and its figure are the
+// between: the session's start line ("It promised 1 task, about $X.") and its figure are the
 // task's figure without its own sample, not the one its first run taught.
 describe("w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase)", () => {
   const spec = {
@@ -2478,8 +2471,8 @@ describe("w8i-redo-tests, wave 8: a start right after a Redo promises the fresh 
         usdMicro: (e.payload as { estimateUsdMicro?: number } | null)?.estimateUsdMicro,
       }));
   }
-  const fresh = (cold: { usdMicro: number; chfMicro: number }) => [
-    { text: `It promised 1 task, about ${formatChf(cold.chfMicro)}.`, usdMicro: cold.usdMicro },
+  const fresh = (cold: { usdMicro: number }) => [
+    { text: `It promised 1 task, about ${formatUsd(cold.usdMicro)}.`, usdMicro: cold.usdMicro },
   ];
 
   it("POST /sessions right after a Redo: the start line promises the task's fresh figure, not the one its first run taught", async () => {

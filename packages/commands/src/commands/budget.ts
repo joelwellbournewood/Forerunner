@@ -1,16 +1,7 @@
-import {
-  chfMicro,
-  chfToUsdMicro,
-  DEFAULT_MONTHLY_CAP_CHF,
-  DEFAULT_SESSION_CAP_CHF,
-  defaultSessionCapUsdMicro,
-  usdToChfMicro,
-} from "@forerunner/billing";
-import { CHF_TWO_DECIMALS, numberHasMoreThanTwoDecimals } from "@forerunner/billing/cents";
+import { DEFAULT_MONTHLY_CAP_USD, defaultSessionCapUsdMicro, usdMicro } from "@forerunner/billing";
+import { formatUsd, numberHasMoreThanTwoDecimals, TWO_DECIMALS } from "@forerunner/billing/cents";
 import { ForerunnerError } from "@forerunner/platform";
 import type { HumanRow, JsonObject, ProjectRow } from "@forerunner/state";
-// The subpath: the UI bundles this module (its fake daemon), and the package root loads node:sqlite.
-import { budgetAt } from "@forerunner/state/budget-chf";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import { describeUntil, isIsoInstant, windowAdjective } from "../time.ts";
@@ -18,7 +9,6 @@ import type { CommandContext, CommandDef, CommandOutcome, CommandScope, Risk } f
 import {
   asObject,
   authorOf,
-  chfExact as chf,
   patchHumanPrefs,
   patchProjectSettings,
   type ResolvedProject,
@@ -26,76 +16,45 @@ import {
 } from "./shared.ts";
 
 /**
- * budget.set (spec I, Q): session, project and monthly caps in CHF, stored in USD micro-units
- * with the CHF figure beside it. A session budget "until 06:00" is a temporary override in
+ * budget.set (spec I, Q): session, project and monthly caps in US dollars, each stored once, in
+ * micro-dollars (ADR 0128). A session budget "until 06:00" is a temporary override in
  * project.settings.session_budget_override that the executor reverts on time. Risk: raising a
  * budget within the monthly hard ceiling is medium; above it, or raising the ceiling itself,
- * is high. The ceiling is human.monthly_cap_usd_micro (the spec default CHF 150 when unset).
+ * is high. The ceiling is human.monthly_cap_usd_micro (the spec default $150 when unset).
  */
 export const SESSION_OVERRIDE_KEY = "session_budget_override";
 export const SESSION_CAP_KEY = "session_cap_usd_micro";
-export const SESSION_CAP_CHF_KEY = "session_cap_chf_micro";
-export const PROJECT_BUDGET_CHF_KEY = "budget_chf_micro";
-export const MONTHLY_CAP_CHF_KEY = "monthly_cap_chf_micro";
-/**
- * The key an earlier version (w8i-carried-minor, W8i-wnc-capsibling) stored beside the default cap
- * as its mark: the USD amount the first start stored the default at. Since W8i-chf-anchor the cap
- * is the CHF figure whatever the mark says, so nothing reads it: the daemon's start takes it off a
- * store that has it, and budget.set and its Undo still clear it (harmless for a store without it).
- */
-export const MONTHLY_CAP_DEFAULT_KEY = "monthly_cap_default_usd_micro";
-
-/**
- * w8i-fake-drift (W8i-chf-anchor, never cut: money; ADR 0008 point 2 and the session lead's
- * decision of 2026-12-03 08:15 UTC): the monthly cap is the CHF figure the person set (or the
- * default CHF 150.00), and the USD amount it allows is built from that figure at `rate` (CHF per
- * USD, the day's rate) wherever a cap is built: the start check, a session's start and every
- * budget check. So the CHF figure the person set is never passed and every screen says it. Before,
- * a cap kept its stored USD amount: CHF 100.00 set at 0.80 (USD 125) allowed CHF 156.25 at 1.25.
- *
- * A row with no CHF figure (a store from before later #28, or a test's own row) keeps its USD
- * amount, said at the rate; the daemon's start stores that figure once (`monthlyCapAtStart`). A
- * USD amount of 0 is no cap set: `usdMicro` 0, as every reader took it before.
- */
-export function monthlyCapAt(
-  human: Pick<HumanRow, "monthly_cap_usd_micro" | "notify_prefs">,
-  rate: number,
-): { usdMicro: number; chfMicro: number } {
-  const usd = human.monthly_cap_usd_micro;
-  if (!(usd > 0)) return { usdMicro: 0, chfMicro: 0 };
-  const chfSet = human.notify_prefs?.[MONTHLY_CAP_CHF_KEY];
-  if (typeof chfSet === "number" && Number.isInteger(chfSet) && chfSet > 0)
-    return { usdMicro: chfToUsdMicro(chfSet, rate), chfMicro: chfSet };
-  return { usdMicro: usd, chfMicro: usdToChfMicro(usd, rate) };
-}
 
 export interface SessionBudgetOverride {
   cap_usd_micro: number;
-  cap_chf_micro: number;
-  rate_chf_per_usd: number;
   expires_at: string;
 }
 
 export interface BudgetValue {
   usdMicro: number;
-  chfMicro: number;
   origin: "override" | "project" | "human" | "default";
   expiresAt: string | null;
 }
 
-export async function rateOf(ctx: CommandContext): Promise<number> {
-  return ctx.ports.chfPerUsd(ctx.clock.nowIso());
+/** The limit a change log row kept from before the change; a row without one is not undone. */
+function limitIn(v: unknown): number {
+  if (typeof v === "number") return v;
+  throw new ForerunnerError(
+    "validation",
+    "This change does not say what the limit was before. Set the limit you want in Settings.",
+  );
 }
 
 function overrideOf(project: ProjectRow): SessionBudgetOverride | null {
-  const o = project.settings[SESSION_OVERRIDE_KEY];
+  return overrideIn(project.settings[SESSION_OVERRIDE_KEY]);
+}
+
+function overrideIn(o: unknown): SessionBudgetOverride | null {
   if (!o || typeof o !== "object" || Array.isArray(o)) return null;
   const r = o as Partial<SessionBudgetOverride>;
   if (typeof r.cap_usd_micro !== "number" || typeof r.expires_at !== "string") return null;
   return {
     cap_usd_micro: r.cap_usd_micro,
-    cap_chf_micro: typeof r.cap_chf_micro === "number" ? r.cap_chf_micro : 0,
-    rate_chf_per_usd: typeof r.rate_chf_per_usd === "number" ? r.rate_chf_per_usd : 0,
     expires_at: r.expires_at,
   };
 }
@@ -105,54 +64,36 @@ export async function sessionBudgetOf(
   project: ProjectRow,
   ctx: CommandContext,
 ): Promise<BudgetValue> {
-  const rate = await rateOf(ctx);
   const override = overrideOf(project);
   if (override && Date.parse(override.expires_at) > ctx.clock.now()) {
-    // w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure set, its USD at the day's rate.
     return {
-      usdMicro:
-        override.cap_chf_micro > 0 && Number.isInteger(override.cap_chf_micro)
-          ? chfToUsdMicro(override.cap_chf_micro, rate)
-          : override.cap_usd_micro,
-      chfMicro: override.cap_chf_micro || usdToChfMicro(override.cap_usd_micro, rate),
+      usdMicro: override.cap_usd_micro,
       origin: "override",
       expiresAt: override.expires_at,
     };
   }
   const capUsd = project.settings[SESSION_CAP_KEY];
   if (typeof capUsd === "number" && capUsd > 0) {
-    const capChf = project.settings[SESSION_CAP_CHF_KEY];
-    const figure = typeof capChf === "number" && Number.isInteger(capChf) && capChf > 0;
     return {
-      usdMicro: figure ? chfToUsdMicro(capChf, rate) : capUsd,
-      chfMicro: figure ? capChf : usdToChfMicro(capUsd, rate),
+      usdMicro: capUsd,
       origin: "project",
       expiresAt: null,
     };
   }
   // w8i-redo-words (W8i-chf-sessiondefault): the one default the daemon and the runner use too.
   return {
-    usdMicro: defaultSessionCapUsdMicro(rate),
-    chfMicro: chfMicro(DEFAULT_SESSION_CAP_CHF),
+    usdMicro: defaultSessionCapUsdMicro(),
     origin: "default",
     expiresAt: null,
   };
 }
 
 /** The monthly hard ceiling of a human. */
-export async function monthlyCeilingOf(human: HumanRow, ctx: CommandContext): Promise<BudgetValue> {
-  const rate = await rateOf(ctx);
-  if (human.monthly_cap_usd_micro > 0) {
-    // W8i-chf-anchor: the CHF figure the person set, its USD amount at the day's rate.
-    return { ...monthlyCapAt(human, rate), origin: "human", expiresAt: null };
-  }
-  const chfDefault = chfMicro(DEFAULT_MONTHLY_CAP_CHF);
-  return {
-    usdMicro: chfToUsdMicro(chfDefault, rate),
-    chfMicro: chfDefault,
-    origin: "default",
-    expiresAt: null,
-  };
+export function monthlyCeilingOf(human: Pick<HumanRow, "monthly_cap_usd_micro">): BudgetValue {
+  const cap = human.monthly_cap_usd_micro;
+  return cap > 0
+    ? { usdMicro: cap, origin: "human", expiresAt: null }
+    : { usdMicro: usdMicro(DEFAULT_MONTHLY_CAP_USD), origin: "default", expiresAt: null };
 }
 
 /**
@@ -163,20 +104,20 @@ export async function monthlyCeilingOf(human: HumanRow, ctx: CommandContext): Pr
  */
 export const ZERO_REFUSED: Record<"session" | "month", string> = {
   month:
-    "The monthly cap must be more than CHF 0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you want to spend in a month.",
+    "The monthly cap must be more than $0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you want to spend in a month.",
   // W15B-16: the amount with its decimals and what to do, as the monthly cap's says it.
   session:
-    "The budget per session must be more than CHF 0.00: a session plans its work within it. Enter the most a session may spend.",
+    "The budget per session must be more than $0.00: a session plans its work within it. Enter the most a session may spend.",
 };
 
 const params = z
   .object({
     scope: z.enum(["session", "project", "month"]).default("session"),
     // A01 (W8j-lce-budgetround): at most two decimals, refused in one sentence.
-    amountChf: z
+    amountUsd: z
       .number()
       .nonnegative()
-      .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: CHF_TWO_DECIMALS })
+      .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: TWO_DECIMALS })
       .optional(),
     amountUsdMicro: z.number().int().nonnegative().optional(),
     /** Project name or id (session and project scope); the active project when absent. */
@@ -184,16 +125,16 @@ const params = z
     /** ISO instant until which a session budget applies; it reverts then. */
     until: z.string().optional(),
   })
-  .refine((p) => p.amountChf !== undefined || p.amountUsdMicro !== undefined, {
-    message: "an amount in CHF (amountChf) or USD micro-units (amountUsdMicro) is required",
+  .refine((p) => p.amountUsd !== undefined || p.amountUsdMicro !== undefined, {
+    message: "an amount in dollars (amountUsd) is required",
   })
   // 0 is no budget for a project only (later #43); a session's and the month's are refused
   // with why, as the parameters' issue (chat asks which value was meant).
   .superRefine((p, ctx) => {
     if (p.scope === "project") return;
-    const amount = p.amountChf ?? p.amountUsdMicro;
+    const amount = p.amountUsd ?? p.amountUsdMicro;
     if (amount !== undefined && amount <= 0)
-      ctx.addIssue({ code: "custom", message: ZERO_REFUSED[p.scope], path: ["amountChf"] });
+      ctx.addIssue({ code: "custom", message: ZERO_REFUSED[p.scope], path: ["amountUsd"] });
   })
 
   .refine((p) => p.until === undefined || isIsoInstant(p.until), {
@@ -210,7 +151,7 @@ interface BudgetPlan {
   human: HumanRow;
   resolved: ResolvedProject | null;
   old: BudgetValue;
-  next: { usdMicro: number; chfMicro: number; rate: number };
+  next: Pick<BudgetValue, "usdMicro">;
   ceiling: BudgetValue;
   what: string;
   scope: CommandScope;
@@ -218,26 +159,20 @@ interface BudgetPlan {
   risk: Risk;
   sentence: string;
   /** An amount as this scope says it ("no budget" for a project's 0). */
-  amount: (chfMicro: number) => string;
+  amount: (usdMicro: number) => string;
 }
 
 async function describe(p: BudgetSetParams, ctx: CommandContext): Promise<BudgetPlan> {
   // 0 is no budget for a project only; elsewhere refused in words a person reads (later #43).
-  if (p.scope !== "project" && (p.amountChf ?? p.amountUsdMicro ?? 0) <= 0) {
+  if (p.scope !== "project" && (p.amountUsd ?? p.amountUsdMicro ?? 0) <= 0) {
     throw new ForerunnerError("validation", ZERO_REFUSED[p.scope], {
       details: { scope: p.scope, zero: true },
     });
   }
   const human = await ctx.store.human.mustGet(ctx.humanId);
-  const rate = await rateOf(ctx);
-  const nextChf =
-    p.amountChf !== undefined
-      ? chfMicro(p.amountChf)
-      : usdToChfMicro(p.amountUsdMicro as number, rate);
-  const nextUsd =
-    p.amountChf !== undefined ? chfToUsdMicro(nextChf, rate) : (p.amountUsdMicro as number);
-  const next = { usdMicro: nextUsd, chfMicro: nextChf, rate };
-  const ceiling = await monthlyCeilingOf(human, ctx);
+  const nextUsd = p.amountUsd !== undefined ? usdMicro(p.amountUsd) : (p.amountUsdMicro as number);
+  const next = { usdMicro: nextUsd };
+  const ceiling = monthlyCeilingOf(human);
   if (p.until !== undefined && Date.parse(p.until) <= ctx.clock.now()) {
     throw new ForerunnerError("validation", "until must be in the future", {
       details: { until: p.until },
@@ -255,12 +190,8 @@ async function describe(p: BudgetSetParams, ctx: CommandContext): Promise<Budget
   } else {
     resolved = await resolveProject(ctx, p.project);
     if (p.scope === "project") {
-      // w8j-chf-budgets (W8j-chf-project): the budget is its CHF figure (the project row's
-      // `budget_chf_micro`, migration 0012), its USD what that allows at the day's rate.
-      const at = budgetAt(resolved.project, rate);
       old = {
-        usdMicro: at.usdMicro,
-        chfMicro: at.chfMicro,
+        usdMicro: resolved.project.budget_usd_micro,
         origin: "project",
         expiresAt: null,
       };
@@ -283,29 +214,29 @@ async function describe(p: BudgetSetParams, ctx: CommandContext): Promise<Budget
         ? "high"
         : "medium";
   // A cap set to what it already is changes nothing (design §5): refused in words, not logged.
-  if (next.chfMicro === old.chfMicro && !p.until) {
+  if (next.usdMicro === old.usdMicro && !p.until) {
     throw new ForerunnerError(
       "validation",
       `${what.charAt(0).toUpperCase()}${what.slice(1)} is already ${
-        p.scope === "project" && old.chfMicro <= 0 ? "no budget" : chf(old.chfMicro)
+        p.scope === "project" && old.usdMicro <= 0 ? "no budget" : formatUsd(old.usdMicro)
       }.`,
       { details: { scope: p.scope, unchanged: true } },
     );
   }
-  // later #43: a project's budget of 0 is none, said so (never "CHF 0.00", nor "Lowered").
-  const noBudget = (chfMicro: number) => p.scope === "project" && chfMicro <= 0;
-  const amount = (chfMicro: number) => (noBudget(chfMicro) ? "no budget" : chf(chfMicro));
+  // later #43: a project's budget of 0 is none, said so (never "$0.00", nor "Lowered").
+  const noBudget = (usdMicro: number) => p.scope === "project" && usdMicro <= 0;
+  const amount = (usdMicro: number) => (noBudget(usdMicro) ? "no budget" : formatUsd(usdMicro));
   const verb =
-    noBudget(next.chfMicro) || noBudget(old.chfMicro)
+    noBudget(next.usdMicro) || noBudget(old.usdMicro)
       ? "Set"
-      : next.chfMicro > old.chfMicro
+      : next.usdMicro > old.usdMicro
         ? "Raised"
-        : next.chfMicro < old.chfMicro
+        : next.usdMicro < old.usdMicro
           ? "Lowered"
           : "Set";
-  const sentence = `${verb} ${what} from ${amount(old.chfMicro)} to ${amount(next.chfMicro)}${
+  const sentence = `${verb} ${what} from ${amount(old.usdMicro)} to ${amount(next.usdMicro)}${
     untilText ? `, until ${untilText}` : ""
-  }${noBudget(next.chfMicro) ? ": only the monthly cap limits its spending" : ""}. Undo.`;
+  }${noBudget(next.usdMicro) ? ": only the monthly cap limits its spending" : ""}. Undo.`;
   return {
     human,
     resolved,
@@ -350,7 +281,7 @@ function withWoken(sentence: string, woken: string | null): string {
 export const budgetSet: CommandDef<BudgetSetParams> = {
   name: "budget.set",
   description:
-    "Set a session, project or monthly budget in CHF. A session budget can be temporary (until a time); it reverts on its own.",
+    "Set a session, project or monthly budget in US dollars. A session budget can be temporary (until a time); it reverts on its own.",
   params,
   risk: async (p, ctx) => (await describe(p, ctx)).risk,
   maxRisk: "high",
@@ -361,21 +292,21 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
   limit: true,
   async plan(p, ctx) {
     const d = await describe(p, ctx);
-    const none = p.scope === "project" && d.next.chfMicro <= 0;
+    const none = p.scope === "project" && d.next.usdMicro <= 0;
     const ask = none
       ? `Remove ${d.what}? Only the monthly cap limits its spending then.`
       : `${
-          d.next.chfMicro > d.old.chfMicro && !(p.scope === "project" && d.old.chfMicro <= 0)
+          d.next.usdMicro > d.old.usdMicro && !(p.scope === "project" && d.old.usdMicro <= 0)
             ? "Raise"
-            : d.next.chfMicro < d.old.chfMicro
+            : d.next.usdMicro < d.old.usdMicro
               ? "Lower"
               : "Set"
-        } ${d.what} to ${chf(d.next.chfMicro)}${d.untilText ? ` until ${d.untilText}` : ""}?`;
+        } ${d.what} to ${formatUsd(d.next.usdMicro)}${d.untilText ? ` until ${d.untilText}` : ""}?`;
     return buildCard({
       command: "budget.set",
       what: d.what,
-      oldValue: d.amount(d.old.chfMicro),
-      newValue: d.amount(d.next.chfMicro),
+      oldValue: d.amount(d.old.usdMicro),
+      newValue: d.amount(d.next.usdMicro),
       scope: d.scope,
       // The per-session cap holds for every session of the project, not "this session" (the
       // walks); a cap until a time is the one session's.
@@ -393,19 +324,16 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
       expiresAt: p.until ?? null,
       untilText: d.untilText ?? undefined,
       costUsdMicro: d.next.usdMicro - d.old.usdMicro,
-      costChfMicro: d.next.chfMicro - d.old.chfMicro,
     });
   },
   async run(p, ctx): Promise<CommandOutcome> {
     const d = await describe(p, ctx);
     const author = authorOf(ctx);
     if (p.scope === "month") {
-      const prevChf = d.human.notify_prefs[MONTHLY_CAP_CHF_KEY];
       await patchHumanPrefs(
         ctx.store,
         ctx.humanId,
-        // The CHF figure is the cap (W8i-chf-anchor); an earlier version's mark goes with it.
-        { [MONTHLY_CAP_CHF_KEY]: d.next.chfMicro, [MONTHLY_CAP_DEFAULT_KEY]: null },
+        {},
         { monthly_cap_usd_micro: d.next.usdMicro, ...author },
       );
       const woken = await wakeAfterLimit(ctx, null);
@@ -413,12 +341,10 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
         before: {
           scope: "month",
           monthly_cap_usd_micro: d.human.monthly_cap_usd_micro,
-          monthly_cap_chf_micro: typeof prevChf === "number" ? prevChf : null,
         },
         after: {
           scope: "month",
           monthly_cap_usd_micro: d.next.usdMicro,
-          monthly_cap_chf_micro: d.next.chfMicro,
         },
         sentence: withWoken(d.sentence, woken),
         projectId: null,
@@ -426,17 +352,8 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
     }
     const project = (d.resolved as ResolvedProject).project;
     if (p.scope === "project") {
-      // w8j-chf-budgets (W8j-chf-project): the CHF set is the stored figure (the row's
-      // `budget_chf_micro`); the USD beside it is what it allows at today's rate, rebuilt as the
-      // row is read. The settings pair (W8i) is kept for a reader of an older version.
-      const settings: JsonObject = {
-        ...project.settings,
-        [PROJECT_BUDGET_CHF_KEY]: d.next.chfMicro,
-      };
       await ctx.store.project.update(project.id, project.version, {
         budget_usd_micro: d.next.usdMicro,
-        budget_chf_micro: d.next.chfMicro,
-        settings,
         ...author,
       });
       const woken = await wakeAfterLimit(ctx, project.id);
@@ -445,13 +362,11 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
           scope: "project",
           project_id: project.id,
           budget_usd_micro: project.budget_usd_micro,
-          budget_chf_micro: project.budget_chf_micro,
         },
         after: {
           scope: "project",
           project_id: project.id,
           budget_usd_micro: d.next.usdMicro,
-          budget_chf_micro: d.next.chfMicro,
         },
         sentence: withWoken(d.sentence, woken),
         projectId: project.id,
@@ -461,8 +376,6 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
       const previous = overrideOf(project);
       const override: SessionBudgetOverride = {
         cap_usd_micro: d.next.usdMicro,
-        cap_chf_micro: d.next.chfMicro,
-        rate_chf_per_usd: d.next.rate,
         expires_at: p.until,
       };
       await patchProjectSettings(
@@ -487,30 +400,53 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
         projectId: project.id,
       };
     }
-    const prevUsd = project.settings[SESSION_CAP_KEY];
-    const prevChf = project.settings[SESSION_CAP_CHF_KEY];
+    const previous = project.settings[SESSION_CAP_KEY];
     await patchProjectSettings(
       ctx.store,
       project.id,
-      { [SESSION_CAP_KEY]: d.next.usdMicro, [SESSION_CAP_CHF_KEY]: d.next.chfMicro },
+      { [SESSION_CAP_KEY]: d.next.usdMicro },
       author,
     );
     return {
       before: {
         scope: "session",
         project_id: project.id,
-        [SESSION_CAP_KEY]: typeof prevUsd === "number" ? prevUsd : null,
-        [SESSION_CAP_CHF_KEY]: typeof prevChf === "number" ? prevChf : null,
+        [SESSION_CAP_KEY]: typeof previous === "number" ? previous : null,
       },
-      after: {
-        scope: "session",
-        project_id: project.id,
-        [SESSION_CAP_KEY]: d.next.usdMicro,
-        [SESSION_CAP_CHF_KEY]: d.next.chfMicro,
-      },
+      after: { scope: "session", project_id: project.id, [SESSION_CAP_KEY]: d.next.usdMicro },
       sentence: d.sentence,
       projectId: project.id,
     };
+  },
+  /** A limit set again since is never written over: the Undo says what the limit is now. */
+  async undoBlocked(_p, _before, after, ctx) {
+    const a = asObject(after);
+    const human = await ctx.store.human.mustGet(ctx.humanId);
+    /** What to say of a limit that is not what this change made it; null when it still is. */
+    const compare = (what: string, now: number, set: unknown): string | null =>
+      typeof set !== "number" || now === set
+        ? null
+        : `${what} is ${now > 0 ? formatUsd(now) : "no budget"} now, not the ${formatUsd(set)} of this change: it was changed again since`;
+    if (a.scope === "month")
+      return compare("The monthly cap", human.monthly_cap_usd_micro, a.monthly_cap_usd_micro);
+    const project =
+      typeof a.project_id === "string" ? await ctx.store.project.get(a.project_id) : undefined;
+    if (!project) return null;
+    if (a.scope === "project")
+      return compare(
+        `The project budget for ${project.name}`,
+        project.budget_usd_micro,
+        a.budget_usd_micro,
+      );
+    const what = `The session budget for ${project.name}`;
+    const now = project.settings[SESSION_CAP_KEY];
+    if (SESSION_CAP_KEY in a)
+      return compare(what, typeof now === "number" ? now : 0, a[SESSION_CAP_KEY]);
+    // A budget for a time that has run out left nothing behind to write over.
+    const forNow = overrideOf(project);
+    return forNow
+      ? compare(what, forNow.cap_usd_micro, asObject(a[SESSION_OVERRIDE_KEY]).cap_usd_micro)
+      : null;
   },
   // U-057: putting the old cap back is a raise when the change lowered it. A raise asks as
   // the forward change would (the monthly ceiling, or a cap above it: the paired device; a
@@ -518,21 +454,11 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
   async undoRisk(_p, before, _after, ctx): Promise<Risk> {
     const b = asObject(before);
     const human = await ctx.store.human.mustGet(ctx.humanId);
-    const ceiling = await monthlyCeilingOf(human, ctx);
+    const ceiling = monthlyCeilingOf(human);
     if (b.scope === "month") {
-      const restored = await monthlyCeilingOf(
-        {
-          ...human,
-          monthly_cap_usd_micro:
-            typeof b.monthly_cap_usd_micro === "number" ? b.monthly_cap_usd_micro : 0,
-          notify_prefs: {
-            ...human.notify_prefs,
-            [MONTHLY_CAP_CHF_KEY]:
-              typeof b.monthly_cap_chf_micro === "number" ? b.monthly_cap_chf_micro : null,
-          },
-        },
-        ctx,
-      );
+      const restored = monthlyCeilingOf({
+        monthly_cap_usd_micro: limitIn(b.monthly_cap_usd_micro),
+      });
       return restored.usdMicro > ceiling.usdMicro ? "high" : "low";
     }
     const projectId = typeof b.project_id === "string" ? b.project_id : null;
@@ -541,18 +467,14 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
     const raise = (restored: number, current: number): Risk =>
       restored <= current ? "low" : restored > ceiling.usdMicro ? "high" : "medium";
     if (b.scope === "project") {
-      // w8j-chf-budgets: the budget it puts back at today's rate, against what it allows now.
-      const restored =
-        typeof b.budget_chf_micro === "number" && b.budget_chf_micro > 0
-          ? chfToUsdMicro(b.budget_chf_micro, await rateOf(ctx))
-          : typeof b.budget_usd_micro === "number"
-            ? b.budget_usd_micro
-            : 0;
+      const restored = limitIn(b.budget_usd_micro);
+      // Back to no budget: nothing but the monthly cap limits it then, as when it is removed.
+      if (restored <= 0) return project.budget_usd_micro > 0 ? "medium" : "low";
       return raise(restored, project.budget_usd_micro);
     }
     const current = await sessionBudgetOf(project, ctx);
     const settings: JsonObject = { ...project.settings };
-    for (const key of [SESSION_OVERRIDE_KEY, SESSION_CAP_KEY, SESSION_CAP_CHF_KEY]) {
+    for (const key of [SESSION_OVERRIDE_KEY, SESSION_CAP_KEY]) {
       if (!(key in b)) continue;
       const v = b[key];
       if (v === null || v === undefined) delete settings[key];
@@ -561,23 +483,15 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
     const restored = await sessionBudgetOf({ ...project, settings }, ctx);
     return raise(restored.usdMicro, current.usdMicro);
   },
-  async undo(_p, before, _after, ctx) {
+  async undo(_p, before, after, ctx) {
     const b = asObject(before);
     const author = authorOf(ctx);
     if (b.scope === "month") {
       await patchHumanPrefs(
         ctx.store,
         ctx.humanId,
-        {
-          [MONTHLY_CAP_CHF_KEY]:
-            typeof b.monthly_cap_chf_micro === "number" ? b.monthly_cap_chf_micro : null,
-          [MONTHLY_CAP_DEFAULT_KEY]: null,
-        },
-        {
-          monthly_cap_usd_micro:
-            typeof b.monthly_cap_usd_micro === "number" ? b.monthly_cap_usd_micro : 0,
-          ...author,
-        },
+        {},
+        { monthly_cap_usd_micro: limitIn(b.monthly_cap_usd_micro), ...author },
       );
       return;
     }
@@ -585,25 +499,21 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
     if (!projectId) return;
     if (b.scope === "project") {
       const project = await ctx.store.project.mustGet(projectId);
-      const settings: JsonObject = { ...project.settings };
-      if (typeof b.budget_chf_micro === "number")
-        settings[PROJECT_BUDGET_CHF_KEY] = b.budget_chf_micro;
-      else delete settings[PROJECT_BUDGET_CHF_KEY];
-      // w8j-chf-budgets: the CHF it had comes back (a change made before 0012 kept the USD alone,
-      // whose CHF the store stores at today's rate).
       await ctx.store.project.update(project.id, project.version, {
-        budget_usd_micro: typeof b.budget_usd_micro === "number" ? b.budget_usd_micro : 0,
-        ...(typeof b.budget_chf_micro === "number" ? { budget_chf_micro: b.budget_chf_micro } : {}),
-        settings,
+        budget_usd_micro: limitIn(b.budget_usd_micro),
         ...author,
       });
       return;
     }
     if (SESSION_OVERRIDE_KEY in b) {
+      // Its time ran out while another budget for a time stands: that one stays.
+      const now = overrideOf(await ctx.store.project.mustGet(projectId));
+      const mine = overrideIn(asObject(after)[SESSION_OVERRIDE_KEY]);
+      if (now && mine && now.expires_at !== mine.expires_at) return;
       await patchProjectSettings(
         ctx.store,
         projectId,
-        { [SESSION_OVERRIDE_KEY]: b[SESSION_OVERRIDE_KEY] },
+        { [SESSION_OVERRIDE_KEY]: overrideIn(b[SESSION_OVERRIDE_KEY]) as never },
         author,
       );
       return;
@@ -611,7 +521,7 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
     await patchProjectSettings(
       ctx.store,
       projectId,
-      { [SESSION_CAP_KEY]: b[SESSION_CAP_KEY], [SESSION_CAP_CHF_KEY]: b[SESSION_CAP_CHF_KEY] },
+      { [SESSION_CAP_KEY]: b[SESSION_CAP_KEY] },
       author,
     );
   },

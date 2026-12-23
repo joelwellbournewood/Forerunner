@@ -232,7 +232,7 @@ describe("state client: reads and remote commands", () => {
     const { client, service } = await paired();
     const plan = [
       { name: "project.switch", params: { project: "proj_game" } },
-      { name: "budget.set", params: { scope: "session", amountChf: 15, project: "proj_game" } },
+      { name: "budget.set", params: { scope: "session", amountUsd: 15, project: "proj_game" } },
       { name: "session.start", params: { project: "proj_game", runner: "pc" } },
     ];
     const envelope: RemotePlanEnvelope = {
@@ -240,7 +240,7 @@ describe("state client: reads and remote commands", () => {
       kind: "plan",
       plan,
       wordsUsed:
-        "switch to the game, give it 15 francs until tomorrow and start a session on my PC",
+        "switch to the game, give it 15 dollars until tomorrow and start a session on my PC",
       card: {},
       clientId: newClientId(),
       confirmedAt: new Date(NOW_MS).toISOString(),

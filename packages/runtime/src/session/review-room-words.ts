@@ -47,7 +47,7 @@ export function outerLimitPausedWords(source: unknown): string | null {
 /**
  * fixup-w8-l4-leftovers (L4i-left-28): whether some of the limit a run stopped at was left (what
  * the task spent is below it), as the run's own log line tells it ("its next step would have gone
- * over" against "after spending CHF 0.07"). A stop that carries no spend says nothing was left.
+ * over" against "after spending $0.07"). A stop that carries no spend says nothing was left.
  */
 export function limitLeftAtStop(stop: { capUsdMicro: number; spentUsdMicro?: number }): boolean {
   return typeof stop.spentUsdMicro === "number" && stop.spentUsdMicro < stop.capUsdMicro;

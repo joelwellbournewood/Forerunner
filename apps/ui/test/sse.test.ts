@@ -236,7 +236,7 @@ describe("streamChat", () => {
         pendingConfirmation: null,
         question: null,
         ttftMs: null,
-        cost: { usdMicro: 0, chfMicro: 0 },
+        cost: { usdMicro: 0 },
         transcriptId: "t",
         activeProjectId: null,
       }),

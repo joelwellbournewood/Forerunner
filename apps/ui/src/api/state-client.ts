@@ -70,10 +70,7 @@ export const MeView = z.looseObject({
   signed: z.boolean().optional(),
   schemaVersion: z.number().int().optional(),
   /** The human's monthly hard cap (`humans.monthly_cap_usd_micro`), once the service sends it. */
-  monthlyCap: z
-    .object({ usdMicro: z.number().int(), chfMicro: z.number().int() })
-    .nullable()
-    .optional(),
+  monthlyCap: z.object({ usdMicro: z.number().int() }).nullable().optional(),
 });
 export type MeView = z.infer<typeof MeView>;
 

@@ -875,7 +875,7 @@ Spec, build order phase 2: "One-way mirror of tasks to GitHub Projects"; "Source
 rules": tasks live in the shared state service, GitHub is a mirror so the work is visible there.
 `ProjectsMirror.sync(projectId)` reads the tasks of one Forerunner project from the store and
 makes a GitHub Projects V2 board show them: one draft-issue item per task with title, status,
-specialist, cost in CHF and links to the PR and the review; done and cancelled tasks (and
+specialist and links to the PR and the review; done and cancelled tasks (and
 deleted ones) are archived. Nothing flows the other way: the host's state only decides whether
 an item already exists, the store decides what it says. Edits made on GitHub survive only until
 the task next changes (or `full: true` re-asserts the whole board); they never reach the store.
@@ -940,10 +940,9 @@ result and the event, and the next run continues where it stopped without creati
 | Board field | Type | Value |
 | --- | --- | --- |
 | title | draft issue | `task.title` |
-| body | draft issue | outcome, acceptance criteria, status, specialist, cost, risk tier, milestone, PR and review links, and the sentence that edits here are not synced back; cut at `MIRROR_BODY_MAX_CHARS` (60 000, under GitHub's 65 536 cap) with `MIRROR_BODY_TRUNCATED_MARKER` at the end (`capBody`) |
+| body | draft issue | outcome, acceptance criteria, status, specialist, risk tier, milestone, PR and review links, and the sentence that edits here are not synced back; cut at `MIRROR_BODY_MAX_CHARS` (60 000, under GitHub's 65 536 cap) with `MIRROR_BODY_TRUNCATED_MARKER` at the end (`capBody`) |
 | `Status` | single-select (GitHub's built-in field, options added) | `MIRROR_STATUS_LABELS[task.status]`: Draft, Ready, Claimed, In Progress, In Review, Needs Human, Done, Failed, Cancelled (title case so GitHub's own "In Progress" and "Done" options are reused) |
 | `specialist` | text | `task.specialist`, cleared when null |
-| `cost` | text | `CHF x.xx` from the cost ledger sum for the task (`chf_micro`); `USD x.xx` from `actual_cost_usd_micro` when the ledger has no entry (ADR 0008: CHF is the display currency); `formatMicro` cuts to whole centimes toward zero (A01, ADR 0008 amendment of 2026-12-09: 1.275 reads 1.27; before, half-up 1.28) |
 | `forerunner_task_id` | text | `task.id`; the idempotency key, written once on creation |
 | `pr` | text | `task.pr_url` |
 | `review` | text | `<verdict> <grade>/100 <link>` of the latest review (`deps.reviewLink`, default `forerunner://reviews/<id>`) |
@@ -1042,7 +1041,7 @@ writes and a fresh-process lookup, archive/unarchive and item paging, Retry-Afte
 RATE_LIMITED waits on `SimulatedClock` with the give-up bound, error code mapping and
 unknown-field refusal, `buildSetFieldsMutation`, memory host parity) and
 `packages/capabilities/test/projects-mirror.test.ts` (first run creates board, fields, items with
-status, specialist, CHF cost, PR and review, plus event and audit rows; cursor skips unchanged
+status, specialist, PR and review, plus event and audit rows; cursor skips unchanged
 tasks and re-mirrors only changes; archive on done, cancelled and deleted, unarchive on reopen;
 one-way guarantee with a tampered board and a `full` re-assert; rate-limit stop with
 per-batch cursor and continuation without twins; not-enabled refusal and owner derivation;

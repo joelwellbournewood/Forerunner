@@ -1,4 +1,4 @@
-import { CHF_TWO_DECIMALS, isWholeCents } from "@forerunner/billing/cents";
+import { formatUsd, isWholeCents, TWO_DECIMALS } from "@forerunner/billing/cents";
 import { ForerunnerError } from "@forerunner/platform";
 import { defaultRiskTier, riskTierFor } from "@forerunner/runtime";
 // The module itself (a pure module of words), as the priority one below.
@@ -29,7 +29,6 @@ import {
 import { fileTheWordsWrite, writesNoFileLine } from "@forerunner/runtime/registry/tools";
 import { dropKeptForRedo } from "@forerunner/runtime/session/review-pending";
 import {
-  budgetWrite,
   canTransition,
   type JsonObject,
   type JsonValue,
@@ -44,7 +43,7 @@ import { z } from "zod";
 import { buildCard, type CardSubject } from "../change-card.ts";
 import { taskSubject } from "../readback-check.ts";
 import type { CommandContext, CommandDef, CommandOutcome } from "../types.ts";
-import { asObject, authorOf, chfExact, notesPersons, quote, resolveProject } from "./shared.ts";
+import { asObject, authorOf, notesPersons, quote, resolveProject } from "./shared.ts";
 
 /*
  * The person's task commands (design §3.5, core-experience.md; ADR 0102): create, the moves of
@@ -124,22 +123,18 @@ export const NOTE_PARAM_DESCRIPTION =
 const noteParam = z.string().trim().max(2000).optional().describe(NOTE_PARAM_DESCRIPTION);
 
 /**
- * w8j-chf-budgets (W8j-chf-task; the decision of 2026-12-03 10:55 UTC, ADR 0008's amendment of
- * 2026-12-03): a task's own budget is the CHF the person said, kept as that CHF figure; what it
- * allows in US dollars follows the day's rate. The model passes the CHF the person gave, never a
- * dollar figure it worked out; New task and Edit send the CHF typed. Model-facing text: asserted
- * word for word (commands test "w8j-chf-budgets, wave 8").
+ * A task's own budget is the amount the person said, never one the model worked out. Model-facing
+ * text: asserted word for word (commands test "w8j-chf-budgets, wave 8").
  */
-export const TASK_BUDGET_CHF_PARAM =
-  "The task's own budget in micro-CHF, the CHF amount the person said (CHF 2.40 is 2400000); 0: none of its own. Use this, not budget_usd_micro, for a budget the person gives.";
-// A01 (W8j-lce-budgetround): whole centimes only, refused in one sentence.
-const budgetChfParam = z
+export const TASK_BUDGET_USD_PARAM =
+  "The task's own budget in micro-dollars, the amount the person said ($2.40 is 2400000); 0: none of its own.";
+// A01 (W8j-lce-budgetround): whole cents only, refused in one sentence.
+const budgetUsdParam = z
   .number()
   .int()
   .nonnegative()
-  .refine(isWholeCents, { message: CHF_TWO_DECIMALS })
-  .optional()
-  .describe(TASK_BUDGET_CHF_PARAM);
+  .refine(isWholeCents, { message: TWO_DECIMALS })
+  .describe(TASK_BUDGET_USD_PARAM);
 
 /**
  * L4-selftasks-120: a note is the person's only when the person gave it: their own command (the
@@ -1016,9 +1011,7 @@ const createParams = z.object({
   /** The tasks it waits for: ids or titles of tasks of the same project. */
   depends_on: z.array(z.string()).default([]),
   /** Its own budget in micro-USD; 0: none (each run stops at its specialist's limit). */
-  budget_usd_micro: z.number().int().nonnegative().default(0),
-  /** w8j-chf-budgets: its own budget as the CHF the person set; wins over `budget_usd_micro`. */
-  budget_chf_micro: budgetChfParam,
+  budget_usd_micro: budgetUsdParam.default(0),
   /** Who does it: a specialist, `person` (the person, by Inbox questions), or the agent's choice. */
   specialist: z.string().trim().min(1).max(80).nullable().optional(),
   milestone_id: z.string().optional(),
@@ -1215,11 +1208,7 @@ export const taskCreate: CommandDef<TaskCreateParams> = {
       status: params.status,
       priority: PRIORITY_VALUES[params.priority],
       depends_on: dependsOn,
-      // w8j-chf-budgets: the CHF set is the stored figure; the store builds the USD it allows at
-      // the day's rate (a USD figure alone gets its CHF at that rate).
-      ...(params.budget_chf_micro !== undefined
-        ? { budget_chf_micro: params.budget_chf_micro }
-        : { budget_usd_micro: params.budget_usd_micro }),
+      budget_usd_micro: params.budget_usd_micro,
       specialist: params.specialist ?? null,
       // Who made it, on the row (spec B.5): the person, or which agent through which channel.
       reason:
@@ -2132,9 +2121,7 @@ const updateParams = z.object({
   priority: TaskPrioritySchema.optional(),
   /** 1 light review (0 is reviewed as light too, ADR 0104), 2 full review (needs Docker), 3 full and your sign-off. */
   risk_tier: z.number().int().min(0).max(3).optional(),
-  budget_usd_micro: z.number().int().nonnegative().optional(),
-  /** w8j-chf-budgets: the budget as the CHF the person set; wins over `budget_usd_micro`. */
-  budget_chf_micro: budgetChfParam,
+  budget_usd_micro: budgetUsdParam.optional(),
   /** A specialist's name, `person`, or null for the agent's choice. */
   specialist: z.string().trim().min(1).max(80).nullable().optional(),
   note: noteParam,
@@ -2149,7 +2136,6 @@ const EDIT_FIELDS = [
   "priority",
   "risk_tier",
   "budget_usd_micro",
-  "budget_chf_micro",
   "specialist",
 ] as const;
 type EditField = (typeof EDIT_FIELDS)[number];
@@ -2169,16 +2155,7 @@ function editPatch(params: TaskUpdateParams, task: TaskRow): EditPatch {
     patch.priority = PRIORITY_VALUES[params.priority];
   if (params.risk_tier !== undefined && params.risk_tier !== task.risk_tier)
     patch.risk_tier = params.risk_tier;
-  // w8j-chf-budgets: the CHF typed is the budget (changed when it differs from the CHF set); a
-  // USD figure alone (an older caller) is a change when it differs from what the budget allows
-  // today. `editPatchAt` adds the other figure at the day's rate.
-  if (params.budget_chf_micro !== undefined) {
-    if (params.budget_chf_micro !== task.budget_chf_micro)
-      patch.budget_chf_micro = params.budget_chf_micro;
-  } else if (
-    params.budget_usd_micro !== undefined &&
-    params.budget_usd_micro !== task.budget_usd_micro
-  )
+  if (params.budget_usd_micro !== undefined && params.budget_usd_micro !== task.budget_usd_micro)
     patch.budget_usd_micro = params.budget_usd_micro;
   if (params.specialist !== undefined && (params.specialist ?? null) !== task.specialist)
     patch.specialist = params.specialist ?? null;
@@ -2194,34 +2171,10 @@ function editPatch(params: TaskUpdateParams, task: TaskRow): EditPatch {
   return patch;
 }
 
-/**
- * w8j-chf-budgets: the edit with both budget figures when it changes the budget, the other one at
- * the day's rate (`budgetWrite`), so the change log keeps the CHF set and Undo puts back both.
- */
-async function editPatchAt(
-  params: TaskUpdateParams,
-  task: TaskRow,
-  ctx: CommandContext,
-): Promise<EditPatch> {
-  const patch = editPatch(params, task);
-  if (patch.budget_chf_micro === undefined && patch.budget_usd_micro === undefined) return patch;
-  return budgetWrite(patch, await ctx.ports.chfPerUsd(ctx.clock.nowIso()));
-}
-
 function fieldsOf(task: TaskRow, fields: readonly string[]): Record<string, JsonValue> {
   const out: Record<string, JsonValue> = {};
   for (const f of fields) out[f] = task[f as EditField] as JsonValue;
   return out;
-}
-
-/**
- * The fields an Undo compares to say "changed again since": the USD a CHF budget allows follows
- * the day's rate (w8j-chf-budgets), so with the CHF figure kept it is the CHF that is compared.
- */
-function comparedFields(fields: Record<string, JsonValue>): Record<string, JsonValue> {
-  if (!("budget_chf_micro" in fields)) return fields;
-  const { budget_usd_micro: _usd, ...rest } = fields;
-  return rest;
 }
 
 /** U-105 (F6): the longest new outcome and new criterion an edit's words quote. */
@@ -2394,11 +2347,10 @@ function outcomeWords(was: string, now: string): { words: string; drops: boolean
  * could not see. An outcome that drops words is said last, so what it removes reads as its own
  * and not as the words after it (join review).
  */
-async function editWords(
-  ctx: CommandContext,
+function editWords(
   patch: EditPatch,
   task: Pick<TaskRow, "acceptance_criteria" | "outcome">,
-): Promise<string> {
+): string {
   const parts: string[] = [];
   if (patch.title !== undefined) parts.push(`the title to ${quote(patch.title)}`);
   const outcome =
@@ -2410,17 +2362,9 @@ async function editWords(
     parts.push(`priority to ${PRIORITY_LABELS[priorityLevel(patch.priority)]}`);
   if (patch.risk_tier !== undefined)
     parts.push(`review level to ${reviewLevelWords(patch.risk_tier)}`);
-  if (patch.budget_chf_micro !== undefined) {
-    // w8j-chf-budgets: the CHF set, as set (two decimals, W8h-st5-chftwo).
-    if (patch.budget_chf_micro <= 0) parts.push("no budget of its own");
-    else parts.push(`budget to ${chfExact(patch.budget_chf_micro)}`);
-  } else if (patch.budget_usd_micro !== undefined) {
+  if (patch.budget_usd_micro !== undefined) {
     if (patch.budget_usd_micro <= 0) parts.push("no budget of its own");
-    else {
-      const rate = await ctx.ports.chfPerUsd(ctx.clock.nowIso());
-      // w8h-words-redo (W8h-st5-chftwo): two decimals, as money in a sentence always is.
-      parts.push(`budget to ${chfExact(Math.round(patch.budget_usd_micro * rate))}`);
-    }
+    else parts.push(`budget to ${formatUsd(patch.budget_usd_micro)}`);
   }
   if (patch.specialist !== undefined) parts.push(`who does it to ${whoWords(patch.specialist)}`);
   if (outcome?.drops) parts.push(outcome.words);
@@ -2441,7 +2385,7 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
   undoStrategy: "put the fields back as they were",
   async plan(params, ctx) {
     const task = await findTask(params, ctx);
-    const patch = await editPatchAt(params, task, ctx);
+    const patch = editPatch(params, task);
     const project = await ctx.store.project.mustGet(task.project_id);
     // l4-selftasks-carried (L4-other-1 D-6): an edit that gives the task to a specialist that
     // writes no file, or changes such a task's words, says what New task and Edit say.
@@ -2450,20 +2394,20 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
       command: "task.update",
       what: `the task ${quote(task.title)}`,
       oldValue: "as it is",
-      newValue: (await editWords(ctx, patch, task)) || "unchanged",
+      newValue: editWords(patch, task) || "unchanged",
       scope: "project",
       risk: "low",
-      sentence: `Changed ${quote(task.title)}: ${(await editWords(ctx, patch, task)) || "nothing"}.`,
+      sentence: `Changed ${quote(task.title)}: ${editWords(patch, task) || "nothing"}.`,
       reversible: true,
       projectId: project.id,
       projectName: project.name,
       usesActiveProject: !params.project && !(await ctx.store.task.get(params.task)),
-      ask: `Change ${quote(task.title)}: ${(await editWords(ctx, patch, task)) || "nothing"}?${noFile}${noteClause(ctx, params.note)}`,
+      ask: `Change ${quote(task.title)}: ${editWords(patch, task) || "nothing"}?${noFile}${noteClause(ctx, params.note)}`,
     });
   },
   async run(params, ctx) {
     const task = await findTask(params, ctx);
-    const patch = await editPatchAt(params, task, ctx);
+    const patch = editPatch(params, task);
     const fields = Object.keys(patch);
     if (fields.length === 0 && !params.note?.trim()) {
       throw new ForerunnerError("validation", `Nothing to change on ${quote(task.title)}.`, {
@@ -2481,7 +2425,7 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
         { details: { taskId: task.id, reason: "running", ...(kept ? { noteId: kept } : {}) } },
       );
     }
-    const words = await editWords(ctx, patch, task);
+    const words = editWords(patch, task);
     const updated = fields.length
       ? await ctx.store.task.edit(
           task.id,
@@ -2517,10 +2461,7 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
     const task = await ctx.store.task.get(a.task_id);
     if (!task) return "the task no longer exists";
     const now = fieldsOf(task, Object.keys(asObject(a.fields)));
-    if (
-      JSON.stringify(comparedFields(now)) !==
-      JSON.stringify(comparedFields(asObject(a.fields) as Record<string, JsonValue>))
-    )
+    if (JSON.stringify(now) !== JSON.stringify(asObject(a.fields)))
       return `${quote(task.title)} was changed again since; undo would not put it back as it was`;
     return null;
   },
@@ -2860,7 +2801,6 @@ const SPLIT_FIELDS = [
   "outcome",
   "acceptance_criteria",
   "budget_usd_micro",
-  "budget_chf_micro",
   "est_cost_usd_micro",
   "specialist",
 ] as const;
@@ -3057,10 +2997,7 @@ export const taskSplit: CommandDef<TaskSplitParams> = {
     }
     const moved = movedSinceSplit(task, typeof a.attempt === "number" ? a.attempt : 0);
     if (moved) return moved;
-    if (
-      JSON.stringify(comparedFields(fieldsOf(task, SPLIT_FIELDS))) !==
-      JSON.stringify(comparedFields(asObject(a.fields) as Record<string, JsonValue>))
-    )
+    if (JSON.stringify(fieldsOf(task, SPLIT_FIELDS)) !== JSON.stringify(asObject(a.fields)))
       return `${quote(task.title)} was changed again since; undo would not put it back as it was`;
     // l4-chat-carried (C4-left-6, ADR 0030 point 6): the Undo puts back what the tasks after it
     // waited for and cancels the parts, so a wait added or taken away after the split (a step

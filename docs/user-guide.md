@@ -274,7 +274,7 @@ line with **Open it**, no message box and no Talk button; the hotkey and the pal
 start no voice turn there), and its Overview has no note for a next session. A task, a note or a change asked for it anyway is answered '"Kite club" joined
 "Site", so its work runs there.' and nothing is written. "Site"'s Overview says 'Includes the work of "Kite
 club".', its Sessions tab '"Kite club" had 3 sessions before it joined.' with Open, and its
-Costs tab 'Spent in "Kite club" before it joined: CHF 3.20'. Chat answers about "Site" with
+Costs tab 'Spent in "Kite club" before it joined: $3.20'. Chat answers about "Site" with
 what "Kite club" did before it joined. In chat, "make Site and Kite club one project, keep
 Site" is read back with Yes and No first; chat never chooses the project to keep for you.
 
@@ -535,7 +535,7 @@ them as you left them; an open file or task stays on its own tab.
   who does it (let the agent choose, a specialist, or **Me: ask me in the Inbox**: its questions
   are a card in the Inbox at once and no session runs it; a title such as "Confirm the hosting
   with me" counts as yours too), the
-  priority (**Low**, **Medium** or **High**; High runs first) and a budget in CHF ("1.50" or
+  priority (**Low**, **Medium** or **High**; High runs first) and a budget in dollars ("1.50" or
   "1,50"). In Chat say the priority at the end: "add a task: fix the login, priority high".
   The filters (status, who does it, a search) stay in the address, so they are still set when
   you come back to the tab.
@@ -551,7 +551,7 @@ them as you left them; an open file or task stays on its own tab.
   for example, new code needs a test unless a brief, a criterion, your words, a note or a skill
   the work must follow explicitly limits the change to files that are not tests, or leaves the
   tests to another task.
-- **Costs** (under More): spend by model, specialist and task, in CHF, with the savings from
+- **Costs** (under More): spend by model, specialist and task, in dollars, with the savings from
   caching and context compression (a kind that saved nothing is not listed, and a project that
   saved nothing shows no savings).
 - **Data** (under More): files and datasets the project knows about; agents see metadata and
@@ -664,18 +664,18 @@ them as you left them; an open file or task stays on its own tab.
   While it looks it says what it is doing ("Looking through last week's sessions…").
   **Short and longer answers.** Most questions get a quick answer. When a question needs more
   (why something keeps failing, a plan, a comparison, what several sessions did), Chat thinks it
-  through: on the same model it goes ahead by itself up to your amount (CHF 0.10 at first); before
+  through: on the same model it goes ahead by itself up to your amount ($0.10 at first); before
   a stronger model, or an answer that may cost more than your amount, it asks in one line with the
-  cost and the time ("This needs a stronger model: about CHF 0.15 (at most CHF 0.30) and 30
+  cost and the time ("This needs a stronger model: about $0.15 (at most $0.30) and 30
   seconds. Go ahead?") and goes on only when you press **Go ahead** or say "yes". That line is
   then the whole reply, with no quick guess above it, and always the app's own, with its figures,
   even when the quick answer only said it in words; Go ahead runs that answer once, within its "at most", and asks again only when the price or the
   model changed. Once you write something else, the line stays as what was offered ("Offered: a
-  stronger model, about CHF 0.15 (at most CHF 0.30). Not taken.", or "You went ahead.") with no
+  stronger model, about $0.15 (at most $0.30). Not taken.", or "You went ahead.") with no
   button. Say "think it through", "take your time" or "use a stronger model" yourself, or press
   **Think it through** under an answer. The bubble says what it is doing and for how long, and a
   longer answer ends with one line of its model, time and cost ("Thought it through with Sonnet ·
-  34 s · CHF 0.06"). During a longer answer **Answer now** beside Stop answers at once from what
+  34 s · $0.06"). During a longer answer **Answer now** beside Stop answers at once from what
   it has looked up, with no new offer under it.
   **Stopping an answer.** While Chat answers, **Send** becomes **Stop**: the answer ends, what it
   already changed stays with its Undo, and the line under it says what it cost. Only **Stop**
@@ -694,7 +694,7 @@ them as you left them; an open file or task stays on its own tab.
   after the agent looked something up in that turn, it asks once with **Yes** and **No** ("Make
   these 3 changes to the tasks of Quote page? …"), naming what each change does ('change "Publish
   the page": priority to High'). The line under the reply says what the check
-  cost in CHF, booked to the project. Nothing starts a session. It says so instead when it cannot
+  cost in dollars, booked to the project. Nothing starts a session. It says so instead when it cannot
   run: "Fixing the tasks needs Claude: connect it in Settings, Basics.", "Fixing the tasks would pass this project's budget;
   nothing changed.", "The agent is checking the tasks of Quote page now; ask again in a moment."
   or, when your rule for Claude waits, "Fixing the tasks waits for Claude: your subscription is at
@@ -713,7 +713,7 @@ default branch (the project's docs, or a README), so its tasks have something to
 that cannot be done, the task says so ("… is empty and Forerunner could not make its first commit
 …") and what to do. The project's status file (`docs/status.md`) stays in the app: each
 session's update is under **Docs**, Status, named by when the session started ("Session started
-2026-11-15 05:46 UTC") with how it ended and what it spent ("Done. Spent CHF 0.09."); on GitHub
+2026-11-15 05:46 UTC") with how it ended and what it spent ("Done. Spent $0.09."); on GitHub
 the status is the project's pinned status issue (below), never with what it cost. After every merge (in the app or on GitHub) and at the end of each session Forerunner
 brings this computer's copy of the repository up to date, so **Docs** and **Files** show what
 is merged on GitHub, including what you merged a minute ago. Docs that wait in a pull request say so on the Docs tab, with the link; only this
@@ -992,7 +992,7 @@ session cookie"), or of every task when it names none ("Write in British English
 log says which task got which ('Gave 1 note to "Add the login page".'). Notes waiting for the next session are listed under the box with
 **Dismiss**. The first-session plan you approve with a new project's setup decides the first
 session: it runs those tasks, in that order, and later sessions go by priority. Its Details say
-the session's size once, as its promise ("It promised 3 tasks, about CHF 0.34."), after the line
+the session's size once, as its promise ("It promised 3 tasks, about $0.34."), after the line
 that says how they were chosen ("Plan: the first session you approved with the project plan, in
 its order.").
 
@@ -1015,7 +1015,7 @@ project, and nothing is asked again; turn it on again in the settings (or `fr mi
 to be asked again.
 
 The mirror writes no cost to GitHub. A board an earlier version of Forerunner made still has its
-old **cost** field, with the CHF figures in it, until you delete that field on GitHub: Forerunner
+old **cost** field, with the figures in it, until you delete that field on GitHub: Forerunner
 never deletes a field of yours. To delete it, open the board on GitHub, open its menu (the three
 dots at the top right), choose **Settings**, pick **cost** under Custom fields and press **Delete
 field**. Anyone who can see the board can see those figures until then.
@@ -1025,27 +1025,27 @@ field**. Anyone who can see the board can see those figures until then.
 A session starts on a schedule, on a trigger (a pull request comment, CI, an email command) or
 by hand. The live view shows the current task and specialist, the step count and the running
 cost against the cap, and a log of what a person follows a session by, one line each: "The coder
-started "Create the page skeleton" (about CHF 0.14).", "Changed index.html.", "The critic
+started "Create the page skeleton" (about $0.14).", "Changed index.html.", "The critic
 accepted "Create the page skeleton".", "The designer could not do "Style the page": "The work
 needs something I do not have here". Trying again." and how it ended ("Session over: 2 done, 1
-needs you. CHF 0.06."). A task the critic sends back is tried again in the same session; each
+needs you. $0.06."). A task the critic sends back is tried again in the same session; each
 try is one line, and "The writer takes over …" says when another specialist tries it; the lines
 after it name that specialist, including "The writer could not do …" when its own try fails too.
 When a report or a review showed that the task list needs a fix, the log says the check once
-('Checked the task list after "Create the page": no change (CHF 0.03).', or the changes it made,
+('Checked the task list after "Create the page": no change ($0.03).', or the changes it made,
 each with its Undo on the Changes page, or "suggested 2 changes in the Inbox"; see Autonomy and
 budgets). **Details**
 adds the internal steps in words (the brief, memory, each tool call, each start and finish of a
 retry, the notifications sent) and the level filters; escalations are highlighted. Each cost
 shows on one line in either view, so the figures add up to what the session spent: under
-Details a review's cost is on its own "Critic review of the work … CHF 0.08." line, and the
-critic's line after it shows no figure. They add up as you read them, to the centime: each line
-shows what it adds to the session's spend, cut to whole centimes as the total is, so a line can
-read a centime more or less than it would alone (the session review's parts add up the same way), and one that adds less than a centime reads "less than CHF 0.01". A line that says
+Details a review's cost is on its own "Critic review of the work … $0.08." line, and the
+critic's line after it shows no figure. They add up as you read them, to the cent: each line
+shows what it adds to the session's spend, to the nearest cent as the total is, so a line can
+read a cent more or less than it would alone (the session review's parts add up the same way), and one that adds less than a cent reads "less than $0.01". A line that says
 what its run spent in its own sentence says the figure beside it there, and only there: a task's
 title or the model's own words keep their figures as written. It never says more than the limit
-it names less what it keeps for its review, or a helper's cap (the centime goes to another line);
-and a run that says "this run spent CHF 0.12, CHF 0.13 in all" says "it spent CHF 0.13" when its
+it names less what it keeps for its review, or a helper's cap (the cent goes to another line);
+and a run that says "this run spent $0.12, $0.13 in all" says "it spent $0.13" when its
 part reaches the task's spend in all. Under it,
 **Show the raw events** adds each line's event type and the raw data the app records, for a bug
 report. A step that was refused says what and why: "was not allowed to write
@@ -1066,12 +1066,12 @@ nothing to run is refused even then: another project's session makes none of its
 so its start would only end at once.
 
 **Start** opens a dialog that says what the session will do: "This session runs "Create
-index.html" (about CHF 0.12) and continues with up to 6 more as they become ready", or, with
-tasks that are ready now, "... and 2 more (about CHF 0.40)". The budget
+index.html" (about $0.12) and continues with up to 6 more as they become ready", or, with
+tasks that are ready now, "... and 2 more (about $0.40)". The budget
 is filled in with the project's default; until the dialog has read it (a few seconds while
 GitHub is slow to answer), the field is empty and its hint says "Filling in the project's
 default…". Emptied, the session runs with the default, and the hint says so; with another
-figure typed, the hint names the default beside it ("The project's default is CHF 5.00.";
+figure typed, the hint names the default beside it ("The project's default is $5.00.";
 2026-12-04). 0, a negative amount or more than is left of your
 monthly cap is refused in words. "Note for this session" goes into the brief of every task the
 session runs, and the critic checks each task's work against it. When nothing can run, Start is greyed out and the dialog says why in one sentence
@@ -1080,36 +1080,36 @@ Connect Claude); a task that waits on one that failed or was cancelled is named 
 ('"Write the guide" waits on "Draft the outline", which failed, so it cannot run.'). After Start
 you stay where you were; the dialog says it started, with **Open the session** and **Close**
 (to start another session, open it again). A task that does not fit after the tasks ordered
-before it is named "(about CHF 1.20) may be left for next time: the tasks that run first take
-about CHF 1.50 of this session's work budget of CHF 2.40"; several such tasks are one line,
+before it is named "(about $1.20) may be left for next time: the tasks that run first take
+about $1.50 of this session's work budget of $2.40"; several such tasks are one line,
 naming up to three and then how many more. A task with a budget of its own is counted at most at
 what is left of that budget, since its runs never spend more.
 
 **A task larger than one session still runs.** When a ready task needs more than the session's
 work budget on its own, Start stays on and the dialog warns in an amber note: '"Build the shop"
-needs about CHF 6.00, more than this session's work budget of CHF 4.00: it works until that
+needs about $6.00, more than this session's work budget of $4.00: it works until that
 budget is used, keeps its work, and asks you to continue.' It runs in its turn like any task:
 by priority, then the plan's order. With tasks before it, the plan line reads 'This session runs
-"A" (about CHF 0.12), then works on "Build the shop" with what is left.' and the warning says
-'after "A" it works with about CHF 2.80'; first in order it reads 'This session works on "Build
+"A" (about $0.12), then works on "Build the shop" with what is left.' and the warning says
+'after "A" it works with about $2.80'; first in order it reads 'This session works on "Build
 the shop" until its work budget is used; "B" runs after it only if budget is left.', and the note
 adds '"B" comes after it: it runs if "Build the shop" leaves budget, else in your next session.'
 The session's log says the take once ('Took "Build the shop", larger than this session's work
-budget, with about CHF 2.80 left.'). It works until that budget is used, keeps its work and
+budget, with about $2.80 left.'). It works until that budget is used, keeps its work and
 pauses with one card in the Inbox; the tasks after it run in the same session with what it
 leaves of the work budget (if it fails at once they run too), and a task too big for what is left
-waits, the result saying '"B" (about CHF 0.30) waits for your next session: "Build the shop" left
-CHF 0.04 of this one.' A larger task the tasks before it leave less than a
+waits, the result saying '"B" (about $0.30) waits for your next session: "Build the shop" left
+$0.04 of this one.' A larger task the tasks before it leave less than a
 fifth of the work budget for waits for the next session. **Your next Start goes on with it**: a
 task that paused at a session's budget is taken in its turn by the next session you start, from
 where it stopped, and its card closes ("Your session of 14:05 went on with it."); the card's
 **Continue** is for going on at once. While its coder still gets further, a task that pauses at
 the coder's limit per run goes on at once in the same session ('The coder goes on with "Build
 the shop" from where it stopped.'). The plan card
-says it under the task before you approve ("More than a session's work budget (CHF 4.00): it
+says it under the task before you approve ("More than a session's work budget ($4.00): it
 pauses with its work kept and asks you to continue."), and "start a session" in the chat reads
 the same warning back with its question. A task that goes on from work it kept is counted at what
-is left of its estimate ('"Build the shop" needs about CHF 2.00 more (CHF 4.00 spent so far)'); a
+is left of its estimate ('"Build the shop" needs about $2.00 more ($4.00 spent so far)'); a
 task you redo or try again starts over and is counted at its whole estimate.
 
 **One Start keeps going.** A session works until nothing it can run is left: after each task it
@@ -1118,7 +1118,7 @@ the critic sent back (the next attempt runs in the same session, up to the retry
 the last one you get one card), and tasks you made ready meanwhile. So a chain of seven tasks
 is one Start. It stops when nothing more can run, the session's budget is used (a fifth is kept
 for reviews; a task whose run the session's budget stopped pauses with one card,
-'"Long report" paused at this session's budget of CHF 4.00', and **Continue (CHF 4.00 more)**
+'"Long report" paused at this session's budget of $4.00', and **Continue ($4.00 more)**
 starts a session of that amount at once that goes on from where it stopped; see "A budget stop
 is a pause" below), you stop it, or its time runs out. A run that fails because Claude did not answer
 (the network, a rate limit) is tried again once at once; if it fails again the task reads
@@ -1133,7 +1133,7 @@ graded. Notes are used up only by a task that finished.
 **The result** has at most three lines: what needs you first ("Style the page" needs your
 decision (Inbox); "Add script.js" failed: Claude did not answer), then what was done (Did 5
 tasks: ...), then how it ended and what is next ("Nothing left.", "Left for next time: ...",
-"2 tasks wait on it.") with the cost in CHF. The Inbox gets one line per session naming the
+"2 tasks wait on it.") with the cost in dollars. The Inbox gets one line per session naming the
 project; the full result is on the project.
 
 **You hear about each thing once.** A task that needs your answer, failed after its retries or
@@ -1172,12 +1172,11 @@ ran, done, failed or waiting for you.
 
 When a session's summary said more than its records show, the session review puts a card in the
 Inbox: its Details say each finding in plain words ("Summary claims 2 tasks done but 1 of the 2
-tasks the session planned or ran is done"), and every amount is in CHF at the day's rate.
-**Correct the summary** adds one sentence to the session's result, also in CHF ("...; the
-summary said 2 done and a cost of CHF 0.90."), even when the summary itself named dollars
-(2026-12-03). The review reads only what the summary says itself: a task's name in it, such as
-"Fix: it spent CHF 9.99", is never taken as a claim about the session's cost. A session that
-spent less than a centime reads "less than CHF 0.01" on the Reviews tab, on the card and in the
+tasks the session planned or ran is done"), and every amount is in dollars.
+**Correct the summary** adds one sentence to the session's result ("...; the
+summary said 2 done and a cost of $0.90."). The review reads only what the summary says itself: a task's name in it, such as
+"Fix: it spent $9.99", is never taken as a claim about the session's cost. A session that
+spent less than a cent reads "less than $0.01" on the Reviews tab, on the card and in the
 corrected summary, and the review's budget is the one you gave the session (2026-12-09).
 
 **Every session of a project** is listed under **More ▾ → Sessions** (also **All 3 sessions** on
@@ -1185,13 +1184,13 @@ the Overview's Last result, and **All sessions** on every session page). The hea
 count ("14 sessions"); the Costs tab has the totals. A session working now sits on top with what
 it does ('Working on "Style the page" (3 of 7 done)') and what it has cost so far. Below it, one
 row per session, newest first: what it did in one sentence ('Did 2 tasks: "Create index.html" and
-"Style the page".', '"Long report" paused at its budget of CHF 0.40.', a Start that only met
+"Style the page".', '"Long report" paused at its budget of $0.40.', a Start that only met
 GitHub: '"Offline note": its pull request waits for GitHub.' or '"Offline note" has its pull
 request now.', "Nothing finished."), then
 when it started, how long it worked, its task counts ("1 done, 1 failed"; "2 needed you" with
 "1 still needs you" while one of them still waits), how it ended ("Done",
 "Stopped by you", "Interrupted: Forerunner closed") and what it cost, with the credential that
-paid ("CHF 0.80 on your API key", "CHF 0.80 of your Claude subscription's allowance"); a session
+paid ("$0.80 on your API key", "$0.80 of your Claude subscription's allowance"); a session
 you did not start says how it started ("started on its schedule"). Every session you started is
 listed, also one that stopped at once to wait for Claude before anything ran ("Nothing finished."
 · "Stopped to wait for a Claude credential"), and the session that goes on with it later says so
@@ -1203,14 +1202,14 @@ the words the project page showed). A session Forerunner closed during counts on
 worked, not the time Forerunner was closed. **Show older sessions** shows 20 more; the rows you
 see stay on the list while a session starts or ends, with the new one at the top. A row opens the
 session's page. When chat about the project cost anything, one line under the list says so
-("Chat about this project: CHF 0.30.") with **Open Chat**. A session's amount is the same on its
+("Chat about this project: $0.30.") with **Open Chat**. A session's amount is the same on its
 row, its page and the Overview, read from the cost ledger when you look: a later rate or a cost
 booked after the session ended moves all three together; a message already sent keeps the amount
 it said then.
 
 A session's page lists **Tasks in this session**: each task it worked on, what happened to it
-there ("Done", "Failed", "Paused at its budget of CHF 0.40", or "Paused before its budget of CHF
-0.40 ran out" when it stopped to wrap up first), what it is now when that changed
+there ("Done", "Failed", "Paused at its budget of $0.40", or "Paused before its budget of 
+$0.40 ran out" when it stopped to wrap up first), what it is now when that changed
 ("now: Done") and what this session spent on it, which is the figures beside its lines in the
 log added up (each line's figure is its part of the session's spend, so the figures add up to it);
 while a task runs, its amount follows the session's spend within a second. A title opens the task with its runs. A session
@@ -1246,12 +1245,12 @@ quit, not that the session was interrupted. If Forerunner crashed while a sessio
 chose Quit now, the next start of Forerunner ends that session ("Interrupted:
 Forerunner closed"), puts its task back to Ready ("Forerunner closed while it ran") and posts one
 line in the Inbox ('Your last session was interrupted when Forerunner closed. "X" is ready
-again.') with **Continue** ("Opens Start with the rest of your last session and the CHF 4.20 left
+again.') with **Continue** ("Opens Start with the rest of your last session and the $4.20 left
 of its budget."): it opens the Start dialog, whose Start goes on with that session and what is left
 of its budget, never more; Continue is offered while one of its tasks is still ready, no
 session of the project runs and none began since (once one did, it went on with the work, and the
 line keeps only Mark read); pressing it marks the line read. The next Start works at once too. Its page still says what it finished and what it
-spent before Forerunner closed ("Interrupted: Forerunner closed: 1 done. CHF 0.01."), with the same
+spent before Forerunner closed ("Interrupted: Forerunner closed: 1 done. $0.01."), with the same
 amount in "Spent of this session's budget", and the Overview shows it as the last session. Stop on a session that nothing runs any more
 ends it the same way. A task the critic was reviewing when Forerunner closed keeps its finished
 work as Stop now does: the next session reviews it without running the specialist again, so the
@@ -1293,14 +1292,14 @@ The cards you meet most:
   that waits for another (also when its checks name a file that only that task writes, such as
   a sitemap that names the home page, so it runs once the file is there; where two tasks would
   wait for each other, such as pages that link each other, one waits and the other's check says
-  "(index.html comes from the task "..." and may not be there yet)"), the total and what it covers ("About CHF 1.04
+  "(index.html comes from the task "..." and may not be there yet)"), the total and what it covers ("About $1.04
   for 2 of the 3 tasks the agent does; the other one has no estimate yet."), and the decision it
   records in one or two sentences, with **The full decision record** one click away. When your
   brief says you will give Forerunner something yourself ("I will give you the real menu, hours
   and address"), the plan starts with a task for you ("Give the real menu, hours and address",
   "you: answer its questions") and the work that uses it waits for your answers instead of
   using placeholders. What your project gives its own people ("we will send subscribers a
-  weekly email") is the work, not something you give. Each task's "about CHF ..." is what the
+  weekly email") is the work, not something you give. Each task's "about $..." is what the
   Start dialog will say for it: once Forerunner has seen what tasks of that kind really cost,
   both use what it learned. **Approve and start** writes the tasks and
   starts working on them now (or, when the work waits for your answers first, says so and puts
@@ -1383,11 +1382,9 @@ from the phone; one text then answers all the questions.
 
 ## Autonomy and budgets
 
-Money is shown in CHF everywhere you read it: cards, the session log, summaries, notifications
-and the Inbox. Every budget you set is the CHF amount you set; what it allows in US dollars
-follows the day's exchange rate. What you spent is charged in US dollars and shown in CHF at
-the rate of the day it was spent, so it does not change afterwards; your budgets stay as you set
-them (a paused task that reads "CHF 0.11 of CHF 0.12" reads the same on any later day). The **review level** of a task says how carefully the critic
+Money is in US dollars everywhere: what Claude charges, every budget and limit you set, and every
+figure you read. If you used Forerunner while it counted in Swiss francs, your limits were
+converted once; see "US dollars everywhere" below. The **review level** of a task says how carefully the critic
 checks the work: a **Light review**, a **Full review** (the work runs in the Docker sandbox), or a
 **Full review and your sign-off**. Every task gets at least the light review, and the project's
 own build and tests run for every code task whatever its level. Settings use the same words:
@@ -1435,21 +1432,21 @@ starts none. The check's line is in the session log with its cost beside it, so 
 to what the session spent. When a line it was given reads like an instruction, the check leaves
 it out and quotes it there, even when it changes nothing ('Checked the task list after "Create
 the page": no change; a line of the report reads like an instruction and was left out ("…")
-(CHF 0.01).'); in chat the line under the reply quotes it. The suggestion card says who wrote
+($0.01).'); in chat the line under the reply quotes it. The suggestion card says who wrote
 what it quotes (a line of the coder's report, a note of the critic's, or what the agent's check
 noted in its own words) and quotes the part that asks for something; a change to a task says to
 what ('Change "Write the FAQ": what done looks like to "…" and the criteria to "…".').
 
 Budgets exist per month, per project, per session, per task and per run. The runtime refuses a
 model call that would cross a cap; it never relies on the agent noticing. In Settings a money
-field takes any amount in CHF with a point or a comma ("12.30", "150.40", "1,50"); 0 or a
+field takes any amount in dollars with a point or a comma ("12.30", "150.40", "1,50"); 0 or a
 negative amount is refused in words. Closing a change's preview without answering it (the x,
 Escape or Cancel) answers it "no", so no confirmation is left waiting in the Inbox.
 
 On a Claude subscription, Settings → **Claude subscription allowance** says how much
-API-equivalent use your plan covers a month, in CHF. Forerunner cannot see your plan's real
+API-equivalent use your plan covers a month, in dollars. Forerunner cannot see your plan's real
 usage, so it estimates against this amount and stops subscription work at 95% of it; an API
-key takes over when you have one. The default, CHF 40.00 a month, is low on purpose: enter
+key takes over when you have one. The default, $40.00 a month, is low on purpose: enter
 what your plan covers, or a Max plan's work stops early.
 
 ### One rule for every call (Which Claude does the work)
@@ -1518,7 +1515,7 @@ dialog names that task before you start; its review then waits for Continue.
 With your subscription at its limit and your choice "ask before API key", the work waits for your
 answer on one card in the Inbox ("Use your API key until 15:40?"); the bar at the top of every
 page says so with **Answer**, and the card names what the waiting work costs on the key ("about
-CHF 0.40"). If your choice moves work onto the key by itself, you get one notification for that
+$0.40"). If your choice moves work onto the key by itself, you get one notification for that
 stop with its cost.
 
 Every time on the screens is in your time zone (the one you gave in the setup assistant), the
@@ -1548,7 +1545,7 @@ is beside the wait on the run bar, the project's status line and the session pag
 
 Under "API key first, then subscription" with your key at its limit, the Start dialog says so and
 that the session runs on your subscription ("Your API key is at its limit until 11:57, so this
-runs on your subscription (about CHF 0.07)."), and **Start** runs it there. Work that only your
+runs on your subscription (about $0.07)."), and **Start** runs it there. Work that only your
 API key can do here (code tasks whose commands you set to the API key, a task that needs your
 answers while it works) waits for the key instead: the dialog then says only "Nothing can run
 until 11:57 (your API key's limit). Press Start at 11:57 and the work starts then.", and New
@@ -1581,15 +1578,15 @@ When work moves onto your API key (your choice, or your yes), the session log sa
 '"Style the page" goes on with your API key from where it stopped: your subscription is at its
 limit until 15:40.' (after your yes: '..., and you said yes.'); later tasks of the same stop are
 in Details, and "Your Claude subscription can work again; the next tasks use it." when it serves
-again. Under the session's spend: "On your API key since 14:20 (your subscription's limit): CHF
-0.42 so far."; once it ended: "Your API key took over at 14:20 (your subscription's limit): CHF
-0.42 of CHF 0.62.". The task's drawer reads "On your API key after your subscription's limit · CHF
-0.43" on that run, and Costs has **By credential** ("Your API key: CHF 1.20", "Your Claude
-subscription: CHF 2.10 (estimate, 12% of its allowance)"; a few calls under a centime read "less
-than CHF 0.01").
+again. Under the session's spend: "On your API key since 14:20 (your subscription's limit): 
+$0.42 so far."; once it ended: "Your API key took over at 14:20 (your subscription's limit): 
+$0.42 of $0.62.". The task's drawer reads "On your API key after your subscription's limit · 
+$0.43" on that run, and Costs has **By credential** ("Your API key: $1.20", "Your Claude
+subscription: $2.10 (estimate, 12% of its allowance)"; a few calls under a cent read "less
+than $0.01").
 
 While chat waits for your subscription it says so and offers **Use API key** for that one question
-("Answers this question on your API key: about CHF 0.02."); the press answers that question once,
+("Answers this question on your API key: about $0.02."); the press answers that question once,
 on the key, in its place (it shows once, with the answer under it), and the answer's note says
 so. It gives no standing yes: the next question waits again.
 
@@ -1629,18 +1626,18 @@ new API key: 2 tasks"), and so does the Start dialog ("Nothing can run until you
 key in Settings.", with **Save a new key**) instead of what a session would run.
 When a task is paused at the project's budget, this month's cap or your subscription's share
 and nothing else can run, the Start dialog says that limit and what changes it ("Nothing can run:
-"Write the motto" paused at the project's budget of CHF 0.06; raise it in Settings." with **Open
+"Write the motto" paused at the project's budget of $0.06; raise it in Settings." with **Open
 Settings**), never "needs your answer", and no "Give your agent work first" (your work is there;
 only the limit holds it); a task that waits on one you paused says "... which you
 paused." with **Open Tasks**. The list under it says what each waiting task waits on the same
-way: '"Write the rules" waits on "Write the motto", paused at the project's budget of CHF 0.06,
+way: '"Write the rules" waits on "Write the motto", paused at the project's budget of $0.06,
 so it cannot run. Raise the project's budget in Settings, or change what it waits for on the
 Tasks tab.', or '..., which you paused, so it cannot run. Resume "Write the song", or ...'; only
 a task whose card in the Inbox asks something "needs your answer". While a session runs, chat's
 read-back of making a task ready says
 what that session does with it ("It is larger than this session's budget, so it runs at your
 next Start." for one above its whole budget). The status note in the project's folder says the
-money as the result does ("Spent less than CHF 0.01.").
+money as the result does ("Spent less than $0.01.").
 Opening the Start dialog changes nothing: when your credential rests until a reset and no
 session has met that yet, the dialog says "Nothing can run until 15:40 (your API key's limit).
 Press Start and the work starts then." and the button reads **Start at 15:40**; press it (or
@@ -1651,7 +1648,7 @@ it: you chose that time), also after Forerunner was closed and opened again. The
 says "Nothing can run until 15:40 (your API key's limit); then your session goes on." with
 **Cancel the wait**, and a second Start says "A session of Quote page starts at 15:40.". A start
 you ask for in chat during such a wait is kept the same way: chat asks "Start a session on Quote
-page at 15:40 (up to CHF 5.00)?", your yes keeps it ("A session of Quote page starts at
+page at 15:40 (up to $5.00)?", your yes keeps it ("A session of Quote page starts at
 15:40.", no session now) and Undo drops that start only; once it has run at 15:40, or you
 cancelled it, Undo says there is nothing to undo; a question you ask chat meanwhile ends "...; a Start
 now runs at 15:40.". While your own session waits to go on, or a Start is kept, the project's
@@ -1716,62 +1713,62 @@ can ask you questions while it works here." before you press Create.
 A task's own budget (New task, **Budget**) is what the task may cost, all of it together: its
 work, the critic's reviews of it and any fixes after the critic sent it back all count, and
 together they never spend more. The Tasks tab, the task's drawer and Costs show that one figure,
-with the budget under it on the Tasks tab ("of CHF 0.20 budget", or "CHF 0.20 budget used up"
+with the budget under it on the Tasks tab ("of $0.20 budget", or "$0.20 budget used up"
 once nothing is left; its tooltip says "Its work, the critic's reviews and any fixes all count.
 The task pauses at this budget and keeps its work."); a task moved in by **Make one project**
 keeps its whole figure there. Each run keeps room in the budget for the review that follows it,
 when the budget is large enough, and its line in the session's log says so ("This run may spend
-CHF 0.20 (CHF 0.04 of the task's budget is kept for its review): ..."). A budget too small for
+$0.20 ($0.04 of the task's budget is kept for its review): ..."). A budget too small for
 the work and its review still gets the work done: the run uses what is left, and the review then
 waits for you (below). A task
 without a budget stops each run at its specialist's limit, and the Tasks tab says so ("each
-run stops at CHF 2.40 (the coder's limit)"; a task you left to the agent's choice names no
+run stops at $2.40 (the coder's limit)"; a task you left to the agent's choice names no
 specialist there); a done or cancelled task shows no limit, and neither does a task another
 Forerunner's work holds, since no Start runs it. The estimate a
 plan shows is only a
 forecast. It starts from what that kind of work cost on the real model (a page or a coder
-task a few centimes, a test task a little more, a research task that reads web pages about
-CHF 0.40), whatever the plan model guessed, and grows with the task's size as its outcome and
+task a few cents, a test task a little more, a research task that reads web pages about
+$0.40), whatever the plan model guessed, and grows with the task's size as its outcome and
 checks describe it: each file it names, tests to write, "at least six cases" and a long list of
-checks make it larger, up to four times (a tool in four files with its tests is about CHF 0.11,
-a footer line a few centimes). It learns from every task that finishes, per unit of that size,
+checks make it larger, up to four times (a tool in four files with its tests is about $0.11,
+a footer line a few cents). It learns from every task that finishes, per unit of that size,
 so a large task does not make the small ones look dear: after three tasks of a kind it is
 within about twice what they really cost. The estimate holds the task's review as well as its
-work (a light review a couple of centimes, a full review more), and it learns both, so the plan
+work (a light review a couple of cents, a full review more), and it learns both, so the plan
 line and the Start dialog price a task as its budget counts it; with reviews in, fewer tasks fit
 one session's budget than before. A task you **Redo** or **Try again** teaches nothing until it
 finishes again, so the Start dialog, a plan card and the session read the same figures before and
 after Forerunner starts again (2026-12-03; before, after a Redo they could differ until a restart). The session review sets what the planned tasks cost, their
 work, reviews and fixes, against that estimate, and names the session's own checks apart ("cost
-CHF 0.28 (the planned tasks CHF 0.20 against an estimate of CHF 0.19, the session's own checks
-CHF 0.02)"); a session planned before this reads as it did. That estimate is
+$0.28 (the planned tasks $0.20 against an estimate of $0.19, the session's own checks
+$0.02)"); a session planned before this reads as it did. That estimate is
 the one the plan line and the Start dialog showed you: a task the critic sent back and the
 session did again counts once, and when the second try makes the work cost much more than
 planned, the review says so ("with one task tried twice", "with 2 tasks tried again").
-Questions the plan asks you cost nothing and the plan counts them at CHF 0.00. A task that stopped at its budget does
+Questions the plan asks you cost nothing and the plan counts them at $0.00. A task that stopped at its budget does
 not count toward what the estimates learn, even after you raise its budget and it finishes,
 since its first run did not finish its work; restarting the app changes none of these figures.
 Each step of a task reuses what the step before sent (Claude keeps the conversation for five
 minutes and charges a tenth of the price for what it already has), so a long task pays the full
 price only for what is new; a step that writes a whole file can do so in one go when the task's
 budget leaves room. When a task reaches its budget it pauses and the session goes on with the
-other tasks. The Inbox gets one card, '"Contact page" paused at its budget of CHF 0.40', or, when
+other tasks. The Inbox gets one card, '"Contact page" paused at its budget of $0.40', or, when
 the agent stopped to wrap up before the budget ran out, '"Contact page" paused before its budget
-ran out' with what it spent ("It spent CHF 0.31 of its budget of CHF 0.40."), then where it
+ran out' with what it spent ("It spent $0.31 of its budget of $0.40."), then where it
 stopped and what is left in its own words, each point whole on its own line (**Where it
 stopped**: "contact.html has the form."; **Left to do**: "check the links"; three at most, then
 "and 2 more"; a long point shows whole up to about 400 characters, a longer one up to its last
 whole sentence followed by " …" so you see it goes on (a dot inside a file name such as
 "notes/readme.txt" never ends it), and the session that continues the task reads each point
-whole), and two buttons: **Continue (CHF 0.40 more)** (adds that much to its budget,
+whole), and two buttons: **Continue ($0.40 more)** (adds that much to its budget,
 the same amount again or at least its estimate, and starts a session at once that goes on from
 where it stopped) and **Cancel task**. At a session's budget Continue asks for what the work left
-needs to fit a session ("Starts a session now with CHF 3.00; without it, your next Start takes
+needs to fit a session ("Starts a session now with $3.00; without it, your next Start takes
 it in its turn."). When the run changed code, the card's first sentence also says whether the
 project's own checks pass on the work it kept ("...; the project's test fails on its work.");
 they ran once in the task's sandbox, cost nothing, and their output goes to the next run, never
-onto the card. A spend past the task's estimate is said too ("It has spent CHF 6.10, more than
-its estimate of CHF 6.00."). After a pause that got no further than the one before (no file
+onto the card. A spend past the task's estimate is said too ("It has spent $6.10, more than
+its estimate of $6.00."). After a pause that got no further than the one before (no file
 changed, the same list), the card asks: '"Build the shop" paused again without getting further'
 with "Its last run changed no file and left the same list: continue with a note on what to do
 differently, or cancel it."; type a note above **Continue** and it goes into the next run's
@@ -1785,27 +1782,27 @@ A budget stop is a pause, not a failure. Before a task's run reaches its budget,
 told once to wrap up, with how much of its budget it has used: it starts nothing new, leaves the
 files working and ends its report with "Where I stopped:" and "Left to do:". The reserve for that
 is a fifth of the run's budget, or the cost of two calls when that is more; the session's log
-(Details) says at the start of each run where its wrap-up comes ("This run may spend CHF 0.40:
-before a step that could take it past CHF 0.32 it is told to wrap up, keeping at least CHF 0.08
+(Details) says at the start of each run where its wrap-up comes ("This run may spend $0.40:
+before a step that could take it past $0.32 it is told to wrap up, keeping at least $0.08
 to finish."). Since one step can cost a lot (a long file, a large page), the wrap-up can come
 before the run has spent that much, and the log says so ("Told the researcher to wrap up: it spent
-CHF 0.02 of CHF 0.15, and its next step could take it past CHF 0.07."). Each step sends what the
+$0.02 of $0.15, and its next step could take it past $0.07."). Each step sends what the
 run has read so far, so a run that reads many pages has dearer steps near its end: the reserve
 grows to two steps of the run's size then, so the wrap-up comes earlier and the run usually still
 has the money to write its answer (one step that reads several times more than all before it, on
 a small budget, can still stop it at its budget), and the log says the reserve it kept ("Told the researcher to
-wrap up: it spent CHF 0.16 of CHF 0.37, and its next step could take it past CHF 0.21, keeping
-CHF 0.15 to finish."). A reply cut off at its
+wrap up: it spent $0.16 of $0.37, and its next step could take it past $0.21, keeping
+$0.15 to finish."). A reply cut off at its
 length limit is paid for and has a line of its own ("The writer's reply was cut off at its length
-limit, so nothing of it could be used (CHF 0.05); it was asked again."), and an agent that writes
+limit, so nothing of it could be used ($0.05); it was asked again."), and an agent that writes
 files is then asked to write one file per reply. When that run then pauses at a budget, its card
 in the Inbox names the cut replies and what they cost under "Where it stopped" ("Two of its
-replies were cut off at their length limit (CHF 0.07)."), and its two sentences say what happened
+replies were cut off at their length limit ($0.07)."), and its two sentences say what happened
 and what is next ("It stopped before it wrote anything. Ready again once ..."). A budget too small
 for even that is "save only": nothing is said to the agent, and the run pauses at its budget; one
 smaller than a single step's cost says so and pauses before that step. Under a project budget or
 a monthly spending cap that has less left than the run could otherwise spend, the run's figure is
-what is left of it ("This run may spend CHF 0.06, the rest of the project's budget: ..."), so
+what is left of it ("This run may spend $0.06, the rest of the project's budget: ..."), so
 it wraps up inside that limit with its work kept instead of being stopped there. A run that stopped at a
 budget, or that wrapped up with work left, is paused: the critic does not review half-done work,
 it does not count as a failed try, and its report stays in the task. A run that wraps up with
@@ -1821,14 +1818,14 @@ task's budget, the specialist's limit, the session's budget, the project's budge
 cap or the share of your Claude subscription Forerunner may use. A stop at the session's budget,
 the project's budget, the month's cap or the subscription's share ends the session, and the
 session says which ("Stopped at this month's cap" on its page, "Stopped at this month's cap of
-CHF 150.00." in its result and the Inbox). At the month's cap, the project's budget or the
+$150.00." in its result and the Inbox). At the month's cap, the project's budget or the
 subscription's share the card offers no Continue (a bigger task budget would not help): it says
 how the task goes on ("It goes on by itself once you raise the monthly cap in Settings, or on 1
 December."), links Settings, and the task goes on by itself once you raised that limit (or
 removed it) in Settings, or the new month began; until then it stays paused with its card.
 The same holds when the limit is reached by the critic's review rather than by the run: the
 task pauses at that limit with the same card ('"Contact page" is done; its review waits for room
-in the project's budget of CHF 0.01.' in the log; the card says "The work is done;
+in the project's budget of $0.01.' in the log; the card says "The work is done;
 its review waits for room in the budget."; the log does not say the critic started a review
 that never ran), it does not count as a failed
 try, and once it goes on its next session reviews the work without running the specialist
@@ -1837,16 +1834,16 @@ meanwhile: then the specialist does it again first. The task's own budget is suc
 since it counts the review: a review that would pass what is left of it pauses the task with
 its work kept, and **Continue** on its card adds what the review needs (its usual cost and one
 step's worst case), so one Continue is enough. A task the critic sent back whose budget is spent
-says so ("The critic sent it back, and its budget of CHF 0.20 is spent (CHF 0.20 so far):
+says so ("The critic sent it back, and its budget of $0.20 is spent ($0.20 so far):
 Continue in the Inbox gives it more for the changes the critic asked for.").
 
 **At 80% of the monthly cap or a project's budget** no new task starts. The task that runs when
 this month's spending (or the project's) passes 80% of the limit finishes, with its review; the
 tasks after it wait. The session ends **Stopped at 80% of this month's cap** (or "of the
 project's budget"), its log names the tasks that did not start ('"Write the second page" did not
-start: no new task starts past 80% of this month's cap of CHF 40.00; raise it in Settings, or
+start: no new task starts past 80% of this month's cap of $40.00; raise it in Settings, or
 wait for next month.'), its result, the Inbox and the session's notification say "No new task
-started past 80% of this month's cap of CHF 40.00: raise it in Settings, or wait for next
+started past 80% of this month's cap of $40.00: raise it in Settings, or wait for next
 month.", and your phone's budget warning says "No new task started past 80% of this month's
 cap: raise it in Settings, or wait for next month." On the **Tasks** tab those tasks read
 "Waits: this month's cap is past 80%" with **Open Settings**, and the project's status line says
@@ -1955,7 +1952,7 @@ for that dearer step. After a step that reads more than any before it (the first
 step that takes search away can be the wrap-up itself; it is then counted at its full price. A
 small budget searches on fewer steps. A task whose budget is too small for even one search is
 told so in its brief and reads pages by their address: a research task that writes a file needs
-a budget of about CHF 0.47 for one search a step. On a Claude
+a budget of about $0.47 for one search a step. On a Claude
 subscription it searches with Claude Code's search, and opens pages with Forerunner's reader as
 on the key (Claude Code's own page reader is switched off). Search only finds pages: a claim in
 the research counts as sourced only when its page was opened and read, so the researcher opens
@@ -1987,9 +1984,8 @@ where notifications go, reading urgent notifications aloud, the monthly critic c
 model watch's evaluations; and per project the autonomy, the project budget, the budget per
 session, the highest model its runs may use, small-project mode, the monthly handover test,
 Opus fast mode, speed or quality, the web pages research may read and, for a project on GitHub, the status pull request. The
-monthly critic calibration may spend up to CHF 8.00 a run and the handover test up to CHF 4.00
-unless you set another amount; like every budget you set, the amount stays in francs whatever the
-day's exchange rate. Every
+monthly critic calibration may spend up to $8.00 a run and the handover test up to $4.00
+unless you set another amount. Every
 change shows the same change card as in chat and is
 listed in Changes. The language is shown but cannot be changed yet: the app works in English.
 **Desktop control: allowed applications** lists the programs your agent may use when desktop
@@ -2068,11 +2064,11 @@ start waits in line or is kept for later, with **Cancel** and, beside it, what C
 session has run, Last result then reads "No session yet: yours waits to start (see above)."
 While your session waits to go on, Working now says until when, with Cancel, and Last result
 reads "It waits to go on (see Working now)." in place of the wait. A session that goes on says
-it once on its page: "Goes on with your session of 16:41.", then "It has CHF 5.00 left of its
+it once on its page: "Goes on with your session of 16:41.", then "It has $5.00 left of its
 budget.". A Yes you gave in the Inbox that its change could no longer take reads, on the card,
 "Your Yes was not applied: ..." with why, and no Update repeats it; under Answered it keeps its
 amber. A Yes that made its change reads what changed ("Done: Set the project budget for Birds
-from no budget to CHF 3.00."), there and under Answered, a No "You said no; nothing changed.".
+from no budget to $3.00."), there and under Answered, a No "You said no; nothing changed.".
 To take the change back, use its **Undo** in Changes.
 
 After an answer in the Inbox that readied work for your next Start, its Done line offers
@@ -2168,7 +2164,7 @@ far each was tested. On the phone's **Reviews** tab, **Approve** on a reviewed t
 the card's Accept the work / Mark done anyway (or yes) button does in the Inbox, and **Reject**
 what its Send it back / Try again (or no) button does: the work goes back for another attempt
 with the findings to address. The phone's change cards say amounts as the PC does, with two
-decimals ("tonight's session budget for Space game: the current budget to CHF 15.00, until
+decimals ("tonight's session budget for Space game: the current budget to $15.00, until
 06:00."), and a project budget of 0 as "no budget". The phone's **Inbox** says what the PC's
 Inbox says: **Needs you (n)**, each card's title and sentence, its buttons with the line under
 each of what happens, the longer detail under **Details**, and the same question before an
@@ -2179,9 +2175,9 @@ is left of that session's budget, sent after you confirm it. The number on the p
 Inbox tab is the same n. A card that changes a setting, such as a higher monthly cap, keeps
 what it changes under **Details**. When the change is one the phone confirms with your
 fingerprint or face, the phone's card says so before you answer, and the prompt names the answer
-it sends, such as "Reject: Raise the monthly cap to CHF 250.00"; Cancel there sends nothing.
+it sends, such as "Reject: Raise the monthly cap to $250.00"; Cancel there sends nothing.
 A plan card on the phone lists the plan's tasks as the PC's does, each with who does it and
-about what it costs, then the total ("About CHF 0.23 for the 2 tasks.") and the decision it
+about what it costs, then the total ("About $0.23 for the 2 tasks.") and the decision it
 records, so you know what Approve and start writes before you press it.
 Speech on this PC is
 chosen in Settings → Voice (or `fr setup` from a source checkout): none, CPU (any PC, slower replies)
@@ -2189,8 +2185,7 @@ or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider 
 Install it in Settings → Voice, or type below."; type instead meanwhile.
 Email is set on the Email page (Settings → Capabilities → Email) and nowhere else; it is your
 agent's mailbox, so the page has a card for your agent only.
-A task you send by email runs on your per-email cap in CHF, the figure its reply names, whatever
-the rate when it starts, and the mail sent when it is done says what it cost as Costs does.
+A task you send by email runs on your per-email cap, the figure its reply names, and the mail sent when it is done says what it cost as Costs does.
 Cartesia, ElevenLabs) is added in Extensions; paste its API key on its row there. The agent's
 mailbox password goes into the password box on Settings → Capabilities → Email. Both are kept
 in this computer's credential store and never shown again.
@@ -2218,9 +2213,9 @@ your agents may reach beyond their built-in tools.
 - **Settings** opens on **Basics**: your name and your agent's name, whether Claude and GitHub
   are connected (with **Connect Claude** when Claude is not, and the setup assistant), the
   budget per session of each project, the monthly cap, **Chat asks first** before a stronger
-  model or an answer over your amount (CHF 0.10 at first; below it Chat thinks longer when it
+  model or an answer over your amount ($0.10 at first; below it Chat thinks longer when it
   helps, on the same model; 0 makes it ask before every longer answer, and the Changes row says so
-  after the amounts: "from CHF 0.10 to CHF 0.00: chat asks before every longer answer"; a lower
+  after the amounts: "from $0.10 to $0.00: chat asks before every longer answer"; a lower
   amount applies at once, a higher one asks your Yes), the default autonomy by name ("Standard:
   routine, reversible actions run; the rest asks you"), quiet hours, and **Sandbox (Docker)**
   (whether full-review tasks can run, the step to take, the sandbox download). Everything else is
@@ -2230,13 +2225,13 @@ your agents may reach beyond their built-in tools.
   GPU, and which voice providers are in force), the desktop allowlist, **Email** (your agent's
   mailbox and mode, on the Email page) and the other settings, each project's autonomy among
   them. Only settings you can change are listed; autonomy is always chosen by its name. Money is
-  in CHF, with a point or a comma. Opus fast mode quotes Anthropic's price per million tokens
-  in CHF at the day's rate ("about CHF 6.40 / 32.00 per million input / output tokens instead
-  of CHF 3.20 / 16.00"); Anthropic lists it as USD 8 / 40 against USD 4 / 20, a 2x surcharge. A project's budget can be 0, which means no budget
+  in dollars, with a point or a comma. Opus fast mode quotes Anthropic's price per million tokens
+  ("about $8.00 / $40.00 per million input / output tokens instead of $4.00 / $20.00, a 2x
+  surcharge"). A project's budget can be 0, which means no budget
   (only the monthly cap limits it); the monthly cap cannot be 0, since it is the limit that
   stops all spending (raising it needs this computer's OK), and a session's budget cannot be 0
   either: a session plans its work within it, so enter the most a session may spend. A new
-  install's cap is CHF 150.00. A change card shows the new value in words, with what it changes
+  install's cap is $150.00. A change card shows the new value in words, with what it changes
   as the sentence under it; a setting that is on or off says "on" or "off".
 - **Extensions**: each extra capability with what it is granted (tools, domains, secrets,
   scopes), what it has cost, and an On/Off switch that takes effect at once, also for a session
@@ -2499,7 +2494,7 @@ asks you anything.
   then is in the task's and the session's figures.
 - **In the task drawer.** Each helper's run is its own row, "coder's helper", with how it ended
   and what it spent (a helper stopped by one of your limits names it with its amount: "Stopped at
-  this month's cap of CHF 150.00"); it has no report and changed no file of the project. The task's other words
+  this month's cap of $150.00"); it has no report and changed no file of the project. The task's other words
   (Running, the cost view, Continue after a pause) read the specialist's own run, never its
   helper's.
 
@@ -2517,8 +2512,8 @@ asks you anything.
   refused, and with Details on the log says "The coder asked for another helper, but a run may
   have at most four helpers; it goes on without one."
 - **In the session log.** Each helper is a few lines: "The coder asked a helper (Haiku) to draft
-  the tests for src/sum.ts; it may spend up to CHF 0.30 of this task's budget.", then how it
-  ended and what it spent ("The coder's helper finished in 2 min for CHF 0.04: a draft of 12
+  the tests for src/sum.ts; it may spend up to $0.30 of this task's budget.", then how it
+  ended and what it spent ("The coder's helper finished in 2 min for $0.04: a draft of 12
   lines."), then what the coder did with it ("The coder used the helper's draft (10 of 12 lines
   kept)."). "Kept" is counted in the coder's files after its run, not taken from what the coder
   says. On a computer without Docker a helper cannot run its checks: its line then ends "; it
@@ -2541,35 +2536,30 @@ app, notifications, the agent's commits and its email signature use it at once, 
 
 ### Every Start says the same (2026-11-30)
 
-Every amount of money the app shows is cut to whole centimes, never rounded up: CHF 4.986712
-left reads CHF 4.98, so a figure of what is left or of a limit is never more than there is, and an
-amount above zero under a centime reads "less than CHF 0.01", wherever it is said: the session
-log's review line, the task's drawer, chat, a notice and the email's "Cost:". The same holds in Settings (a
-monthly job's budget or the amount above which chat asks first, set before this rule as CHF 4.375,
-reads CHF 4.37), on a change card, on your phone's card, in the email that tells you a task by
-email is done ("Cost:" is the francs it booked) and in a project's summary read aloud ("Spent
-5.60 francs.", the francs its work booked). Where a total is said in parts, such as a session
+Every amount of money the app shows is to the nearest cent, and an amount above zero under a cent
+reads "less than $0.01", wherever it is said: the session log's review line, the task's drawer,
+chat, a notice, your phone and the email's "Cost:". What is left of a budget is cut to whole
+cents ($4.986712 left reads $4.98), so it is never more than there is. Your limits are enforced on
+the exact amounts, never on the figure shown. Where a total is said in parts, such as a session
 review's work and reviews, the parts add up to the total said beside them. Continue after
 Forerunner closed, or after a wait for Claude, starts with exactly the amount its line names, on
 your computer and on your phone. A session that goes on by itself after a wait for Claude goes on
 with the amount its page names: its budget less everything it spent, the critic's reviews
-included, whatever the exchange rate on the day it goes on; with less than a centime left it does
-not go on.
+included; with less than a cent left it does not go on.
 
-An amount you type in CHF has at most two decimals. With more (0.015), you read "A CHF amount has
+An amount you type has at most two decimals. With more (0.015), you read "A dollar amount has
 at most two decimals, like 0.01 or 0.02." and nothing is kept or sent, wherever you type it: a
 task's or a project's budget, the Start dialog, a Settings amount, a monthly job's "Budget for the
-run (CHF)" (the sentence shows under the field), your Claude subscription allowance, the
-allowance question in `fr setup` (the default, CHF 40.00 a month, applies until you set it in
-Settings) and `fr setup --plan-chf-monthly`, chat on your computer, and on your phone the amount
+run ($)" (the sentence shows under the field), your Claude subscription allowance, the
+allowance question in `fr setup` (the default, $40.00 a month, applies until you set it in
+Settings) and `fr setup --plan-usd-monthly`, chat on your computer, and on your phone the amount
 field on Remote, a sentence you type or say there ("set the project budget to 0.015") and phone
-chat. In these fields and on your phone a comma works as the decimal point: 1,50 is CHF 1.50.
-What a session or a task spent reads the same on your phone as on your computer, in the francs
-it cost on the day it ran, whatever the day's exchange rate is now. On a session's page, each
+chat. In these fields and on your phone a comma works as the decimal point: 1,50 is $1.50.
+What a session or a task spent reads the same on your phone as on your computer. On a session's page, each
 task's figure under **Tasks in this session** is the one its own lines in the log add up to, and
 it stays the same when you tick **Details**. A plan card's total is its tasks' figures added up as
-they read, and the session you start from it says the same total ("It promised 2 tasks, about CHF
-0.25."), as does its review's "against an estimate of".
+they read, and the session you start from it says the same total ("It promised 2 tasks, about 
+$0.25."), as does its review's "against an estimate of".
 
 A start you ask for is checked the same way wherever you press it: the Start dialog, chat, your
 phone, Approve and start on a plan card and Continue on a budget card. A start above what is
@@ -2577,7 +2567,7 @@ left of your monthly cap, with nothing to run, or while your session already wai
 starts nothing and says why in the Start dialog's words; on your phone the row reads "not done
 on your PC" with that sentence, and Stop all stays on if it was on. A plan card or budget card
 whose start was refused says so on its answered line ("no session started, as it needs more
-than what is left of your monthly cap (CHF 1.60)"); press Start to give it less, or raise the
+than what is left of your monthly cap ($1.60)"); press Start to give it less, or raise the
 cap in Settings. A start nobody pressed at that moment (a project that starts by itself, a Start
 kept for a reset) never starts above what is left of your monthly cap; its work waits for your
 next Start.
@@ -2598,14 +2588,14 @@ for your Start, or for the session that new work starts, and its yes says so.
   (never after your computer's account name); an install from before still called "Alice"
   takes your name, or "Agent", the next time Forerunner starts.
 - A session that spent nothing shows no money: its **Last result** says what happened (for
-  example '"Write the about page" needs your decision (Inbox).') and no "CHF 0.00". One that
+  example '"Write the about page" needs your decision (Inbox).') and no "$0.00". One that
   stopped on an error before its first task says so, what to do and what is ready to continue
   ('The session stopped on an error before its first task: press Start to try again. "Write the
   about page" is ready to continue.'); one that stopped on an error later says "The session
   stopped on an error: press Start to try again." with the rest of its result. A Start that waited for a session that did the last task reads "Nothing was left to run." (2026-12-04). On its session page the log's last line reads "Session
   over: 1 needs you." and a task it spent nothing on shows no amount. (2026-12-03) Its row on
   the Sessions tab names no amount either, the session page's meter reads "Nothing spent of this
-  session's budget of CHF 5.00", and when you ask chat about it, it says "It spent nothing."
+  session's budget of $5.00", and when you ask chat about it, it says "It spent nothing."
 - When GitHub does not create a repository, you read why in words: in an organization you may
   not create repositories in, "Your GitHub account cannot create repositories in the
   organization club. Ask an owner of club to let members create repositories, or to create
@@ -2669,7 +2659,7 @@ model's context, a log or git.
 **Check for updates** on the Updates page asks the release feed; installing is its own click.
 While sessions run, **Update and restart** and **Roll back and restart** first say how many
 sessions the restart would stop and wait for your yes. **Run evaluations** (when the model watch
-held back paid evaluations) says what the runs may cost, in CHF, before it runs them.
+held back paid evaluations) says what the runs may cost before it runs them.
 
 ## When something goes wrong
 
@@ -2708,12 +2698,12 @@ Chat says what changed, so you can ask again. When you answer it, in Chat or in 
 header's count and the Inbox follow at once, and an open Chat drops its Yes and No; a question
 still waiting in the same project stays in the header ('Waiting for you: "Confirm the
 stack"'). The same holds for a setting or a budget you asked for in Chat: if it was changed in
-Settings meanwhile, your Yes says so ("The monthly cap is CHF 120.00 now, not CHF 150.00 as I
+Settings meanwhile, your Yes says so ("The monthly cap is $120.00 now, not $150.00 as I
 read it back. Nothing was changed; ask again if you still want it."). After "fix the tasks",
 your Yes still makes the changes when a session finished another task meanwhile; it says "The
 tasks changed since I checked them" only when a task the changes name changed, or a task was
 added or removed. An Undo you confirm in Chat says what is back ("Undone: the monthly cap is
-back to CHF 150.00."). A change made with your yes beside one the agent asked for is listed on
+back to $150.00."). A change made with your yes beside one the agent asked for is listed on
 Changes under both names ("J and Alice"). A note for a task's next brief is read back too when
 Chat wrote it for you, and only your own note is ever read as your instruction. When you ask in
 Chat to try a failed task again with words for it ("try the digest page again and use the old
@@ -2835,7 +2825,7 @@ the task that paused says "paused before the project's budget ran out" on its ca
 the session's result. Only if a step cost more than it was checked for and went past the limit
 do they say "paused at" and "Stopped at" it. A task whose work is done and whose review waits
 for room says so on its row, its card, the session page and the Sessions list ("1 review waits
-for room"). A task with its own budget that has spent nothing shows its budget alone ("CHF 0.01
+for room"). A task with its own budget that has spent nothing shows its budget alone ("$0.01
 budget"). When the critic's review of a task reaches
 the share of your subscription Forerunner may use, your choice under Which Claude does the work
 decides what happens, as for the work itself: with "then the API key" the review goes on there,
@@ -2931,7 +2921,7 @@ your task changes the same files, your Forerunner says so in a heads-up line and
   whoever opened them.
 - **Make one project and Work together.** The dialog says where each project's status is (for
   example "Status: issue #12 on GitHub", or none for a project that writes none), and no longer
-  shows a spend of CHF 0.00. Undo of a together join says that the together project left this
+  shows a spend of $0.00. Undo of a together join says that the together project left this
   computer and stays as it is on GitHub.
 - **Decision records.** The Overview's "Decision record: ..." link opens that record in Docs, and
   Docs lists the decision records the app keeps under the doc set ("Decision records: ...").
@@ -2977,16 +2967,16 @@ paused before this month's cap, the project's budget or your subscription's shar
 Before a start you are told what the month's cap will do to it (2026-11-30). A start you give a
 budget (the Start dialog, chat, the phone, Approve and start, Continue on a card) is refused when
 that budget is more than what is left of your monthly cap, and says so. A start that names no
-budget still starts and says before it starts "This month's cap has CHF 1.60 left: the work
+budget still starts and says before it starts "This month's cap has $1.60 left: the work
 pauses there until you raise the cap or the month ends.": the stopped bar says it beside
 "Continue where it stopped", and a start sent through the API gets it in its answer. When such a
 start is kept for your subscription's reset, its answer says instead that it starts then only if
 the cap has its budget left. A Start
 you kept for the credential's reset that the cap then refuses says on the project "Not started at
 10:02: raise this month's cap in Settings" with Open Settings (2026-12-01: a Stuck task's line comes
-first; before, "Not started at 10:02: this month's cap has CHF 2.40 left" with no button), and
-Overview's Next says "Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, below its
-CHF 4.00 budget.", with what is left at the moment you look; once you raise the cap or the month
+first; before, "Not started at 10:02: this month's cap has $2.40 left" with no button), and
+Overview's Next says "Your Start at 10:02 did not run: this month's cap has $2.40 left, below its
+$4.00 budget.", with what is left at the moment you look; once you raise the cap or the month
 turns, the line goes and Next still says "Your Start at 10:02 did not run: the month's cap had too
 little left then." until the next session starts.
 
@@ -3101,7 +3091,7 @@ is ready)."
   once GitHub answers". Press Start even when nothing else is ready: the Start dialog says
   'This session opens the waiting pull request of "Write the offline note" if GitHub answers; it
   costs nothing.' When other work runs too, the dialog says it after what the session runs:
-  'This session runs "Write the about page" (about CHF 0.02). It also opens the waiting pull
+  'This session runs "Write the about page" (about $0.02). It also opens the waiting pull
   request of "Write the offline note" if GitHub answers; that costs nothing.' (2026-12-04; before,
   only the work was said). If GitHub answers, the pull request opens with no model call; if it still does
   not, the session log says 'GitHub still did not answer: the pull request of "Write the offline
@@ -3122,11 +3112,11 @@ is ready)."
   the Start dialog there prices the whole task, not only its review.
 - When sessions are stopped and "Continue where it stopped" would keep a project's start for your
   subscription's reset, the stopped bar says before you press it when and on what condition it
-  starts, for example "Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF
-  2.40 now)." Allow sessions again starts nothing. Before, the bar said nothing for such a project
+  starts, for example "Continue starts Atlas at 09:30 if this month's cap has $5.00 left (
+  $2.40 now)." Allow sessions again starts nothing. Before, the bar said nothing for such a project
   (2026-12-02: the sentence now names the button it is about and fits on one line).
 - In the Start dialog, a budget above what is left of your monthly cap now says what to do too:
-  "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise
+  "That is more than what is left of your monthly cap ($1.60). Give the session less, or raise
   the cap in Settings." When one task waits on another that holds it, the dialog says the blocker
   once and its list line says only what to do ("Resume "Write the club song", or change what it
   waits for on the Tasks tab.").
@@ -3157,22 +3147,40 @@ is ready)."
   reply. Without Claude, "fix the tasks" answers "Fixing the tasks needs Claude: connect it in
   Settings, Basics." with "Open Settings", which opens Settings at Accounts and keys.
 
+### US dollars everywhere (2026-12-22)
+
+Every amount in Forerunner is in US dollars, the currency Claude is charged in: your limits, what a
+session, a task or an answer cost, and what a card asks for. No exchange rate is involved, so an
+amount you set is the amount that counts, today and later.
+
+If you used Forerunner while it counted in Swiss francs, it converts your limits the first time this
+version starts and tells you once, in the Inbox: **Forerunner now counts in US dollars**, with each
+limit as it was and as it is ("Monthly spending cap: CHF 120.00 is now $150.00"). A limit you had
+never changed keeps its number: CHF 150.00 a month becomes $150.00. You can change every one of them
+in Settings. What you spent before is unchanged; it was always recorded in dollars. The log of an
+old session keeps the words it was written with. Prices in your own texts (a task, an email, a note)
+are yours and stay in the currency you wrote. A change of a limit that was still waiting for your yes
+is taken back, and the same notice quotes it: ask for it again in dollars.
+
+You can type "5", "$5", "5.50", "5,50" or "1,250". An amount in another currency is not taken as
+dollars: you read "Forerunner counts in US dollars. Give the amount in dollars, like "$5"." "1.250"
+could be $1,250 or $1.25, so both are named and you type the one you mean. On the phone you can also
+say "50 cents", "5 bucks" or "2k".
+
+Every figure is rounded to the cent. In Costs, where many small figures stand under one total, a line
+says so when they add up to a few cents more or less.
+
+**Undo** on a budget or a limit works while it is still what that change made it. If it was changed
+again since, Undo says what it is now and leaves it alone. Undoing the first budget of a project asks
+first, because the project then has no budget of its own.
+
 ### One figure for the monthly cap, and a few corners (2026-12-03)
 
-- Your monthly cap is the CHF amount you set; what it allows in US dollars follows the day's
-  exchange rate. Settings, the Start dialog and your account all show that one CHF figure, and
-  no month's spending passes it, whatever the rate does: CHF 100.00 set at 0.80 is still CHF
-  100.00 at 1.25 and at 0.70. A new install's cap is CHF 150.00, and the same holds for it, for
-  a cap you put back yourself and for one put back with Undo. A project's session budget works
-  the same way: CHF 8.00 set today is CHF 8.00 for every session, whatever the rate. A project
-  with no session budget of its own gives each session CHF 5.00 at the day's rate, as Settings
-  says; before, such a session could spend CHF 7.81 at a rate of 1.25. The budget you type in
-  the Start dialog is kept in CHF too: a Start that waits for your credential's reset, or behind
-  another session, runs on the CHF you typed at the rate of the day it starts, and the session's
-  page, its meter and Continue say that CHF after any restart. CHF 8.00 typed at 0.80 and
-  started at 1.25 is CHF 8.00 (USD 6.40), not CHF 12.50 as before (2026-12-04).
-- Money is in CHF everywhere, hovering included: the session page's meter and the figures on
-  the Tasks and Costs tabs no longer show a US dollar amount when you point at them.
+- Settings, the Start dialog and your account all show one figure for your monthly cap, and no
+  month's spending passes it. A new install's cap is $150.00. A project with no session budget of
+  its own gives each session $5.00, as Settings says. The budget you type in the Start dialog is
+  kept: a Start that waits for your credential's reset, or behind another session, runs on the
+  amount you typed, and the session's page, its meter and Continue say it after any restart.
 - When a session leaves several tasks to another Forerunner's pull requests, its result says
   them in one sentence that names three and counts the rest: '"Write a.md", "Write b.md",
   "Write c.md" and 2 more wait for bob's pull requests to be merged.' Each task's row in Tasks

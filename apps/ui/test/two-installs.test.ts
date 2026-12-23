@@ -972,7 +972,7 @@ describe("w8-status-write, wave 8: one pinned status issue, one comment per Fore
       for (const t of texts) {
         expect(t).not.toContain(adaDevice);
         expect(t).not.toContain(bobDevice);
-        expect(visible(t)).not.toMatch(/CHF|USD|EUR|Spent|@|[0-9a-f]{8}-[0-9a-f]{4}-/);
+        expect(visible(t)).not.toMatch(/\$\d|USD|EUR|Spent|@|[0-9a-f]{8}-[0-9a-f]{4}-/);
       }
       // W8-write-6: Bob's Docs row and Settings say where his status is.
       const bobStatus = (await bob.client.docs(made.id)).find((d) => d.path === "docs/status.md");

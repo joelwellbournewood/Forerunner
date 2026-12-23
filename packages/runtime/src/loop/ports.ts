@@ -475,7 +475,7 @@ export interface SessionStatusUpdate {
   inFlight: string[];
   blocked: string[];
   next: string[];
-  /** One line in words: how the session ended and what it spent ("Done. Spent CHF 0.24."). */
+  /** One line in words: how the session ended and what it spent ("Done. Spent $0.24."). */
   note?: string;
 }
 

@@ -1,4 +1,4 @@
-import { DEFAULT_CHF_PER_USD, formatChf } from "@forerunner/billing";
+import { usdWords } from "@forerunner/billing";
 import { taskListFingerprint } from "@forerunner/commands";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
@@ -14,13 +14,12 @@ import type {
 } from "../loop/ports.ts";
 import { clockTime } from "../session/credential-wait.ts";
 import { shortStoppedPhrase } from "../session/credential-words.ts";
-import { moneyWords } from "../session/money-words.ts";
 import {
   applyTaskChanges,
   type ChangeRunResult,
   type CheckQuote,
   callsOf,
-  checkCostChf,
+  checkCostUsd,
   fenceTaskChanges,
   makesFixesAtOnce,
   quotedPhrase,
@@ -82,7 +81,6 @@ export interface ChatTaskFixDeps {
     humanId: string;
     projectId: string | null;
   }): Promise<{ usdMicro: number; level: "project" | "month" | "plan" } | null>;
-  chfPerUsd?(): number;
 }
 
 export interface ChatTaskFixInput {
@@ -152,12 +150,9 @@ export async function fixTasksInChat(input: ChatTaskFixInput): Promise<ChatTaskF
   if (!deps || !input.commands.planFix || !deps.check.provider()) return needsClaude();
   // One check of a project at a time (the session's boundary check holds the same lock).
   if (taskCheckRunning(project.id)) return nothing(fixBusyReply(project.name));
-  const rate = deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
-  // A01 (SK-hv-17): the footer says the CHF the check's call booked (`checkCostChf`); before, its
-  // USD at the rate chat held, another figure than the ledger's once the two rates differ.
-  let costChf = 0;
-  const footerOf = (usd: number) =>
-    usd > 0 ? fixCostFooter(moneyWords(formatChf(costChf), costChf)) : null;
+  // A01 (SK-hv-17): the footer says the amount the check's call booked (`checkCostUsd`).
+  let costUsd = 0;
+  const footerOf = (usd: number) => (usd > 0 ? fixCostFooter(usdWords(costUsd)) : null);
   const room = await deps.room?.({ humanId: turn.humanId, projectId: project.id }).catch((e) => {
     logger.warn("the room for the task check was not read", { error: errorMessage(e) });
     return null;
@@ -207,7 +202,7 @@ export async function fixTasksInChat(input: ChatTaskFixInput): Promise<ChatTaskF
       );
     }
     const cost = run.costUsdMicro;
-    costChf = await checkCostChf(store, run, rate);
+    costUsd = await checkCostUsd(store, run);
     if (run.status === "failed")
       return nothing(fixFailedReply(fresh.name), { costUsdMicro: cost, footer: footerOf(cost) });
     if (!run.reply.ok)

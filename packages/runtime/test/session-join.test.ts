@@ -206,7 +206,7 @@ describe("d1109-starts-engine, run C: a running session keeps its promise and ta
     ]);
     expect(ran).toEqual(["Task A", "Task B", "Task C"]);
     expect((await store.task.mustGet(d.id)).status).toBe("ready");
-    expect(r.summary).toMatch(/Left for your next Start: "Task D" \(about CHF 0\.\d\d\)\./);
+    expect(r.summary).toMatch(/Left for your next Start: "Task D" \(about \$0\.\d\d\)\./);
     expect((await events(r, JOINED_EVENT)).map((p) => (p as { title: string }).title)).toEqual([
       "Task C",
     ]);
@@ -339,7 +339,7 @@ describe("d1109-starts-engine, run C: a running session keeps its promise and ta
     expect(ran).toEqual(["Task A", "Task A part two"]);
     // d1109-selftasks-run (D7): the promised task is named after the step it waits for.
     expect(r.summary).toMatch(
-      /Left for your next Start: "Step before B" \(about CHF 0\.\d\d\) and "Task B", which waits for it\./,
+      /Left for your next Start: "Step before B" \(about \$0\.\d\d\) and "Task B", which waits for it\./,
     );
   });
 

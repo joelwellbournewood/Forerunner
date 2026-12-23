@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Clock, errorMessage, join, log } from "@forerunner/platform";
-import { budgetAt } from "@forerunner/state/budget-chf";
 import type { SessionTriggerKind } from "./runner.ts";
 
 /**
@@ -53,24 +52,10 @@ export function startByOf(req: Pick<StartRequest, "by" | "trigger">): StartBy | 
   return undefined;
 }
 
-/**
- * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the budget a start
- * names, at `rate` CHF per USD: its CHF figure as typed and the USD that figure allows at the rate
- * (`budgetAt`, the one helper every budget is read through). A start that names only USD (an API
- * caller, a filing session's cap) keeps that USD, its CHF at the rate. Null when it names none.
- * A USD named beside the CHF stands when it is that CHF's at `rate` already (fixup2 of
- * helpers-visible, money): a Continue's rest (`start-gate.ts`: the USD left, its CHF at the rate)
- * runs on that USD, never on the CHF read back, which can come out one micro-USD more than is
- * left; a USD of another rate (a kept or queued start) gives way to the CHF, as before.
- */
-export function startBudgetAt(
-  req: Pick<StartRequest, "budgetUsdMicro" | "budgetChfMicro">,
-  rate: number,
-): { usdMicro: number; chfMicro: number } | null {
+/** The budget a start names, in micro-dollars; null when it names none. */
+export function startBudgetOf(req: Pick<StartRequest, "budgetUsdMicro">): number | null {
   const usd = req.budgetUsdMicro ?? 0;
-  const chf = req.budgetChfMicro ?? 0;
-  if (!(usd > 0) && !(chf > 0)) return null;
-  return budgetAt({ budget_usd_micro: usd > 0 ? usd : 0, budget_chf_micro: chf }, rate);
+  return usd > 0 ? Math.round(usd) : null;
 }
 
 export interface StartRequest {
@@ -108,14 +93,6 @@ export interface StartRequest {
    * plan carries the cap of the session that filed it, so the plan is cut as the human saw it.
    */
   budgetUsdMicro?: number;
-  /**
-   * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the session's
-   * budget as the person typed it, in micro-CHF. When set, it is the budget: the session runs on
-   * the USD it allows at the rate of the moment it starts (`startBudgetAt`), so a start that waits
-   * in line or for a reset keeps the CHF typed whatever the rate then; `budgetUsdMicro` beside it
-   * is only that figure at the rate of the press.
-   */
-  budgetChfMicro?: number;
   /**
    * The answered hooks approval this start acts on (ADR 0088; `late-approval.ts`): a human
    * request a session filed for a tool call of its task and answered after that session
@@ -268,7 +245,6 @@ function sameStart(a: StartRequest, b: StartRequest): boolean {
     a.planApproved === b.planApproved &&
     a.approvalRequestId === b.approvalRequestId &&
     a.budgetUsdMicro === b.budgetUsdMicro &&
-    a.budgetChfMicro === b.budgetChfMicro &&
     startByOf(a) === startByOf(b) &&
     a.continues === b.continues
   );

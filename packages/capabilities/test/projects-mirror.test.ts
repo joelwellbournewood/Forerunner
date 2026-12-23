@@ -155,7 +155,6 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
     claim_expires: null,
     depends_on: [],
     budget_usd_micro: 0,
-    budget_chf_micro: 0,
     est_cost_usd_micro: 0,
     actual_cost_usd_micro: 1_234_567,
     owner_agent_id: null,
@@ -189,9 +188,7 @@ describe("ProjectsMirror", () => {
       project_id: w.projectId,
       task_id: t1,
       kind: "api",
-      usd_micro: 1_000_000,
-      chf_micro: 850_000,
-      rate_chf_per_usd: 0.85,
+      usd_micro: 850_000,
       model: "m",
     });
     await w.store.costLedger.record({
@@ -199,9 +196,7 @@ describe("ProjectsMirror", () => {
       project_id: w.projectId,
       task_id: t1,
       kind: "api",
-      usd_micro: 500_000,
-      chf_micro: 425_000,
-      rate_chf_per_usd: 0.85,
+      usd_micro: 425_000,
       model: "m",
     });
     const review = await w.store.review.insert({
@@ -247,9 +242,9 @@ describe("ProjectsMirror", () => {
     expect(i1?.body).toContain("Docs exist");
     expect(i1?.body).toContain("- README updated");
     expect(i1?.body).toContain("one way");
-    // No cost reaches GitHub (the ledger above has CHF 1.28 for the task).
+    // No cost reaches GitHub (the ledger above has $1.28 for the task).
     expect(i1?.fields.cost).toBeUndefined();
-    expect(i1?.body).not.toMatch(/CHF|USD|Cost/);
+    expect(i1?.body).not.toMatch(/\$\d|USD|Cost/);
     const i2 = list.find((i) => i.forerunnerTaskId === t2);
     expect(i2?.fields).toMatchObject({ Status: "Draft" });
     expect(i2?.fields.cost).toBeUndefined();
@@ -895,7 +890,7 @@ describe("ProjectsMirror", () => {
       });
       expect(item.fields?.Status).toBe(MIRROR_STATUS_LABELS[status]);
       expect(item.fields?.cost).toBeUndefined();
-      expect(item.body).not.toMatch(/CHF|USD|Cost/);
+      expect(item.body).not.toMatch(/\$\d|USD|Cost/);
       expect(item.fields?.review).toBeNull();
       expect(item.fields?.milestone).toBeNull();
       expect(item.forerunnerTaskId).toBe("t");
@@ -905,8 +900,7 @@ describe("ProjectsMirror", () => {
 
   it("caps a draft body at the host's limit and says where it was cut", () => {
     const extras = {
-      costChfMicro: null,
-      costUsdMicro: 0,
+      costUsdMicro: null,
       review: null,
       reviewLink: null,
       milestone: "M1",

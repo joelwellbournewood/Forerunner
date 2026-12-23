@@ -73,11 +73,9 @@ describe("d1109-sessions, run C: the words of the Sessions list (SL-3)", () => {
     ).toBe('Did 5 tasks: "A", "B", "C" and 2 more.');
     expect(
       plain(
-        sessionGist(
-          record({ paused: [{ ...task("Long report"), limit: "its budget of CHF 0.40" }] }),
-        ),
+        sessionGist(record({ paused: [{ ...task("Long report"), limit: "its budget of $0.40" }] })),
       ),
-    ).toBe('"Long report" paused at its budget of CHF 0.40.');
+    ).toBe('"Long report" paused at its budget of $0.40.');
     expect(plain(sessionGist(record({ failed: [task("Write the scope")] })))).toBe(
       '"Write the scope" failed.',
     );
@@ -106,7 +104,7 @@ describe("d1109-sessions, run C: the words of the Sessions list (SL-3)", () => {
       waiting: [],
       waitingForDocker: [],
       stopReason: "completed",
-      spentChfMicro: 0,
+      spentUsdMicro: 0,
       ...over,
     });
     const gist = (over: Partial<LastSessionOutcome>) =>
@@ -152,12 +150,12 @@ describe("d1109-sessions, run C: the words of the Sessions list (SL-3)", () => {
     );
     expect(
       withoutReadyClause(
-        "Did 2 tasks.\nThis session left 2 reviewed pull requests for you to merge. CHF 0.40.",
+        "Did 2 tasks.\nThis session left 2 reviewed pull requests for you to merge. $0.40.",
       ),
-    ).toBe("Did 2 tasks.\nCHF 0.40.");
+    ).toBe("Did 2 tasks.\n$0.40.");
     expect(
-      withoutReadyClause("Did 2 tasks.\nLeft 2 reviewed pull requests for you to merge. CHF 0.40."),
-    ).toBe("Did 2 tasks.\nCHF 0.40.");
+      withoutReadyClause("Did 2 tasks.\nLeft 2 reviewed pull requests for you to merge. $0.40."),
+    ).toBe("Did 2 tasks.\n$0.40.");
   });
 
   // U-111 (W8j-lce-stopkept-words): a result's kept-review sentence promises the next Start of
@@ -165,14 +163,14 @@ describe("d1109-sessions, run C: the words of the Sessions list (SL-3)", () => {
   it("withoutReadyClause drops the kept-review sentence too (U-111)", () => {
     expect(
       withoutReadyClause(
-        'Stopped by you. "Write the Contact page" keeps its work on this computer; your next Start reviews it without running it again. Less than CHF 0.01.',
+        'Stopped by you. "Write the Contact page" keeps its work on this computer; your next Start reviews it without running it again. Less than $0.01.',
       ),
-    ).toBe("Stopped by you. Less than CHF 0.01.");
+    ).toBe("Stopped by you. Less than $0.01.");
     expect(
       withoutReadyClause(
-        '"A" and "B" keep their work in pull requests #4 and #5; your next Start reviews them without running them again.\nCHF 0.40.',
+        '"A" and "B" keep their work in pull requests #4 and #5; your next Start reviews them without running them again.\n$0.40.',
       ),
-    ).toBe("CHF 0.40.");
+    ).toBe("$0.40.");
   });
 
   it("a long title is shortened at a word, never past 100 characters and never mid-word", () => {
@@ -232,23 +230,23 @@ describe("d1109-sessions, run C: the words of the Sessions list (SL-3)", () => {
   });
 
   it("spentWords gives the one figure and which credential paid it", () => {
-    expect(spentWords({ chfMicro: 800_000, kinds: ["api_key"] })).toBe("CHF 0.80 on your API key");
-    expect(spentWords({ chfMicro: 800_000, kinds: ["subscription"] })).toBe(
-      "CHF 0.80 of your Claude subscription's allowance",
+    expect(spentWords({ usdMicro: 800_000, kinds: ["api_key"] })).toBe("$0.80 on your API key");
+    expect(spentWords({ usdMicro: 800_000, kinds: ["subscription"] })).toBe(
+      "$0.80 of your Claude subscription's allowance",
     );
-    expect(spentWords({ chfMicro: 800_000, kinds: ["plan_credits"] })).toBe(
-      "CHF 0.80 of your plan credits",
+    expect(spentWords({ usdMicro: 800_000, kinds: ["plan_credits"] })).toBe(
+      "$0.80 of your plan credits",
     );
-    expect(spentWords({ chfMicro: 800_000, kinds: ["subscription", "api_key"] })).toBe(
-      "CHF 0.80 on your API key and your Claude subscription",
+    expect(spentWords({ usdMicro: 800_000, kinds: ["subscription", "api_key"] })).toBe(
+      "$0.80 on your API key and your Claude subscription",
     );
-    expect(spentWords({ chfMicro: 3_000, kinds: ["api_key"] })).toBe(
-      "less than CHF 0.01 on your API key",
+    expect(spentWords({ usdMicro: 3_000, kinds: ["api_key"] })).toBe(
+      "less than $0.01 on your API key",
     );
-    expect(spentWords({ chfMicro: 50_000, kinds: ["fake"] })).toBe("CHF 0.05");
-    expect(spentWords({ chfMicro: 50_000 })).toBe("CHF 0.05");
-    expect(spentWords({ chfMicro: 400_000, kinds: ["api_key"] }, { working: true })).toBe(
-      "CHF 0.40 so far on your API key",
+    expect(spentWords({ usdMicro: 50_000, kinds: ["fake"] })).toBe("$0.05");
+    expect(spentWords({ usdMicro: 50_000 })).toBe("$0.05");
+    expect(spentWords({ usdMicro: 400_000, kinds: ["api_key"] }, { working: true })).toBe(
+      "$0.40 so far on your API key",
     );
   });
 
@@ -304,29 +302,29 @@ describe("d1109-sessions, run C: the words of the Sessions list (SL-3)", () => {
       waiting: [],
       waitingForDocker: [],
       stopReason: "completed",
-      spentChfMicro: 40_000,
+      spentUsdMicro: 40_000,
     };
     const text = sessionResultLines({
       outcome,
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 4_000_000,
+      sessionCapUsdMicro: 4_000_000,
       openTasks: 0,
     }).join("\n");
-    expect(text).toBe('Did 1 task: "A".\nNothing left. CHF 0.04.');
-    expect(resultTextNow(text, outcome, 50_000)).toBe('Did 1 task: "A".\nNothing left. CHF 0.05.');
+    expect(text).toBe('Did 1 task: "A".\nNothing left. $0.04.');
+    expect(resultTextNow(text, outcome, 50_000)).toBe('Did 1 task: "A".\nNothing left. $0.05.');
     expect(resultTextNow(text, outcome, 3_000)).toBe(
-      'Did 1 task: "A".\nNothing left. Less than CHF 0.01.',
+      'Did 1 task: "A".\nNothing left. Less than $0.01.',
     );
     expect(resultTextNow(text, outcome, 40_000)).toBe(text);
     // A row from before run C (no stored outcome) or a text without that sentence: as stored.
     expect(resultTextNow(text, null, 50_000)).toBe(text);
-    expect(resultTextNow("Did 1 task. Spent CHF 0.04 in all.", outcome, 50_000)).toBe(
-      "Did 1 task. Spent CHF 0.04 in all.",
+    expect(resultTextNow("Did 1 task. Spent $0.04 in all.", outcome, 50_000)).toBe(
+      "Did 1 task. Spent $0.04 in all.",
     );
     // The sentence alone on its line.
-    expect(resultTextNow("Stopped by you.\nCHF 0.04.", outcome, 90_000)).toBe(
-      "Stopped by you.\nCHF 0.09.",
+    expect(resultTextNow("Stopped by you.\n$0.04.", outcome, 90_000)).toBe(
+      "Stopped by you.\n$0.09.",
     );
   });
 });
@@ -490,8 +488,7 @@ describe("d1109-sessions, run C: each session's record survives a restart (SL-1)
       });
     const a = await addTask("Write A");
     await addTask("Write B");
-    // CHF 0.40 at the fake rate of 0.8.
-    await addTask("Long report", 500_000);
+    await addTask("Long report", 400_000);
     const start = async () => {
       const started = await req<Json>("/sessions", {
         method: "POST",
@@ -571,7 +568,7 @@ describe("d1109-sessions, run C: each session's record survives a restart (SL-1)
     // The paused task's own row reads its limit, as its card names it.
     const s1Row = await second.rt.store.session.mustGet(s1);
     const outcome = (s1Row.handoff as { outcome?: { paused?: { limit: string }[] } }).outcome;
-    expect(outcome?.paused?.map((p) => p.limit)).toEqual(["its budget of CHF 0.40"]);
+    expect(outcome?.paused?.map((p) => p.limit)).toEqual(["its budget of $0.40"]);
     // Never an id, "intake" or USD where a person reads.
     const read = JSON.stringify(
       list.rows.map((r) => [r.gist, r.countsWords, r.endedWords, r.spentWords, r.startedBy]),
@@ -579,10 +576,10 @@ describe("d1109-sessions, run C: each session's record survives a restart (SL-1)
     expect(read).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|intake|USD/);
     // One figure per session: the row's and the session page's are the ledger's.
     for (const r of list.rows) {
-      const page = await second.req<{ spent: { chfMicro: number } }>(`/sessions/${r.id}`);
-      expect(page.spent.chfMicro).toBe(r.spent.chfMicro);
+      const page = await second.req<{ spent: { usdMicro: number } }>(`/sessions/${r.id}`);
+      expect(page.spent.usdMicro).toBe(r.spent.usdMicro);
       const booked = await second.rt.store.costLedger.sum({ sessionId: r.id });
-      if (booked.entries > 0) expect(r.spent.chfMicro).toBe(booked.chf_micro);
+      if (booked.entries > 0) expect(r.spent.usdMicro).toBe(booked.usd_micro);
     }
   }, 90_000);
 });
@@ -644,8 +641,7 @@ describe("d1109-sessions, run C: an interrupted session's length is the time it 
       task_id: done.id,
       run_id: run.id,
       kind: "api",
-      usd_micro: 25_000,
-      chf_micro: 20_000,
+      usd_micro: 20_000,
       model: "fake",
     });
     await clock.advance(2 * 60_000);
@@ -666,11 +662,11 @@ describe("d1109-sessions, run C: an interrupted session's length is the time it 
       endedWords: "Interrupted: Forerunner closed",
       gist: 'Did 1 task: "Create the page skeleton".',
       countsWords: "1 done",
-      spentWords: "CHF 0.02",
+      spentWords: "$0.02",
     });
-    const page = await second.req<{ spent: { chfMicro: number } }>(`/sessions/${session.id}`);
-    expect(page.spent.chfMicro).toBe(row?.spent.chfMicro);
-    expect(row?.spent.chfMicro).toBe(20_000);
+    const page = await second.req<{ spent: { usdMicro: number } }>(`/sessions/${session.id}`);
+    expect(page.spent.usdMicro).toBe(row?.spent.usdMicro);
+    expect(row?.spent.usdMicro).toBe(20_000);
     const summary = await second.req<{ lastSession: { id: string; summary: string } | null }>(
       `/projects/${project.id}/summary`,
     );
@@ -716,13 +712,13 @@ describe("l4-starts-sessions, run L4: a Sessions row counts what needed the pers
  * fixup-w8-l4-leftovers, wave 8 (L4i-left-31, siblings of the review's blocking item 1): a done
  * task whose review waits for room is said as its row says it on the Sessions row, in its counts,
  * its end words and its first line, never "paused" (before: "1 done, 1 paused · Ended: 1 paused",
- * and a session that did only that task read '"X" paused at its budget of CHF 0.01.').
+ * and a session that did only that task read '"X" paused at its budget of $0.01.').
  */
 describe("w8-l4-leftovers, wave 8: a Sessions row says a review that waits as its task row does (L4i-left-31)", () => {
   const done = { status: "completed", handoff: {}, plan: {} } as unknown as SessionRow;
   const waiting = {
     ...task("Write the pond notes"),
-    limit: "its budget of CHF 0.01",
+    limit: "its budget of $0.01",
     reviewWaits: true,
   };
   it("its counts and end words count the review apart", () => {
@@ -739,7 +735,7 @@ describe("w8-l4-leftovers, wave 8: a Sessions row says a review that waits as it
   });
   it("a session that did only that task says it is done and its review waits", () => {
     expect(plain(sessionGist(record({ paused: [waiting] })))).toBe(
-      '"Write the pond notes" is done; its review waits for room in its budget of CHF 0.01.',
+      '"Write the pond notes" is done; its review waits for room in its budget of $0.01.',
     );
     expect(
       plain(

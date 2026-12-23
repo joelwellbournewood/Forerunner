@@ -34,31 +34,31 @@ const tap = (humanId: string) => ({
 describe("undo asks for the confirmation of the value it restores (U-057)", () => {
   it("undoing a lowered monthly cap is a raise: it waits for this PC, and a chat yes is not enough", async () => {
     const w = await world();
-    // CHF 150 (the default ceiling) lowered to CHF 100: medium, a tap confirms it.
+    // $150 (the default ceiling) lowered to $100: medium, a tap confirms it.
     const lowered = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 100 },
+        params: { scope: "month", amountUsd: 100 },
         ctx: w.ctx(),
         confirmation: tap(w.human.id),
       }),
     );
     const capAfterLowering = (await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro;
-    expect(capAfterLowering).toBe(125_000_000);
+    expect(capAfterLowering).toBe(100_000_000);
 
     const p = pending(await w.executor.undo(lowered.changeLogId, w.ctx({ source: "ui" })));
     expect(p.decision).toBe("needs_device");
     expect(p.card.command).toBe("undo");
     expect(p.card.impact.risk).toBe("high");
-    expect(p.card.oldValue).toBe("CHF 100.00");
-    expect(p.card.newValue).toBe("CHF 150.00");
+    expect(p.card.oldValue).toBe("$100.00");
+    expect(p.card.newValue).toBe("$150.00");
     expect(p.readback).toContain("Confirm in the app on a paired device");
     // The Inbox shows the undo as a high-risk approval with the device's options.
     const request = await w.store.humanRequest.mustGet(p.pendingId);
     expect(request).toMatchObject({ kind: "approval", risk: "high", status: "open" });
     expect(request.options).toEqual(["approve on device", "reject"]);
     // Nothing changed yet, and the row is still undoable.
-    expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(125_000_000);
+    expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(100_000_000);
     expect((await w.store.changeLog.mustGet(lowered.changeLogId)).undo_state).toBe("undoable");
 
     // A typed yes is refused for a high-risk change; the card stays open.
@@ -66,13 +66,13 @@ describe("undo asks for the confirmation of the value it restores (U-057)", () =
       await w.executor.confirmByText(p.pendingId, "yes", { kind: "human", id: w.human.id }),
     );
     expect(chatYes.reason).toMatch(/paired device/);
-    expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(125_000_000);
+    expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(100_000_000);
 
     // This PC (the desktop device row) confirms; the cap is back and the row is undone.
     const r = done(
       await w.executor.confirmFromDevice(p.pendingId, { deviceId: w.desktop.id, biometric: false }),
     );
-    expect(r.sentence).toBe("Undone: the monthly cap is back to CHF 150.00.");
+    expect(r.sentence).toBe("Undone: the monthly cap is back to $150.00.");
     const human = await w.store.human.mustGet(w.human.id);
     expect(human.monthly_cap_usd_micro).toBe(0);
     expect((await w.store.changeLog.mustGet(lowered.changeLogId)).undo_state).toBe("undone");
@@ -86,13 +86,69 @@ describe("undo asks for the confirmation of the value it restores (U-057)", () =
     const raised = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 20 },
+        params: { scope: "session", amountUsd: 20 },
         ctx: w.ctx(),
         confirmation: tap(w.human.id),
       }),
     );
     const u = done(await w.executor.undo(raised.changeLogId, w.ctx()));
-    expect(u.sentence).toBe("Undone: the session budget for PharmaWatch is back to CHF 5.00.");
+    expect(u.sentence).toBe("Undone: the session budget for PharmaWatch is back to $5.00.");
+    await w.store.close();
+  });
+
+  it("a limit set again since is never written over: the Undo of the first change says what it is now", async () => {
+    const w = await world();
+    const set = async (params: Record<string, unknown>) =>
+      done(
+        await w.executor.execute({
+          name: "budget.set",
+          params,
+          ctx: w.ctx({ source: "ui" }),
+          confirmation: tap(w.human.id),
+        }),
+      ).changeLogId;
+    const again = (now: string, mine: string) =>
+      `is ${now} now, not the ${mine} of this change: it was changed again since`;
+    for (const [scope, what] of [
+      ["session", "The session budget for PharmaWatch"],
+      ["project", "The project budget for PharmaWatch"],
+    ] as const) {
+      const first = await set({ scope, amountUsd: 7 });
+      const second = await set({ scope, amountUsd: 11 });
+      const r = refused(await w.executor.undo(first, w.ctx({ source: "ui" })));
+      expect(r.reason).toBe(`${what} ${again("$11.00", "$7.00")}`);
+      // Undone in turn, last first, each goes back as before.
+      done(await w.executor.undo(second, w.ctx({ source: "ui" })));
+      done(
+        await w.executor.undo(first, w.ctx({ source: "ui" }), { confirmation: tap(w.human.id) }),
+      );
+    }
+    const night = "2026-10-21T04:00:00.000Z";
+    const later = "2026-10-21T09:00:00.000Z";
+    const tonight = await set({ scope: "session", amountUsd: 12, until: night });
+    await set({ scope: "session", amountUsd: 15, until: later });
+    expect(refused(await w.executor.undo(tonight, w.ctx({ source: "ui" }))).reason).toContain(
+      again("$15.00", "$12.00"),
+    );
+    // The first one's time runs out: the second stays until its own.
+    await w.clock.advance(Date.parse(night) - w.clock.now() + 1_000);
+    const project = await w.store.project.mustGet(w.pharma.id);
+    expect(project.settings.session_budget_override).toMatchObject({ cap_usd_micro: 15_000_000 });
+    await w.store.close();
+  });
+
+  it("undoing the first budget of a project leaves it without one, which is asked", async () => {
+    const w = await world();
+    const first = done(
+      await w.executor.execute({
+        name: "budget.set",
+        params: { scope: "project", amountUsd: 5 },
+        ctx: w.ctx({ source: "ui" }),
+        confirmation: tap(w.human.id),
+      }),
+    );
+    pending(await w.executor.undo(first.changeLogId, w.ctx({ source: "ui" })));
+    expect((await w.store.project.mustGet(w.pharma.id)).budget_usd_micro).toBe(5_000_000);
     await w.store.close();
   });
 
@@ -101,7 +157,7 @@ describe("undo asks for the confirmation of the value it restores (U-057)", () =
     const lowered = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 100 },
+        params: { scope: "month", amountUsd: 100 },
         ctx: w.ctx(),
         confirmation: tap(w.human.id),
       }),
@@ -110,9 +166,9 @@ describe("undo asks for the confirmation of the value it restores (U-057)", () =
     const p = pending(await fresh.undo(lowered.changeLogId, w.ctx()));
     expect(p.decision).toBe("needs_device");
     // W15-34: the change's own name and one plain question, never "undo: …".
-    expect(p.card.what).toBe("Lowered the monthly cap from CHF 150.00 to CHF 100.00.");
+    expect(p.card.what).toBe("Lowered the monthly cap from $150.00 to $100.00.");
     expect(p.readback).toBe(
-      'Take back "Lowered the monthly cap from CHF 150.00 to CHF 100.00"? Confirm in the app on a paired device.',
+      'Take back "Lowered the monthly cap from $150.00 to $100.00"? Confirm in the app on a paired device.',
     );
     done(await fresh.confirmFromDevice(p.pendingId, { deviceId: w.phone.id, biometric: true }));
     expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(0);
@@ -355,7 +411,7 @@ describe("fixup-l4-selftasks-chat: an Undo read back in chat waits until it is a
     const lowered = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 100 },
+        params: { scope: "month", amountUsd: 100 },
         ctx: w.ctx(),
         confirmation: tap(w.human.id),
       }),
@@ -383,9 +439,9 @@ describe("fixup-l4-selftasks-chat: an Undo read back in chat waits until it is a
     );
     // l4-selftasks-carried (L4f-left-3): after a restart the Undo read back in chat is told as
     // it is without one, from what its card puts back (the card of the change itself lived in
-    // the process that made it). Before: "Undone: Lowered the monthly cap from CHF 150.00 to
-    // CHF 100.00.", the change log row's sentence.
-    expect(r.sentence).toBe("Undone: the monthly cap is back to CHF 150.00.");
+    // the process that made it). Before: "Undone: Lowered the monthly cap from $150.00 to
+    // $100.00.", the change log row's sentence.
+    expect(r.sentence).toBe("Undone: the monthly cap is back to $150.00.");
     expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(0);
     expect((await w.store.changeLog.mustGet(lowered.changeLogId)).undo_state).toBe("undone");
     await w.store.close();

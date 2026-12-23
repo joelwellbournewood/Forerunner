@@ -505,7 +505,7 @@ describe("bench: the smoke journey's checks on structure and states", () => {
   it("the plan card's task count and titles, whatever the titles are", () => {
     const card = [
       'Plan for "Quote page": 4 tasks',
-      "Build the quote page · coder · about CHF 0.64",
+      "Build the quote page · coder · about $0.64",
       "Test the pick logic and page rendering · tester",
       "Human decisions: hosting, repository, quote source · you",
       "Publish the page and write the runbook · ops-deploy · Needs Docker",
@@ -725,7 +725,7 @@ describe("w8-two-homes, wave 8: two people's benches on one GitHub (W8-homes-3, 
   });
 
   it("text bound for GitHub: a money figure, an email address and an @mention are found; a noreply address is not", () => {
-    expect(checks.privateOnGithub("Spent CHF 3.20 so far")).toEqual(["a money figure"]);
+    expect(checks.privateOnGithub("Spent $3.20 so far")).toEqual(["a money figure"]);
     expect(checks.privateOnGithub("costs $4")).toEqual(["a money figure"]);
     expect(checks.privateOnGithub("ask ada@example.com")).toEqual(["an email address"]);
     expect(checks.privateOnGithub("thanks @bob for the review")).toEqual(["an @mention"]);

@@ -15,7 +15,7 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 const SENTENCE =
-  "switch to the game, give it 15 francs until tomorrow and start a session on my PC";
+  "switch to the game, give it 15 dollars until tomorrow and start a session on my PC";
 
 test("scenario 9: one sentence, one change card, confirm, the PC starts, the change log shows it with undo", async ({
   page,
@@ -37,7 +37,7 @@ test("scenario 9: one sentence, one change card, confirm, the PC starts, the cha
     "the active project: PharmaWatch to Space game.",
   );
   await expect(page.getByTestId("m-card-text")).toContainText(
-    "tonight's session budget for Space game: the current budget to CHF 15.00, until 06:00.",
+    "tonight's session budget for Space game: the current budget to $15.00, until 06:00.",
   );
   await expect(page.getByTestId("m-card-text")).toContainText(
     "a session on Space game on your PC: no session to running.",
@@ -72,7 +72,7 @@ test("scenario 9: one sentence, one change card, confirm, the PC starts, the cha
   ]);
   expect(body.params.plan[1]?.params).toMatchObject({
     scope: "session",
-    amountChf: 15,
+    amountUsd: 15,
     project: "proj_game",
   });
   expect(body.params.plan[2]?.params).toEqual({ project: "proj_game", runner: "pc" });

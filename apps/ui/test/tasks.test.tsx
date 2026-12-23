@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
-import { formatChf } from "../src/lib/money.ts";
+import { formatUsd } from "../src/lib/money.ts";
 import { actionExplain } from "../src/lib/task-actions.ts";
 import {
   AGENT_ONLY_STATUSES as UI_AGENT_ONLY,
@@ -138,7 +138,7 @@ describe("Tasks tab (design §3.5)", () => {
     const review = within(rows[2] as HTMLElement);
     expect(review.getByText("Add the search box to the header")).toBeInTheDocument();
     expect(review.getByText("coder")).toBeInTheDocument();
-    expect(review.getByText("CHF 3.60")).toBeInTheDocument();
+    expect(review.getByText("$3.60")).toBeInTheDocument();
     // The critic's call in plain words (U-074).
     expect(review.getByText("sent back")).toBeInTheDocument();
     // The review level in words: "Light review", never "tier 1".
@@ -157,7 +157,7 @@ describe("Tasks tab (design §3.5)", () => {
     addTask(harness, "task_wait", "Create notes/todo.md", {
       dependsOn: ["task_3"],
       specialist: null,
-      cap: { usdMicro: 3_000_000, chfMicro: 2_400_000 },
+      cap: { usdMicro: 2_400_000 },
     });
     addTask(harness, "task_full", "Add a LICENSE file (MIT)", { riskTier: 2 });
     addTask(harness, "task_me", "Confirm the hosting with me", { specialist: "person" });
@@ -169,7 +169,7 @@ describe("Tasks tab (design §3.5)", () => {
     // No specialist chosen yet: the agent's choice, and the cap is the coder's (the planner's);
     // the line names no specialist the row does not show (polish-words, later #74).
     expect(waiting).toHaveTextContent("Agent's choice");
-    expect(within(waiting).getByTestId("task-cap")).toHaveTextContent("each run stops at CHF 2.40");
+    expect(within(waiting).getByTestId("task-cap")).toHaveTextContent("each run stops at $2.40");
     expect(within(waiting).getByTestId("task-cap")).not.toHaveTextContent(/coder/);
     // A task for the person: "You", and no run limit (no specialist runs it).
     const mine = await rowOf("task_me");
@@ -640,7 +640,7 @@ describe("Tasks tab (design §3.5)", () => {
       id: `${work.id}-h1`,
       specialist: "coder-helper",
       outcome: "killed",
-      cost: { usdMicro: 41_000, chfMicro: 32_800 },
+      cost: { usdMicro: 32_800 },
       createdAt: "2026-04-01T12:00:00.000Z",
       parentRunId: work.id,
     });
@@ -650,7 +650,7 @@ describe("Tasks tab (design §3.5)", () => {
     expect(runs.map((r) => r.getAttribute("data-kind")).sort()).toEqual(["helper", "work"]);
     const helper = runs.find((r) => r.getAttribute("data-kind") === "helper") as HTMLElement;
     const own = runs.find((r) => r.getAttribute("data-kind") === "work") as HTMLElement;
-    expect(helper).toHaveTextContent(/^coder's helper · .* · Stopped · CHF 0\.03/);
+    expect(helper).toHaveTextContent(/^coder's helper · .* · Stopped · \$0\.03/);
     expect(helper).not.toHaveTextContent(/Review/);
     expect(helper).not.toHaveTextContent("Wrote the page");
     expect(within(helper).queryByTestId("drawer-files")).toBeNull();
@@ -890,9 +890,9 @@ describe("Tasks tab (design §3.5)", () => {
       title: "Confirm the hosting choice",
       riskTier: 2,
       specialist: "person",
-      // w8j-chf-budgets (W8j-chf-task): CHF 1.50 as typed; the daemon keeps it (before: USD 1.875
-      // at the project's rate, 0.80 CHF per USD).
-      budgetChfMicro: 1_500_000,
+      // w8j-chf-budgets (W8j-chf-task): $1.50 as typed; the daemon keeps it (before,
+      // another figure than the one typed).
+      budgetUsdMicro: 1_500_000,
       status: "ready",
     });
     // In the list at its place in the run order, with its Undo.
@@ -1178,18 +1178,18 @@ describe("Tasks tab (design §3.5)", () => {
     expect(created).toHaveTextContent("High priority");
   });
 
-  it("creates a task with the budget converted at the project's rate; it shows that budget as what stops it (U-042)", async () => {
+  it("creates a task with the budget as typed; it shows that budget as what stops it (U-042)", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     renderApp("/projects/proj_atlas/tasks", harness);
     await screen.findAllByTestId("task-row");
-    // A budget of USD 6 (CHF 4.80) and an estimate of USD 4 (CHF 3.20): the budget stops it.
+    // A budget of $4.80 and an estimate of $3.20: the budget stops it.
     const withBudget = within(await rowOf("task_2")).getByTestId("task-cap");
-    expect(withBudget).toHaveTextContent("of CHF 4.80 budget");
-    expect(withBudget).not.toHaveTextContent("CHF 3.20");
-    // No budget: each run stops at the researcher's limit per run (USD 2.50, CHF 2.00).
+    expect(withBudget).toHaveTextContent("of $4.80 budget");
+    expect(withBudget).not.toHaveTextContent("$3.20");
+    // No budget: each run stops at the researcher's limit per run ($2.00).
     expect(within(await rowOf("task_3")).getByTestId("task-cap")).toHaveTextContent(
-      "each run stops at CHF 2.00 (the researcher's limit)",
+      "each run stops at $2.00 (the researcher's limit)",
     );
     await user.click(screen.getByTestId("new-task"));
     const dialog = await screen.findByTestId("new-task-dialog");
@@ -1209,14 +1209,14 @@ describe("Tasks tab (design §3.5)", () => {
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      // w8j-chf-budgets: the CHF typed (before: USD 5.00 at 0.80).
-      budgetChfMicro: 4_000_000,
+      // w8j-chf-budgets: the amount typed.
+      budgetUsdMicro: 4_000_000,
     });
     const title = await screen.findByText("Write the deploy runbook");
     const row = title.closest("[data-testid=task-row]") as HTMLElement;
     // fixup-w8-l4-leftovers (L4i-left-64): the new task spent nothing, so its row shows no amount
-    // and the line reads on its own (before: "of CHF 4.00 budget" after an empty cost).
-    expect(within(row).getByTestId("task-cap").textContent).toBe("CHF 4.00 budget");
+    // and the line reads on its own (before: "of $4.00 budget" after an empty cost).
+    expect(within(row).getByTestId("task-cap").textContent).toBe("$4.00 budget");
   });
 
   it("a done task says how it was checked, and its drawer opens the evidence: the checks, the page tried and its screenshot (ADR 0104)", async () => {
@@ -1904,14 +1904,14 @@ describe("w15-run, wave 15: one figure per task (W15-20)", () => {
     const harness = createHarness();
     addTask(harness, "t_spent", "Write the club notes", {
       status: "done",
-      actual: money(10_000_000),
-      spent: money(15_000_000),
+      actual: money(8_000_000),
+      spent: money(12_000_000),
     });
     renderApp("/projects/proj_atlas/tasks?task=t_spent", harness);
     const row = await rowOf("t_spent");
-    const shown = formatChf(money(15_000_000).chfMicro);
+    const shown = formatUsd(money(12_000_000).usdMicro);
     expect(row).toHaveTextContent(shown);
-    expect(row).not.toHaveTextContent(formatChf(money(10_000_000).chfMicro));
+    expect(row).not.toHaveTextContent(formatUsd(money(8_000_000).usdMicro));
     const drawer = await screen.findByTestId("task-drawer");
     await waitFor(() => expect(drawer).toHaveTextContent(`spent ${shown}`));
   });
@@ -2056,8 +2056,8 @@ describe("w15-review, wave 15", () => {
 
 /**
  * l3-money-screens, run L3 (live check 3's L3-run-3 and L3-run-4). The Tasks row showed the
- * task's cost with its reviews ("CHF 0.13") above "of CHF 0.20 budget", while the budget counts
- * only the work (CHF 0.09; the run's own line said "This run may spend CHF 0.11"); and the
+ * task's cost with its reviews ("$0.13") above "of $0.20 budget", while the budget counts
+ * only the work ($0.09; the run's own line said "This run may spend $0.11"); and the
  * drawer's run line kept the figure it read when the drawer opened while the run spent on.
  */
 describe("f24-accepted-notes: an accepted review's points reach the row and the drawer (U-104)", () => {
@@ -2139,8 +2139,8 @@ describe("f24-accepted-notes: an accepted review's points reach the row and the 
 });
 
 describe("l3-money-screens, run L3", () => {
-  /** Amounts in micro-USD as a person reads them (CHF at the fake's rate of 0.8). */
-  const chf = (usdMicro: number) => formatChf(money(usdMicro).chfMicro);
+  /** Micro-dollars as a person reads them. */
+  const usd = (usdMicro: number) => formatUsd(money(usdMicro).usdMicro);
   /** A running work run of a task, as the daemon's GET /tasks/:id lists it. */
   function runningRun(harness: Harness, id: string, taskId: string, usdMicro: number) {
     const base = harness.daemon.state.runs[0] as (typeof harness.daemon.state.runs)[number];
@@ -2164,44 +2164,44 @@ describe("l3-money-screens, run L3", () => {
       .find((r) => r.getAttribute("data-kind") === "work") as HTMLElement;
 
   // d1116-budget-all (BA-9): the owner's "yes it should count critics reviews, and fixes." The
-  // budget counts the task's one figure, its reviews included (before: 'CHF 0.11 of CHF 0.20
-  // budget left; reviews are not counted' under a cost of CHF 0.13, and the tooltip 'Runs of
+  // budget counts the task's one figure, its reviews included (before: '$0.11 of $0.20
+  // budget left; reviews are not counted' under a cost of $0.13, and the tooltip 'Runs of
   // this task stop when the work's spend reaches this budget. The critic's reviews are not
   // counted in it.').
   it("L3-run-3: after a review, a running task's budget line goes with the one figure above it, reviews included", async () => {
     const harness = createHarness();
-    // Budget CHF 0.20; the work and a review CHF 0.13; left CHF 0.07.
+    // Budget $0.20; the work and a review $0.13; left $0.07.
     addTask(harness, "t_sent_back", "Write the Swiss pairing tool with tests", {
       status: "in_progress",
       specialist: "coder",
-      budget: money(250_000),
-      actual: money(162_500),
-      spent: money(162_500),
-      cap: money(87_500),
+      budget: money(200_000),
+      actual: money(130_000),
+      spent: money(130_000),
+      cap: money(70_000),
       capSource: "task_budget",
     });
     // The reviews took the cost to the budget: used up.
     addTask(harness, "t_past", "Write the Elo tool with tests", {
       status: "in_progress",
       specialist: "coder",
-      budget: money(250_000),
-      actual: money(250_000),
-      spent: money(250_000),
+      budget: money(200_000),
+      actual: money(200_000),
+      spent: money(200_000),
       cap: money(0),
       capSource: "task_budget",
     });
     renderApp("/projects/proj_atlas/tasks", harness);
     const row = await rowOf("t_sent_back");
-    expect(row).toHaveTextContent(chf(162_500));
+    expect(row).toHaveTextContent(usd(130_000));
     const cap = within(row).getByTestId("task-cap");
-    expect(cap.textContent).toBe(`of ${chf(250_000)} budget`);
+    expect(cap.textContent).toBe(`of ${usd(200_000)} budget`);
     expect(cap).toHaveAttribute(
       "title",
       "Its work, the critic's reviews and any fixes all count. The task pauses at this budget and keeps its work.",
     );
     const past = await rowOf("t_past");
-    expect(past).toHaveTextContent(chf(250_000));
-    expect(within(past).getByTestId("task-cap").textContent).toBe(`${chf(250_000)} budget used up`);
+    expect(past).toHaveTextContent(usd(200_000));
+    expect(within(past).getByTestId("task-cap").textContent).toBe(`${usd(200_000)} budget used up`);
     expect(
       screen
         .getAllByTestId("task-cap")
@@ -2210,34 +2210,34 @@ describe("l3-money-screens, run L3", () => {
     ).not.toMatch(/reviews are not counted/);
   });
 
-  it("L3-run-3: before any review the cost is what the budget counts, so the line stays 'of CHF 0.20 budget'; at the budget it says it is used up", async () => {
+  it("L3-run-3: before any review the cost is what the budget counts, so the line stays 'of $0.20 budget'; at the budget it says it is used up", async () => {
     const harness = createHarness();
     addTask(harness, "t_working", "Write the Swiss pairing tool with tests", {
       status: "in_progress",
       specialist: "coder",
-      budget: money(250_000),
-      actual: money(75_000),
-      spent: money(75_000),
-      cap: money(175_000),
+      budget: money(200_000),
+      actual: money(60_000),
+      spent: money(60_000),
+      cap: money(140_000),
       capSource: "task_budget",
     });
     addTask(harness, "t_used", "Write the Elo tool with tests", {
       status: "in_progress",
       specialist: "coder",
-      budget: money(250_000),
-      actual: money(250_000),
-      spent: money(250_000),
+      budget: money(200_000),
+      actual: money(200_000),
+      spent: money(200_000),
       cap: money(0),
       capSource: "task_budget",
     });
     renderApp("/projects/proj_atlas/tasks", harness);
     expect(within(await rowOf("t_working")).getByTestId("task-cap")).toHaveTextContent(
-      /^of CHF 0\.20 budget$/,
+      /^of \$0\.20 budget$/,
     );
     const used = within(await rowOf("t_used")).getByTestId("task-cap");
     // d1116-budget-all (BA-9): before, '...; reviews are not counted'.
-    expect(used).toHaveTextContent(/^CHF 0\.20 budget used up$/);
-    expect(used.textContent).not.toContain("CHF 0.00");
+    expect(used).toHaveTextContent(/^\$0\.20 budget used up$/);
+    expect(used.textContent).not.toContain("$0.00");
   });
 
   it("L3-run-4: the drawer's run line follows the run's spend while the drawer stays open, with no Loading flash and no new version", async () => {
@@ -2246,8 +2246,8 @@ describe("l3-money-screens, run L3", () => {
     addTask(harness, "t_live_spend", "Write the Swiss pairing tool with tests", {
       status: "in_progress",
       specialist: "coder",
-      actual: money(12_500),
-      spent: money(12_500),
+      actual: money(10_000),
+      spent: money(10_000),
       version: 4,
     });
     const session = harness.daemon.state
@@ -2259,12 +2259,12 @@ describe("l3-money-screens, run L3", () => {
       endedAt: null,
       summary: "",
     });
-    const run = runningRun(harness, "run_spend", "t_live_spend", 12_500);
+    const run = runningRun(harness, "run_spend", "t_live_spend", 10_000);
     run.sessionId = "sess_spend";
     renderApp("/projects/proj_atlas/tasks?task=t_live_spend", harness, liveEvents(harness));
     const drawer = await screen.findByTestId("task-drawer");
-    await waitFor(() => expect(workRunIn(drawer)).toHaveTextContent(`Running · ${chf(12_500)}`));
-    expect(drawer).toHaveTextContent(`spent ${chf(12_500)}`);
+    await waitFor(() => expect(workRunIn(drawer)).toHaveTextContent(`Running · ${usd(10_000)}`));
+    expect(drawer).toHaveTextContent(`spent ${usd(10_000)}`);
     // From here on the drawer never shows its Loading line again.
     let flashed = false;
     const watch = new MutationObserver(() => {
@@ -2275,12 +2275,12 @@ describe("l3-money-screens, run L3", () => {
     // and its status did not (ADR 0112 point 6).
     const task = harness.daemon.state.tasks.find((t) => t.id === "t_live_spend");
     if (!task) throw new Error("no t_live_spend");
-    task.actual = money(75_000);
-    task.spent = money(75_000);
-    run.cost = money(75_000);
+    task.actual = money(60_000);
+    task.spent = money(60_000);
+    run.cost = money(60_000);
     for (const l of harness.daemon.state.listeners) l("project.changed", { id: "proj_atlas" });
-    await waitFor(() => expect(drawer).toHaveTextContent(`spent ${chf(75_000)}`));
-    await waitFor(() => expect(workRunIn(drawer)).toHaveTextContent(`Running · ${chf(75_000)}`));
+    await waitFor(() => expect(drawer).toHaveTextContent(`spent ${usd(60_000)}`));
+    await waitFor(() => expect(workRunIn(drawer)).toHaveTextContent(`Running · ${usd(60_000)}`));
     watch.disconnect();
     expect(flashed).toBe(false);
     // The person's Stop goes with the version the drawer read: booking moved none.
@@ -2299,19 +2299,19 @@ describe("l3-money-screens, run L3", () => {
     addTask(harness, "t_split", "Write the Elo tool with tests", {
       status: "in_progress",
       specialist: "coder",
-      actual: money(75_000),
-      spent: money(75_000),
+      actual: money(60_000),
+      spent: money(60_000),
     });
     // The run's own write of the last call lands after the task's (executor.ts onEvent and
     // runner.ts recordStep are two writes): the first read finds the task ahead of its run.
-    const run = runningRun(harness, "run_split", "t_split", 12_500);
+    const run = runningRun(harness, "run_split", "t_split", 10_000);
     renderApp("/projects/proj_atlas/tasks?task=t_split", harness, liveEvents(harness));
     const drawer = await screen.findByTestId("task-drawer");
-    await waitFor(() => expect(workRunIn(drawer)).toHaveTextContent(`Running · ${chf(12_500)}`));
+    await waitFor(() => expect(workRunIn(drawer)).toHaveTextContent(`Running · ${usd(10_000)}`));
     // Now the run's write lands; the task's spend, version and status stay as they were.
-    run.cost = money(75_000);
+    run.cost = money(60_000);
     for (const l of harness.daemon.state.listeners) l("project.changed", { id: "proj_atlas" });
-    await waitFor(() => expect(workRunIn(drawer)).toHaveTextContent(`Running · ${chf(75_000)}`));
+    await waitFor(() => expect(workRunIn(drawer)).toHaveTextContent(`Running · ${usd(60_000)}`));
   });
 });
 
@@ -2321,40 +2321,40 @@ describe("l3-money-screens, run L3", () => {
  * drawer and the hints say so, and never that the reviews are not counted.
  */
 describe("d1116-budget-all, run C", () => {
-  const chf = (usdMicro: number) => formatChf(money(usdMicro).chfMicro);
+  const usd = (usdMicro: number) => formatUsd(money(usdMicro).usdMicro);
   const TITLE =
     "Its work, the critic's reviews and any fixes all count. The task pauses at this budget and keeps its work.";
   const HINT =
     "Its work, the critic's reviews and any fixes count. Empty: each run stops at its specialist's limit.";
 
-  it("the line is 'of CHF 0.20 budget' below the budget, 'CHF 0.20 budget used up' at cap 0 or at the budget, never CHF 0.00; the specialist's limit reads as before", async () => {
+  it("the line is 'of $0.20 budget' below the budget, '$0.20 budget used up' at cap 0 or at the budget, never $0.00; the specialist's limit reads as before", async () => {
     const harness = createHarness();
     const budgeted = {
       status: "in_progress",
       specialist: "coder",
-      budget: money(250_000),
+      budget: money(200_000),
     } as const;
-    // CHF 0.13 of CHF 0.20, after a review.
+    // $0.13 of $0.20, after a review.
     addTask(harness, "t_below", "Write the Swiss pairing tool with tests", {
       ...budgeted,
-      actual: money(162_500),
-      spent: money(162_500),
-      cap: money(87_500),
+      actual: money(130_000),
+      spent: money(130_000),
+      cap: money(70_000),
       capSource: "task_budget",
     });
-    // Nothing left to start a run, though the figure reads a centime under the budget.
+    // Nothing left to start a run, though the figure reads a cent under the budget.
     addTask(harness, "t_cap0", "Write the Elo tool with tests", {
       ...budgeted,
-      actual: money(249_000),
-      spent: money(249_000),
+      actual: money(194_000),
+      spent: money(194_000),
       cap: money(0),
       capSource: "task_budget",
     });
     // A late booking took it past its budget (the hooks check a call's worst case before it).
     addTask(harness, "t_over", "Write the rating chart", {
       ...budgeted,
-      actual: money(262_500),
-      spent: money(262_500),
+      actual: money(210_000),
+      spent: money(210_000),
       cap: money(0),
       capSource: "task_budget",
     });
@@ -2369,18 +2369,18 @@ describe("d1116-budget-all, run C", () => {
     });
     renderApp("/projects/proj_atlas/tasks", harness);
     const below = within(await rowOf("t_below")).getByTestId("task-cap");
-    expect(below.textContent).toBe("of CHF 0.20 budget");
+    expect(below.textContent).toBe("of $0.20 budget");
     expect(below).toHaveAttribute("title", TITLE);
     for (const id of ["t_cap0", "t_over"]) {
       const cap = within(await rowOf(id)).getByTestId("task-cap");
-      expect(cap.textContent).toBe("CHF 0.20 budget used up");
+      expect(cap.textContent).toBe("$0.20 budget used up");
       expect(cap).toHaveAttribute("title", TITLE);
     }
     expect(within(await rowOf("t_limit")).getByTestId("task-cap").textContent).toBe(
-      "each run stops at CHF 2.40 (the coder's limit)",
+      "each run stops at $3.00 (the coder's limit)",
     );
     const all = screen.getAllByTestId("task-cap").map((c) => c.textContent ?? "");
-    expect(all.join(" | ")).not.toMatch(/reviews are not counted|CHF 0\.00/);
+    expect(all.join(" | ")).not.toMatch(/reviews are not counted|\$0\.00/);
   });
 
   it("the drawer's header says the one figure of its budget; New task and Edit say what the budget counts", async () => {
@@ -2390,17 +2390,17 @@ describe("d1116-budget-all, run C", () => {
     addTask(harness, "t_drawer", "Write the Swiss pairing tool with tests", {
       status: "ready",
       specialist: "coder",
-      budget: money(250_000),
-      actual: money(162_500),
-      spent: money(162_500),
-      cap: money(87_500),
+      budget: money(200_000),
+      actual: money(130_000),
+      spent: money(130_000),
+      cap: money(70_000),
       capSource: "task_budget",
     });
     renderApp("/projects/proj_atlas/tasks", harness);
     await user.click(within(await rowOf("t_drawer")).getByTestId("task-title"));
     const drawer = await screen.findByTestId("task-drawer");
     await waitFor(() =>
-      expect(drawer).toHaveTextContent(`· spent ${chf(162_500)} of ${chf(250_000)} budget`),
+      expect(drawer).toHaveTextContent(`· spent ${usd(130_000)} of ${usd(200_000)} budget`),
     );
     await user.click(await within(drawer).findByTestId("drawer-action-edit"));
     const form = await within(drawer).findByTestId("edit-task-form");
@@ -2429,7 +2429,7 @@ describe("d1116-budget-all, run C", () => {
     };
     addTask(harness, "t_whole", "Add a footer line with the club's name to index.html", {
       ...extra,
-      estimate: money(60_000),
+      estimate: money(48_000),
       budget: money(0),
       actual: money(0),
       spent: money(0),
@@ -2438,11 +2438,11 @@ describe("d1116-budget-all, run C", () => {
     });
     addTask(harness, "t_tight", "Write the Elo tool with tests", {
       ...extra,
-      estimate: money(200_000),
-      budget: money(250_000),
-      actual: money(100_000),
-      spent: money(100_000),
-      cap: money(150_000),
+      estimate: money(160_000),
+      budget: money(200_000),
+      actual: money(80_000),
+      spent: money(80_000),
+      cap: money(120_000),
       capSource: "task_budget",
     });
     const check = await harness.client.startCheck("proj_atlas");
@@ -2458,17 +2458,17 @@ describe("d1116-budget-all, run C", () => {
       acceptance_criteria: whole.acceptanceCriteria,
     });
     expect(review).toBeGreaterThan(0);
-    expect(priced("t_whole")).toBe(60_000 + review);
+    expect(priced("t_whole")).toBe(48_000 + review);
     // Never more than what is left of its budget (the budget less its one figure).
-    expect(priced("t_tight")).toBe(150_000);
+    expect(priced("t_tight")).toBe(120_000);
     // Continue at its budget: the budget grows by what the button names from the total, and
     // the cap is the budget less the total.
     const t3 = harness.daemon.state.tasks.find((t) => t.id === "task_3");
     if (!t3) throw new Error("no task_3");
     t3.status = "needs_human";
-    t3.budget = money(500_000);
-    t3.actual = money(520_000);
-    t3.spent = money(520_000);
+    t3.budget = money(400_000);
+    t3.actual = money(416_000);
+    t3.spent = money(416_000);
     t3.capSource = "task_budget";
     harness.daemon.state.requests.unshift({
       id: "req_ba10",
@@ -2478,19 +2478,18 @@ describe("d1116-budget-all, run C", () => {
       taskTitle: t3.title,
       sessionId: "sess_1",
       kind: "approval",
-      why: `"${t3.title}" paused at its budget of CHF 0.40.`,
+      why: `"${t3.title}" paused at its budget of $0.40.`,
       steps: [],
-      options: ["Continue (CHF 0.40 more)", "Cancel task"],
+      options: ["Continue ($0.40 more)", "Cancel task"],
       blocking: true,
       risk: "medium",
       changeCard: {
         key: "task:budget_stop",
         task_id: "task_3",
         source: "task_budget",
-        cap_usd_micro: 500_000,
-        spent_usd_micro: 520_000,
-        continue_usd_micro: 500_000,
-        chf_per_usd: 0.8,
+        cap_usd_micro: 400_000,
+        spent_usd_micro: 416_000,
+        continue_usd_micro: 400_000,
         applied_at: null,
       },
       status: "open",
@@ -2500,11 +2499,11 @@ describe("d1116-budget-all, run C", () => {
     } as never);
     await harness.client.answerRequest("req_ba10", {
       version: 1,
-      answer: "Continue (CHF 0.40 more)",
+      answer: "Continue ($0.40 more)",
     } as never);
     const after = (await harness.client.tasks("proj_atlas")).find((t) => t.id === "task_3");
-    expect(after?.budget.usdMicro).toBe(1_020_000);
-    expect(after?.cap.usdMicro).toBe(500_000);
+    expect(after?.budget.usdMicro).toBe(816_000);
+    expect(after?.cap.usdMicro).toBe(400_000);
     if (!after) throw new Error("no task_3 row");
     expect(after.spent?.usdMicro).toBe(after.actual.usdMicro);
   });
@@ -2989,7 +2988,7 @@ describe("U-116: ready tasks wait past 80% of a limit", () => {
     addTask(harness, "t_line", "Write the second page", { status: "ready" });
     harness.daemon.state.taskMeta.moneyLines?.set("proj_atlas", {
       level: "month",
-      capChfMicro: 1_000_000,
+      capUsdMicro: 1_000_000,
     });
     renderApp("/projects/proj_atlas/tasks?task=t_line", harness);
     const row = await rowOf("t_line");
@@ -3003,7 +3002,7 @@ describe("U-116: ready tasks wait past 80% of a limit", () => {
     );
     const drawer = await screen.findByTestId("task-drawer");
     expect(drawer).toHaveTextContent(
-      "No new task starts past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.",
+      "No new task starts past 80% of this month's cap of $1.00: raise it in Settings, or wait for next month.",
     );
     const status = await screen.findByTestId("project-status");
     expect(status).toHaveTextContent("1 task waits: this month's cap is past 80%");
@@ -3017,7 +3016,7 @@ describe("U-116: ready tasks wait past 80% of a limit", () => {
     addTask(harness, "t_pline", "Write the menu", { status: "ready" });
     harness.daemon.state.taskMeta.moneyLines?.set("proj_atlas", {
       level: "project",
-      capChfMicro: 1_000_000,
+      capUsdMicro: 1_000_000,
     });
     renderApp("/projects/proj_atlas/tasks", harness);
     const row = await rowOf("t_pline");
@@ -3027,8 +3026,7 @@ describe("U-116: ready tasks wait past 80% of a limit", () => {
     const view = (await harness.client.tasks("proj_atlas")).find((t) => t.id === "t_pline");
     expect(view?.display).toMatchObject({
       key: "cap",
-      detail:
-        "No new task starts past 80% of the project's budget of CHF 1.00: raise it in Settings.",
+      detail: "No new task starts past 80% of the project's budget of $1.00: raise it in Settings.",
       blocker: { kind: "limit", settings: "/settings#other-settings" },
     });
     expect(
@@ -3065,7 +3063,6 @@ describe("U-111: a task paused at a limit no answer lifts", () => {
         continue_usd_micro: null,
         stopped_by: "budget",
         resets_at: "2026-12-01T00:00:00.000Z",
-        chf_per_usd: 0.8,
         applied_at: null,
       },
       status: "open",
@@ -3121,15 +3118,14 @@ describe("U-111: a task paused at a limit no answer lifts", () => {
     harness.daemon.state.requests.unshift({
       ...(capCard("month", "t_own", "Write the about page") as object),
       id: "req_own",
-      options: ["Continue (CHF 0.40 more)", "Cancel task"],
+      options: ["Continue ($0.40 more)", "Cancel task"],
       changeCard: {
         key: "task:budget_stop",
         task_id: "t_own",
         source: "task_budget",
-        cap_usd_micro: 500_000,
-        spent_usd_micro: 520_000,
-        continue_usd_micro: 500_000,
-        chf_per_usd: 0.8,
+        cap_usd_micro: 400_000,
+        spent_usd_micro: 416_000,
+        continue_usd_micro: 400_000,
         applied_at: null,
       },
     } as never);

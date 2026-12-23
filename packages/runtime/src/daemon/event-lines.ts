@@ -2,11 +2,11 @@
  * Plain sentences for the session log (U-074). The live view printed the event type and its raw
  * JSON for every type `describeEvent` had no line for (`peers.feed`, `queue.consumed`,
  * `docs.status_written`, `critic.review`, `memory.*`, `notification` and others), and spoke of
- * tiers, verdicts and USD. Every type a session writes has a sentence here or in
+ * tiers and verdicts. Every type a session writes has a sentence here or in
  * `describeEvent` (`views.ts`); an unknown one gets its type in words and its warning, never
- * JSON. Money is CHF at the day's rate.
+ * JSON.
  */
-import { formatChf, rowsTotal, usdToChfMicro } from "@forerunner/billing";
+import { aboutUsd, formatUsd, rowsTotal, usdWords, usdWordsFirst } from "@forerunner/billing";
 import { branchWords } from "@forerunner/capabilities";
 import { quotedWords, saidByName, sentencesOf } from "@forerunner/critic";
 import { AUTONOMY_NAMES } from "../enforcement/autonomy.ts";
@@ -19,7 +19,6 @@ import {
 } from "../helpers/tools.ts";
 import { hostUpdatingWords } from "../loop/merge-mode.ts";
 import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "../session/credential-wait.ts";
-import { aboutWords, moneyWords, moneyWordsFirst } from "../session/money-words.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
 import {
   endWordsReason,
@@ -226,18 +225,15 @@ function movedWords(status: string): string {
  * cut at a word, "could not" for a run that reported it could not do the work. Null for a type
  * that has no person line of its own (its detail line is used).
  */
-export function personLine(type: string, p: Payload, chfPerUsd: number): string | null {
+export function personLine(type: string, p: Payload): string | null {
   const s = (k: string) => str(p, k);
   const n = (k: string) => num(p, k);
-  const chf = (k: string) => chfOf(n(k), chfPerUsd);
-  // W14-6: a spend under a centime reads "less than CHF 0.01", never "CHF 0.00".
-  const spent = (k: string) => moneyWords(chf(k), n(k));
+  // W14-6: a spend under a cent reads "less than $0.01", never "$0.00".
+  const spent = (k: string) => usdWords(n(k));
   switch (type) {
     case "session.started":
       // L4-money-206: who started it, from the event's `by` (one map with the Sessions row).
-      // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the person set, when the event carries
-      // it, never the USD turned back at a later day's rate.
-      return startedLine(startedByOfValue(p.by), s("trigger") || null, startedCapChf(p, chfPerUsd));
+      return startedLine(startedByOfValue(p.by), s("trigger") || null, startedCapUsd(p));
     // W15B-14: the review-only pass (W15-27) says it goes on before its verdict.
     case REVIEW_RESUMED_EVENT:
       return reviewResumedLine(p);
@@ -249,9 +245,7 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
           specialist: s("handedFrom"),
         })}.`;
       return `${capital(specialistWho(p))} started ${taskName(p)}${
-        n("estimateUsdMicro") > 0
-          ? ` (${aboutWords(chf("estimateUsdMicro"), n("estimateUsdMicro"))})`
-          : ""
+        n("estimateUsdMicro") > 0 ? ` (${aboutUsd(n("estimateUsdMicro"))})` : ""
       }.`;
     case "task.files": {
       const files = list(p, "files").map(String);
@@ -264,7 +258,7 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
     case HELPER_FINISHED_EVENT:
     case HELPER_USED_EVENT:
     case HELPER_REFUSED_EVENT:
-      return helperEventLine(type, p, (u) => chfOf(u, chfPerUsd));
+      return helperEventLine(type, p);
     // helpers-core (HL-4, R-lateusage): a stopped run's last report, after the stop.
     case LATE_COST_EVENT:
       return `${taskName(p)} spent ${spent("costUsdMicro")} more while it stopped.`;
@@ -280,7 +274,7 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
       if (outcome === "timeout") return `${taskName(p)} ran out of time.`;
       if (outcome === "budget_exceeded") return `${taskName(p)} stopped: the budget is used.`;
       // ADR 0112: the run's own sentence names the limit ("The run paused before its budget of
-      // CHF 0.40 ran out: ..."), said of the task.
+      // $0.40 ran out: ..."), said of the task.
       if (outcome === "paused")
         return /^The run /.test(summary)
           ? `${capital(taskName(p))} ${summary.replace(/^The run /, "")}`
@@ -309,7 +303,7 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
       const said = couldNotWords(summary);
       if (said !== null) return couldNotLine(p, said);
       // live-early (W8j-lce-retrylogcost): a retry the critic sent back keeps its own line with
-      // its CHF; the critic's line before it said "Trying again." and the one after it says what
+      // its amount; the critic's line before it said "Trying again." and the one after it says what
       // came of it.
       if (p.again === true && p.review === true && p.continued !== true)
         return `${capital(who)} tried ${taskName(p)} again${cost}.`;
@@ -403,14 +397,11 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
       const counts = endedCounts(p);
       // fixup-w8-carried-tail (W8d-left-20's sibling, design section 5 rule 5): a session that
       // spent nothing names no money, whatever it ended on (before, "Session over: 1 needs you.
-      // CHF 0.00." under a summary that named none); an amount above zero keeps its figure.
-      const money =
-        n("spentUsdMicro") > 0
-          ? ` ${moneyWordsFirst(chf("spentUsdMicro"), n("spentUsdMicro"))}.`
-          : "";
+      // $0.00." under a summary that named none); an amount above zero keeps its figure.
+      const money = n("spentUsdMicro") > 0 ? ` ${usdWordsFirst(n("spentUsdMicro"))}.` : "";
       // The person's stop has its own line just before (`session.stopped`): this one says only
       // what it adds, the counts that happened and the money (phase E, C-42: "Stopped by you
-      // during …" was followed by "Stopped by you: nothing done. CHF 0.00.").
+      // during …" was followed by "Stopped by you: nothing done. $0.00.").
       if (p.stopSaid === true)
         return counts ? `Session over: ${counts}.${money}` : `Session over.${money}`;
       // w8h-words-redo (W8g-sm2-badge): a Start that only tried to open kept work's pull
@@ -444,20 +435,9 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
   }
 }
 
-/**
- * The budget a `session.started` event names, in CHF words. w8j-start-truth
- * (W8j-rvchf-sessioncap): `budgetCapChfMicro` is the CHF the person set (migration 0013); an
- * event an earlier version wrote carries only the USD, read at the day's rate as before.
- */
-export function startedCapChf(p: Payload, chfPerUsd: number): string {
-  const chf = num(p, "budgetCapChfMicro");
-  return chf > 0 ? formatChf(Math.round(chf)) : chfOf(num(p, "budgetCapUsdMicro"), chfPerUsd);
-}
-
-/** A USD micro amount as the person reads it: "CHF 1.20". */
-export function chfOf(usdMicro: number, chfPerUsd: number): string {
-  const usd = Math.max(0, Math.round(Number.isFinite(usdMicro) ? usdMicro : 0));
-  return formatChf(usdToChfMicro(usd, chfPerUsd));
+/** The budget a `session.started` event names, in words. */
+export function startedCapUsd(p: Payload): string {
+  return formatUsd(num(p, "budgetCapUsdMicro"));
 }
 
 /**
@@ -481,8 +461,8 @@ export function reviewLevel(tier: number): string {
 /**
  * l4-money-pause, run L4 (L4-money-112, live check 4; C6L-19's L3-left-16): a session review sends
  * nothing back, so it never reads "sent back for changes": accepted; needs you; the person's own
- * wait (L3-run-8); or what it noted ("Session review: planned tasks cost CHF 0.11, over their
- * estimate of CHF 0.07 by 51% (grade 85, 1 finding)."), "noted" when the event names nothing.
+ * wait (L3-run-8); or what it noted ("Session review: planned tasks cost $0.11, over their
+ * estimate of $0.07 by 51% (grade 85, 1 finding)."), "noted" when the event names nothing.
  */
 export function sessionReviewWords(
   verdict: string,
@@ -679,17 +659,16 @@ export function prNumberWords(url: string): string {
  * The sentence for the event types `describeEvent` leaves to this file; null for a type it
  * does not know, which `fallbackLine` words.
  */
-export function moreEventLines(type: string, p: Payload, chfPerUsd: number): string | null {
+export function moreEventLines(type: string, p: Payload): string | null {
   const s = (k: string) => str(p, k);
   const n = (k: string) => num(p, k);
-  const chf = (k: string) => chfOf(n(k), chfPerUsd);
   switch (type) {
     // helpers-visible (HL-11): a refusal the person's log leaves out reads the same under Details.
     case HELPER_STARTED_EVENT:
     case HELPER_FINISHED_EVENT:
     case HELPER_USED_EVENT:
     case HELPER_REFUSED_EVENT:
-      return helperEventLine(type, p, (u) => chfOf(u, chfPerUsd));
+      return helperEventLine(type, p);
     // d1109-selftasks-run (ADR 0119): a task check at a boundary; l4-selftasks-108: a person line
     // with its cost on its row, a detail only when it made no call (`event-audience.ts`).
     case "session.task_checked":
@@ -741,34 +720,32 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
     // D4 (d1109-oversize-start): the session took the task larger than its work budget, once.
     case TOOK_LARGER_EVENT: {
       const room = Math.max(0, Math.round(n("roomUsdMicro")));
-      const chfMicro = usdToChfMicro(room, chfPerUsd);
-      return takenLine(s("title") || "the task", { chfMicro, text: formatChf(chfMicro) });
+      const usdMicro = room;
+      return takenLine(s("title") || "the task", { usdMicro, text: formatUsd(usdMicro) });
     }
     // d1109-starts-engine (S-6, S-7, S-10): the promise, what joined, what is left for the next
     // Start, and a session that goes on with the person's earlier one.
     case PROMISED_EVENT_TYPE: {
       const count = Array.isArray(p.taskIds) ? p.taskIds.length : 0;
       // A01 with W8f-left-24: the promise's figure is its tasks' figures as each reads, cut to
-      // whole centimes and added up (`rowsTotal`), the plan card's total; a promise written
+      // whole cents and added up (`rowsTotal`), the plan card's total; a promise written
       // before it carried them reads its sum as before.
       const rows = list(p, "estimatesUsdMicro").filter(
         (x): x is number => typeof x === "number" && Number.isFinite(x),
       );
-      // A01 fix-up 2: an estimate above zero under a centime is "less than CHF 0.01", as
-      // `rowsTotal` says (never "about CHF 0.00", which the floor made of CHF 0.008).
+      // A01 fix-up 2: an estimate above zero under a cent is "less than $0.01", as
+      // `rowsTotal` says (never "about $0.00", which the floor made of $0.008).
       const figure =
         rows.length > 0
           ? (() => {
-              const total = rowsTotal(
-                rows.map((u) => usdToChfMicro(Math.max(0, Math.round(u)), chfPerUsd)),
-              );
-              return aboutWords(formatChf(total), total);
+              const total = rowsTotal(rows.map((u) => Math.max(0, Math.round(u))));
+              return aboutUsd(total);
             })()
-          : aboutWords(chf("estimateUsdMicro"), n("estimateUsdMicro"));
+          : aboutUsd(n("estimateUsdMicro"));
       return count ? `It promised ${count === 1 ? "1 task" : `${count} tasks`}, ${figure}.` : null;
     }
     case JOINED_EVENT_TYPE:
-      return `Took "${s("title") || "a task"}", made ready while it ran (${aboutWords(chf("estimateUsdMicro"), n("estimateUsdMicro"))}).`;
+      return `Took "${s("title") || "a task"}", made ready while it ran (${aboutUsd(n("estimateUsdMicro"))}).`;
     case LEFT_FOR_NEXT_START_EVENT_TYPE: {
       const tasks = Array.isArray(p.tasks)
         ? (p.tasks as { title?: unknown; estimateUsdMicro?: unknown }[])
@@ -777,11 +754,8 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
       const named = tasks
         .slice(0, 3)
         .map((t) => {
-          const micro = usdToChfMicro(
-            Math.max(0, Math.round(Number(t.estimateUsdMicro) || 0)),
-            chfPerUsd,
-          );
-          return `"${String(t.title ?? "a task")}" (${aboutWords(formatChf(micro), micro)})`;
+          const micro = Math.max(0, Math.round(Number(t.estimateUsdMicro) || 0));
+          return `"${String(t.title ?? "a task")}" (${aboutUsd(micro)})`;
         })
         .join(", ");
       return `Left for your next Start: ${named}${tasks.length > 3 ? ` and ${tasks.length - 3} more` : ""}.`;
@@ -802,7 +776,7 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
     case "session.replanned":
       return s("text") ? cutAtWord(plainLine(s("text")), 200) : null;
     case "critic.review":
-      return `Critic review of the ${s("subject") || "work"} (${reviewLevel(n("tier"))}): ${verdictWords(s("verdict"))}, grade ${n("grade")}, ${plural(n("findings"), "finding")}, ${moneyWords(chfOf(n("costUsdMicro"), chfPerUsd), n("costUsdMicro"))}.`;
+      return `Critic review of the ${s("subject") || "work"} (${reviewLevel(n("tier"))}): ${verdictWords(s("verdict"))}, grade ${n("grade")}, ${plural(n("findings"), "finding")}, ${usdWords(n("costUsdMicro"))}.`;
     case "critic.session_review_failed":
       return `The session review did not run: ${s("warning")}`;
     case "memory.lessons_rejected":

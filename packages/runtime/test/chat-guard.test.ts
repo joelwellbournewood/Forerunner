@@ -138,7 +138,6 @@ async function setup(
       clock: h.clock,
       ...(opts.registry ? { registry: opts.registry } : {}),
       ports: {
-        chfPerUsd: async () => 0.8,
         startSession: async (req) => {
           starts.push(req);
           return { startId: `start-${starts.length}` };

@@ -49,8 +49,6 @@ describe("DynamicCaps.roomUsdMicro", () => {
         billing_source_id: null,
         kind: "api",
         usd_micro: projectSpent,
-        chf_micro: Math.round(projectSpent * 0.8),
-        rate_chf_per_usd: 0.8,
         model: "claude-sonnet-5-5",
         tokens_in: 1,
         tokens_out: 1,
@@ -110,13 +108,11 @@ describe("DynamicCaps.roomUsdMicro", () => {
 });
 
 /**
- * w8i-fake-drift, wave 8 (W8i-chf-anchor, never cut: money; ADR 0008 point 2): each budget check
- * builds the month's cap from the CHF figure the person set, at the day's rate. CHF 100 set at
- * 0.80 is USD 125 on the row; at 1.25 the check compares the month's spend with USD 80, so no
- * more than CHF 100.00 is spent. Before, the check read the row's USD 125 (CHF 156.25 at 1.25).
+ * w8i-fake-drift, wave 8 (W8i-chf-anchor, never cut: money; ADR 0128): each budget check reads the
+ * month's cap the person set, so no more than it is spent, and a cap changed since is read again.
  */
-describe("DynamicCaps: the month's cap is the CHF figure the person set, at the day's rate (W8i-chf-anchor)", () => {
-  it("CHF 100 set at 0.80: at 1.25 the cap is USD 80 and a call that would pass CHF 100.00 is stopped; at 0.70 the cap is USD 142.86", async () => {
+describe("DynamicCaps: the month's cap is the figure the person set (W8i-chf-anchor)", () => {
+  it("a cap of $80: a call that would pass it is stopped; raised to $142.86, the check reads the new one", async () => {
     const clock = new SimulatedClock("2026-12-03T10:00:00Z");
     const store = await openStore({ url: "sqlite::memory:", clock });
     try {
@@ -124,9 +120,9 @@ describe("DynamicCaps: the month's cap is the CHF figure the person set, at the 
         name: "J",
         email: "j@x.test",
         timezone: "UTC",
-        notify_prefs: { monthly_cap_chf_micro: 100_000_000 },
+        notify_prefs: {},
         default_autonomy: 2,
-        monthly_cap_usd_micro: 125_000_000,
+        monthly_cap_usd_micro: 80_000_000,
         locale: "en",
       });
       const ledger = new StateLedgerStore(store);
@@ -135,21 +131,18 @@ describe("DynamicCaps: the month's cap is the CHF figure the person set, at the 
         clock,
         caps: { monthUsdMicro: Number.MAX_SAFE_INTEGER, sessionUsdMicro: Number.MAX_SAFE_INTEGER },
       });
-      let rate = 1.25;
-      const caps = new DynamicCaps(store, checker, clock, () => rate);
+      const caps = new DynamicCaps(store, checker, clock);
       const scope = { humanId: human.id };
-      // Nothing spent: the room is the 80% line of USD 80 less one micro-USD.
+      // Nothing spent: the room is the 80% line of $80 less one micro-dollar.
       expect(await caps.roomUsdMicro(scope, { phase: "work" })).toBe(63_999_999);
       expect((await caps.check(scope, 1, { phase: "work" })).capUsdMicro).toBe(80_000_000);
-      // USD 79 spent: CHF 98.75 at 1.25; a call of USD 2 would pass CHF 100.00.
+      // $79 spent: a call of $2 would pass $80.
       await ledger.record({
         human_id: human.id,
         project_id: null,
         billing_source_id: null,
         kind: "api",
         usd_micro: 79_000_000,
-        chf_micro: 98_750_000,
-        rate_chf_per_usd: 1.25,
         model: "claude-sonnet-5-5",
         tokens_in: 1,
         tokens_out: 1,
@@ -157,11 +150,12 @@ describe("DynamicCaps: the month's cap is the CHF figure the person set, at the 
         cache_write_tokens: 0,
         occurred_at: clock.nowIso(),
       });
-      expect((await caps.check(scope, 2_000_000, { phase: "work" })).decision).not.toBe("allow");
-      // At 0.70 (read again, as after the minute's cache): USD 142.857143.
-      rate = 0.7;
+      expect((await caps.check(scope, 2_000_000, { phase: "work" })).decision).toBe("stop");
+      // The person raises it (read again, as after the minute's cache).
+      const now = await store.human.mustGet(human.id);
+      await store.human.update(now.id, now.version, { monthly_cap_usd_micro: 142_860_000 });
       caps.forget(scope);
-      expect((await caps.check(scope, 2_000_000, { phase: "work" })).capUsdMicro).toBe(142_857_143);
+      expect((await caps.check(scope, 2_000_000, { phase: "work" })).capUsdMicro).toBe(142_860_000);
     } finally {
       await store.close();
     }

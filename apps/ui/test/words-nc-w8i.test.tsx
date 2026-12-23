@@ -161,42 +161,40 @@ describe("w8i-words-nc, wave 8: a waiting Overview says the wait in one place (W
 /**
  * w8i-words-nc, wave 8 (W8e-left-73; design section 5 rule 5): a session that spent nothing named
  * money in two places beside a summary that names none: the Session page's meter "Spent of this
- * session's budget CHF 0.00 of CHF 5.00 (0%)" and the Sessions row's "CHF 0.00". The meter now
- * says it as a budget meter with no CHF 0.00 result; the row names no amount (the daemon's
+ * session's budget $0.00 of $5.00 (0%)" and the Sessions row's "$0.00". The meter now
+ * says it as a budget meter with no $0.00 result; the row names no amount (the daemon's
  * `spentWords`, real-daemon-sessions.test.ts 'w8i-words-nc, wave 8: a session that spent nothing').
  */
 describe("w8i-words-nc, wave 8: a session that spent nothing names no money (W8e-left-73)", () => {
   for (const width of [375, 1280])
-    it(`at ${width} px: the Session page's meter reads 'Nothing spent of this session's budget of CHF 5.00'; with something spent, the figures`, async () => {
+    it(`at ${width} px: the Session page's meter reads 'Nothing spent of this session's budget of $5.00'; with something spent, the figures`, async () => {
       window.innerWidth = width;
       const harness = createHarness();
       const session = harness.daemon.state.sessions[0];
       if (!session) throw new Error("no session");
-      session.spent = { usdMicro: 0, chfMicro: 0 };
+      session.spent = { usdMicro: 0 };
       renderApp("/sessions/sess_1", harness);
       const header = await screen.findByTestId("session-header");
       await waitFor(() =>
         expect(within(header).getByTestId("session-spend")).toHaveTextContent(
-          "Nothing spent of this session's budget of CHF 5.00",
+          "Nothing spent of this session's budget of $5.00",
         ),
       );
       const meter = within(header).getByTestId("session-spend");
-      // Before: "Spent of this session's budget CHF 0.00 of CHF 5.00 (0%)".
-      expect(meter.textContent).toBe("Nothing spent of this session's budget of CHF 5.00");
-      expect(meter.getAttribute("title")).toBe(
-        "Nothing spent of this session's budget of CHF 5.00",
-      );
+      // Before: "Spent of this session's budget $0.00 of $5.00 (0%)".
+      expect(meter.textContent).toBe("Nothing spent of this session's budget of $5.00");
+      expect(meter.getAttribute("title")).toBe("Nothing spent of this session's budget of $5.00");
       cleanup();
       // With something spent, the meter keeps its figures.
       const spent = createHarness();
       const ran = spent.daemon.state.sessions[0];
       if (!ran) throw new Error("no session");
-      ran.spent = { usdMicro: 500_000, chfMicro: 400_000 };
+      ran.spent = { usdMicro: 400_000 };
       renderApp("/sessions/sess_1", spent);
       const again = await screen.findByTestId("session-header");
       await waitFor(() =>
         expect(within(again).getByTestId("session-spend").textContent).toBe(
-          "Spent of this session's budgetCHF 0.40 of CHF 5.00 (8%)",
+          "Spent of this session's budget$0.40 of $5.00 (8%)",
         ),
       );
     });
@@ -214,13 +212,13 @@ describe("w8i-words-nc, wave 8: a session that spent nothing names no money (W8e
         tasks: { done: 0, failed: 0, paused: 0, needsYou: 0, cancelled: 0, leftForYou: 0 },
         countsWords: "",
         endedWords: "Stopped by you",
-        spent: { usdMicro: 0, chfMicro: 0 },
+        spent: { usdMicro: 0 },
         spentWords: "",
         startedBy: null,
       } as never,
       Date.parse("2026-12-03T09:00:00Z"),
     );
-    expect(line).not.toContain("CHF");
+    expect(line).not.toContain("$");
     expect(line).toContain("Stopped by you");
   });
 });

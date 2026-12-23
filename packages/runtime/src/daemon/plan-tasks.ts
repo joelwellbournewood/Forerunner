@@ -1,4 +1,4 @@
-import { formatChf, usdToChfMicro } from "@forerunner/billing";
+import { formatUsd } from "@forerunner/billing";
 import type { HumanRequestRow, ProjectRow, TaskRow } from "@forerunner/state";
 import { specialistsInOrder } from "../helpers/words.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
@@ -40,18 +40,12 @@ export interface PlanTasksDeps {
   readsWeb?(name: string): boolean;
   /**
    * D4 (d1109-oversize-start): what a session of the project may spend on its tasks (its session
-   * cap less the fifth kept for reviews, as the Start dialog's default) and the day's rate: a task
+   * cap less the fifth kept for reviews, as the Start dialog's default): a task
    * whose figure alone is more gets the note that it pauses with its work kept and asks to
-   * continue. `usdMicro` is read only for an open plan card (the Inbox's other cards ask
-   * nothing). Absent: no task gets it.
+   * continue. Read only for an open plan card (the Inbox's other cards ask nothing).
+   * Absent: no task gets it.
    */
-  workBudget?: { usdMicro(): Promise<number>; chfPerUsd: number };
-  /**
-   * w8g-start-tail (W8g-sm2-rate): the daemon's rate (`RuntimeApp.chfPerUsd`, the one the start
-   * line says the plan's figure at): each task's figure is sent as Money at it, so the card's CHF
-   * and the start line's are one. Absent: no `estimate` (the card converts at the default rate).
-   */
-  chfPerUsd?: number;
+  workBudget?: { usdMicro(): Promise<number> };
   /**
    * skills-agents (SK-26, SK-32): the names of the skills on now for a specialist in the project
    * (`RuntimeApp.skills.onFor`). A task's `skills` is what its run would get of these: the names
@@ -200,14 +194,11 @@ export async function planTaskViews(
     });
   };
   // D4: the note under a task larger than the project's session work budget (once per card).
-  const workUsd = deps.workBudget ? await deps.workBudget.usdMicro().catch(() => null) : null;
-  const workChf =
-    workUsd !== null && deps.workBudget
-      ? usdToChfMicro(Math.max(0, Math.round(workUsd)), deps.workBudget.chfPerUsd)
-      : 0;
+  const workBudget = deps.workBudget ? await deps.workBudget.usdMicro().catch(() => null) : null;
+  const workUsd = workBudget === null ? null : Math.max(0, Math.round(workBudget));
   const oversizedNote = (figure: number | null): string | null =>
     workUsd !== null && figure !== null && figure > workUsd
-      ? oversizedPlanNote({ chfMicro: workChf, text: formatChf(workChf) })
+      ? oversizedPlanNote({ usdMicro: workUsd, text: formatUsd(workUsd) })
       : null;
   // l4-selftasks-101 (live check 4, LC-C30; the owner's answer 8: "it should get a warning, but
   // it should get done anyway"): a task whose own budget the plan sets below its estimate with
@@ -230,8 +221,8 @@ export async function planTaskViews(
       ...(row.project_id ? { project_id: row.project_id } : {}),
     });
     if (whole < t.budgetUsdMicro) return null;
-    const chfMicro = usdToChfMicro(t.budgetUsdMicro, deps.workBudget.chfPerUsd);
-    return reviewMayWaitUnderRow({ chfMicro, text: formatChf(chfMicro) });
+    const usdMicro = t.budgetUsdMicro;
+    return reviewMayWaitUnderRow({ usdMicro, text: formatUsd(usdMicro) });
   };
   const out: PlanTaskView[] = [];
   for (const t of tasks) {
@@ -270,17 +261,7 @@ export async function planTaskViews(
       specialist: known,
       unknown: named && !person && !known ? named : null,
       estimateUsdMicro,
-      ...(deps.chfPerUsd !== undefined
-        ? {
-            estimate:
-              estimateUsdMicro === null
-                ? null
-                : {
-                    usdMicro: estimateUsdMicro,
-                    chfMicro: usdToChfMicro(Math.max(0, estimateUsdMicro), deps.chfPerUsd),
-                  },
-          }
-        : {}),
+      estimate: estimateUsdMicro === null ? null : { usdMicro: estimateUsdMicro },
       runsOn: known
         ? await deps
             .forTask({
@@ -416,7 +397,7 @@ export function planFiguresOf(views: readonly PlanTaskView[] | null): Record<str
  * sk-carried-nc (W8j-pm5-phoneplan): `planTasks` of an open plan card for a reader with no
  * registry, credentials or learned estimates (the state service, so the phone's plan card lists
  * each task with its figure and the total as the desktop's does): each task's figure kept on the
- * card (`storedPlanFigures`; 0 for the person's questions) with its CHF at `chfPerUsd`, who the
+ * card (`storedPlanFigures`; 0 for the person's questions) with its amount, who the
  * plan names (its registry spelling; null for the person and for "the agent chooses"), and
  * nothing of where it runs or of its notes (the credential chooser and the project's limits are
  * the daemon's, true when it shows them). Null for any other card, an answered one, or one that
@@ -425,7 +406,6 @@ export function planFiguresOf(views: readonly PlanTaskView[] | null): Record<str
  */
 export function storedPlanTaskViews(
   row: Pick<HumanRequestRow, "change_card" | "status">,
-  chfPerUsd: number,
 ): PlanTaskView[] | null {
   if (row.status !== "open") return null;
   const tasks = planTasksOfCard(row.change_card);
@@ -447,8 +427,7 @@ export function storedPlanTaskViews(
       unknown: null,
       runsOn: null,
       estimateUsdMicro: figure,
-      estimate:
-        figure === null ? null : { usdMicro: figure, chfMicro: usdToChfMicro(figure, chfPerUsd) },
+      estimate: figure === null ? null : { usdMicro: figure },
       note: null,
     });
   }

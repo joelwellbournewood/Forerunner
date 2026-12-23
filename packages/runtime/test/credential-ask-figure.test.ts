@@ -13,7 +13,7 @@ import { removeHomes, settleSessions } from "./helpers.ts";
 
 /**
  * d1109-cred-screens (CS-8, CS-10's walk; design §5 rule 7, "about" for estimates): on the bench
- * the ask card the person answers read "about CHF 0.00" for a project with one task: the task
+ * the ask card the person answers read "about $0.00" for a project with one task: the task
  * whose run met the subscription's limit is claimed while the card is filed, so the ready tasks
  * alone priced nothing. Composed with no injected provider (cred-world: the routed provider over
  * the Messages API stand-in and a scripted Claude Code), so the card is filed by the real router.
@@ -24,7 +24,7 @@ const homes: string[] = [];
 afterAll(() => removeHomes(homes));
 
 describe("d1109-cred-screens, run C: the ask card's figure counts the task that met the stop (CS-8)", () => {
-  it("one task, claimed when the card is filed: the card prices its estimate, never CHF 0.00", async () => {
+  it("one task, claimed when the card is filed: the card prices its estimate, never $0.00", async () => {
     const clock = new SimulatedClock("2026-10-31T09:00:00Z");
     const world = credWorld({ clock, prefix: "fr-ask-figure-" });
     homes.push(world.home);
@@ -38,15 +38,15 @@ describe("d1109-cred-screens, run C: the ask card's figure counts the task that 
     const inbox = (await req<InboxView>("/inbox")).body;
     const card = inbox.requests.find((r) => (r.title ?? "").startsWith("Use your API key"));
     expect(card?.title).toBe("Use your API key until 15:00?");
-    // The task's own estimate (USD 0.10, about CHF 0.08 to 0.10 at the stand-in's rate).
+    // The task's own estimate ($0.10), with its review part where the card prices one.
     expect(card?.body).toMatch(
-      /^Your Claude subscription is at its limit until 15:00\. Your API key can do the waiting work now: about CHF 0\.(0[5-9]|1\d)\.$/,
+      /^Your Claude subscription is at its limit until 15:00\. Your API key can do the waiting work now: about \$0\.(0[5-9]|1\d)\.$/,
     );
     expect(card?.choices?.[0]?.explain).toMatch(
-      /^Your work and chat use your API key until 15:00: about CHF 0\.(0[5-9]|1\d) for what waits now\.$/,
+      /^Your work and chat use your API key until 15:00: about \$0\.(0[5-9]|1\d) for what waits now\.$/,
     );
     for (const s of [card?.body ?? "", ...(card?.choices ?? []).map((c) => c.explain ?? "")]) {
-      expect(s).not.toContain("CHF 0.00");
+      expect(s).not.toContain("$0.00");
       expect(s).not.toContain("a cost per use");
     }
     // Nothing ran on the key while the card waits.
@@ -57,9 +57,9 @@ describe("d1109-cred-screens, run C: the ask card's figure counts the task that 
 });
 
 /**
- * l4-cred-screens, run L4 (L4-creds-15; live check 4's LC-C24: the ask card said "about CHF 0.10"
- * for work that then cost CHF 0.24 on the key, and the Start dialog said CHF 0.15 and the plan
- * card CHF 0.37 for the same work; ADR 0120 amended 2026-11-22). The waiting work has one figure:
+ * l4-cred-screens, run L4 (L4-creds-15; live check 4's LC-C24: the ask card said "about $0.10"
+ * for work that then cost $0.24 on the key, and the Start dialog said $0.15 and the plan
+ * card $0.37 for the same work; ADR 0120 amended 2026-11-22). The waiting work has one figure:
  * the session's promise (the runnable task and its follower, each with its review part, the
  * owner's answer of 2026-11-16: "yes it should count critics reviews, and fixes") plus what is
  * left of a task a session holds, within the work budget. The ask card in GET /inbox and the
@@ -117,28 +117,26 @@ describe("l4-cred-screens, run L4: one figure for the waiting work (L4-creds-15)
       await settleSessions(rt);
       const inbox = (await req<InboxView>("/inbox")).body;
       const card = inbox.requests.find((r) => (r.title ?? "").startsWith("Use your API key"));
-      const chfOf = (s: string | null | undefined) => /about (CHF \d+\.\d\d)/.exec(s ?? "")?.[1];
-      const onCard = chfOf(card?.body);
+      const usdOf = (s: string | null | undefined) => /about (\$\d+\.\d\d)/.exec(s ?? "")?.[1];
+      const onCard = usdOf(card?.body);
       expect(onCard, card?.body ?? "no ask card").toBeDefined();
-      expect(chfOf(card?.choices?.[0]?.explain)).toBe(onCard);
+      expect(usdOf(card?.choices?.[0]?.explain)).toBe(onCard);
       // The Start dialog's "Use API key" says the same figure, and its plan names both tasks.
       const check = (
         await req<StartCheckView>(`/projects/${encodeURIComponent(project.id)}/start-check`)
       ).body;
       expect(check.runnable.map((t) => t.title)).toEqual(["Style the page"]);
       expect(check.later.map((t) => t.title)).toEqual(["Write the copy"]);
-      expect(chfOf(check.credential?.runOut?.use.explain)).toBe(onCard);
+      expect(usdOf(check.credential?.runOut?.use.explain)).toBe(onCard);
       // It is the promise of A and B with their review parts: their two figures as the dialog
-      // prices them, more than A's raw estimate (USD 0.10) alone.
+      // prices them, more than A's raw estimate ($0.10) alone.
       const both = [...check.runnable, ...check.later].reduce(
-        (sum, t) => sum + t.estimate.chfMicro,
+        (sum, t) => sum + t.estimate.usdMicro,
         0,
       );
-      const figure = Number((onCard ?? "CHF 0").slice(4));
+      const figure = Number((onCard ?? "$0").slice(1));
       expect(Math.abs(figure - both / 1_000_000)).toBeLessThanOrEqual(0.011);
-      const rawA = check.runnable[0]?.estimate;
-      const rawAChf = rawA ? (100_000 * rawA.chfMicro) / rawA.usdMicro / 1_000_000 : 0;
-      expect(figure).toBeGreaterThan(rawAChf + 0.01);
+      expect(figure).toBeGreaterThan(0.1 + 0.01);
       // Nothing ran on the key while the card waits.
       expect(world.keyCalls()).toHaveLength(0);
     } finally {
@@ -157,7 +155,7 @@ describe("l4-cred-screens, run L4: one figure for the waiting work (L4-creds-15)
  * no longer showed. The ask now folds first (compose's `ask`, `refreshEstimates`).
  */
 describe("w8i-carried-minor, wave 8: the ask card reads the estimates as the Start dialog does after a Redo (W8i-tc-estlag)", () => {
-  it("a done task redone while the session runs, then the subscription stops: the card's 'about CHF x' is the Start dialog's figure", async () => {
+  it("a done task redone while the session runs, then the subscription stops: the card's 'about $X' is the Start dialog's figure", async () => {
     const clock = new SimulatedClock("2026-10-31T09:00:00Z");
     const world = credWorld({ clock, prefix: "fr-ask-figure-redo-" });
     homes.push(world.home);
@@ -259,15 +257,15 @@ describe("w8i-carried-minor, wave 8: the ask card reads the estimates as the Sta
       const card = inbox.requests.find(
         (r) => r.status === "open" && (r.title ?? "").startsWith("Use your API key"),
       );
-      const chfOf = (s: string | null | undefined) => /about (CHF \d+\.\d\d)/.exec(s ?? "")?.[1];
-      const onCard = chfOf(card?.body);
+      const usdOf = (s: string | null | undefined) => /about (\$\d+\.\d\d)/.exec(s ?? "")?.[1];
+      const onCard = usdOf(card?.body);
       expect(onCard, card?.body ?? "no ask card").toBeDefined();
       // The Start dialog, read after the card: its "Use API key" figure for the same work.
       const check = (
         await req<StartCheckView>(`/projects/${encodeURIComponent(project.id)}/start-check`)
       ).body;
       // Before: the card priced the redone task's key with its own sample still in it.
-      expect(chfOf(check.credential?.runOut?.use.explain)).toBe(onCard);
+      expect(usdOf(check.credential?.runOut?.use.explain)).toBe(onCard);
       expect(world.keyCalls()).toHaveLength(0);
     } finally {
       release();

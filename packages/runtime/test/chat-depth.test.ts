@@ -148,7 +148,7 @@ async function world(
         : new CommandLoop({
             store,
             clock: h.clock,
-            ports: { chfPerUsd: async () => 0.8 },
+            ports: {},
           });
     return new ConversationAgent({
       store,
@@ -160,7 +160,6 @@ async function world(
       billingSourceId: "bs",
       hooksDriver: driver,
       modelId: "fake-haiku",
-      chfPerUsd: () => 0.8,
       ...(commands ? { commands } : {}),
       ...opts.deps,
     });
@@ -226,7 +225,7 @@ describe("d1109-chat-depth, run C: the signal and Stop (D3-12)", () => {
     expect(Date.now() - started).toBeLessThan(1000);
     expect(w.runs).toHaveLength(1);
     expect(w.runs[0]?.result?.outcome).toBe("killed");
-    expect(reply.footer).toMatch(/^You stopped this answer: (?:under )?CHF \d+\.\d{2} spent\.$/);
+    expect(reply.footer).toMatch(/^You stopped this answer: (?:less than )?\$\d+\.\d{2} spent\.$/);
     const row = await w.lastRow();
     expect(row.outcome).toBe("stopped");
     expect(row.stopped).toBe(true);
@@ -269,7 +268,7 @@ describe("d1109-chat-depth, run C: the signal and Stop (D3-12)", () => {
     expect(slow.calls.length, "the call after the change never started").toBe(2);
     expect(w.agent.turnsOf().stop(turnId)).toBe(true);
     const reply = await pending;
-    expect(reply.footer).toMatch(/^You stopped this answer: (?:under )?CHF \d+\.\d{2} spent\.$/);
+    expect(reply.footer).toMatch(/^You stopped this answer: (?:less than )?\$\d+\.\d{2} spent\.$/);
     const added = reply.actions.find((a) => a.kind === "task.create");
     expect(added?.undoToken).toBeTruthy();
     const tasks = await w.store.task.forProject(w.project, {}, { limit: 10 });
@@ -312,19 +311,19 @@ describe("d1109-chat-depth, run C: the person's ask and the explicit pass", () =
     expect(req?.system).toContain(CHAT_THOROUGH_RULES);
     expect((req?.tools ?? []).map((t) => t.name)).not.toContain(ANSWER_THOROUGHLY_TOOL);
     expect(steps[0]).toEqual({
-      line: "Thinking it through more carefully: about 30 seconds, at most CHF 0.10.",
+      line: "Thinking it through more carefully: about 30 seconds, at most $0.10.",
       reset: true,
     });
     expect(r.depth).toBe("longer");
     expect(r.footer).toMatch(
-      /^Thought it through more carefully · \d+ s · (?:under )?CHF \d+\.\d{2}$/,
+      /^Thought it through more carefully · \d+ s · (?:less than )?\$\d+\.\d{2}$/,
     );
     const run = w.runs[0];
     expect(run?.req.maxTurns).toBe(THOROUGH_MAX_MODEL_CALLS);
     expect(run?.req.timeoutMs).toBe(CHAT_THOROUGH_TIMEOUT_MS);
     expect(run?.req.wrapUp).toBe(CHAT_WRAP_UP);
-    // The pass that went ahead without asking is budgeted at the person's amount (CHF 0.10).
-    expect(run?.req.budget.limits.budgetUsdMicro).toBe(125_000);
+    // The pass that went ahead without asking is budgeted at the person's amount ($0.10).
+    expect(run?.req.budget.limits.budgetUsdMicro).toBe(100_000);
     const row = await w.lastRow();
     expect(row.depth).toBe("longer");
     expect(row.passes).toEqual([
@@ -339,7 +338,7 @@ describe("d1109-chat-depth, run C: the person's ask and the explicit pass", () =
     const r = await w.chat(`use a stronger model: ${QUESTION}`);
     expect(w.requests()).toHaveLength(0);
     expect(r.reply).toMatch(
-      /^This needs a stronger model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
+      /^This needs a stronger model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
     expect(r.offer).toEqual({ line: r.reply, action: "go_ahead" });
     const go = await w.chat("Go ahead.", { offer: r.transcriptId });
@@ -383,7 +382,7 @@ describe("d1109-chat-depth, run C: the person's ask and the explicit pass", () =
     });
     const asked = await w.chat("think it through: what is left?");
     expect(asked.reply).toMatch(
-      /^This needs a closer look: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
+      /^This needs a closer look: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
     expect(w.requests()).toHaveLength(0);
     const quick = await w.chat("what is left?");
@@ -422,7 +421,7 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
     expect(second?.model).toBe("fake-haiku");
     expect(second?.effort).toBe("medium");
     expect(steps.find((s) => s.reset)?.line).toBe(
-      "Thinking it through more carefully: about 30 seconds, at most CHF 0.10.",
+      "Thinking it through more carefully: about 30 seconds, at most $0.10.",
     );
     expect(r.reply).toBe("Across the sessions the page was built, then checked.");
     expect(r.depth).toBe("longer");
@@ -449,7 +448,7 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
     );
     expect(r.offer?.action).toBe("go_ahead");
     expect(r.offer?.line).toMatch(
-      /^This needs a stronger model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
+      /^This needs a stronger model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
     expect(r.reply).toBe(r.offer?.line);
     expect(w.runs).toHaveLength(1);
@@ -497,7 +496,7 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
         textReply("It fails because styles.css is never linked.", { when: isThorough }),
       ],
     });
-    const card = await w.chat("could you allow more for chat answers, CHF 1 please?");
+    const card = await w.chat("could you allow more for chat answers, $1 please?");
     expect(card.pendingConfirmation).not.toBeNull();
     const asked = await w.chat(QUESTION);
     expect(asked.offer?.action).toBe("go_ahead");
@@ -526,10 +525,10 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
     );
     expect(r.offer?.action).toBe("think");
     expect(r.offer?.line).toMatch(
-      /^This needs a closer look: about 30 seconds, about CHF \d+\.\d{2}\.$/,
+      /^This needs a closer look: about 30 seconds, about \$\d+\.\d{2}\.$/,
     );
     expect(r.offer?.explain).toMatch(
-      /^Thinks longer on this model: about 30 seconds, at most CHF \d+\.\d{2}\.$/,
+      /^Thinks longer on this model: about 30 seconds, at most \$\d+\.\d{2}\.$/,
     );
     expect(w.requests().some((q) => isThorough(q as ModelRequest))).toBe(false);
   });
@@ -631,7 +630,7 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
     });
     const r = await w.chat("what did the last two sessions do?");
     expect(r.offer?.line).toMatch(
-      /^This needs a closer look on your API key while your Claude subscription rests: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
+      /^This needs a closer look on your API key while your Claude subscription rests: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
     expect(w.requests().some((q) => isThorough(q as ModelRequest))).toBe(false);
     await w.chat("Go ahead.", { offer: r.transcriptId });
@@ -651,7 +650,7 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
     );
     expect(String(a.requests()[0]?.messages.at(-1)?.content)).toContain(
       // l4-chat-depth (L4-chat-202): the line names who acts.
-      "- thinking_longer: available: call answer_thoroughly; the app goes ahead up to CHF 0.10 on this model",
+      "- thinking_longer: available: call answer_thoroughly; the app goes ahead up to $0.10 on this model",
     );
     expect(String(b.requests()[0]?.messages.at(-1)?.content)).toContain(
       "- thinking_longer: not now (the caps leave too little)",
@@ -715,7 +714,7 @@ describe("d1109-chat-depth, run C: money", () => {
     // A longer answer that reached its wrap-up offers the stronger model under it, with Go ahead.
     expect(r.offer?.action).toBe("go_ahead");
     expect(r.offer?.line).toMatch(
-      /^This needs a stronger model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
+      /^This needs a stronger model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
   });
 
@@ -738,15 +737,15 @@ describe("d1109-chat-depth, run C: money", () => {
         ],
       } as never);
     const r = await w.chat(`use a stronger model: ${QUESTION}`);
-    // USD 0.12 at 0.8 is CHF 0.096: about CHF 0.10, at most CHF 0.20, about 50 seconds.
+    // The median, $0.12, and twice it; 41 seconds is about 50.
     expect(r.reply).toBe(
-      "This needs a stronger model: about CHF 0.10 (at most CHF 0.20) and 50 seconds. Go ahead?",
+      "This needs a stronger model: about $0.12 (at most $0.24) and 50 seconds. Go ahead?",
     );
   });
 
   // fixup-d1109-chat-depth (review, money): a longer pass that goes ahead without a yes has the
   // person's amount within the outer room (ADR 0114's pass budgets), not also twice the median of
-  // the last answers: before, cheap past answers made the pass wrap up at CHF 0.05.
+  // the last answers: before, cheap past answers made the pass wrap up at $0.03.
   it("a longer pass that goes ahead has the person's amount as its budget, whatever the medians", async () => {
     const w = await world({ replies: [textReply("Thought it through.")] });
     const sessionId = await w.agent.conversationSessionId(w.alice, w.project);
@@ -770,15 +769,13 @@ describe("d1109-chat-depth, run C: money", () => {
       onStep: (l) => steps.push(l),
     });
     expect(r.depth).toBe("longer");
-    // CHF 0.10 at 0.8 CHF per USD is USD 0.125.
-    expect(w.runs[0]?.req.budget.limits.budgetUsdMicro).toBe(125_000);
-    expect(steps).toContain(
-      "Thinking it through more carefully: about 10 seconds, at most CHF 0.10.",
-    );
+    // The person's amount, $0.10, not twice the median ($0.03).
+    expect(w.runs[0]?.req.budget.limits.budgetUsdMicro).toBe(100_000);
+    expect(steps).toContain("Thinking it through more carefully: about 10 seconds, at most $0.10.");
   });
 
   // fixup-d1109-chat-depth (review: an acceptance case the fixer left out).
-  it("with 'Chat asks first' at CHF 1.00 a longer pass estimated at CHF 0.40 goes ahead, and a stronger one still asks", async () => {
+  it("with 'Chat asks first' at $1.00 a longer pass estimated at $0.40 goes ahead, and a stronger one still asks", async () => {
     const w = await world({
       prefs: { chat_ask_above: 1 },
       replies: [
@@ -790,8 +787,8 @@ describe("d1109-chat-depth, run C: money", () => {
       ],
     });
     const sessionId = await w.agent.conversationSessionId(w.alice, w.project);
-    // Past longer answers on this model at USD 0.50 (CHF 0.40 at 0.8).
-    for (const [i, cost] of [500_000, 500_000, 500_000].entries())
+    // Past longer answers on this model at $0.40.
+    for (const [i, cost] of [400_000, 400_000, 400_000].entries())
       await w.store.event.append(sessionId, "chat.reply", {
         transcriptId: `seed-${i}`,
         text: "seed",
@@ -809,8 +806,8 @@ describe("d1109-chat-depth, run C: money", () => {
     const longer = await w.chat("think it through: what did the last two sessions do?");
     expect(longer.depth).toBe("longer");
     expect(longer.offer).toBeNull();
-    // CHF 1.00 at 0.8 is USD 1.25: the pass's budget is the person's amount.
-    expect(w.runs[0]?.req.budget.limits.budgetUsdMicro).toBe(1_250_000);
+    // The pass's budget is the person's amount, $1.00.
+    expect(w.runs[0]?.req.budget.limits.budgetUsdMicro).toBe(1_000_000);
     const stronger = await w.chat("compare the two ways to style the page, please");
     expect(stronger.offer?.action).toBe("go_ahead");
     expect(stronger.offer?.line).toMatch(/^This needs a stronger model: /);
@@ -942,7 +939,8 @@ describe("d1109-chat-depth, run C: the exact text", () => {
     ).principals.get("conversation-agent");
     // l4-chat-depth (L4-chat-202, L4-chat-203) made 1.5.0: who writes the ask, and whose section.
     // l4-chat-answers (L4c) made 1.5.1 (what it is given, what it looks up, how it answers).
-    expect(role?.version).toBe("1.5.5");
+    // ADR 0128 made 1.5.6: money is in US dollars.
+    expect(role?.version).toBe("1.5.6");
     expect(role?.prompt).toContain("## Thinking longer");
     expect(role?.prompt).toContain(
       "- `answer_thoroughly` hands a question to a stronger model that thinks it through. Call it\n  first, before any lookup, and write nothing before it",
@@ -972,7 +970,7 @@ describe("d1109-chat-depth, run C: the rungs follow the need, never above the pr
     const r = await w.chat("use the best model: plan the next session");
     expect(w.requests()).toHaveLength(0);
     expect(r.reply).toMatch(
-      /^This needs the strongest model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
+      /^This needs the strongest model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
     const go = await w.chat("Go ahead.", { offer: r.transcriptId });
     expect(w.requests()[0]?.model).toBe("fake-opus");
@@ -996,9 +994,7 @@ describe("d1109-chat-depth, run C: the rungs follow the need, never above the pr
     expect(thorough).toHaveLength(1);
     expect(thorough[0]?.model).toBe("fake-haiku");
     expect(thorough[0]?.effort).toBe("medium");
-    expect(steps).toContain(
-      "Thinking it through more carefully: about 30 seconds, at most CHF 0.10.",
-    );
+    expect(steps).toContain("Thinking it through more carefully: about 30 seconds, at most $0.10.");
     expect(r.footer).toMatch(/^Thought it through more carefully · /);
     // No request ever names a model above the project's highest.
     expect(w.requests().every((q) => q.model === "fake-haiku")).toBe(true);
@@ -1064,7 +1060,7 @@ describe("d1109-chat-depth fixup: the claim guard's step resets the live text", 
     // (review of 2026-11-23: asserted exactly, as the case did before with TRUE_LINE).
     expect(r.reply).toBe("");
     // l4-chat-final (L4h-left-2): the stopped line exactly, its amount as the turn booked it.
-    expect(r.footer).toBe("You stopped this answer: under CHF 0.01 spent.");
+    expect(r.footer).toBe("You stopped this answer: less than $0.01 spent.");
     const row = await w.lastRow();
     expect(row.outcome).toBe("stopped");
     expect(row.stopped).toBe(true);
@@ -1186,7 +1182,7 @@ describe("d1109-chat-depth fixup: a failed task's card listed in full", () => {
     expect(w.requests()).toHaveLength(1);
     expect(r.offer?.action).toBe("go_ahead");
     expect(r.offer?.line).toMatch(
-      /^This needs a stronger model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
+      /^This needs a stronger model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
     expect(r.reply).toBe(r.offer?.line);
     // Nothing past the quick pass before the yes.
@@ -1272,9 +1268,9 @@ async function offerRows(w: World): Promise<Record<string, unknown>[]> {
     .reverse();
 }
 
-/** The CHF of "at most CHF 0.21" in a line. */
-const atMostChf = (line: string | undefined) =>
-  Number(/at most CHF (\d+\.\d{2})/.exec(line ?? "")?.[1]);
+/** The amount of "at most $0.21" in a line. */
+const atMostUsd = (line: string | undefined) =>
+  Number(/at most \$(\d+\.\d{2})/.exec(line ?? "")?.[1]);
 
 describe("l4-chat-depth, run L4: a Go ahead runs the answer it offered (L4-chat-201)", () => {
   it("after one cheap stronger answer elsewhere, 'use a stronger model: …' asks with no call; Go ahead makes exactly one fake-sonnet request within the line's 'at most', and no second ask row", async () => {
@@ -1285,12 +1281,12 @@ describe("l4-chat-depth, run L4: a Go ahead runs the answer it offered (L4-chat-
     const r = await w.chat(`use a stronger model: ${QUESTION}`);
     expect(w.requests()).toHaveLength(0);
     expect(r.reply).toMatch(
-      /^This needs a stronger model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 10 seconds\. Go ahead\?$/,
+      /^This needs a stronger model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and 10 seconds\. Go ahead\?$/,
     );
-    const atMost = atMostChf(r.reply);
-    // The stored "at most" is the CHF on the line (rounded up to the centime, at 0.8 CHF per USD).
+    const atMost = atMostUsd(r.reply);
+    // The stored "at most" is the amount on the line (rounded up to the cent).
     const stored = (await offerRows(w)).at(-1) as { atMostUsdMicro: number };
-    expect(stored.atMostUsdMicro).toBe(Math.round((atMost * 1_000_000) / 0.8));
+    expect(stored.atMostUsdMicro).toBe(Math.round(atMost * 1_000_000));
     const go = await w.chat("Go ahead.", { offer: r.transcriptId });
     const sonnet = w.requests().filter((q) => q.model === "fake-sonnet");
     expect(sonnet, `Go ahead asked again: ${go.reply}`).toHaveLength(1);
@@ -1335,14 +1331,14 @@ describe("l4-chat-depth, run L4: a Go ahead runs the answer it offered (L4-chat-
     expect(w.requests()).toHaveLength(0);
     expect(again.offer?.action).toBe("go_ahead");
     expect(again.reply).toMatch(/^This needs a stronger model: /);
-    expect(atMostChf(again.reply)).toBeGreaterThan(atMostChf(r.reply));
+    expect(atMostUsd(again.reply)).toBeGreaterThan(atMostUsd(r.reply));
     const go = await w.chat("Go ahead.", { offer: again.transcriptId });
     expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · /);
     expect(w.requests().filter((q) => q.model === "fake-sonnet")).toHaveLength(1);
   });
 
   // live-early (W8j-lce-goaheadfloor, a regression of L4-chat-201): the Go ahead's own turn
-  // measured the floor on a history that held the offered turn; at a centime's edge it crossed the
+  // measured the floor on a history that held the offered turn; at a cent's edge it crossed the
   // line's "at most" and asked again with no call. The real-daemon sweep at the table's prices is
   // in apps/ui/test/real-daemon-chat-truth.test.ts; these pin the rule's parts here.
   it("the offer keeps the rung's price, and the Go ahead's pass is measured and run on the history before the offered turn (no ask line in what the model reads)", async () => {
@@ -1419,7 +1415,7 @@ const LIVE_PLAN_REPLY =
 const LIVE_FAILURE_REPLY =
   "It keeps failing because data/members.csv is still missing, and the page's criterion needs the board members' names from that file.\n\nTo fix it, choose one:\n- Add data/members.csv, then choose Try again in your Inbox.\n- Change the criterion to a welcome text without names.\n\nWhich do you want?";
 const ASK_LINE_RE =
-  /^This needs a stronger model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and \d+ seconds\. Go ahead\?$/;
+  /^This needs a stronger model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and \d+ seconds\. Go ahead\?$/;
 
 /** "Write the welcome page" at Needs you with the critic's retry card listed in full. */
 async function failedWelcomePage(w: World) {
@@ -1556,7 +1552,7 @@ describe("l4-chat-depth, run L4: the fast model's hand-over is never left to wor
     await w.chat("what is left?");
     const req = w.requests()[0];
     expect(String(req?.messages.at(-1)?.content)).toContain(
-      "\n- thinking_longer: available: call answer_thoroughly; the app goes ahead up to CHF 0.10 on this model\n",
+      "\n- thinking_longer: available: call answer_thoroughly; the app goes ahead up to $0.10 on this model\n",
     );
     expect(req?.tools?.find((t) => t.name === ANSWER_THOROUGHLY_TOOL)?.description).toBe(
       'Hand this question to a stronger model that thinks it through and can look up more. It is slower (often half a minute) and costs more, within limits the app sets. Use it only when a good answer needs reasoning across many records (several sessions, tasks or days), working out why something keeps failing and what to change, a plan, a comparison, a review or a recommendation, or when the person asks you to think harder. Never for what is running, what is left, one record, a greeting or a change. Call it first, before any lookup, and write nothing before it. The app decides: it hands the question over, asks the person first, or tells you to answer from what you have. Never offer a stronger model or ask "Should I go ahead?" yourself: call this tool, and the app writes the ask with its cost.',
@@ -1585,7 +1581,7 @@ describe("l4-chat-depth, run L4: the paid closer look is told what it is (L4-cha
       replies: [textReply("The plan: first the README, then the FAQ.", { when: isThorough })],
     });
     const r = await w.chat("use a stronger model: make a plan for the next two sessions");
-    const atMost = /at most (CHF \d+\.\d{2})/.exec(r.reply)?.[1];
+    const atMost = /at most (\$\d+\.\d{2})/.exec(r.reply)?.[1];
     await w.chat("Go ahead.", { offer: r.transcriptId });
     const [sonnet] = w.requests();
     expect(sonnet?.model).toBe("fake-sonnet");
@@ -1614,18 +1610,18 @@ describe("l4-chat-depth, run L4: the paid closer look is told what it is (L4-cha
     expect(isThorough(handed as ModelRequest)).toBe(true);
     expect(nowLine(handed, "thinking_longer")).toBeNull();
     expect(nowLine(handed, "this_answer")).toBe(
-      "- this_answer: the longer look on this model that the quick answer handed over (at most CHF 0.10)",
+      "- this_answer: the longer look on this model that the quick answer handed over (at most $0.10)",
     );
     const quick = await w.chat("what is left?");
     // The fast request keeps its thinking_longer line, byte for byte as before.
     expect(nowLine(w.requests()[2], "thinking_longer")).toBe(
-      "- thinking_longer: available: call answer_thoroughly; the app goes ahead up to CHF 0.10 on this model",
+      "- thinking_longer: available: call answer_thoroughly; the app goes ahead up to $0.10 on this model",
     );
     expect(nowLine(w.requests()[2], "this_answer")).toBeNull();
     await w.chat("Think it through.", { depth: "longer", offer: quick.transcriptId });
     const pressed = w.requests().at(-1);
     expect(nowLine(pressed, "this_answer")).toMatch(
-      /^- this_answer: the longer look on this model that the person said yes to \(at most CHF \d+\.\d{2}\)$/,
+      /^- this_answer: the longer look on this model that the person said yes to \(at most \$\d+\.\d{2}\)$/,
     );
   });
 
@@ -1633,7 +1629,7 @@ describe("l4-chat-depth, run L4: the paid closer look is told what it is (L4-cha
     const w = await world({ replies: [textReply("Thought it through.")] });
     await w.chat("think it through: what did the last two sessions do?");
     expect(nowLine(w.requests()[0], "this_answer")).toBe(
-      "- this_answer: the longer look on this model that the person asked for (at most CHF 0.10)",
+      "- this_answer: the longer look on this model that the person asked for (at most $0.10)",
     );
   });
 });
@@ -1723,38 +1719,29 @@ describe("l4-chat-depth, run L4: the history is read from the prompt cache (L4-c
 });
 
 /**
- * A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
- * own figure), through the conversation agent and its store: an ask line offered at 0.80, the
- * app started again on a day of 1.25, then Go ahead. The step says the line's "at most" and the
- * pass's budget at 1.25 is no more CHF than it. Before, the yes kept the USD of 0.80, so the step
- * said a higher "at most" and the pass could spend more CHF than the person accepted.
+ * A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0128), through the conversation agent and its
+ * store: an ask line's offer, the app started again, then Go ahead. The step says the line's "at
+ * most" and the pass's budget is that amount.
  */
-describe("A01: a Go ahead after the rate moved budgets the CHF the line said (W8j-lce-quotematch)", () => {
-  it.each([
-    [0.8, 1.25],
-    [0.8, 0.7],
-    [1.25, 0.7],
-  ])("offered at %s, Go ahead at %s after a restart", async (offered, today) => {
-    let rate = offered;
+describe("A01: a Go ahead after a restart budgets the amount the line said (W8j-lce-quotematch)", () => {
+  it("the offer, the step, the budget and the cost stay within the line's 'at most'", async () => {
     const w = await world({
       replies: [textReply("It fails because the stylesheet is not linked.", { times: 3 })],
-      deps: { chfPerUsd: () => rate },
     });
     await seedPass(w, { depth: "stronger", model: "fake-sonnet", costUsdMicro: 1_000 });
     const r = await w.chat(`use a stronger model: ${QUESTION}`);
-    const atMost = atMostChf(r.reply);
+    const atMost = atMostUsd(r.reply);
     expect(atMost, r.reply).toBeGreaterThan(0);
-    const stored = (await offerRows(w)).at(-1) as { atMostChfMicro?: number };
-    expect(stored.atMostChfMicro).toBe(Math.round(atMost * 1_000_000));
-    rate = today;
+    const said = Math.round(atMost * 1_000_000);
+    const stored = (await offerRows(w)).at(-1) as { atMostUsdMicro?: number };
+    expect(stored.atMostUsdMicro).toBe(said);
     w.restart();
     const steps: string[] = [];
     const go = await w.chat("Go ahead.", { offer: r.transcriptId, onStep: (l) => steps.push(l) });
     expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · /);
     const handOver = steps.find((s) => s.startsWith("Thinking it through with Sonnet"));
-    expect(atMostChf(handOver), steps.join("\n")).toBe(atMost);
-    const budget = w.runs.at(-1)?.req.budget.limits.budgetUsdMicro ?? Number.POSITIVE_INFINITY;
-    expect(budget * today).toBeLessThanOrEqual(atMost * 1_000_000);
-    expect(go.costUsdMicro * today).toBeLessThanOrEqual(atMost * 1_000_000);
+    expect(atMostUsd(handOver), steps.join("\n")).toBe(atMost);
+    expect(w.runs.at(-1)?.req.budget.limits.budgetUsdMicro).toBe(said);
+    expect(go.costUsdMicro).toBeLessThanOrEqual(said);
   });
 });

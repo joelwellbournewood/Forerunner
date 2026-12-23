@@ -21,8 +21,6 @@ export interface LedgerEntry {
   kind: CostKind;
   /** Charge in micro-USD. For kind "subscription" this is the estimated API-equivalent. */
   usd_micro: number;
-  chf_micro: number;
-  rate_chf_per_usd: number;
   /** Share of the plan limit consumed (subscriptions), 0..1. */
   plan_usage_share?: number | null;
   model: string;
@@ -56,7 +54,6 @@ export interface LedgerFilter {
 
 export interface LedgerSum {
   usd_micro: number;
-  chf_micro: number;
   /** Highest plan share seen (a share is a level, not a sum). */
   plan_usage_share: number | null;
   entries: number;
@@ -78,7 +75,6 @@ export interface LedgerQuery {
 export function emptySum(): LedgerSum {
   return {
     usd_micro: 0,
-    chf_micro: 0,
     plan_usage_share: null,
     entries: 0,
     tokens_in: 0,
@@ -93,7 +89,6 @@ export function sumEntries(entries: Iterable<LedgerEntry>): LedgerSum {
   const s = emptySum();
   for (const e of entries) {
     s.usd_micro += e.usd_micro;
-    s.chf_micro += e.chf_micro;
     s.entries += 1;
     s.tokens_in += e.tokens_in;
     s.tokens_out += e.tokens_out;
@@ -128,7 +123,6 @@ export class InMemoryLedger implements LedgerSink, LedgerQuery {
 
   async record(entry: LedgerEntry): Promise<StoredLedgerEntry> {
     assertMicro(entry.usd_micro, "usd_micro");
-    assertMicro(entry.chf_micro, "chf_micro");
     if (!entry.human_id) {
       throw new ForerunnerError("validation", "ledger entry needs a human_id");
     }

@@ -100,14 +100,7 @@ export function helpersReviewSection(
   const lines: string[] = [`## ${HELPERS_REVIEW_HEADING}`, "", HELPERS_REVIEW_COPY_RULE];
   const listed = helpers.slice(0, HELPERS_REVIEW_MAX);
   listed.forEach((h, i) => {
-    const entry = helperEntry(
-      h,
-      parentOutcome(h),
-      { usdMicro: h.cost_usd_micro, chfMicro: 0 },
-      // The review's money is in USD, as its own cost line: "Stopped at its cap of USD 0.3000"
-      // (before, "its cap of " with no figure).
-      usd,
-    );
+    const entry = helperEntry(h, parentOutcome(h), { usdMicro: h.cost_usd_micro });
     const draft = draftOf(h);
     const matching = hunks.filter((k) => {
       const mine = draft.get(k.file);

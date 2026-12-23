@@ -38,7 +38,7 @@ raise its own limits without a human, and text from pages, files or email is nev
 
 `CommandContext` carries the actor (`{kind: "human" | "agent", id}`), the human the change is
 for, the principal agent, the active project, the store, the Clock, the ports (session start,
-kill switch, pause/resume, the CHF rate, the "costly session" threshold, who shares a project,
+kill switch, pause/resume, the "costly session" threshold, who shares a project,
 lesson memory, the specialist approval gate, the docs hook `projectCreated` that
 `project.create` awaits after its insert so the daemon scaffolds the standard doc set, spec
 G.5; a hook that throws is logged and never fails the creation),
@@ -78,16 +78,16 @@ live check 4's chat set the same rule twice and told the person "the second call
 | `task.reopen` | project | low | yes (cancelled or done again) | Reopen (cancelled → ready) and Redo (done → ready, the person's note says what to fix) through `TaskRepo.reopen`, which takes `cancelled` and `done` (U-080); Redo is refused in words while the task's take-out pull request is open (R-pin, `redoWhileTakingOutSentence` in `daemon/take-out-words.ts`); W15-04: Redo of a done task answers its open merge card (a conflict notice, a rebuild card; `MERGE_CARD_KEY`) as the card's own Redo does, in the same transaction: the card is withdrawn with `redoneMergeCard`'s mark (`outcome: "redone"`, `redo_from_base`), so the next run starts the branch from main and no rebase-conflict card follows (live check 2, F3: a second card beside the notice); it starts no session (the Tasks-row owner question). The cards are withdrawn inside `personMove` (`redoMergeCards`), so they are in the change's `after.withdrawn_requests` with what each held where the mark goes (`after.redone_cards`, `redoMarkOf`), and the line says it ("Reopened "X" to redo it from main: … Its card in the Inbox was withdrawn.", `moveSentence`'s `fromMain`); its Undo opens them again without the mark (`notRedoneMergeCard`) and says "…; its card is back in the Inbox." (fix-up of the review: the Undo left the notice withdrawn for good, and the conflict notice is said once) |
 | `task.update` | project | low | yes (the fields as they were, while nothing changed them since) | Edit: title, outcome, criteria, priority, review level (`risk_tier`, in words by `reviewLevelWords`: a stored 0 reads "Light review", ADR 0104), budget, specialist, through `TaskRepo.edit` (an edit that hands a task to a deploy or a migration, or lowers one of theirs, stores the full review at least, `riskTierFor`, C-2), refused while the task runs or is being reviewed and once it is done or cancelled ("Redo it first") |
 | `task.dependencies` | project | low | yes (what it waited for, while unchanged since) | what a task waits for (ids or titles), through `TaskRepo.setDependencies` (a cancelled task, the task itself or a cycle is refused with the titles); the daemon's `POST /tasks/:id/dependencies` runs it, so the change is in Changes (it bypassed the change log before). `depends_on` is the whole list; `add` (chat's "make X wait for Y") adds to what it waits for now and never drops one. l4-chat-depth (L4-chat-207, ADR 0118 point 3): its sentence says when a ready task runs: still waiting, after what (`afterDependenciesLine`: "It runs after it is done, at your next Start.", the undone ones by name when some named are done, "in this session if budget is left, else your next Start" while one runs, read-only from `previewWork`); runnable by this change (its last undone dependency removed), it is prepared (`withNextLine`: it joins a running session if it fits, else "It runs at your next Start."); already runnable, `previewWork`'s line; a paused, draft or done task gets no line |
-| `budget.set` | session / project / global (month) | medium within the ceiling, high above it or raising the ceiling | yes | see below; a project budget or monthly cap written asks `ports.limitChanged` (l4-starts-sessions, L4-money-204) to wake the tasks paused at it at once, and its line goes before the sentence's Undo ("... to CHF 5.00. 1 paused task is ready again: it runs at your next Start. Undo."); 0 on a project is no budget ("Set the project budget for X from CHF 3 to no budget: only the monthly cap limits its spending.", ask "Remove the project budget for X? ..."), 0 on the month or a session is refused with why (`ZERO_REFUSED`, the parameters' issue; later #43, polish-screens; the monthly cap's 0 is an open owner question, built as recommended: refused) |
+| `budget.set` | session / project / global (month) | medium within the ceiling, high above it or raising the ceiling | yes | see below; a project budget or monthly cap written asks `ports.limitChanged` (l4-starts-sessions, L4-money-204) to wake the tasks paused at it at once, and its line goes before the sentence's Undo ("... to $5.00. 1 paused task is ready again: it runs at your next Start. Undo."); 0 on a project is no budget ("Set the project budget for X from $3 to no budget: only the monthly cap limits its spending.", ask "Remove the project budget for X? ..."), 0 on the month or a session is refused with why (`ZERO_REFUSED`, the parameters' issue; later #43, polish-screens; the monthly cap's 0 is an open owner question, built as recommended: refused) |
 | `autonomy.set` | project | one step medium, more high, same level low | yes | `project.autonomy_level` |
-| `session.start` | session | medium above the costly threshold (USD 2), else low | yes (stop that start's session; `after.start_id` names the start) | ports or a `remote_command` row; refused with `ports.startBlocked`'s sentence when a start would do nothing (design §3.6: Stop all is on, Claude is not connected, nothing can run, the plan from the brief waits for approval), in `plan` (so the chat says why at once, with no Yes/No card for a start that cannot happen) and again in `run` (the state may change while a card waits); the sentence says what happened: "Started a session on X (up to CHF 5.00)." (l4-chat-depth, L4-chat-210: the budget with two decimals, `chfExact`, in the read-back, the sentence and the card's value), "... starts after the one running now ...", "... starts when your quiet hours end ...", "Sent a start for X to your PC ..." |
+| `session.start` | session | medium above the costly threshold (USD 2), else low | yes (stop that start's session; `after.start_id` names the start) | ports or a `remote_command` row; refused with `ports.startBlocked`'s sentence when a start would do nothing (design §3.6: Stop all is on, Claude is not connected, nothing can run, the plan from the brief waits for approval), in `plan` (so the chat says why at once, with no Yes/No card for a start that cannot happen) and again in `run` (the state may change while a card waits); the sentence says what happened: "Started a session on X (up to $5.00)." (l4-chat-depth, L4-chat-210: the budget with two decimals, `formatUsd`, in the read-back, the sentence and the card's value), "... starts after the one running now ...", "... starts when your quiet hours end ...", "Sent a start for X to your PC ..." |
 | `session.stop` | session / global | low | no | ports.kill or a `remote_command` row. Scope `agent` (a chat "stop", the default) is Stop now of the agent's running work sessions, one `kill({ sessionId })` each, which freezes nothing (design §3.7, §4.9: before, it stopped the agent's scope and froze it until Allow sessions again); `session` one named session; `all` is Stop all ("No session starts until you say "resume" or press Allow sessions again."). No run or process counts in the sentence |
 | `session.pause` | session | low | yes (resume) | Stop after this task: ports or `session.status`; "The session on X stops after the task it is on." |
 | `session.resume` | global | low | no | Allow sessions again (design §3.1): `ports.allowSessions` lifts Stop all and answers whether it was on; starts nothing ("Say "start a session" to continue where it stopped.") |
 | `capability.grant` | global | high | yes | `extension.permissions`, `enabled` |
 | `settings.set` | by key | by key (`SETTING_SPECS`) | yes | project settings/columns or human prefs/columns; a key with an `effect` (`small_project_mode`, spec B.6; `fast_mode`, spec D.20; the monthly jobs' `calibration`, global in `human.notify_prefs`, and `handover`, per project, ADR 0060; `speed_quality_offset`, spec D.16; `model_watch`, global in `human.notify_prefs`, `{ run_evals?, allow_process_sandbox? }`, strict, both default off, ADR 0089: whether the weekly model watch runs its paid eval sets without asking and whether eval commands may use the process stand-in; medium risk, but high with `allow_process_sandbox: true` through `SettingSpec.riskFor` / `settingRisk`, so the device confirms) says what changes in the card's new value and the sentence, both ways; `voice_alerts` (global, low, boolean) is the voice notification channel's switch in `human.notify_prefs` (ADR 0063); `critic_ceiling` (per project, medium) takes a rung of the ladder (`haiku`, `sonnet`, `opus`, `fable`; anything else is refused, U-060) and is the Settings control "Highest model"; `quiet_hours` takes `null` to turn quiet hours off; `billing_order` (global in `human.notify_prefs`, low, U-078, ADR 0100) is the person's order of their Claude credentials, a list of distinct kinds (`subscription`, `api_key`, `plan_credits`) or `null` for the defaults, which the billing router reads at every pick; `SettingSpec.display` words it in the card and the change log ("the API key, then the Claude subscription"), never as JSON; `status_issue` (per project, low, w8-status-write, ADR 0122; `STATUS_ISSUE_SETTING` from `@forerunner/runtime/loop/status-board-words`) is "Status issue on GitHub": on unless false (`statusIssuePolicy`); off, this install writes no status issue or comment for the project and its status stays in the app; `narrows` lets false apply at once; its effect is `STATUS_ISSUE_EFFECT` both ways ("this Forerunner writes no status issue or comment for the project; its status stays in the app (Docs, Status)" / "this Forerunner keeps its own comment on the project's pinned status issue on GitHub, with no costs"); a together project has it too (W8-write-6). The status pull request's `status_pull_request` went with it (amendment 2): `settings.set status_pull_request` is an unknown key now, and a value an earlier version stored changes nothing; `merge_mode` (per project, medium, merge-in-app, the owner's decision of 2026-11-02, ADR 0111 amended) is "Who merges accepted work": `you` (the default, "You press Merge": each accepted task's pull request waits for the person's Merge in the app) or `after_review` ("Merge automatically after review"); `narrows` lets `you` apply at once and asks a yes for `after_review`, whose effect says that merges show under the person's GitHub name, a comment on a merged pull request starts nothing, and on a repository whose main goes online by itself every accepted task goes live (`mergeModeEffect` in `@forerunner/runtime/loop/merge-mode`); `mid_session_limit` (global in `human.notify_prefs`, medium, U-078, ADR 0100 amended 2026-11-03) is "When my first choice runs out mid-session": `wait` (the default: a task whose first credential reached its usage limit waits for the reset and starts by itself) or `use_other` (it goes on at once on the next credential, which may cost money; `narrows` lets `wait` apply at once and asks a yes for `use_other`), task runs only; `code_commands` (global in `human.notify_prefs`, medium, U-078, the credential chooser) is "Code tasks that need commands": `first_choice` (the default: such a task runs on the first credential in the person's order; on a Claude subscription it cannot run commands, so its own tests do not run) or `api_key` (running commands becomes a hard need, so it goes to the API key, which costs money; `narrows` lets `first_choice` apply at once and asks a yes for `api_key`); `push_unfinished_work` (per project, low, budget-resume, ADR 0112 amended, `@forerunner/runtime/session/push-unfinished`) pushes a paused task's work in progress to its branch on GitHub too when true (off by default: it stays on this computer), its effect worded both ways; `web_access` (per project, medium, 'sites', ADR 0107 amended) is "Web pages research may read", `{ mode: "any" | "only", only, never }`: every entry goes through `cleanSiteList` (`@forerunner/runtime/wiring/web-access`) and is stored cleaned, an entry it refuses is a refusal naming it and why (`SettingSpec.plainRefusals`: the words without the key), "only" with no site is refused; `SettingSpec.narrowingActsAtOnce` makes `settings.set`'s risk low when `narrows(value, current)` holds at the time of the change (a block added, any to only, a shorter only list) and the key's risk otherwise (a yes), `currentOf` reads the rule in force (`webAccessOf`, the older `browser.blockedDomains` included) and `writeAlso` takes those blocks out of `browser` in the same write |
 | `note.add` | project | low | yes (dismiss) | `queue_item` |
-| `summary.speak` | project | low | no (stop the playback in the app) | nothing; `ports.speak` reads the one-screen summary aloud (spec A.6, L.6; ADR 0063) when it is asked to be heard: from the app (source `ui`) or in words that say so ("read", "speak", "aloud", "vorlesen"). Typed "summary", "summarise the last session" (design §3.9) answer in text with `chatProjectSummary`: "X: 4 of 7 tasks done.", the engine's last-session result (its one spend figure), "Next: ...", and no attempt to speak; the last result is read through `ports.resultNow` (the daemon's `resultAfterWait`), so after Cancel on a session waiting to go on it says "...; then it runs at your next Start." as the Overview does (l4-chat-answers, L4-chat-103; absent port: as stored) (before: the voice provider's install error with module and secret names, then a second, disagreeing spend total). Read aloud the sentence is "Reading the summary of X aloud. <text>"; in a voice session the sentence is the text itself (the loop speaks it, no second voice); when it cannot be heard (no port, no usable provider, no app window that plays speech) "I cannot read it aloud: <plain reason>. Here it is:" and the text summary, never the provider's reason. `after` says whether it was spoken and by which path. Another human's project (the named one or the active one) is refused as `not_found` "the project "X" is not yours" before anything is read, by `ownsProject` (`src/ownership.ts`: members, `shared_with`, author, or no owner facts at all), the one rule the daemon's speak route uses too. `spokenProjectSummary(project, spendUsdMicro, chfPerUsd)` is the one builder of the text, used by the daemon's `GET /projects/:id/summary` too |
+| `summary.speak` | project | low | no (stop the playback in the app) | nothing; `ports.speak` reads the one-screen summary aloud (spec A.6, L.6; ADR 0063) when it is asked to be heard: from the app (source `ui`) or in words that say so ("read", "speak", "aloud", "vorlesen"). Typed "summary", "summarise the last session" (design §3.9) answer in text with `chatProjectSummary`: "X: 4 of 7 tasks done.", the engine's last-session result (its one spend figure), "Next: ...", and no attempt to speak; the last result is read through `ports.resultNow` (the daemon's `resultAfterWait`), so after Cancel on a session waiting to go on it says "...; then it runs at your next Start." as the Overview does (l4-chat-answers, L4-chat-103; absent port: as stored) (before: the voice provider's install error with module and secret names, then a second, disagreeing spend total). Read aloud the sentence is "Reading the summary of X aloud. <text>"; in a voice session the sentence is the text itself (the loop speaks it, no second voice); when it cannot be heard (no port, no usable provider, no app window that plays speech) "I cannot read it aloud: <plain reason>. Here it is:" and the text summary, never the provider's reason. `after` says whether it was spoken and by which path. Another human's project (the named one or the active one) is refused as `not_found` "the project "X" is not yours" before anything is read, by `ownsProject` (`src/ownership.ts`: members, `shared_with`, author, or no owner facts at all), the one rule the daemon's speak route uses too. `spokenProjectSummary(project, spendUsdMicro)` is the one builder of the text, used by the daemon's `GET /projects/:id/summary` too |
 | `request.answer` | project | the request's own risk | no | `human_request.answer`; a card that needs a device confirmation (high risk) is refused with "Answer it on its card in the Inbox: \"X\" failed 4 times. Nothing else was filed." (the card's title from `ports.cardWords`; `details.reason: answer_on_card`) and no second card is filed (design §3.8; before, a second approval card "approve on device / reject" appeared beside the first); the retry card after the ladder's last rung is high when the critic found a high or critical problem. A medium-risk card (the plan, the runner's failed-task card, the review-failed card, findings with no high one) answered in chat or voice is read back once in the card's own words (`ports.cardWords`: "Approve and start (Plan for \"X\": 3 tasks)? Writes these 3 tasks and starts working on them now.") and its pending row carries `chat_only: true`, which the Inbox, its counts, the project's status sentence and health, notifications and the chat's open-card list leave out, so the card stays the one card about it (phase E; before, a second yes/no card "the request …" sat beside it); the done sentence is the card's Done line once applied ("Plan approved: 3 tasks written; working on them."). A reference (an id prefix) never matches a pending change row: ids are time-ordered, so the read-back filed a moment after the card shares its first characters and the yes was refused with "several open requests start with …" |
 | `email.mode.set` | global | high | yes (undo also turns email commands back on when the change turned them off) | `extension` kind `capability`, name `email:<agentId>`, `config.settings.mode`; a change to `off` also turns email commands off (ADR 0081), see below. The agent must be the human's own (S.15): an `agent` id that names another human's agent is refused `tool_not_allowed` ("not yours") on plan, run and undo before any card is formed, and a name is looked up among the human's agents only (`not_found` otherwise); the Settings -> Capabilities -> Email page runs this command for its mode picker (ADR 0066, amended 2026-10-25) |
 | `device.revoke` | global | high | no | `device.revoked` |
@@ -138,13 +138,12 @@ item H: asserted through the real daemon and the UI's client in
 (`@forerunner/runtime/models/run-settings`), because the runtime package imports this one and
 the index would be half-initialised at that point.
 
-`budget.set` stores money in USD micro-units with the CHF figure beside it (ADR 0008; the rate
-comes from `ports.chfPerUsd`): a temporary session budget is `project.settings.
-session_budget_override = {cap_usd_micro, cap_chf_micro, rate_chf_per_usd, expires_at}`; a
-permanent session cap is `settings.session_cap_usd_micro` and `session_cap_chf_micro`; the
-project budget is `project.budget_usd_micro` plus `settings.budget_chf_micro`; the monthly
-ceiling is `human.monthly_cap_usd_micro` plus `notify_prefs.monthly_cap_chf_micro`. Unset
-values fall back to the billing defaults (CHF 5 per session, CHF 150 per month).
+`budget.set` stores dollars in whole micro-dollars (ADR 0128): a temporary session budget is
+`project.settings.session_budget_override = {cap_usd_micro, expires_at}`; a permanent session cap is
+`settings.session_cap_usd_micro`; the project budget is `project.budget_usd_micro`; the monthly ceiling is
+`human.monthly_cap_usd_micro`, where 0 is no cap. Unset values fall back to the billing defaults ($5.00 per
+session, $150.00 per month). A parameter that names francs (`amountChf`, `budget_chf_micro`), as a phone
+page from before ADR 0128 sends it, is refused in words by `CommandRegistry.validate`, never dropped.
 `sessionBudgetOf(project, ctx)` and `monthlyCeilingOf(human, ctx)` are exported for the runtime.
 
 `email.mode.set` keeps ADR 0081 (email commands need a sending mode other than off): a change
@@ -203,7 +202,7 @@ the change log sentence ("Set X from a to b: <effect>.") and the read-back's sec
 words of its own is never JSON (`show`: an object as "field: value" pairs); the calibration, the
 handover test and the model watch have their own (`calibrationWords`, `handoverWords`,
 `modelWatchWords`, later #30/#99); the calibration's and the handover test's add the run's cap
-as their Settings rows do, "on, day 1 at 07:00, up to CHF 5.00" (`runCapWords`, w8j-plain-words,
+as their Settings rows do, "on, day 1 at 07:00, up to $5.00" (`runCapWords`, w8j-plain-words,
 W8j-chf-handoverwords: before, a change to the cap alone read "from on, day 1 at 07:00 to on, day 1
 at 07:00"). `web_access`'s display is `webAccessWords` ("only example.com",
 one colon in the sentence, P7-31). Its effect (`webAccessEffect`) says "research reads any public
@@ -213,13 +212,12 @@ ones listed" for a rule that listed none; design §5 rule 4); the fake daemon wo
 
 `ChangeCard { command, what, oldValue, newValue, scope, scopeLabel ("this session" | "this
 project" | "everything"), duration ("until reverted" | "until <time>" | "permanent"), impact
-{costUsdMicro?, costChfMicro?, risk}, undoHint, sentence, projectId, projectName,
+{costUsdMicro?, costUsdMicro?, risk}, undoHint, sentence, projectId, projectName,
 usesActiveProject, expiresAt, reversible, parts? }`. `buildCard` fills the derived fields,
 `mergeCards` makes one card for a plan of several commands (highest risk, widest scope, earliest
 window, sentences joined), `renderChangeCard(card, {voice})` is the plain text shown before the
-change and spoken in voice mode, `formatChfShort` renders CHF with the billing formatter and no
-trailing `.00`. The card's `sentence` is the past-tense sentence posted afterwards, e.g.
-"Raised tonight's session budget for PharmaWatch from CHF 5 to CHF 20, until 06:00. Undo.";
+change and spoken in voice mode, amounts read as `formatUsd` words them. The card's `sentence` is the past-tense sentence posted afterwards, e.g.
+"Raised tonight's session budget for PharmaWatch from $5 to $20, until 06:00. Undo.";
 the test `commands.test.ts` asserts it exactly. When no project was named the card says
 "(PharmaWatch, the active project)".
 
@@ -230,9 +228,9 @@ per-session cap (`budget.set` with `scope: "session"` and no `until`) holds for 
 PharmaWatch", not "this session"; `renderChangeCard` names the project once. A change to the
 value already set is refused before anything is written, in words: `settings.set` ("The default
 autonomy for new projects is already Trusted (level 3).", `refuseNoChange`) and `budget.set`
-("The session budget for PharmaWatch is already CHF 5."); the walks found "from 3 to 3" accepted
+("The session budget for PharmaWatch is already $5."); the walks found "from 3 to 3" accepted
 and logged in Changes. `settings.set` and `budget.set` read back in one line (`ask`: "Set quiet
-hours to 12:00–18:00?", "Raise tonight's session budget for PharmaWatch to CHF 20 until
+hours to 12:00–18:00?", "Raise tonight's session budget for PharmaWatch to $20 until
 06:00?"), not the rendered card with its "Risk:" line.
 
 ### Confirmation by risk (`src/confirmation.ts`)
@@ -413,7 +411,7 @@ row still says why it waits.
 Temporary changes (`expires_at`) get a Clock timer; at the time the executor
 reverts them (same undo), marks the row `expired`, logs a revert row (`undo_state`
 `irreversible`, commands carry `revert_of`) with "Reverted tonight's session budget for
-PharmaWatch to CHF 5; the window until 06:00 ended." and posts it. `resumeScheduled(ctxFor)`
+PharmaWatch to $5; the window until 06:00 ended." and posts it. `resumeScheduled(ctxFor)`
 after a start reverts the windows that closed meanwhile and re-arms the open ones;
 `stop()` cancels timers at shutdown.
 
@@ -426,7 +424,7 @@ email token and readback, or the reason and error code.
 A command may give its card an `ask` (`buildCard({ ask })`): the change as one question with the
 button's consequence ('Pause "Create notes/todo.md"? No session runs it until you press
 Resume.', 'Make "Write the FAQ" wait for "Write the README"?', "Start a session on Quote page
-(up to CHF 5.00)?"). A pending card with one reads back as that question alone (voice adds "Say
+(up to $5.00)?"). A pending card with one reads back as that question alone (voice adds "Say
 yes or no."; the paired device's card says to confirm there), in place of the rendered card and
 "Say yes to confirm, or reply yes to the email." (shown even with email off); a composed card
 asks every part's question. In chat and voice a card without an `ask` is asked in one line too
@@ -519,7 +517,7 @@ A task larger than the session's work budget (d1109-oversize-start, ADR 0115, th
 of 2026-11-09): `session.start` never refuses such a start (the runtime's `startBlocked` no
 longer counts it as a blocker), and `ports.startWarning(projectId, budgetUsdMicro)` (the Start
 check's own sentence, `oversizedAsk`) follows the read-back's question in `startAsk`: 'Start a
-session on Shop (up to CHF 5.00)? "Build the shop" needs more than its work budget of CHF 4.00: it
+session on Shop (up to $5.00)? "Build the shop" needs more than its work budget of $4.00: it
 pauses with its work kept and asks you to continue.'. A start below the costly line is not read
 back (low risk acts at once), so its sentence carries the warning after what happened; a
 costly one said it in its read-back. A phone's start is the PC's to judge (no warning there).
@@ -541,11 +539,11 @@ W8j-lce-agentswork). A line that is only "ok" is one clause and is never dropped
 | --- | --- |
 | switch to X, go to X, work on X now, open X, wechsle zu X, arbeite jetzt an X | `project.switch`; "open it", "switch to that project" (a pronoun) switch to `IntentContext.namedProjectId`, to the only project when there is one, or ask "Which project?" (l4-chat-answers, L4-chat-104); right after a reply whose call was refused because another project uses the repository (`details.cause` `repository_in_use`, one `projectId`), "open it", "open that" and "switch to it" mean that project: the chat keeps it on the reply row (`offeredProjectId`) and passes it as `namedProjectId`, and a switch in that same reply wins (live-early, W8j-lce-openoffered: "open it" asked "Which project? Options: Notes, Site."); `matchProjects` never matches a pointer word ("it", "that", "there", "dort") and its contains step reads from the start of a word ("pharma" finds PharmaWatch, "it" never finds Site) |
 | go back, zurück | `project.switch {back}` |
-| give it 20 francs tonight / until tomorrow / until 06:00, gib ihm 20 Franken heute Nacht / bis morgen / bis 6 Uhr, give the game 10 francs | `budget.set` session (temporary when a time is given) |
-| set the session/project budget for X to 50 francs | `budget.set` session/project |
+| give it 20 dollars tonight / until tomorrow / until 06:00, gib ihm 20 Dollar heute Nacht / bis morgen / bis 6 Uhr, give the game $10 (another currency, "20 francs", is answered with "Forerunner counts in US dollars ...") | `budget.set` session (temporary when a time is given) |
+| set the session/project budget for X to 50 dollars | `budget.set` session/project |
 | raise the monthly cap to 200, erhöhe das Monatslimit auf 200 | `budget.set` month |
 | set autonomy to 3, set the autonomy of X to 4, Autonomie auf 3 | `autonomy.set` |
-| start a session [on X] [on my PC / in the cloud] [with 10 francs] [now], start working [now], get started, start the work, get/put/set the agents (them, the team) working or to work [on this / it / here], starte eine Session auf meinem PC | `session.start` (a trailing "now", "right away", "again" changes nothing; "get the agents working on this" is live-early, W8j-lce-agentswork: it was left to the model, which did not start) |
+| start a session [on X] [on my PC / in the cloud] [with 10 dollars] [now], start working [now], get started, start the work, get/put/set the agents (them, the team) working or to work [on this / it / here], starte eine Session auf meinem PC | `session.start` (a trailing "now", "right away", "again" changes nothing; "get the agents working on this" is live-early, W8j-lce-agentswork: it was left to the model, which did not start) |
 | stop everything / stop all, stopp alles; stop, stop now, stop the session, stop working; pause | `session.stop {all}`; `session.stop {agent}`; `session.pause` (`stopScopeOf` is the exported pattern; `isStopLine` says whether any clause of a line is one, outside the data envelope) |
 | stop after this task, stop when the current task is done, finish this task and then stop | `session.pause` (matched on the whole line, before "and" splits it) |
 | resume, continue, allow sessions again, resume work | `session.resume` |
@@ -574,15 +572,15 @@ time expression: a budget clause whose tail is not a time it can read ("for two 
 week", "tonight at the latest") becomes one question ("Until when?" with Tonight / Until
 tomorrow / Until reverted) and sets nothing, never a silent permanent cap; a project budget
 given a window asks which budget was meant. Values a pattern produced that the registry refuses
-("give it 0 francs") become the same question the model path asks
-(`budget.set: amountChf: ...`). A plain question ("what was I doing on the game?")
+("give it 0 dollars") become the same question the model path asks
+(`budget.set: amountUsd: ...`). A plain question ("what was I doing on the game?")
 yields no commands and no counter-question, for the conversation agent to answer. Any clause no
 pattern understands goes to the `ModelIntentPort` when one is configured (a fast model with one
 tool whose schema is `intentToolSchema(registry)`); its commands are validated against the
 registry and an unknown command becomes the offer to create a Forerunner task. Without a model
 port the result is one question with options and nothing runs, with one exception (spec O.9,
 "stopping is immediate"; review of w3-o9-chat-to-inbox, 2026-10-25): a clause that is a stop
-("stop and tell me what happened", "stop everything, give it 20 francs and paint the fence")
+("stop and tell me what happened", "stop everything, give it 20 dollars and paint the fence")
 runs alone and at once, and every other clause of the line, understood or not, is returned as
 `unmatched` for the conversation agent to name ("I did not act on ..."), never asked about,
 since a question in the stop's way would leave the session running (and the agent would hand
@@ -651,13 +649,12 @@ among them.
   one)'; a title no other task has is quoted alone, as before (case in `w15-chat.test.ts`
   'w8-together, wave 8: a move names which of two same-titled tasks it moves').
 - **Money with two decimals (W15-44).** budget.set's sentences, read-backs, card values and its
-  "already" refusal write amounts with `chfExact` (shared.ts), "from CHF 3.00 to CHF 12.00"
-  (design §5 rule 7; before, `chf`'s whole francs, "from CHF 3 to CHF 12"). A session start's
-  read-back, sentence and value use it too, "(up to CHF 5.00)" (l4-chat-depth, L4-chat-210;
-  before, they kept `chf`, "up to CHF 1", copying the design's old example against its rule 7).
+  "already" refusal write amounts with two decimals (`formatUsd`), "from $3.00 to $12.00"
+  (design §5 rule 7). A session start's
+  read-back, sentence and value use it too, "(up to $5.00)" (l4-chat-depth, L4-chat-210).
 - **The monthly cap's 0 says what to do (W15-45).** `ZERO_REFUSED.month` (and Settings'
-  `MONTHLY_CAP_ZERO`, the fake daemon's refusal) reads "The monthly cap must be more than CHF
-  0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you
+  `MONTHLY_CAP_ZERO`, the fake daemon's refusal) reads "The monthly cap must be more than 
+  $0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you
   want to spend in a month." 0 stays refused for the month (owner question W15-109 open).
 - **A monthly job's schedule, once (W15-46).** The handover test's and the calibration's change
   sentence named the schedule in the value and again in the effect ("… to on, day 2 at 08:00: a
@@ -667,23 +664,22 @@ among them.
 
 ### Chat asks first (d1109-chat-depth, `chat_ask_above`)
 
-The CHF above which one chat answer asks first (the owner's answer 2 of 2026-11-09: "if it will
+The amount above which one chat answer asks first (the owner's answer 2 of 2026-11-09: "if it will
 switch models and do an expensive task, it should warn/ask first"), global, in
-`human.notify_prefs.chat_ask_above`, CHF 0.10 when unset (`CHAT_ASK_ABOVE_DEFAULT_CHF`); 0 asks
+`human.notify_prefs.chat_ask_above`, $0.10 when unset (`CHAT_ASK_ABOVE_DEFAULT_USD`); 0 asks
 before every longer answer; a stronger model always asks whatever the amount. Medium risk with
 `narrowingActsAtOnce`: a lower amount (or 0) acts at once with its Undo, a higher one is read
-back. A negative amount is refused in one sentence ("The amount is in CHF, 0 or more: 0 makes
-chat ask before every longer answer."), at most CHF 100, and at most two decimals (A01 part b,
-W8j-lce-budgetround: CHF 0.015 is refused with `CHF_TWO_DECIMALS` and nothing is kept; before, it
-was kept and said as CHF 0.01 while chat went on without asking up to CHF 0.015; tests:
-`commands.test.ts` "A01: CHF 0.015 and 0.008 are refused ...", the real-daemon case "CHF 0.015 is
+back. A negative amount is refused in one sentence ("The amount is in US dollars, 0 or more: 0 makes
+chat ask before every longer answer."), at most $100, and at most two decimals (A01 part b,
+W8j-lce-budgetround: $0.015 is refused with `TWO_DECIMALS` and nothing is kept; tests:
+`commands.test.ts` "A01: $0.015 and 0.008 are refused ...", the real-daemon case "$0.015 is
 refused on a task, ..." and the fake daemon's branch). Its words: `chatAskAboveWords`, the
-amount alone ("CHF 0.10", "CHF 0.00"), after its label ("Set the amount above which chat asks
-first from CHF 0.10 to CHF 0.05. Undo."; fixup-d1109-chat-depth: before, "asks first above CHF
-0.10", so the sentence said "asks first" twice). What 0 means is the spec's `effect`, after both
-amounts: "... from CHF 0.10 to CHF 0.00: chat asks before every longer answer. Undo."
+amount alone ("$0.10", "$0.00"), after its label ("Set the amount above which chat asks
+first from $0.10 to $0.05. Undo."; fixup-d1109-chat-depth: before, "asks first above 
+$0.10", so the sentence said "asks first" twice). What 0 means is the spec's `effect`, after both
+amounts: "... from $0.10 to $0.00: chat asks before every longer answer. Undo."
 (l4-chat-depth, L4-chat-211: before, the meaning sat inside the value, so the change back read
-"from CHF 0.00, so chat asks before every longer answer to CHF 0.10"; tests: `commands.test.ts`
+"from $0.00, so chat asks before every longer answer to $0.10"; tests: `commands.test.ts`
 "l4-chat-depth, run L4: chat_ask_above keeps its value and its meaning apart", the real-daemon
 case in "l4-chat-depth, run L4" and `settings-basics.test.tsx`; the fake daemon's
 `SETTING_RISK` now names the key, so its branch runs). It is appended last to
@@ -692,16 +688,16 @@ case in "l4-chat-depth, run L4" and `settings-basics.test.tsx`; the fake daemon'
 mode "chat's thorough answers". Tests: `commands.test.ts` and `w15-chat.test.ts` ("d1109-chat-depth,
 run C").
 
-### Wave 15 (w15-words): on, off and CHF 0.00
+### Wave 15 (w15-words): on, off and $0.00
 
 - **A yes/no setting reads "on" or "off" (W15B-16).** `showFor` says a `z.boolean()` key
   without a `display` of its own as "on" or "off" (every one is off until set), in the card's
   values, the sentence, the read-back and the undo question: "Set Opus fast mode for Game from
   off to on: …", "Put Opus fast mode for Game back to on? …", "Set voice alerts from off to on."
   (before: "from unset to true", "back to true"). `test/w15-words.test.ts`.
-- **The session budget's 0 says CHF 0.00 and what to do (W15B-16).** `ZERO_REFUSED.session`
-  reads "The budget per session must be more than CHF 0.00: a session plans its work within it.
-  Enter the most a session may spend." (before: "... more than CHF 0: ..."), as Settings'
+- **The session budget's 0 says $0.00 and what to do (W15B-16).** `ZERO_REFUSED.session`
+  reads "The budget per session must be more than $0.00: a session plans its work within it.
+  Enter the most a session may spend." (before: "... more than $0: ..."), as Settings'
   session cap field (`SettingsFields.tsx`) and the fake daemon say it. 0 stays refused for a
   session and for the month (owner question W15-109 open).
 
@@ -871,7 +867,7 @@ run C").
   (turning it on asks a yes; `narrows` is `to !== true`, `narrowingActsAtOnce`), `personOnly` (an
   agent actor is refused: "Only you can change when work is ready for X."), display "Start a
   session by itself" / "Wait for my Start", effect `startByItselfEffect(on, project)` ("sessions
-  of Quote page will start by themselves when work you made ready can run, up to CHF 5.00 each.
+  of Quote page will start by themselves when work you made ready can run, up to $5.00 each.
   Never in your quiet hours or while sessions are stopped").
 - **Ports** (`CommandPorts`): `prepareWork(req)` (the line, or null), `previewWork(req)` and
   `startWaits(projectId)`, all wired by compose.
@@ -986,13 +982,10 @@ back): on, the fast-mode rate against the standard one and "a subscription ignor
 only)"; off, back to the standard rate and the surcharge stopping (`test/fast-mode.test.ts`).
 With the built-in table that is USD 8 / 40 against 4 / 20, a 2x surcharge; the description
 says "(API only, priced separately)" and not "research preview", because Opus 5.5 fast mode is
-generally available (ADR 0057 amendment, 2026-10-25). The person reads it in CHF at the day's
-rate, "at about CHF 6.40 / 32.00 per million input / output tokens instead of CHF 3.20 / 16.00"
-at 0.8 (W15-47, ADR 0057 amendment 2026-11-09; never USD, design §5 rule 7).
-`SettingSpec.effect(value, ctx)` receives `{ pricing, chfPerUsd }`: the table from the optional
-`CommandPorts.pricingTable()`, and the day's rate from `CommandPorts.chfPerUsd` at the clock's
-time (`effectContext`, read only for a key with an effect; a rate that cannot be read leaves
-the default rate). The undo's question (`undoAsk`) reads the same. The daemon passes the table in force: the built-ins plus
+generally available (ADR 0057 amendment, 2026-10-25). The person reads "at about $8.00
+/ 40.00 per million input / output tokens instead of $4.00 / $20.00" (W15-47). `SettingSpec.effect(value,
+ctx)` receives `{ pricing }`, the table from the optional `CommandPorts.pricingTable()` (`effectContext`,
+read only for a key with an effect). The undo's question (`undoAsk`) reads the same. The daemon passes the table in force: the built-ins plus
 `<config>/pricing.json` and adopted rows. So the card the human confirms, and the change-log
 sentence, quote the surcharge that runs are charged. The daemon's Settings row uses the same
 table. Without the port, the effect uses the built-in table.
@@ -1031,7 +1024,7 @@ token into `confirmByToken`.
 
 `packages/commands/test` (Vitest, unit project, `sqlite::memory:` store, `SimulatedClock`,
 no network): `registry.test.ts` (registration, validation, idempotent persistence, tool specs
-and action classes), `change-card.test.ts` (CHF formatting, durations, merge, rendering),
+and action classes), `change-card.test.ts` (durations, merge, rendering),
 `confirmation.test.ts` (the risk matrix, every refusal, answers from another human),
 `executor.test.ts` (low acts and logs, medium needs yes/tap/email, ten-minute expiry, high
 needs a device with biometric on a phone, agent self-limit, undo and undo after a restart, the
@@ -1193,7 +1186,7 @@ l4-money-pause, run L4 (2026-11-22, L4-money-109): `SETTING_SPECS.session_reserv
   an option without a note field answers with the option alone.
 - **An Undo read back in chat says what is back (L4f-left-3).** `performUndo(changeLogId, ctx,
   shown)` builds the sentence from the card as read back ('Undone: the monthly cap is back to
-  CHF 150.00.'), also after a restart (`UNDO_UNKNOWN_BEFORE` when the card holds no value).
+  $150.00.'), also after a restart (`UNDO_UNKNOWN_BEFORE` when the card holds no value).
 - **A merged card names both who asked (L4f-left-4).** `record()`'s `alsoPerson` writes
   `author_human` beside `author_agent` when a person's own change and the agent's ride one
   card; the change row's `byYouAndAgent` (runtime.md) says "J and Alice".
@@ -1203,8 +1196,8 @@ l4-money-pause, run L4 (2026-11-22, L4-money-109): `SETTING_SPECS.session_reserv
   `writesNoFileLine(specialist, fileTheWordsWrite(words))`.
 - **Value cards (L4f-left-5).** A budget, setting, autonomy, model, capability or email card
   read back in chat compares the card's `oldValue` at the Yes (`changedSince`), with and
-  without a restart (the stored card is `shown`): 'The monthly cap is CHF 120.00 now, not
-  CHF 150.00 as I read it back. ...'. Tests: packages/commands/test/selftasks-carried.test.ts.
+  without a restart (the stored card is `shown`): 'The monthly cap is $120.00 now, not
+  $150.00 as I read it back. ...'. Tests: packages/commands/test/selftasks-carried.test.ts.
 
 ## l4-starts-carried (run L4i, 2026-11-24)
 
@@ -1212,7 +1205,7 @@ l4-money-pause, run L4 (2026-11-22, L4-money-109): `SETTING_SPECS.session_reserv
   running session's `preview`); `task.transition` to ready reads back the prepared line
   (`withPreview`), as `task.resume` and `task.reopen` do.
 - `CommandPorts.startKeptWhen`, `keepStart` and `cancelKeptStart` (L4a-left-5): `session.start`
-  reads back 'Start a session on Map notes at 15:40 (up to CHF 5.00)?' while the work's Claude
+  reads back 'Start a session on Map notes at 15:40 (up to $5.00)?' while the work's Claude
   credential rests and nothing is kept; its run keeps the start for the reset (the outcome's
   `after.kept_start`, `after.project_id`, the sentence "A session of Map notes starts at
   15:40."), and its undo drops it. A phone's or the cloud runner's start is unchanged.
@@ -1224,7 +1217,7 @@ l4-money-pause, run L4 (2026-11-22, L4-money-109): `SETTING_SPECS.session_reserv
   start only (a stale one throws `KEPT_START_GONE_REASON`). `KEPT_START_GONE_REASON` ("the start
   kept for the reset has already run or was cancelled; there is nothing to undo") is exported;
   `CommandLoop` refuses such an Undo before the executor runs. The kept start's change sentence
-  says "A session of Map notes starts at 15:40 (up to CHF 5.00).", as the run's own sentence does
+  says "A session of Map notes starts at 15:40 (up to $5.00).", as the run's own sentence does
   (before, "A session on ...").
 
 ## l4-chat-final (run L4, 2026-11-24): whose words a note is
@@ -1411,15 +1404,11 @@ next run goes on); the Undo of a Redo does not bring it back (a done task needs 
 `test/redo-kept-review.test.ts`; apps/ui/test/redo-minor-a-w8i.test.ts (a composed home, through the
 UI's client, with a restart).
 
-## Money in a change's sentence has two decimals (w8h-words-redo, W8h-st5-chftwo, 2026-12-02)
+## Money in a change's sentence has two decimals (W8h-st5-chftwo)
 
-`task.update`'s change sentence says a budget with `chfExact`: 'Changed "X": budget to CHF 2.00.'
-(before, `formatChfShort` cut it to "CHF 2."; design section 5 rule 7). The card's read-back
-(`renderChangeCard`) says its spend impact with `formatChfExact` ("Spend impact: +CHF 15.00.").
-`formatChfShort` stays for the card's own old and new values that callers pass as words. The fake
-daemon's task edit says the same. Tests: real-daemon-budgets.test.ts "w8h-start-tests ... New task's
-CHF 1 is stored as USD 0.80" (Edit's sentence), apps/ui/test/start-tests-w8h.test.tsx (the drawer),
-test/change-card.test.ts (the read-back).
+`task.update`'s change sentence and the card's read-back (`renderChangeCard`, "Spend impact: +$15.00.") say
+an amount with `formatUsd` (design section 5 rule 7). The fake daemon's task edit says the same. Tests:
+apps/ui/test/start-tests-w8h.test.tsx (the drawer), test/change-card.test.ts (the read-back).
 
 ### A move's read-back previews as whoever the Yes runs as (W8g-sm2-preview)
 
@@ -1462,49 +1451,6 @@ The state layer's `changeAuthor` now keeps a ready task's wait for GitHub or a C
 through `task.update` (the drawer's Save) and `task.dependencies` (`READY_WAIT_REASONS`,
 W8h-ct8-waitkept; runtime.md): such a task's dependency change made runnable answers "... It runs
 at your next Start once GitHub answers." through `withNextLine`.
-
-**The monthly cap's default mark and one CHF figure (w8i-carried-minor, W8i-wnc-capsibling).**
-`MONTHLY_CAP_DEFAULT_KEY` (`monthly_cap_default_usd_micro` in the human's `notify_prefs`) is the
-USD amount the first start stored the default cap at; `budget.set` month and its Undo clear it,
-so compose never stores a cap the person set again at a new rate (runtime.md). `capChfShown`
-gives a cap's CHF figure: the stored one while it is the USD amount at the rate (half a centime
-of slack), else the amount at the rate; `monthlyCeilingOf` and Settings use it, so budget.set's
-"from CHF a to CHF b" and Settings say what GET /me says after a rate change. Tests:
-test/monthly-cap-mark.test.ts (budget.set month clears the mark, also when the person sets the
-default's own pair again; its Undo clears it whatever the store holds; `capChfShown`'s slack), and
-the real daemon's cases in apps/ui/test/real-daemon-budgets.test.ts (runtime.md).
-
-**The monthly cap is the CHF figure the person set (w8i-fake-drift, W8i-chf-anchor, 2026-12-03).**
-ADR 0008 point 2 and the session lead's decision of 2026-12-03 08:15 UTC replace the default-cap
-mark above: `monthlyCapAt(human, rate)` in commands/budget.ts gives the monthly cap as
-`{ usdMicro, chfMicro }`: the CHF figure in `notify_prefs.monthly_cap_chf_micro` (a whole number of
-micro-francs above 0) with its USD amount built at `rate`; a row with no CHF figure keeps its USD
-amount, said at the rate; a USD amount of 0 is no cap (`{0, 0}`). `monthlyCeilingOf` uses it, so
-budget.set's "from CHF a to CHF b" reads from the figure the person set at any rate, and the same
-figure again is refused as unchanged. `capChfShown` is gone. `MONTHLY_CAP_DEFAULT_KEY` stays only
-so budget.set month and its Undo clear an earlier version's mark (harmless without one). Tests:
-test/monthly-cap-mark.test.ts ('monthlyCapAt: ...', 'budget.set month at a moved rate: ...').
-`sessionBudgetOf` builds the session budget the same way: the project's `session_cap_chf_micro`,
-or an unexpired override's `cap_chf_micro`, is the figure and its USD is built at the rate; a row
-with no CHF figure keeps its USD amount (the runtime's twin is `sessionCapFromSettings`). With no
-session budget, the default is `defaultSessionCapUsdMicro(rate)` from `@forerunner/billing`, CHF
-5.00 at the rate, the same helper the daemon and the cloud runner use (w8i-redo-words,
-W8i-chf-sessiondefault, 2026-12-03).
-
-**Project and task budgets are the CHF set (w8j-chf-budgets, W8j-chf-project, W8j-chf-task,
-W8j-chf-credcap, 2026-12-03; ADR 0008's amendment of 2026-12-03).** budget.set project stores the
-CHF figure in the project row's `budget_chf_micro` (migration 0012; the W8i settings pair is kept
-for an older reader) and reads the old figure with `budgetAt`, so "from CHF a to CHF b" reads the
-CHF set at any rate. task.create and task.update take `budget_chf_micro`
-(`TASK_BUDGET_CHF_PARAM`, model-facing text, asserted word for word in
-test/task-budget-chf.test.ts); `budget_usd_micro` alone still works (its CHF is stored at the rate
-of the write). The monthly jobs' settings (`MonthlyJobFields`: calibration, handover test) take
-`budget_chf` beside `budget_usd`; the runtime builds the run's cap from it at the day's rate
-(`jobBudgetUsdMicro`). A `budget_usd` given alone (the model, `fr settings`) is stored with
-`budget_chf`, that USD at the rate of the write, beside it (`withRunChfSet` in `target`; the
-old-store check of 2026-12-04), and the two keys' descriptions name `budget_chf` ("the run's cap
-in CHF"). Tests: test/task-budget-chf.test.ts "a monthly job's run cap given in USD is kept as its
-CHF".
 
 **The dependency line's fallback, whole for each "when" (w8i-redo-tests, W8h-st2-exact,
 2026-12-03).** Tested, not changed. The real daemon's fallback case (W8g-sm2-exacttext) already

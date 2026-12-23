@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
+import { formatUsd } from "@forerunner/billing";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import {
   FakeProvider,
@@ -35,7 +35,7 @@ import {
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
 import { closingReply, submitReply } from "./loop-helpers.ts";
-import { setMonthlyCapChf, storeMonthlyCapChf } from "./month-cap.ts";
+import { setMonthlyCapUsd, storeMonthlyCapUsd } from "./month-cap.ts";
 
 /**
  * Budget-stop (ADR 0112, the owner's decision of 2026-11-02), through the composed runtime and
@@ -202,6 +202,8 @@ async function runOne(
   title: string,
   opts: {
     budgetUsdMicro?: number;
+    /** A task budget as an earlier version stored it, under a cent: a request takes whole cents. */
+    storedBudgetUsdMicro?: number;
     sessionBudgetUsdMicro?: number;
     /** The project's own budget (0: none), set before its task is added. */
     projectBudgetUsdMicro?: number;
@@ -238,6 +240,8 @@ async function runOne(
   });
   expect(created.status).toBe(201);
   const taskId = ((await created.json()) as Json).id as string;
+  if (opts.storedBudgetUsdMicro)
+    await rt.store.task.patch(taskId, { budget_usd_micro: opts.storedBudgetUsdMicro });
   const started = await req("/sessions", {
     method: "POST",
     body: JSON.stringify({
@@ -343,23 +347,22 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     });
     // The session's log names the run's budget line, the wrap-up and the pause. d1116-budget-all
     // (BA-4): the run keeps room in its task's budget for its review and says so (before: 'This
-    // run may spend CHF 0.24: before a step that could take it past CHF 0.19 ...').
+    // run may spend $0.30: before a step that could take it past $0.24 ...').
     const said = lines(r.events);
     expect(
       said.some((l) =>
-        // A01 (ADR 0008): the review's room, CHF 0.0375, in whole centimes toward zero (before,
-        // half-up: CHF 0.04); the run's CHF 0.2025 reads CHF 0.20.
-        /^This run may spend CHF 0\.20 \(CHF 0\.03 of the task's budget is kept for its review\): before a step that could take it past CHF [\d.]+ it is told to wrap up, keeping at least CHF [\d.]+ to finish\.$/.test(
+        // The review's room, $0.046875, reads $0.05; the run's $0.253125 reads $0.25.
+        /^This run may spend \$0\.25 \(\$0\.05 of the task's budget is kept for its review\): before a step that could take it past \$[\d.]+ it is told to wrap up, keeping at least \$[\d.]+ to finish\.$/.test(
           l,
         ),
       ),
       said.join(" | "),
     ).toBe(true);
-    // Said by the line (review of budget-stop: "about a fifth ... is left (it spent CHF 0.02 of
-    // CHF 0.04)" was not what was left, since the call that would pass the line brings it).
+    // Said by the line (review of budget-stop: "about a fifth ... is left (it spent $0.02 of
+    // $0.04)" was not what was left, since the call that would pass the line brings it).
     expect(
       said.some((l) =>
-        /^Told the coder to wrap up: it spent CHF [\d.]+ of CHF 0\.20, and its next step could take it past CHF 0\.16\.$/.test(
+        /^Told the coder to wrap up: it spent \$[\d.]+ of \$0\.25, and its next step could take it past \$0\.20\.$/.test(
           l,
         ),
       ),
@@ -368,7 +371,7 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     expect(said.join(" | ")).not.toMatch(/a fifth of this task's budget is left/);
     expect(
       said.some((l) =>
-        /^"Guide pages" paused before its budget of CHF 0\.24 ran out: it spent CHF [\d.]+ and listed 2 things left to do; CHF 0\.03 is kept for its review\.$/.test(
+        /^"Guide pages" paused before its budget of \$0\.30 ran out: it spent \$[\d.]+ and listed 2 things left to do; \$0\.05 is kept for its review\.$/.test(
           l,
         ),
       ),
@@ -399,8 +402,8 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
   }, 60_000);
 
   it("a tiny budget hears no wrap-up and pauses at its budget with the save only", async () => {
-    // CHF 0.01: two calls are more than the whole budget.
-    const r = await runOne(req, rt, "Tiny page", { budgetUsdMicro: 12_500 });
+    // $0.01: two calls are more than the whole budget.
+    const r = await runOne(req, rt, "Tiny page", { budgetUsdMicro: 10_000 });
     const mine = coderCalls("Tiny page");
     expect(mine.length).toBeGreaterThan(0);
     expect(mine.some(heardWrapUp)).toBe(false);
@@ -437,10 +440,10 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     expect(lines(r.events).join(" | ")).not.toMatch(/Session review: sent back/);
   }, 60_000);
 
-  // Review of budget-stop: a budget below its first call's worst case (live check 3's CHF 0.02
+  // Review of budget-stop: a budget below its first call's worst case (live check 3's $0.02
   // on Sonnet) was refused before its line was said, so the session log had no budget line.
   it("a budget below its first step's cost says so (save only) and pauses before that step", async () => {
-    const r = await runOne(req, rt, "Stub page", { budgetUsdMicro: 1_000 });
+    const r = await runOne(req, rt, "Stub page", { storedBudgetUsdMicro: 1_000 });
     expect(coderCalls("Stub page")).toHaveLength(0);
     expect(
       lines(r.events).some((l) =>
@@ -450,8 +453,8 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
       ),
       lines(r.events).join(" | "),
     ).toBe(true);
-    // W14-6 (polish-words): an amount above zero never reads "CHF 0.00" in the budget line.
-    expect(lines(r.events).find((l) => /first step may cost/.test(l))).not.toMatch(/CHF 0\.00/);
+    // W14-6 (polish-words): an amount above zero never reads "$0.00" in the budget line.
+    expect(lines(r.events).find((l) => /first step may cost/.test(l))).not.toMatch(/\$0\.00/);
     const task = await rt.store.task.mustGet(r.taskId);
     expect(task.status).toBe("needs_human");
     expect(task.attempt).toBe(0);
@@ -460,13 +463,13 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
   }, 60_000);
 
   it("a run is capped at what is left of the session's work budget, so its review keeps the reserve", async () => {
-    // A session of USD 2 and a task with no budget of its own (the coder's limit is USD 3): the
-    // run may spend the session's work budget, USD 1.60 (CHF 1.28), not the whole USD 2. (The
-    // Start dialog's check needs the work budget to hold the coder's estimate of USD 1.50.)
+    // A session of $2.00 and a task with no budget of its own (the coder's limit is $3.00): the
+    // run may spend the session's work budget, $1.60, not the whole $2.00. (The Start dialog's
+    // check needs the work budget to hold the coder's estimate of $1.50.)
     const r = await runOne(req, rt, "Big report", { sessionBudgetUsdMicro: 2_000_000 });
     expect(
       lines(r.events).some((l) =>
-        l.startsWith("This run may spend CHF 1.28: before a step that could take it past CHF "),
+        l.startsWith("This run may spend $1.60: before a step that could take it past $"),
       ),
     ).toBe(true);
     // It heard the wrap-up inside the work budget, finished, and the critic reviewed it.
@@ -511,8 +514,8 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
 
   beforeAll(async () => {
     ({ rt, req } = await compose(home, clock, fake));
-    // A month's cap of CHF 0.10 (USD 0.125): the task's own budget is far above it.
-    await setMonthlyCapChf(rt, 0.1);
+    // A month's cap of $0.10: the task's own budget is far above it.
+    await setMonthlyCapUsd(rt, 0.1);
   }, 120_000);
   afterAll(async () => {
     if (rt) await settleSessions(rt);
@@ -523,19 +526,19 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
   it("the run's sentence and the card name this month's cap, and the session stops there", async () => {
     const r = await runOne(req, rt, "Members list", { budgetUsdMicro: 2_000_000 });
     const said = lines(r.events);
-    // Before: "stopped at its budget of CHF 1.60", and its card offered to raise that budget.
+    // Before: "stopped at its budget of $1.60", and its card offered to raise that budget.
     // l4-money-pause (L4-money-103): what is left of the month's cap caps the run, so it hears
-    // its wrap-up inside it (before: "stopped at this month's cap of CHF 0.10: it spent CHF
-    // 0.09, and its next step would have gone over.", a hard stop). l4c-workstate: the run is
+    // its wrap-up inside it (before: "stopped at this month's cap of $0.10: it spent
+    // $0.09, and its next step would have gone over.", a hard stop). l4c-workstate: the run is
     // deterministic, so its one line is asserted exactly (L4-money-103 had made its review
     // clause optional).
     expect(
       said.filter((l) => l.startsWith('"Members list"')),
       said.join(" | "),
     ).toEqual([
-      // A01 (ADR 0008): figures in whole centimes toward zero (before, half-up: "it spent CHF
-      // 0.05 ...; CHF 0.04 is kept").
-      '"Members list" paused before this month\'s cap of CHF 0.10 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.03 is kept for its review.',
+      // One look at the folder (30,010 tokens at a micro-dollar each) and its report (1,050) are
+      // $0.031; the review's room is $0.046875.
+      '"Members list" paused before this month\'s cap of $0.10 ran out: it spent $0.03 and listed 2 things left to do; $0.05 is kept for its review.',
     ]);
     const card = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.find(
       (q) => q.taskId === r.taskId && q.status === "open",
@@ -565,31 +568,31 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
   }, 60_000);
 
   // Review of budget-stop: the run, the card and the task named the month, but the session it
-  // ended said "Stopped: the budget is used" and "The session's budget is used." (at CHF 0.04 of
-  // a CHF 5.00 session), the Inbox Update said the same, and the urgent notification advised
+  // ended said "Stopped: the budget is used" and "The session's budget is used." (at $0.04 of
+  // a $5.00 session), the Inbox Update said the same, and the urgent notification advised
   // "Start a session with a larger budget to go on", which the month's cap refuses.
   it("the session it ends names this month's cap too: its status, its result, its log, the Update and the notification", async () => {
     const r = await runOne(req, rt, "Members page", { budgetUsdMicro: 2_000_000 });
     expect(r.session.status).toBe("stopped");
     expect(r.session.statusText).toBe("Ended before this month's cap ran out");
     const summary = String(r.session.summary);
-    expect(summary).toContain("Ended before this month's cap of CHF 0.10 ran out.");
+    expect(summary).toContain("Ended before this month's cap of $0.10 ran out.");
     expect(summary).not.toMatch(/session's budget|budget is used/);
     // Its card offers no Continue (the fixup's bench walk: the result said "continue or cancel
     // it in the Inbox"): it says how the task goes on.
-    // l4-money-pause (L4-money-103): it paused inside the month's cap, at its wrap-up (CHF 0.05
-    // was left of the cap: "This run may spend CHF 0.05, the rest of this month's cap: ..."; it
-    // heard the wrap-up at CHF 0.04). l4c-workstate: the run is deterministic, so the summary
+    // l4-money-pause (L4-money-103): it paused inside the month's cap, at its wrap-up ($0.07
+    // was left of the cap: "This run may spend $0.07, the rest of this month's cap: ..."; it
+    // heard the wrap-up after five looks at the folder, $0.05). l4c-workstate: the run is deterministic, so the summary
     // says this one sentence, exactly (L4-money-103 had accepted "paused at" too).
     // fixup-l4c-workstate (the review of l4c-workstate): its two lines disagreed ("paused before
     // ... ran out", then "Stopped at this month's cap"), design section 5 rule 4. w8-l4-leftovers
     // (L4i-left-28): the session's line now says it ended before the cap ran out, as the task's.
     expect(summary).toBe(
-      "\"Members page\" paused before this month's cap of CHF 0.10 ran out: it is ready again once that limit is raised or resets, for your next Start.\nEnded before this month's cap of CHF 0.10 ran out. CHF 0.04.",
+      "\"Members page\" paused before this month's cap of $0.10 ran out: it is ready again once that limit is raised or resets, for your next Start.\nEnded before this month's cap of $0.10 ran out. $0.05.",
     );
     expect(summary).not.toContain("continue or cancel");
     const said = lines(r.events);
-    // The session's end line (before: "Stopped: the budget is used: 1 needs you. CHF 0.04.").
+    // The session's end line (before: "Stopped: the budget is used: 1 needs you. $0.04.").
     expect(
       said.some((l) => /^Ended before this month's cap ran out: /.test(l)),
       said.join(" | "),
@@ -599,7 +602,7 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
     const updates = ((await (await req("/inbox")).json()) as { messages: Json[] }).messages
       .filter((m) => m.projectId === r.projectId)
       .map((m) => String(m.body));
-    expect(updates.join(" | ")).toContain("Ended before this month's cap of CHF 0.10 ran out.");
+    expect(updates.join(" | ")).toContain("Ended before this month's cap of $0.10 ran out.");
     expect(updates.join(" | ")).not.toMatch(/budget is used/);
     // The urgent notification names the month and says what helps.
     const stop = await waitFor(
@@ -615,15 +618,15 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
     // cap" while part of it was left).
     expect(String(stop.title)).toBe("Members page project: ended before this month's cap ran out");
     expect(String(stop.body)).toMatch(
-      /^This month's cap is CHF 0\.10\. The session spent CHF [\d.]+\. .*Raise the monthly spending cap in Settings to go on\.$/,
+      /^This month's cap is \$0\.10\. The session spent \$[\d.]+\. .*Raise the monthly spending cap in Settings to go on\.$/,
     );
     expect(String(stop.body)).not.toMatch(/larger budget|session's budget/);
   }, 60_000);
 
-  // R0-16 (U-116, spec I.5, ADR 0112 amended): the two runs above spent CHF 0.09 of the month's
-  // CHF 0.10, past its 80% line, so a new task does not start there at all. Before, "Members map"
-  // started at 90% of the cap, heard "This run may spend CHF 0.01, the rest of this month's cap:
-  // too little to wrap up (two steps may cost CHF 0.01), so it pauses and keeps its work." and
+  // R0-16 (U-116, spec I.5, ADR 0112 amended): the two runs above spent $0.08 of the month's
+  // $0.10, past its 80% line, so a new task does not start there at all. Before, "Members map"
+  // started at 90% of the cap, heard "This run may spend $0.01, the rest of this month's cap:
+  // too little to wrap up (two steps may cost $0.01), so it pauses and keeps its work." and
   // paused at once; those words are kept in "an outer limit's start line is whole" below. The
   // budget-resume checks are unchanged, on the tasks the runs above paused at the month's cap.
   it("past the month's 80% line a new task does not start; once the month's cap has room again the paused tasks go on by themselves: their cards close and they are ready (budget-resume, U-116)", async () => {
@@ -633,10 +636,10 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
     expect(r.session.status).toBe("completed");
     expect(r.session.statusText).toBe("Stopped at 80% of this month's cap");
     expect(String(r.session.summary)).toContain(
-      "No new task started past 80% of this month's cap of CHF 0.10: raise it in Settings, or wait for next month.",
+      "No new task started past 80% of this month's cap of $0.10: raise it in Settings, or wait for next month.",
     );
     expect(lines(r.events)).toContain(
-      '"Members map" did not start: no new task starts past 80% of this month\'s cap of CHF 0.10; raise it in Settings, or wait for next month.',
+      '"Members map" did not start: no new task starts past 80% of this month\'s cap of $0.10; raise it in Settings, or wait for next month.',
     );
     expect((await rt.store.task.mustGet(r.taskId)).status).toBe("ready");
     // Its row says it waits at the line, with where the cap is raised (before: "Ready").
@@ -644,7 +647,7 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
       key: "cap",
       label: "Waits: this month's cap is past 80%",
       detail:
-        "No new task starts past 80% of this month's cap of CHF 0.10: raise it in Settings, or wait for next month.",
+        "No new task starts past 80% of this month's cap of $0.10: raise it in Settings, or wait for next month.",
       blocker: { kind: "limit", settings: "/settings" },
     });
     // The tasks the runs above paused at the month's cap, with their cards.
@@ -683,10 +686,9 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
     expect(await wake(async () => true)).toBe(0);
     for (const t of paused) expect((await rt.store.task.mustGet(t.id)).status).toBe("needs_human");
     // The person raises the monthly cap in Settings.
-    // W8i-chf-anchor: raised as the person raises it (budget.set month, CHF 120 at 0.80, where
-    // the case once wrote USD 150 to the row). budget.set wakes the waits of the limit it raised
+    // W8i-chf-anchor: raised as the person raises it (budget.set month, $120). budget.set wakes the waits of the limit it raised
     // itself (its woken line), so the daemon's next wake finds nothing left to wake.
-    await setMonthlyCapChf(rt, 120);
+    await setMonthlyCapUsd(rt, 120);
     // The tasks paused at the month's cap go on.
     expect(await wake()).toBe(0);
     const requests = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests;
@@ -739,7 +741,7 @@ describe("a task paused at the project's budget goes on only once that budget ch
     );
 
   it("below the 80% line with nothing changed, the scheduler's ticks start nothing and keep the card; raising the budget in Settings starts one session that finishes it", async () => {
-    // A project's budget of USD 0.0075 (CHF 0.01): the run's first call alone would go over
+    // A project's budget of $0.0075: the run's first call alone would go over
     // it, so it pauses with the project's spend under the 80% line: room for any small call.
     const r = await runOne(req, rt, "Members chart", {
       budgetUsdMicro: 2_000_000,
@@ -757,7 +759,7 @@ describe("a task paused at the project's budget goes on only once that budget ch
     const before = await cardOf(r.taskId);
     expect(before.map((q) => q.status)).toEqual(["open"]);
     // l4-money-pause (L4-money-111): the work is done; only its review waits (before:
-    // '"Members chart" paused at the project's budget of CHF 0.01').
+    // '"Members chart" paused at the project's budget of $0.01').
     expect(before[0]?.title).toBe(
       '"Members chart" is done; its review waits for room in the project\'s budget',
     );
@@ -780,7 +782,7 @@ describe("a task paused at the project's budget goes on only once that budget ch
       method: "POST",
       body: JSON.stringify({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 5, project: r.projectId } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 5, project: r.projectId } },
         ],
         wordsUsed: "Settings: Project budget to 5",
         source: "ui",
@@ -844,13 +846,13 @@ describe("a task paused at the project's budget goes on only once that budget ch
     // This month's cap just above what the month spent: the run's first call would go over it.
     const spent = (await rt.caps.check({ humanId: rt.human.id }, 0, { phase: "work" }))
       .spentUsdMicro as number;
-    // W8i-chf-anchor: the cap is its CHF, at 0.80. A01 (W8j-lce-budgetround): CHF 0.004 above
-    // the month's spend is no whole centime, so the route refuses it; it is a cap stored before
+    // A01 (W8j-lce-budgetround): $0.004 above
+    // the month's spend is no whole cent, so the route refuses it; it is a cap stored before
     // that rule, written as budget.set writes it.
-    await storeMonthlyCapChf(rt, Math.round((spent + 5_000) * 0.8));
+    await storeMonthlyCapUsd(rt, spent + 4_000);
     try {
       const r = await runOne(req, rt, "Members table", { budgetUsdMicro: 2_000_000 });
-      // fixup-w8-l4-leftovers (L4i-left-28): CHF 0.004 of the cap is left; it paused before the
+      // fixup-w8-l4-leftovers (L4i-left-28): $0.004 of the cap is left; it paused before the
       // cap ran out (before: "Paused at this month's cap").
       expect(r.view.display).toMatchObject({ label: "Paused before this month's cap ran out" });
       const [card] = await cardOf(r.taskId);
@@ -933,7 +935,7 @@ describe("a review refused at the project's budget pauses the task (leftovers of
     );
 
   it("no verdict and no failed try: paused at the project's budget with one card; raising the budget reviews it once", async () => {
-    // A project's budget of USD 0.01 (CHF 0.008): the coder's one call fits, the critic's first
+    // A project's budget of $0.01: the coder's one call fits, the critic's first
     // call's worst case does not.
     const r = await runOne(req, rt, "Review page", {
       budgetUsdMicro: 2_000_000,
@@ -960,7 +962,7 @@ describe("a review refused at the project's budget pauses the task (leftovers of
     // One card, the project's budget's: Cancel task and Open Settings; no "failed 4 times".
     const cards = await cardsOf(r.taskId);
     expect(cards.map((q) => [q.title, q.status])).toEqual([
-      // L4-money-111 (before: '"Review page" paused at the project's budget of CHF 0.01').
+      // L4-money-111 (before: '"Review page" paused at the project's budget of $0.01').
       ['"Review page" is done; its review waits for room in the project\'s budget', "open"],
     ]);
     // leftovers7-tailrun, wave 13 (TR-14): the coder finished; only the review waits. Before:
@@ -974,8 +976,7 @@ describe("a review refused at the project's budget pauses the task (leftovers of
     // The session log says the review paused, never that the critic sent it back.
     const said = lines(r.events);
     expect(said, said.join(" | ")).toContain(
-      // A01 (ADR 0008): CHF 0.008 holds no whole centime (before, half-up: "of CHF 0.01").
-      '"Review page" is done; its review waits for room in the project\'s budget of less than CHF 0.01.',
+      '"Review page" is done; its review waits for room in the project\'s budget of $0.01.',
     );
     expect(said.join(" | ")).not.toMatch(
       /sent "Review page" back|failed \d times|did not complete/,
@@ -990,7 +991,7 @@ describe("a review refused at the project's budget pauses the task (leftovers of
       method: "POST",
       body: JSON.stringify({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 5, project: r.projectId } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 5, project: r.projectId } },
         ],
         wordsUsed: "Settings: Project budget to 5",
         source: "ui",
@@ -1035,11 +1036,11 @@ describe("a review refused at the project's budget pauses the task (leftovers of
 
 /**
  * w15-run, wave 15 (W15-13, live check 2's RUN-1): through the composed runtime on an API key (the
- * Messages API stand-in, so the runtime prices Sonnet 5.5 as it does live), a CHF 0.20 coder task
+ * Messages API stand-in, so the runtime prices Sonnet 5.5 as it does live), a $0.25 coder task
  * whose four files need more than the usual 4,096-token cap. Before, the write call kept the flat
  * write room of a tenth of the budget (the 4,096 floor), the reply was cut, every write in it was
  * thrown away, and the retry at 16,384 tokens passed the run's line: the coder heard "about a
- * fifth of this task's budget is left" after spending CHF 0.05, wrote nothing and paused.
+ * fifth of this task's budget is left" after spending $0.05, wrote nothing and paused.
  */
 describe("w15-run, wave 15: a coder's multi-file write is paid from below its line and the task is done (W15-13)", () => {
   const KEY = ["sk-ant-api03-", "w15-run-", "7".repeat(40)].join(""); // not-a-secret
@@ -1136,7 +1137,7 @@ describe("w15-run, wave 15: a coder's multi-file write is paid from below its li
     removeHomes([home]);
   });
 
-  it("CHF 0.20: the four files are written in one call, no wrap-up comes before them, and the task is reviewed and done", async () => {
+  it("$0.25: the four files are written in one call, no wrap-up comes before them, and the task is reviewed and done", async () => {
     const r = await runOne(req, rt, TITLE, { budgetUsdMicro: 250_000 });
     const coder = seen.filter(isCoder);
     // The write call asked enough for the four files; no request carried the wrap-up.
@@ -1306,26 +1307,25 @@ describe("w15-run, wave 15: 'Left to do' counts only what the criteria still nee
 
 /**
  * w15-run, wave 15 (W15-16, live check 2's F4 and RUN-1): the wrap-up's words were not true. The
- * log said "at CHF 0.07 it is told to wrap up" and the run was told at CHF 0.02 (the wrap-up comes
+ * log said "at $0.07 it is told to wrap up" and the run was told at $0.02 (the wrap-up comes
  * before the step whose worst case could pass the line); the model heard "About a fifth of this
- * task's budget is left" with 87% left; and an amount under a centime read "CHF 0.00".
+ * task's budget is left" with 87% left; and an amount under a cent read "$0.00".
  */
 describe("w15-run, wave 15: the wrap-up's words say what is true (W15-16)", () => {
   const line = {
-    capUsdMicro: 187_500,
-    reserveUsdMicro: 100_000,
-    lineUsdMicro: 87_500,
-    firstCallUsdMicro: 50_000,
+    capUsdMicro: 150_000,
+    reserveUsdMicro: 80_000,
+    lineUsdMicro: 70_000,
+    firstCallUsdMicro: 40_000,
     saveOnly: false,
   };
-  const chf = (usdMicro: number) => `CHF ${((usdMicro * 0.8) / 1_000_000).toFixed(2)}`;
 
   it("the start line names the real trigger, and the told line agrees with it", () => {
-    expect(budgetLineWords(line, chf)).toBe(
-      "This run may spend CHF 0.15: before a step that could take it past CHF 0.07 it is told to wrap up, keeping at least CHF 0.08 to finish.",
+    expect(budgetLineWords(line)).toBe(
+      "This run may spend $0.15: before a step that could take it past $0.07 it is told to wrap up, keeping at least $0.08 to finish.",
     );
-    expect(wrapUpSentWords("researcher", 29_045, 187_500, line, chf)).toBe(
-      "Told the researcher to wrap up: it spent CHF 0.02 of CHF 0.15, and its next step could take it past CHF 0.07.",
+    expect(wrapUpSentWords("researcher", 23_236, 150_000, line)).toBe(
+      "Told the researcher to wrap up: it spent $0.02 of $0.15, and its next step could take it past $0.07.",
     );
   });
 
@@ -1343,23 +1343,22 @@ describe("w15-run, wave 15: the wrap-up's words say what is true (W15-16)", () =
     expect(wrapUpText(29_045, 187_500)).not.toMatch(/a fifth/);
   });
 
-  it("amounts under a centime read 'less than CHF 0.01', never 'CHF 0.00'", () => {
-    expect(limitWords("task_budget", 4_000, chf, "coder")).toBe("its budget of less than CHF 0.01");
-    // W15B-77 (w15-words): said once, not three times (before: "it spent less than CHF 0.01 of
-    // less than CHF 0.01, and its next step could take it past less than CHF 0.01.").
-    expect(wrapUpSentWords("coder", 3_000, 6_000, { ...line, lineUsdMicro: 4_000 }, chf)).toBe(
-      "Told the coder to wrap up: it may spend less than CHF 0.01, and its next step could leave too little to finish.",
+  it("amounts under a cent read 'less than $0.01', never '$0.00'", () => {
+    expect(limitWords("task_budget", 4_000, "coder")).toBe("its budget of less than $0.01");
+    // W15B-77 (w15-words): said once, not three times (before: "it spent less than $0.01 of
+    // less than $0.01, and its next step could take it past less than $0.01.").
+    expect(wrapUpSentWords("coder", 3_000, 6_000, { ...line, lineUsdMicro: 4_000 })).toBe(
+      "Told the coder to wrap up: it may spend less than $0.01, and its next step could leave too little to finish.",
     );
     expect(
       pauseSentence(
         { stopped: "", leftToDo: [], stoppedBy: "budget" },
-        limitWords("task_budget", 4_000, chf, "coder"),
+        limitWords("task_budget", 4_000, "coder"),
         3_000,
         4_000,
-        chf,
       ),
     ).toBe(
-      "The run stopped at its budget of less than CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.",
+      "The run stopped at its budget of less than $0.01: it spent less than $0.01, and its next step would have gone over.",
     );
   });
 });
@@ -1430,7 +1429,7 @@ describe("w15-review, wave 15", () => {
       method: "POST",
       body: JSON.stringify({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 5, project: projectId } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 5, project: projectId } },
         ],
         wordsUsed: "Settings: Project budget to 5",
         source: "ui",
@@ -1577,7 +1576,7 @@ describe("w15-words, wave 15 run B", () => {
       method: "POST",
       body: JSON.stringify({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 5, project: r.projectId } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 5, project: r.projectId } },
         ],
         wordsUsed: "Settings: Project budget to 5",
         source: "ui",
@@ -1653,7 +1652,7 @@ describe("w15-words, wave 15 run B", () => {
           commands: [
             {
               name: "budget.set",
-              params: { scope: "project", amountChf: 5, project: r.projectId },
+              params: { scope: "project", amountUsd: 5, project: r.projectId },
             },
           ],
           wordsUsed: "Settings: Project budget to 5",
@@ -1718,7 +1717,7 @@ describe("w15-words, wave 15 run B", () => {
  * ended its report with a "Left to do:" whose first item said nothing is needed for the two
  * criteria, with the reason after a colon, and whose second was an observation (the list is not
  * exhaustive). Both were read as work left: the task was paused at its budget with a card that
- * asked for CHF 0.15 more ("listed 2 things left to do"), and no critic read the finished work.
+ * asked for $0.15 more ("listed 2 things left to do"), and no critic read the finished work.
  * The reply below is the model's final message (model-calls seq 11) word for word.
  */
 const LIVE_L3_REPORT = [
@@ -1876,8 +1875,8 @@ describe("l3-handoff-checks, run L3", () => {
    * Live check 3, L3-research-2: the pause card cut its note and its items in mid-phrase and ran
    * them together ("Two pages define hint:…; left: Nothing is needed ... gives its…, The list
    * isn't exhaustive. Pages I didn't open, such as popovertarget…."), and its title and the
-   * notification said "paused at its budget of CHF 0.15" beside the session's "paused before its
-   * budget of CHF 0.15 ran out: it spent CHF 0.09".
+   * notification said "paused at its budget of $0.15" beside the session's "paused before its
+   * budget of $0.15 ran out: it spent $0.09".
    */
   describe("live check 3: L3-research-2", () => {
     const PAUSE_REPORT = [
@@ -1926,7 +1925,7 @@ describe("l3-handoff-checks, run L3", () => {
       const said = lines(r.events).find((l) => l.includes("paused before its budget")) ?? "";
       const m =
         // d1116-budget-all (BA-4): and what it kept for its review.
-        /paused before its budget of (CHF \d+\.\d\d) ran out: it spent (CHF \d+\.\d\d) and listed 2 things left to do; (CHF \d+\.\d\d) is kept for its review\./.exec(
+        /paused before its budget of (\$\d+\.\d\d) ran out: it spent (\$\d+\.\d\d) and listed 2 things left to do; (\$\d+\.\d\d) is kept for its review\./.exec(
           said,
         );
       expect(m, said).not.toBeNull();
@@ -1934,17 +1933,16 @@ describe("l3-handoff-checks, run L3", () => {
       const card = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.find(
         (q) => q.taskId === r.taskId && q.status === "open",
       );
-      // Before: '"Search MDN for pages that mention popover hint" paused at its budget of CHF 0.15'.
+      // Before: '"Search MDN for pages that mention popover hint" paused at its budget of $0.15'.
       expect(card?.title).toBe(`"${title}" paused before its budget ran out`);
       // d1109-oversize-pause (OP-7): its spend passed its estimate (the learned estimate of a
       // small coder task, as the Start dialog prices it), so the same sentence says so (before:
-      // 'It spent CHF 0.12 of its budget of CHF 0.15.').
-      // d1116-budget-all (BA-4): and what it kept for its review (before: 'It spent CHF 0.12 of
-      // its budget of CHF 0.15, more than its estimate of CHF 0.06.').
+      // 'It spent $0.12 of its budget of $0.15.').
+      // d1116-budget-all (BA-4): and what it kept for its review (before: 'It spent $0.12 of
+      // its budget of $0.15, more than its estimate of $0.06.').
       expect(card?.body).toBe(
-        // A01 (ADR 0008): the estimate in whole centimes toward zero, as the Start dialog and the
-        // log's "about CHF 0.05" say it (before, half-up: CHF 0.06).
-        `It spent ${spent} of its budget of ${cap}, more than its estimate of CHF 0.05, keeping ${kept} for its review.`,
+        // The estimate as the Start dialog and the log's "about $0.07" say it.
+        `It spent ${spent} of its budget of ${cap}, more than its estimate of $0.07, keeping ${kept} for its review.`,
       );
       // Before: 'Done: I opened six MDN pages and listed the five that mention hint. The sixth,
       // the showPopover page, doesn't mention it. Two pages define hint:…; left: Open the
@@ -1963,7 +1961,7 @@ describe("l3-handoff-checks, run L3", () => {
         },
       ]);
       const shown = JSON.stringify([card?.title, card?.body, card?.lists]);
-      expect(shown).not.toMatch(/…|`|\*\*|\$|USD/);
+      expect(shown).not.toMatch(/…|`|\*\*|CHF|USD/);
       // The task's reason and the session's result say it the same way.
       expect((await rt.store.task.mustGet(r.taskId)).reason).toBe(
         `"${title}" paused before its budget ran out.`,
@@ -1979,7 +1977,7 @@ describe("l3-handoff-checks, run L3", () => {
       const row = list.rows.find((s) => s.id === r.sessionId);
       expect(row?.gist).toBe(`"${title}" paused before its budget of ${cap} ran out.`);
       // The session page's "Tasks in this session" row, right above that result (fixup review:
-      // before, 'Paused at its budget of CHF 0.15' beside 'paused before ... ran out').
+      // before, 'Paused at its budget of $0.15' beside 'paused before ... ran out').
       const here = (await (await req(`/sessions/${r.sessionId}/tasks`)).json()) as {
         tasks: Json[];
       };
@@ -1987,7 +1985,7 @@ describe("l3-handoff-checks, run L3", () => {
         [title, `Paused before its budget of ${cap} ran out`],
       ]);
       // What the chat is told of the last session says it the same way (before: 'Paused:
-      // "..." at its budget of CHF 0.15' under its 'Result: ... paused before ... ran out').
+      // "..." at its budget of $0.15' under its 'Result: ... paused before ... ran out').
       const told = lastSessionBlock(await rt.store.project.mustGet(r.projectId));
       expect(told).toContain(`\nPaused: "${title}" before its budget of ${cap} ran out\n`);
       expect(told).not.toContain("at its budget");
@@ -1999,15 +1997,14 @@ describe("l3-handoff-checks, run L3", () => {
         (n) => n.kind === "request_blocking",
       );
       const n = rows.find((x) => String(x.title).includes("paused"));
-      // Before: 'Popover hint: "Search MDN…" paused at its budget of CHF 0.15'.
+      // Before: 'Popover hint: "Search MDN…" paused at its budget of $0.15'.
       expect(n?.title).toBe('Popover hint: "Search MDN…" paused before its budget ran out');
       expect(String(n?.title).length).toBeLessThanOrEqual(60);
       expect(String(n?.body)).toMatch(
         // d1109-oversize-pause (OP-7): the card's body, with its spend past its estimate (before:
-        // 'It spent CHF 0.12 of its budget of CHF 0.15. Answer it in the Inbox.').
+        // 'It spent $0.12 of its budget of $0.15. Answer it in the Inbox.').
         // d1116-budget-all (BA-4): with what it kept for its review, whole.
-        // A01 (ADR 0008): the estimate in whole centimes toward zero (before: CHF 0.06).
-        /^It spent CHF \d+\.\d\d of its budget of CHF \d+\.\d\d, more than its estimate of CHF 0\.05, keeping CHF \d+\.\d\d for its review\. Answer it in the Inbox\.$/,
+        /^It spent \$\d+\.\d\d of its budget of \$\d+\.\d\d, more than its estimate of \$0\.07, keeping \$\d+\.\d\d for its review\. Answer it in the Inbox\.$/,
       );
     });
 
@@ -2036,17 +2033,17 @@ describe("l3-handoff-checks, run L3", () => {
       };
       const before = await read();
       expect(before.title).toBe(`"${title}" paused before its budget ran out`);
-      expect(before.here).toEqual([expect.stringMatching(/^Paused before its budget of CHF /)]);
+      expect(before.here).toEqual([expect.stringMatching(/^Paused before its budget of \$/)]);
       await rt.close();
       ({ rt, req } = await compose(home, clock, fake));
       expect(await read()).toEqual(before);
     }, 60_000);
 
-    it("a run its budget stopped (it heard no wrap-up) still reads 'Paused at its budget of CHF N' on the session page, as its result says", async () => {
-      const r = await runOne(req, rt, "Tiny guide", { budgetUsdMicro: 12_500 });
+    it("a run its budget stopped (it heard no wrap-up) still reads 'Paused at its budget of $N' on the session page, as its result says", async () => {
+      const r = await runOne(req, rt, "Tiny guide", { budgetUsdMicro: 10_000 });
       expect(r.runs[0]?.outcome).toBe("budget_exceeded");
       const at =
-        /"Tiny guide" paused at (its budget of CHF \d+\.\d\d): continue or cancel it in the Inbox\./.exec(
+        /"Tiny guide" paused at (its budget of \$\d+\.\d\d): continue or cancel it in the Inbox\./.exec(
           String(r.session.summary),
         );
       expect(at, String(r.session.summary)).not.toBeNull();
@@ -2082,7 +2079,7 @@ describe("l3-money-engine, run L3", () => {
 
   it("L3-run-10: no line says the critic started a review a limit refused before it ran; a review that ran says it started", async () => {
     // Live check 3 (R3): "The critic started a light review (attempt 1)." and then '"Write the
-    // club motto in motto.txt" paused before its review: the project's budget of CHF 0.06 has
+    // club motto in motto.txt" paused before its review: the project's budget of $0.06 has
     // no room for it.' The review never ran.
     const r = await runOne(req, rt, "Review page of the motto", {
       budgetUsdMicro: 2_000_000,
@@ -2091,8 +2088,7 @@ describe("l3-money-engine, run L3", () => {
     expect((await rt.store.task.mustGet(r.taskId)).status).toBe("needs_human");
     const said = lines(r.events);
     expect(said, said.join(" | ")).toContain(
-      // A01 (ADR 0008): USD 0.01 is CHF 0.008, under a centime (before, half-up: "of CHF 0.01").
-      '"Review page of the motto" is done; its review waits for room in the project\'s budget of less than CHF 0.01.',
+      '"Review page of the motto" is done; its review waits for room in the project\'s budget of $0.01.',
     );
     expect(said.join(" | ")).not.toMatch(/The critic started/);
     expect(r.events.map((e) => e.type)).not.toContain("critic.review_started");
@@ -2176,14 +2172,14 @@ describe("d1109-oversize-pause, run C: a pause at the project's budget that got 
       (q) => q.taskId === taskId,
     );
   /** The person sets the project's budget in Settings (the command its row sends). */
-  const raise = async (projectId: string, amountChf: number) => {
+  const raise = async (projectId: string, amountUsd: number) => {
     const set = await req("/commands/execute", {
       method: "POST",
       body: JSON.stringify({
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf, project: projectId } },
+          { name: "budget.set", params: { scope: "project", amountUsd, project: projectId } },
         ],
-        wordsUsed: `Settings: Project budget to ${amountChf}`,
+        wordsUsed: `Settings: Project budget to ${amountUsd}`,
         source: "ui",
         projectId,
       }),
@@ -2213,7 +2209,7 @@ describe("d1109-oversize-pause, run C: a pause at the project's budget that got 
     );
 
   it("paused twice without getting further, then a restart and a raise in Settings: no session starts, one question asks; Continue with a note goes on from the note", async () => {
-    // The project's budget (USD 0.0075, CHF 0.01) lets one call run, which writes nothing; the
+    // The project's budget ($0.0075) lets one call run, which writes nothing; the
     // next is refused: it pauses at the project's budget with no file changed.
     const r = await runOne(req, rt, title, {
       budgetUsdMicro: 2_000_000,
@@ -2232,7 +2228,7 @@ describe("d1109-oversize-pause, run C: a pause at the project's budget that got 
     // Time passes between sessions, as in use (two runs in one simulated millisecond sort by
     // their random ids, and the next brief reads the newest).
     await clock.advance(60_000);
-    // The person raises the budget a little (to CHF 0.04): the next tick wakes it as its card
+    // The person raises the budget a little (to $0.04): the next tick wakes it as its card
     // says, and its run pauses again at the project's budget, with nothing more done: before,
     // this card read as progress (no_progress false).
     await raise(r.projectId, 0.04);
@@ -2332,7 +2328,7 @@ describe("d1109-oversize-pause, run C: a pause at the project's budget that got 
     const closed = await rt.store.humanRequest.mustGet(questionRow.id);
     expect(closed.change_card).toMatchObject({ outcome: "continue" });
     expect((closed.change_card as { start?: unknown }).start).toBeDefined();
-    // Under Answered, without an amount (before: 'Gave "Shop checkout" CHF 0.00 more: ...').
+    // Under Answered, without an amount (before: 'Gave "Shop checkout" $0.00 more: ...').
     expect((await cardsOf(r.taskId)).find((q) => q.id === questionRow.id)?.outcome).toBe(
       `Went on with "${title}": a session started.`,
     );
@@ -2398,7 +2394,7 @@ describe("d1109-oversize-pause, run C: a pause at the project's budget that got 
 /**
  * l4-money-pause, run L4 (L4-money-101, live check 4's LC-C7): the researcher's report after the
  * wrap-up ended "Left to do: nothing the criteria require." and the run was paused with one thing
- * left to do: its card asked for CHF 0.40 more and the next run was told to start with "nothing
+ * left to do: its card asked for $0.40 more and the next run was told to start with "nothing
  * the criteria require.". The report (model-call log seq 8 of live check 4's pause journey, word
  * for word) is the fixture. The rule that ends the one-phrasing-at-a-time patching: a Left-to-do
  * line that starts with nothing or none, names the whole set of criteria and names no work is an
@@ -2751,8 +2747,8 @@ describe("l4c-workstate, run L4: a line that says work remains is work, never 'n
         said.filter((l) => l.startsWith(`"${title}" paused before its budget`)),
         said.join(" | "),
       ).toEqual([
-        // A01 (ADR 0008): whole centimes toward zero (before, half-up: CHF 0.10 and CHF 0.04).
-        '"Write the Swiss pairing rules" paused before its budget of CHF 0.15 ran out: it spent CHF 0.09 and listed one thing left to do; CHF 0.03 is kept for its review.',
+        // Four looks at the folder and the report, $0.121; the review's room is $0.046875.
+        '"Write the Swiss pairing rules" paused before its budget of $0.19 ran out: it spent $0.12 and listed one thing left to do; $0.05 is kept for its review.',
       ]);
       const cards = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.filter(
         (q) => q.taskId === r.taskId,
@@ -2760,7 +2756,7 @@ describe("l4c-workstate, run L4: a line that says work remains is work, never 'n
       expect(cards.map((q) => [q.title, q.options])).toEqual([
         [
           '"Write the Swiss pairing rules" paused before its budget ran out',
-          ["Continue (CHF 0.16 more)", "Cancel task"],
+          ["Continue ($0.19 more)", "Cancel task"],
         ],
       ]);
     }, 60_000);
@@ -3115,13 +3111,13 @@ describe("fixup-l4c-workstate, run L4: a reason after a 'nothing' counts only wh
         said.filter((l) => l.startsWith(`"${demoted}" paused before its budget`)),
         said.join(" | "),
       ).toEqual([
-        // A01 (ADR 0008): whole centimes toward zero (before, half-up: CHF 0.10 and CHF 0.04).
-        '"Write the round robin page" paused before its budget of CHF 0.15 ran out: it spent CHF 0.09 and listed 2 things left to do; CHF 0.03 is kept for its review.',
+        // Four looks at the folder and the report, $0.121; the review's room is $0.046875.
+        '"Write the round robin page" paused before its budget of $0.19 ran out: it spent $0.12 and listed 2 things left to do; $0.05 is kept for its review.',
       ]);
       expect(await cardsOf(r.taskId)).toEqual([
         [
           '"Write the round robin page" paused before its budget ran out',
-          ["Continue (CHF 0.16 more)", "Cancel task"],
+          ["Continue ($0.19 more)", "Cancel task"],
         ],
       ]);
     }, 60_000);
@@ -3142,13 +3138,13 @@ describe("fixup-l4c-workstate, run L4: a reason after a 'nothing' counts only wh
         said.filter((l) => l.startsWith(`"${noneOf}" paused before its budget`)),
         said.join(" | "),
       ).toEqual([
-        // A01 (ADR 0008): whole centimes toward zero (before, half-up: CHF 0.10 and CHF 0.04).
-        '"Write the standings page" paused before its budget of CHF 0.15 ran out: it spent CHF 0.09 and listed one thing left to do; CHF 0.03 is kept for its review.',
+        // Four looks at the folder and the report, $0.121; the review's room is $0.046875.
+        '"Write the standings page" paused before its budget of $0.19 ran out: it spent $0.12 and listed one thing left to do; $0.05 is kept for its review.',
       ]);
       expect(await cardsOf(r.taskId)).toEqual([
         [
           '"Write the standings page" paused before its budget ran out',
-          ["Continue (CHF 0.16 more)", "Cancel task"],
+          ["Continue ($0.19 more)", "Cancel task"],
         ],
       ]);
     }, 60_000);
@@ -3157,8 +3153,8 @@ describe("fixup-l4c-workstate, run L4: a reason after a 'nothing' counts only wh
 
 /**
  * l4-money-pause, run L4 (L4-money-103, live check 4's L3-run-10): under a project budget of
- * CHF 0.06 the writer's start line said "This run may spend CHF 1.20: before a step that could
- * take it past CHF 0.96 it is told to wrap up ..."; the project's budget then stopped it with no
+ * $0.06 the writer's start line said "This run may spend $1.20: before a step that could
+ * take it past $0.96 it is told to wrap up ..."; the project's budget then stopped it with no
  * wrap-up. A run's cap includes what the project's budget and the month's cap still allow, at
  * their stop lines, so it hears its wrap-up inside the limit that would stop it and pauses with
  * its work kept; nothing passes the limit.
@@ -3203,49 +3199,47 @@ describe("l4-money-pause, run L4: a run under the project's budget or the month'
   const spentOf = async (rt: RuntimeApp, taskId: string) =>
     (await rt.store.run.forTask(taskId)).reduce((s, r) => s + r.cost_usd_micro, 0);
 
-  it("a project budget of USD 0.075 (CHF 0.06): the start line names what is left of it, the run hears its wrap-up and pauses there with its work kept; no hard stop, nothing past the budget", async () => {
+  it("a project budget of $0.06: the start line names what is left of it, the run hears its wrap-up and pauses there with its work kept; no hard stop, nothing past the budget", async () => {
     const w = await open("2026-11-17T08:00:00Z");
     const r = await runOne(w.req, w.rt, "Club history", {
-      projectBudgetUsdMicro: 75_000,
+      projectBudgetUsdMicro: 60_000,
       sessionBudgetUsdMicro: 2_000_000,
     });
     const said = lines(r.events);
     const start = said.find((l) => l.startsWith("This run may spend")) ?? "";
     // The whole line as GET /sessions/:id/events gives it (review of L4-money-103: a prefix
     // match let a line cut at 200 characters pass).
-    // A01 (ADR 0008): what is left of the project's CHF 0.06 once the session planned is under
-    // CHF 0.06, said in the whole centimes it holds (before, half-up: "may spend CHF 0.06 ... past
-    // CHF 0.05"); a figure of what may be spent is never more than it is.
+    // Nothing is spent before the run: it may spend the project's $0.06, a fifth of it ($0.012)
+    // kept to finish, so its line is $0.048.
     expect(start).toBe(
-      "This run may spend CHF 0.05, the rest of the project's budget: it is told to wrap up before a step could pass CHF 0.04, keeping at least CHF 0.01 to finish.",
+      "This run may spend $0.06, the rest of the project's budget: it is told to wrap up before a step could pass $0.05, keeping at least $0.01 to finish.",
     );
     // It heard the wrap-up, inside the project's budget.
     expect(w.calls.filter(coderOn("Club history")).some(heardWrapUp)).toBe(true);
     expect(r.runs.map((x) => x.outcome)).toEqual(["paused"]);
     expect(handoffOf(r.runs[0]?.artifacts ?? [])?.stoppedBy).toBe("wrap_up");
-    expect(await spentOf(w.rt, r.taskId)).toBeLessThanOrEqual(75_000);
+    expect(await spentOf(w.rt, r.taskId)).toBeLessThanOrEqual(60_000);
     // What the person reads: the run paused before the project's budget ran out.
     const card = ((await (await w.req("/inbox")).json()) as { requests: Json[] }).requests.find(
       (q) => q.taskId === r.taskId && q.status === "open",
     );
     expect(card?.title).toBe('"Club history" paused before the project\'s budget ran out');
     expect(said.join(" | ")).toMatch(
-      /"Club history" paused before the project's budget of CHF 0\.06 ran out: it spent CHF [\d.]+ and listed 2 things left to do\./,
+      /"Club history" paused before the project's budget of \$0\.06 ran out: it spent \$[\d.]+ and listed 2 things left to do\./,
     );
   }, 60_000);
 
   it("the same under this month's cap: what is left of it caps the run", async () => {
     const w = await open("2026-11-17T09:00:00Z");
-    await setMonthlyCapChf(w.rt, 0.06);
+    await setMonthlyCapUsd(w.rt, 0.06);
     const r = await runOne(w.req, w.rt, "Club history");
     const said = lines(r.events);
     const start = said.find((l) => l.startsWith("This run may spend")) ?? "";
-    // A01 (ADR 0008): the same, in whole centimes toward zero (before: CHF 0.06 and CHF 0.05).
     expect(start).toBe(
-      "This run may spend CHF 0.05, the rest of this month's cap: it is told to wrap up before a step could pass CHF 0.04, keeping at least CHF 0.01 to finish.",
+      "This run may spend $0.06, the rest of this month's cap: it is told to wrap up before a step could pass $0.05, keeping at least $0.01 to finish.",
     );
     expect(r.runs.map((x) => x.outcome)).toEqual(["paused"]);
-    expect(await spentOf(w.rt, r.taskId)).toBeLessThanOrEqual(75_000);
+    expect(await spentOf(w.rt, r.taskId)).toBeLessThanOrEqual(60_000);
     const card = ((await (await w.req("/inbox")).json()) as { requests: Json[] }).requests.find(
       (q) => q.taskId === r.taskId && q.status === "open",
     );
@@ -3260,25 +3254,23 @@ describe("l4-money-pause, run L4: a run under the project's budget or the month'
  * most 200 characters, with every figure (design §3.7, §5.1).
  */
 describe("l4-money-pause, run L4: an outer limit's start line is whole, with every figure (L4-money-103)", () => {
-  const chf = (usdMicro: number) => `CHF ${((usdMicro * 0.8) / 1_000_000).toFixed(2)}`;
-
   it("the project's budget with its review's room kept: the exact line", () => {
-    expect(budgetLineWords(wrapUpLineOf(37_500, 5_000), chf, 37_500, "project")).toBe(
-      "This run may spend CHF 0.03, the rest of the project's budget after CHF 0.03 for its review: it is told to wrap up before a step could pass CHF 0.02, keeping at least CHF 0.01 to finish.",
+    expect(budgetLineWords(wrapUpLineOf(30_000, 5_000), 30_000, "project")).toBe(
+      "This run may spend $0.03, the rest of the project's budget after $0.03 for its review: it is told to wrap up before a step could pass $0.02, keeping at least $0.01 to finish.",
     );
-    expect(budgetLineWords(wrapUpLineOf(75_000, 5_000), chf, 0, "project")).toBe(
-      "This run may spend CHF 0.06, the rest of the project's budget: it is told to wrap up before a step could pass CHF 0.05, keeping at least CHF 0.01 to finish.",
+    expect(budgetLineWords(wrapUpLineOf(60_000, 4_000), 0, "project")).toBe(
+      "This run may spend $0.06, the rest of the project's budget: it is told to wrap up before a step could pass $0.05, keeping at least $0.01 to finish.",
     );
     // R0-16 (U-116): the month's form with nothing kept for a review, which "Members map" said at
     // 90% of the cap before no new task started past the 80% line.
-    expect(budgetLineWords(wrapUpLineOf(12_500, 7_500), chf, 0, "month")).toBe(
-      "This run may spend CHF 0.01, the rest of this month's cap: too little to wrap up (two steps may cost CHF 0.01), so it pauses and keeps its work.",
+    expect(budgetLineWords(wrapUpLineOf(10_000, 6_000), 0, "month")).toBe(
+      "This run may spend $0.01, the rest of this month's cap: too little to wrap up (two steps may cost $0.01), so it pauses and keeps its work.",
     );
-    expect(budgetLineWords(wrapUpLineOf(25_000, 20_000), chf, 12_500, "month")).toBe(
-      "This run may spend CHF 0.02, the rest of this month's cap after CHF 0.01 for its review: too little to wrap up (two steps may cost CHF 0.03), so it pauses and keeps its work.",
+    expect(budgetLineWords(wrapUpLineOf(20_000, 16_000), 10_000, "month")).toBe(
+      "This run may spend $0.02, the rest of this month's cap after $0.01 for its review: too little to wrap up (two steps may cost $0.03), so it pauses and keeps its work.",
     );
-    expect(budgetLineWords(wrapUpLineOf(25_000, 45_000), chf, 12_500, "project")).toBe(
-      "This run may spend CHF 0.02, the rest of the project's budget after CHF 0.01 for its review: less than its first step may cost (CHF 0.04), so it pauses before that step.",
+    expect(budgetLineWords(wrapUpLineOf(20_000, 36_000), 10_000, "project")).toBe(
+      "This run may spend $0.02, the rest of the project's budget after $0.01 for its review: less than its first step may cost ($0.04), so it pauses before that step.",
     );
   });
 
@@ -3286,13 +3278,13 @@ describe("l4-money-pause, run L4: an outer limit's start line is whole, with eve
     const caps = [25_000, 37_500, 60_000, 75_000, 99_000, 400_000, 1_500_000, 12_500_000];
     const firsts = [20_000, 45_000, 60_000, 150_000, 400_000, 2_000_000, 30_000_000];
     const long: string[] = [];
-    // A task's own budget keeps at least a centime for its review; an outer limit's room can be
+    // A task's own budget keeps at least a cent for its review; an outer limit's room can be
     // less (what the limit still leaves).
     for (const cap of [...caps, 125_000_000])
       for (const first of firsts)
         for (const outer of [undefined, "project", "month"] as const)
           for (const room of outer ? [0, 500, 5_000, 12_500, cap] : [0, 12_500, cap]) {
-            const s = budgetLineWords(wrapUpLineOf(cap, first), chf, room, outer);
+            const s = budgetLineWords(wrapUpLineOf(cap, first), room, outer);
             if (s.length > 200 || s.includes("…")) long.push(`${s.length}: ${s}`);
           }
     expect(long).toEqual([]);
@@ -3301,10 +3293,10 @@ describe("l4-money-pause, run L4: an outer limit's start line is whole, with eve
 
 /**
  * l4-money-pause, run L4 (L4-money-106, live check 4's L3-research-2): the writer's one-file reply
- * was cut off at its length limit before it said anything, CHF 0.05 spent and nothing written.
+ * was cut off at its length limit before it said anything, $0.05 spent and nothing written.
  * The log went from "read README.md" to "Told the writer to wrap up" with no line for it, and
  * the next request said only "Answer again, more briefly." Through the runner and the executor
- * the daemon uses: the cut reply has its line with its CHF, and a run that can write files hears
+ * the daemon uses: the cut reply has its line with its amount, and a run that can write files hears
  * the one-file-per-call note.
  */
 describe("l4-money-pause, run L4: a reply cut off at its length limit has its line and the file-writing note (L4-money-106)", () => {
@@ -3328,7 +3320,7 @@ describe("l4-money-pause, run L4: a reply cut off at its length limit has its li
   const toldCut = (r: ModelRequest) =>
     JSON.stringify(r.messages).includes("Your last reply was cut off");
 
-  it("call 1 looks at the folder, call 2 is cut off before it says anything (all its max_tokens used), call 3 reports: the log has one line for the cut with its CHF, between the folder line and the next, and the next request carries the file-writing note", async () => {
+  it("call 1 looks at the folder, call 2 is cut off before it says anything (all its max_tokens used), call 3 reports: the log has one line for the cut with its amount, between the folder line and the next, and the next request carries the file-writing note", async () => {
     const clock = new SimulatedClock("2026-11-17T10:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-l4-money-106-"));
     homes.push(home);
@@ -3379,12 +3371,12 @@ describe("l4-money-pause, run L4: a reply cut off at its length limit has its li
     expect(folder, said.join(" | ")).toBeGreaterThanOrEqual(0);
     expect(at, said.join(" | ")).toBeGreaterThan(folder);
     expect(said.filter((l) => l.includes("reply was cut off"))).toHaveLength(1);
-    // The line's CHF is the cut call's own cost: its input and its whole output limit, one
-    // micro-USD a token, at the default CHF 0.80 a dollar.
-    const cost = ((1_000 + cutMax) * 0.8) / 1_000_000;
+    // The line's figure is the cut call's own cost: its input and its whole output limit, one
+    // micro-dollar a token.
+    const cost = (1_000 + cutMax) / 1_000_000;
     expect(cutMax).toBeGreaterThan(4_096);
     expect(said[at]).toBe(
-      `The coder's reply was cut off at its length limit, so nothing of it could be used (CHF ${cost.toFixed(2)}); it was asked again.`,
+      `The coder's reply was cut off at its length limit, so nothing of it could be used ($${cost.toFixed(2)}); it was asked again.`,
     );
     // The next request carries the file-writing note, word for word (before: "Answer again,
     // more briefly.").
@@ -3395,15 +3387,14 @@ describe("l4-money-pause, run L4: a reply cut off at its length limit has its li
   }, 60_000);
 
   it("the line's three forms and the note's, word for word", () => {
-    const chf = (usdMicro: number) => `CHF ${((usdMicro * 0.8) / 1_000_000).toFixed(2)}`;
-    expect(replyCutWords("writer", { kept: 0, costUsdMicro: 65_244, retry: true }, chf)).toBe(
-      "The writer's reply was cut off at its length limit, so nothing of it could be used (CHF 0.05); it was asked again.",
+    expect(replyCutWords("writer", { kept: 0, costUsdMicro: 65_244, retry: true })).toBe(
+      "The writer's reply was cut off at its length limit, so nothing of it could be used ($0.07); it was asked again.",
     );
-    expect(replyCutWords("coder", { kept: 2, costUsdMicro: 65_244, retry: true }, chf)).toBe(
-      "The coder's reply was cut off at its length limit (CHF 0.05): the call it was writing did not run, and it was asked to make it again.",
+    expect(replyCutWords("coder", { kept: 2, costUsdMicro: 65_244, retry: true })).toBe(
+      "The coder's reply was cut off at its length limit ($0.07): the call it was writing did not run, and it was asked to make it again.",
     );
-    expect(replyCutWords("coder", { kept: 0, costUsdMicro: 2_000, retry: false }, chf)).toBe(
-      "The coder's reply was cut off at its length limit again, so nothing of it could be used (less than CHF 0.01).",
+    expect(replyCutWords("coder", { kept: 0, costUsdMicro: 2_000, retry: false })).toBe(
+      "The coder's reply was cut off at its length limit again, so nothing of it could be used (less than $0.01).",
     );
     // A run that cannot write files is still asked to answer more briefly.
     expect(cutOffNote(6_308, "before it said anything", false)).toBe(
@@ -3419,8 +3410,8 @@ describe("l4-money-pause, run L4: a reply cut off at its length limit has its li
  * fixup-w8-l4-leftovers, wave 8 (L4i-left-28, the review's blocking item 2): a run under the
  * project's budget is capped at what is left of it, less its review's reserve, so the budget is
  * never passed; a hard stop there said '"Write the heron page" paused at the project's budget of
- * CHF 0.06' in the result, the session's task row, the Sessions row and the card, beside "Ended
- * before the project's budget of CHF 0.06 ran out." with half of it unspent, and the notification
+ * $0.06' in the result, the session's task row, the Sessions row and the card, beside "Ended
+ * before the project's budget of $0.06 ran out." with half of it unspent, and the notification
  * said "stopped at the project's budget". One wording now: paused before the budget ran out.
  */
 describe("w8-l4-leftovers, wave 8: a hard stop under the project's budget says it paused before the budget ran out (L4i-left-28)", () => {
@@ -3434,7 +3425,7 @@ describe("w8-l4-leftovers, wave 8: a hard stop under the project's budget says i
     replies: [
       submitReply({}, { times: Number.POSITIVE_INFINITY }),
       closingReply(),
-      // Each call is CHF 0.004: the second one's worst case meets what is left under the
+      // Each call is $0.004: the second one's worst case meets what is left under the
       // project's budget once its review's reserve is kept.
       ...works("Write the heron page", 5_000, LEFT),
       textReply("Wrote owl.html.\n\nLeft to do: nothing", {
@@ -3487,7 +3478,7 @@ describe("w8-l4-leftovers, wave 8: a hard stop under the project's budget says i
     // The session's result, as the session page and the Overview's Last result show it.
     const summary = String(r.session.summary);
     expect(summary).toContain(
-      '"Write the heron page" paused before the project\'s budget of CHF 0.01 ran out: it is ready again once you raise that budget, for your next Start.',
+      '"Write the heron page" paused before the project\'s budget of $0.01 ran out: it is ready again once you raise that budget, for your next Start.',
     );
     expect(summary).not.toMatch(/paused at the project's budget/);
     // The session's task row (GET /sessions/:id/tasks).
@@ -3495,14 +3486,14 @@ describe("w8-l4-leftovers, wave 8: a hard stop under the project's budget says i
       tasks: Json[];
     };
     expect(here.tasks.find((t) => t.id === r.taskId)?.here).toBe(
-      "Paused before the project's budget of CHF 0.01 ran out",
+      "Paused before the project's budget of $0.01 ran out",
     );
     // The Sessions row's first line.
     const list = (await (await req(`/projects/${r.projectId}/sessions`)).json()) as {
       rows: Json[];
     };
     expect(list.rows.find((x) => x.id === r.sessionId)?.gist).toBe(
-      '"Write the heron page" paused before the project\'s budget of CHF 0.01 ran out.',
+      '"Write the heron page" paused before the project\'s budget of $0.01 ran out.',
     );
     // Every notification it sent.
     const notes = (
@@ -3518,7 +3509,7 @@ describe("w8-l4-leftovers, wave 8: a hard stop under the project's budget says i
 /**
  * w8i-redo-minor-b, wave 8 (W8i-tc-replycut, W8e-left-66 c): a run whose reply was cut off at its
  * length limit and that then stopped at a budget left a card that never named the cut: live check
- * 4's writer paid CHF 0.05 for a reply nothing of which could be used, and its card read only "It
+ * 4's writer paid $0.05 for a reply nothing of which could be used, and its card read only "It
  * stopped before it wrote anything." Through the runner and the executor the daemon uses: the
  * card (GET /inbox) names the cut and what it cost.
  */
@@ -3539,7 +3530,7 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
       (m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_result"),
     );
 
-  it("call 1 looks at the folder, call 2 is cut off before it says anything, the project's budget refuses the next: the card says the cut and its CHF", async () => {
+  it("call 1 looks at the folder, call 2 is cut off before it says anything, the project's budget refuses the next: the card says the cut and its amount", async () => {
     const clock = new SimulatedClock("2026-12-03T10:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-w8i-replycut-"));
     homes.push(home);
@@ -3607,9 +3598,8 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
         [
           {
             label: "Where it stopped",
-            // A01 (ADR 0008): the two cut replies cost under a centime together (before, half-up:
-            // "(CHF 0.01)").
-            items: ["Two of its replies were cut off at their length limit (less than CHF 0.01)."],
+            // The two together, $0.010192.
+            items: ["Two of its replies were cut off at their length limit ($0.01)."],
           },
         ],
       ],
@@ -3626,12 +3616,11 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
       title: '"Cut heron page" paused before the project\'s budget ran out',
       done: null,
       left: [],
-      chf_per_usd: 0.8,
-      reply_cut: { times: 2, cost_usd_micro: 87_500 },
+      reply_cut: { times: 2, cost_usd_micro: 70_000 },
     };
     const cut = {
       label: "Where it stopped",
-      items: ["Two of its replies were cut off at their length limit (CHF 0.07)."],
+      items: ["Two of its replies were cut off at their length limit ($0.07)."],
     };
     const sentences = (body: string | null) =>
       (body ?? "").split(/(?<=[.!?])\s+(?=[A-Z"])/).filter(Boolean).length;
@@ -3663,38 +3652,29 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
 });
 
 /**
- * w8j-chf-budgets, wave 8 (W8j-chf-wrapup): the wrap-up line follows the budget's CHF. A run's
- * cap is the task's CHF budget at the day's rate (the store builds the USD); its reserve is a
- * share of that cap (or two steps' price) and its line the cap less the reserve, so the amounts
- * the session log names read back as that CHF at every rate, and the wrap-up message's share
- * ("used 50% of what it may spend") is the same share of the CHF.
+ * w8j-chf-budgets, wave 8 (W8j-chf-wrapup): the wrap-up line follows the budget. A run's cap is
+ * the task's budget; its reserve is a share of that cap (or two steps' price) and its line the cap
+ * less the reserve, so the amounts the session log names add up to the budget the person set, and
+ * the wrap-up message's share ("used 50% of what it may spend") is the same share of it.
  */
-describe("w8j-chf-budgets, wave 8: the wrap-up line follows the budget's CHF", () => {
-  const roundHalfUp = (n: number) => Math.sign(n) * Math.floor(Math.abs(n) + 0.5 + 1e-7);
-  for (const rate of [0.7, 0.8, 1.25]) {
-    it(`a task budget of CHF 2.00 at ${rate}: may spend CHF 2.00, wraps up past CHF 1.60, keeps CHF 0.40; half spent is 50%`, async () => {
-      const { budgetAt, budgetUsdOfChf } = await import("@forerunner/state/budget-chf");
-      const cap = budgetAt({ budget_usd_micro: 0, budget_chf_micro: 2_000_000 }, rate).usdMicro;
-      const chf = (usdMicro: number) =>
-        `CHF ${(roundHalfUp(usdMicro * rate) / 1_000_000).toFixed(2)}`;
-      expect(budgetLineWords(wrapUpLineOf(cap, 10_000), chf)).toBe(
-        "This run may spend CHF 2.00: before a step that could take it past CHF 1.60 it is told to wrap up, keeping at least CHF 0.40 to finish.",
-      );
-      expect(wrapUpText(budgetUsdOfChf(1_000_000, rate), cap)).toContain(
-        "this run has used 50% of what it may spend",
-      );
-    });
-  }
+describe("w8j-chf-budgets, wave 8: the wrap-up line follows the budget", () => {
+  it("a task budget of $2.00: may spend $2.00, wraps up past $1.60, keeps $0.40; half spent is 50%", () => {
+    expect(budgetLineWords(wrapUpLineOf(2_000_000, 10_000))).toBe(
+      "This run may spend $2.00: before a step that could take it past $1.60 it is told to wrap up, keeping at least $0.40 to finish.",
+    );
+    expect(wrapUpText(1_000_000, 2_000_000)).toContain(
+      "this run has used 50% of what it may spend",
+    );
+  });
 });
 
 /**
  * w8j-chf-budgets, wave 8 (W8i-mb-cutround): the paused card's figure for the replies cut off at
  * their length limit is the exact sum of what those calls cost, rounded once. Two cut calls of
- * CHF 0.006 each (a run asks again at most twice, `CUT_OFF_RETRIES`; a third cut ends the run
- * instead of pausing it): the session log says each one's own figure, "less than CHF 0.01" each
- * (A01: whole centimes toward zero; before, CHF 0.01 each, rounded half-up); the card says the two
- * together, CHF 0.012, as CHF 0.01.
- * It passed when written: the handoff's `replyCut.costUsdMicro` adds the calls' exact micro-USD and
+ * $0.006 each (a run asks again at most twice, `CUT_OFF_RETRIES`; a third cut ends the run
+ * instead of pausing it): the session log says each one's own figure, "less than $0.01" each;
+ * the card says the two together, $0.012, as $0.01.
+ * It passed when written: the handoff's `replyCut.costUsdMicro` adds the calls' exact amounts and
  * the card's words round that sum once. The case keeps it so.
  */
 describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact sum, rounded once", () => {
@@ -3714,15 +3694,15 @@ describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact su
       (m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_result"),
     );
 
-  it("two replies cut off at USD 0.0075 (CHF 0.006) each: each log line says less than CHF 0.01, the card CHF 0.01 for both", async () => {
+  it("two replies cut off at $0.006 each: each log line says less than $0.01, the card $0.01 for both", async () => {
     const clock = new SimulatedClock("2026-12-03T10:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-w8j-cutround-"));
     homes.push(home);
-    // Flat pricing (one token is one micro-USD): each cut call costs 3,404 + 4,096 = 7,500.
+    // Flat pricing (one token is one micro-dollar): each cut call costs 1,904 + 4,096 = 6,000.
     const cut = {
       text: "",
       stopReason: "max_tokens" as const,
-      usage: { input_tokens: 3_404, output_tokens: 4_096 },
+      usage: { input_tokens: 1_904, output_tokens: 4_096 },
     };
     const fake = new FakeProvider({
       clock,
@@ -3743,19 +3723,17 @@ describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact su
     opened.push(w.rt);
     const r = await runOne(w.req, w.rt, TITLE, {
       budgetUsdMicro: 2_000_000,
-      projectBudgetUsdMicro: 20_000,
+      projectBudgetUsdMicro: 17_000,
       projectName: "Cut tables",
     });
     expect((await w.rt.store.task.mustGet(r.taskId)).status).toBe("needs_human");
     expect(handoffOf(r.runs[0]?.artifacts)?.replyCut).toEqual({
       times: 2,
-      costUsdMicro: 2 * 7_500,
+      costUsdMicro: 2 * 6_000,
     });
     const said = lines(r.events).filter((l) => l.includes("reply was cut off"));
     expect(said).toHaveLength(2);
-    // A01 (ADR 0008): CHF 0.006 holds no whole centime (before, half-up: "(CHF 0.01)" each, CHF
-    // 0.02 for two lines beside the card's CHF 0.01 for both).
-    for (const l of said) expect(l).toContain("(less than CHF 0.01)");
+    for (const l of said) expect(l).toContain("(less than $0.01)");
     const cards = ((await (await w.req("/inbox")).json()) as { requests: Json[] }).requests.filter(
       (q) => q.taskId === r.taskId && q.status === "open",
     );
@@ -3763,7 +3741,7 @@ describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact su
       [
         {
           label: "Where it stopped",
-          items: ["Two of its replies were cut off at their length limit (CHF 0.01)."],
+          items: ["Two of its replies were cut off at their length limit ($0.01)."],
         },
       ],
     ]);
@@ -3773,24 +3751,24 @@ describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact su
 /**
  * F7 (task Q of the real project, 2026-12-12), through the runner, the executor and the routes
  * the person reads, on an API key (the Messages API stand-in with its prompt cache and its web
- * search, so the runtime prices Sonnet 5.5 as it does live): a researcher with a CHF 0.48 task
+ * search, so the runtime prices Sonnet 5.5 as it does live): a researcher with a $0.60 task
  * budget searches, reads page after page, and its context grows. Before, the call that dropped
  * the search offer was priced as if the cache held, was also its wrap-up, cost twice the reserve,
  * and the run stopped at its budget: "It stopped before it wrote anything." Continue did it again.
- * The review of 2026-12-13 added a task of CHF 0.70 whose researcher searches twice on every call
+ * The review of 2026-12-13 added a task of $0.88 whose researcher searches twice on every call
  * the offer stands and reads eight pages a step: the call after its last offered one is far larger
  * than the call that decided the offer, and the drop must still come before the wrap-up (priced
- * at the size of the call that decided it, the drop was the wrap-up here: a rewrite of USD 0.19).
+ * at the size of the call that decided it, the drop was the wrap-up here: a rewrite of $0.19).
  */
 describe("F7: a researcher whose context grew wraps up in time and writes its file", () => {
   const KEY = ["sk-ant-api03-", "f7-research-", "7".repeat(40)].join(""); // not-a-secret
   const FILE = "docs/calendar-research.md";
-  /** Task Q: CHF 0.48 at the default rate, one search, then two on the fourth offered call. */
+  /** Task Q: $0.60, one search, then two on the fourth offered call. */
   const Q = { title: "Find what calendar files need", usd: 600_000, plan: [1, 0, 0, 2], pages: 4 };
-  /** CHF 0.70 at the default rate, two searches on every offered call, eight pages a step. */
+  /** $0.88, two searches on every offered call, eight pages a step. */
   const DEEP = {
     title: "Find what calendar files need, in depth",
-    usd: 875_000,
+    usd: 880_000,
     plan: [2],
     pages: 8,
   };
@@ -3953,8 +3931,8 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
   });
 
   it.each([
-    { task: Q, name: "CHF 0.48 with room kept for its review" },
-    { task: DEEP, name: "CHF 0.70, two searches a call and eight pages a step" },
+    { task: Q, name: "$0.60 with room kept for its review" },
+    { task: DEEP, name: "$0.88, two searches a call and eight pages a step" },
   ])(
     "$name: honest steps, the search offer dropped before the wrap-up, its file written; the log's lines read true",
     async ({ task: c }) => {
@@ -4035,7 +4013,7 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       expect(log.filter((l) => l.startsWith("read the web page")).length).toBeGreaterThanOrEqual(8);
       // Every step's price is honest: no call was billed more than the worst case it was checked
       // at, the one that dropped the search offer (and rewrote the cached conversation) included.
-      // Before: that call was checked at USD 0.099 and billed USD 0.169, and it was the wrap-up.
+      // Before: that call was checked at $0.099 and billed $0.169, and it was the wrap-up.
       expect(
         steps.filter((x) => x.bill !== undefined && x.bill > x.estimate),
         JSON.stringify(steps),
@@ -4064,13 +4042,13 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       expect(log.join(" | ")).not.toMatch(/stopped before it wrote anything|stopped at its budget/);
       // The start line reads true: the reserve is at least what it names, and the run is told to
       // wrap up before a step that could pass the line it names.
-      const chf = (usd: number) => formatChf(usdToChfMicro(usd, DEFAULT_CHF_PER_USD));
+      const usd = (micro: number) => formatUsd(micro);
       const first = checks[0]?.result;
       const line =
         first?.type === "return" ? (first.value.line as RunWrapUpLine | undefined) : undefined;
       if (!line) throw new Error("no budget line at the run's first call");
       expect(log).toContain(
-        `This run may spend ${chf(cap)} (${chf(TASK_USD - cap)} of the task's budget is kept for its review): before a step that could take it past ${chf(line.lineUsdMicro)} it is told to wrap up, keeping at least ${chf(line.reserveUsdMicro)} to finish.`,
+        `This run may spend ${usd(cap)} (${usd(TASK_USD - cap)} of the task's budget is kept for its review): before a step that could take it past ${usd(line.lineUsdMicro)} it is told to wrap up, keeping at least ${usd(line.reserveUsdMicro)} to finish.`,
       );
       const spentAtWrap = booked.slice(0, wrapAt).reduce((a, b) => a + b, 0);
       expect(spentAtWrap).toBeLessThanOrEqual(line.lineUsdMicro);
@@ -4083,7 +4061,7 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       expect(spentAtWrap + Number(checks[wrapAt]?.args[4])).toBeGreaterThan(applied.lineUsdMicro);
       expect(applied.reserveUsdMicro).toBeGreaterThan(line.reserveUsdMicro);
       expect(log).toContain(
-        `Told the researcher to wrap up: it spent ${chf(spentAtWrap)} of ${chf(cap)}, and its next step could take it past ${chf(applied.lineUsdMicro)}, keeping ${chf(applied.reserveUsdMicro)} to finish.`,
+        `Told the researcher to wrap up: it spent ${usd(spentAtWrap)} of ${usd(cap)}, and its next step could take it past ${usd(applied.lineUsdMicro)}, keeping ${usd(applied.reserveUsdMicro)} to finish.`,
       );
     },
     120_000,

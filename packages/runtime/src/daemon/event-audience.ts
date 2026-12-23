@@ -24,7 +24,7 @@ export const REVIEW_RESUMED_EVENT = "critic.review_resumed";
 /**
  * D4 (d1109-oversize-start): the session took the task larger than its work budget after the
  * work that fits, with what was left ('Took "Build the shop", larger than this session's work
- * budget, with about CHF 2.80 left.'). Once, when taken.
+ * budget, with about $2.80 left.'). Once, when taken.
  */
 export const TOOK_LARGER_EVENT = "session.took_larger";
 
@@ -37,8 +37,8 @@ export const TASK_CONTINUES_EVENT = "session.task_continues";
 
 /**
  * d1109-starts-engine (S-7, S-10; ADR 0118): work made ready while the session ran joined it
- * ('Took "Fix the footer", made ready while it ran (about CHF 0.30).'); work that asked and did
- * not fit, at the end ('Left for your next Start: "D" (about CHF 0.50).'); and a session that
+ * ('Took "Fix the footer", made ready while it ran (about $0.30).'); work that asked and did
+ * not fit, at the end ('Left for your next Start: "D" (about $0.50).'); and a session that
  * goes on with the person's earlier one ('Goes on with your session of 14:05.'). The promise
  * at the start (`session.promised`) is a detail line.
  */
@@ -49,7 +49,7 @@ export const PROMISED_EVENT_TYPE = "session.promised";
 
 /**
  * d1109-selftasks-run (ADR 0119): one task check at a boundary ('Checked the task list after
- * "Create the page": no change (CHF 0.01).'). l4-selftasks-108 (ADR 0119 point 9, dated note of
+ * "Create the page": no change ($0.01).'). l4-selftasks-108 (ADR 0119 point 9, dated note of
  * 2026-11-22; live check 4: the person-level lines added up to less than the session's spend):
  * a person line with its cost on its row; a check that made no call (`called: false`, every
  * line read like an instruction) stays a detail.
@@ -219,10 +219,10 @@ export function eventAudience(type: string, p: Record<string, unknown> = {}): Ev
   if (type === "task.started" && p.again === true && typeof p.handedFrom !== "string")
     return "detail";
   // The critic's line says how a reviewed run that could not do the work ended: the design's one
-  // line ('The designer could not …: "…". Trying again.'), which also shows the run's CHF
+  // line ('The designer could not …: "…". Trying again.'), which also shows the run's cost
   // (`lineCostUsdMicro`). The run's own line is then a detail.
   // live-early (W8j-lce-retrylogcost; L4-money-110 back): every other run keeps its own line
-  // with its CHF, a retry the critic sent back included ('The coder tried "X" again (CHF 0.02).'),
+  // with its amount, a retry the critic sent back included ('The coder tried "X" again ($0.02).'),
   // so the person's lines add up to the session's spend. Before, a retry's line was a detail and
   // the critic's line after it showed only the review's figure.
   if (type === "task.finished" && p.review === true && typeof p.couldNot === "string")
@@ -231,7 +231,7 @@ export function eventAudience(type: string, p: Record<string, unknown> = {}): Ev
 }
 
 /**
- * live-early (W8j-lce-retrylogcost): the CHF a person line shows, in USD micro. A critic's line
+ * live-early (W8j-lce-retrylogcost): the amount a person line shows, in USD micro. A critic's line
  * that tells a run that could not do the work (`couldNot`; that run's own line is a detail) also
  * shows the run's spend, which the runner writes as `runCostUsdMicro`. Details shows that run's
  * figure on the run's own line and the review's on its `critic.review` line, so it shows the
@@ -266,13 +266,13 @@ export function reviewIdOf(p: unknown): string | null {
 }
 
 /**
- * fixup live-early (B2): the CHF a line shows under Details, in USD micro. Every review has its
- * own line, "Critic review of the work … CHF x." (`critic.review`, a detail), which carries what
+ * fixup live-early (B2): the amount a line shows under Details, in USD micro. Every review has its
+ * own line, "Critic review of the work … $x." (`critic.review`, a detail), which carries what
  * the review cost. A line that names the same review (the critic's verdict, the session review's
  * line) carries that figure too, for the person's lines, where the review's own line is not
  * shown; under Details it shows only what is beyond the review's own line (`reviewed`, the
  * session's review costs by review id), so each figure is on one line in each view and both
- * views add up to the session's spend. Before, the review's CHF showed twice under Details (spent
+ * views add up to the session's spend. Before, the review's cost showed twice under Details (spent
  * 155722, Details 256529 on the reviewer's run).
  */
 export function detailCostUsdMicro(
@@ -289,30 +289,30 @@ export function detailCostUsdMicro(
 
 /**
  * fixup2 live-early (N5, W8j-lce-retrylogcost): the words a log line's text says its own cost in,
- * when it says it at its end: a run's line ('Finished "X" (CHF 0.02).', 'The coder tried "X"
- * again (CHF 0.02).') and a review's ("Critic review of the work …, CHF 0.03."). `figure` is the
- * line's own cost (`costUsdMicro`, the event's cost) as its text words it ("CHF 0.02", from
- * `chfOf`). The session page shows each line's CHF as its part of the session's spend, the
- * rounded running total, so the figures add up to the spend at the centimes shown; where that
+ * when it says it at its end: a run's line ('Finished "X" ($0.02).', 'The coder tried "X"
+ * again ($0.02).') and a review's ("Critic review of the work …, $0.03."). `words` is the
+ * line's own cost (`costUsdMicro`, the event's cost) as its text says it (`usdWords`).
+ * The session page shows each line's cost as its part of the session's spend, the
+ * rounded running total, so the figures add up to the spend at the cents shown; where that
  * part reads otherwise than the line's own figure, the page says it in these words' place, so a
  * line never says two figures. None when the text does not end with the line's own figure.
  *
  * fixup3 live-early (R3): a run paused or stopped at a limit says what it spent inside its own
- * sentence ('"X" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2
- * things left to do.', '"X" stopped at its budget of CHF 0.04: it spent CHF 0.03, and its next
- * step would have gone over.', '... after spending CHF 0.04.'), where the budget and the room
+ * sentence ('"X" paused before its budget of $0.04 ran out: it spent $0.03 and listed 2
+ * things left to do.', '"X" stopped at its budget of $0.04: it spent $0.03, and its next
+ * step would have gone over.', '... after spending $0.04.'), where the budget and the room
  * kept for its review are figures too. Its quote is that "spent" figure, found by its words (the
  * last "it spent", "this run spent" or "after spending"; the run's sentence comes after the
- * task's title), since the sentence was written at the day's rate of the run and need not read
- * as `figure` does today. Before, only lines that end with their figure had one, so the paused
- * line said "it spent CHF 0.03" beside its CHF 0.02 in the column (review2 live-early, R3).
+ * task's title), since the sentence was written when the run ended and need not read
+ * as `words` does today. Before, only lines that end with their figure had one, so the paused
+ * line said "it spent $0.03" beside its $0.02 in the column (review2 live-early, R3).
  * `at` is where the quote starts in `text`: the room kept for its review can read the same.
  */
 export function costQuoteOf(
   type: string,
   p: Record<string, unknown>,
   ownUsdMicro: number,
-  figure: string,
+  words: string,
   text: string,
 ): CostQuote | undefined {
   const cost = p.costUsdMicro;
@@ -334,12 +334,10 @@ export function costQuoteOf(
       ...(most === undefined ? {} : { costQuoteMost: most }),
     };
   }
-  // As the line says it (`moneyWords`): never "CHF 0.00" for a cost above zero.
-  const words = figure === "CHF 0.00" ? "less than CHF 0.01" : figure;
   if (type === "task.finished") {
     // A01 (W8j-lce-quotematch): only a run's "finished" or "tried again" line says its cost, at
-    // its end ('The coder finished "X" (CHF 0.02).'); a failed run's line ends with the model's
-    // words, which can read "(CHF 0.02).".
+    // its end ('The coder finished "X" ($0.02).'); a failed run's line ends with the model's
+    // words, which can read "($0.02).".
     if (typeof p.outcome === "string" && WORDS_OF_THEIR_OWN.has(p.outcome)) return undefined;
     const line = new RegExp(
       `^[^"]+ (?:finished|tried) (?:"[^"]*"|the task)(?: again)? \\(${escaped(words)}\\)\\.$`,
@@ -349,7 +347,7 @@ export function costQuoteOf(
       : undefined;
   }
   // helpers-visible (HL-11): a helper's end says its cost inside its sentence ("The coder's
-  // helper finished in 2 min for CHF 0.07: ..."), once, after how long it ran (A01,
+  // helper finished in 2 min for $0.07: ..."), once, after how long it ran (A01,
   // W8j-lce-quotematch: there and nowhere else).
   if (type === "helper.finished") {
     const m = new RegExp(
@@ -358,15 +356,15 @@ export function costQuoteOf(
     const head = m?.[1];
     if (!m || !head) return undefined;
     // A01: stopped at a cap it did not pass, its part reads no more than that cap.
-    const cap = m[2] ? centimesIn(m[2]) : undefined;
-    const most = cap !== undefined && centimesOfWords(words) <= cap ? cap : undefined;
+    const cap = m[2] ? centsIn(m[2]) : undefined;
+    const most = cap !== undefined && centsOfWords(words) <= cap ? cap : undefined;
     return {
       costQuote: words,
       costQuoteAt: head.length,
       ...(most === undefined ? {} : { costQuoteMost: most }),
     };
   }
-  // A01 fix-up 2: the review's line says a cost under a centime as "less than CHF 0.01" too.
+  // A01 fix-up 2: the review's line says a cost under a cent as "less than $0.01" too.
   if (type === "critic.review")
     return text.endsWith(`, ${words}.`)
       ? { costQuote: words, costQuoteAt: text.length - words.length - 1 }
@@ -380,11 +378,11 @@ export interface CostQuote {
   costQuoteAt: number;
   /**
    * A01 (the sibling of W8j-lce-stopquote): the most the line's part of the session's spend may
-   * read in `costQuote`'s place, in whole centimes, for its sentence to stay true: the limit it
-   * names less the room it keeps for its review ('paused before its budget of CHF 0.06 ran out:
-   * it spent CHF 0.03 ...; CHF 0.03 is kept for its review'), or a helper's cap ('stopped at its
-   * cap of CHF 0.29 after 3 min for CHF 0.29'), where the run's own figure is within it. Before,
-   * a part a centime over its own figure could read past it. Absent: no bound. (The task's spend
+   * read in `costQuote`'s place, in whole cents, for its sentence to stay true: the limit it
+   * names less the room it keeps for its review ('paused before its budget of $0.06 ran out:
+   * it spent $0.03 ...; $0.03 is kept for its review'), or a helper's cap ('stopped at its
+   * cap of $0.29 after 3 min for $0.29'), where the run's own figure is within it. Before,
+   * a part a cent over its own figure could read past it. Absent: no bound. (The task's spend
    * in all the sentence names after the run's is the page's to keep apart: `sayPart`.)
    */
   costQuoteMost?: number;
@@ -423,13 +421,13 @@ function runSentenceAt(p: Record<string, unknown>, text: string): number {
   return text.startsWith("The task ") ? "The task ".length : -1;
 }
 
-const CHF_WORDS = "(?:less than )?CHF [\\d',]+\\.\\d\\d";
-const ROOM_BEFORE = new RegExp(`, less the (${CHF_WORDS}) kept for its review`);
-const ROOM_AFTER = new RegExp(`^[^;]*; (${CHF_WORDS}) is kept for its review`);
+const USD_WORDS = "(?:less than )?\\$[\\d,]+\\.\\d\\d";
+const ROOM_BEFORE = new RegExp(`, less the (${USD_WORDS}) kept for its review`);
+const ROOM_AFTER = new RegExp(`^[^;]*; (${USD_WORDS}) is kept for its review`);
 
 /**
  * The most a run's part may read in its sentence (`CostQuote.costQuoteMost`): `before` is the
- * sentence up to the quote ('paused before its budget of CHF 0.06 ran out: it spent '), `after`
+ * sentence up to the quote ('paused before its budget of $0.06 ran out: it spent '), `after`
  * what follows it. None where the run's own figure is above it (a run that went over its limit
  * says so).
  */
@@ -438,29 +436,29 @@ function runQuoteMost(before: string, after: string, quote: string): number | un
   if (!before.endsWith(", after spending ")) {
     const lessThe = ROOM_BEFORE.exec(before);
     const room = lessThe?.[1] ?? ROOM_AFTER.exec(after)?.[1];
-    const limit = centimesIn(lessThe ? before.slice(0, lessThe.index) : before);
-    if (limit !== undefined) bounds.push(limit - (room ? centimesOfWords(room) : 0));
+    const limit = centsIn(lessThe ? before.slice(0, lessThe.index) : before);
+    if (limit !== undefined) bounds.push(limit - (room ? centsOfWords(room) : 0));
   }
   const most = bounds.length > 0 ? Math.min(...bounds) : undefined;
-  return most !== undefined && most >= centimesOfWords(quote) ? most : undefined;
+  return most !== undefined && most >= centsOfWords(quote) ? most : undefined;
 }
 
-/** The first CHF figure in `words`, in whole centimes. */
-function centimesIn(words: string): number | undefined {
-  const m = /CHF ([\d',]+)\.(\d\d)/.exec(words);
-  return m?.[1] && m[2] ? Number(m[1].replace(/[',]/g, "")) * 100 + Number(m[2]) : undefined;
+/** The first dollar figure in `words`, in whole cents. */
+function centsIn(words: string): number | undefined {
+  const m = /\$([\d,]+)\.(\d\d)/.exec(words);
+  return m?.[1] && m[2] ? Number(m[1].replace(/,/g, "")) * 100 + Number(m[2]) : undefined;
 }
 
-/** "CHF 0.03" as 3 centimes, "CHF 1'234.50" as 123450; "less than CHF 0.01" as 0. */
-export function centimesOfWords(words: string): number {
-  return words.startsWith("less than ") ? 0 : (centimesIn(words) ?? 0);
+/** "$0.03" as 3 cents, "$1,234.50" as 123450; "less than $0.01" as 0. */
+export function centsOfWords(words: string): number {
+  return words.startsWith("less than ") ? 0 : (centsIn(words) ?? 0);
 }
 
 /**
  * The words a paused or stopped run's sentence says its own spend in (`pauseSentence`): "it
- * spent CHF 0.03", "this run spent CHF 0.03, CHF 0.05 in all," (the first figure is the run's),
- * "after spending CHF 0.04"; group 2 is the figure, as `moneyWords` words it. A01
+ * spent $0.03", "this run spent $0.03, $0.05 in all," (the first figure is the run's),
+ * "after spending $0.04"; group 2 is the figure, as `moneyWords` words it. A01
  * (W8j-lce-quotematch): read in the run's own sentence only, its first.
  */
 const RUN_SPENT_WORDS =
-  /(: it spent |: this run spent |, after spending )((?:less than )?CHF [\d',]+\.\d\d)/;
+  /(: it spent |: this run spent |, after spending )((?:less than )?\$[\d,]+\.\d\d)/;

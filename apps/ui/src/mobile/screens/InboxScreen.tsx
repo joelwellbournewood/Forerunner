@@ -397,7 +397,7 @@ function RequestCard({ request }: { request: HumanRequestView }) {
  */
 export interface ContinueStart {
   projectId: string;
-  budgetChfMicro: number;
+  budgetUsdMicro: number;
 }
 
 function MessageRow({ message }: { message: MessageView }) {
@@ -454,7 +454,7 @@ function MessageRow({ message }: { message: MessageView }) {
             onClick={() => {
               const start: ContinueStart = {
                 projectId: action.projectId,
-                budgetChfMicro: action.budgetLeft.chfMicro,
+                budgetUsdMicro: action.budgetLeft.usdMicro,
               };
               navigate("/remote", { state: { continueStart: start } });
             }}

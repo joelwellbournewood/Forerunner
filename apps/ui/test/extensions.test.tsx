@@ -55,7 +55,7 @@ describe("Extensions panel", () => {
     expect(github).toHaveAttribute("data-kind", "connector");
     expect(within(github).getByTestId("extension-status")).toHaveTextContent("enabled");
     expect(github).toHaveTextContent("v1.4.0");
-    expect(github).toHaveTextContent("CHF 1.00");
+    expect(github).toHaveTextContent("$1.00");
     expect(within(github).getByTestId("extension-permissions")).toHaveTextContent("2 tools");
     expect(within(github).getByTestId("extension-toggle")).toHaveAttribute("aria-checked", "true");
     // U-023: the model provider is set in setup; the group says so and lists no switch.

@@ -52,7 +52,7 @@ describe("session counts (U-072)", () => {
 
       // The result the person receives: what is left and why the session ended.
       expect(result.summary).toMatch(
-        /^Stopped after the task, as asked\. "Add clamp" is ready to continue\. CHF \d+\.\d{2}\.$/,
+        /^Stopped after the task, as asked\. "Add clamp" is ready to continue\. \$\d+\.\d{2}\.$/,
       );
       // The session log's last line, as the live view shows it: the counts that happened, no
       // zero counts (design §5 rule 5).
@@ -61,7 +61,7 @@ describe("session counts (U-072)", () => {
       );
       expect(
         describeEvent("session.ended", (ended?.payload ?? {}) as Record<string, unknown>),
-      ).toMatch(/^Stopped after the task, as asked: 1 sent back\. CHF \d+\.\d{2}\.$/);
+      ).toMatch(/^Stopped after the task, as asked: 1 sent back\. \$\d+\.\d{2}\.$/);
       // The notification title, built from the run's lists as the daemon builds it.
       const note = sessionEnded("h-1", {
         sessionId: result.sessionId,
@@ -82,7 +82,7 @@ describe("session counts (U-072)", () => {
       expect(note.title).toBe("Clamp: stopped after the task, as asked");
       // The body says what the title does not (phase E #89: it repeated the title's sentence).
       expect(note.body).toMatch(
-        /^"Add clamp" is ready to continue\. CHF \d+\.\d{2}\. Open the session for the details\.$/,
+        /^"Add clamp" is ready to continue\. \$\d+\.\d{2}\. Open the session for the details\.$/,
       );
       // The session review does not read it as fine.
       expect(result.sessionReview?.grade).toBeLessThan(100);

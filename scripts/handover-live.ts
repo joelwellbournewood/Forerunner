@@ -40,9 +40,8 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { appDirs, errorMessage, isInside, join, resolve } from "@forerunner/platform";
 import type { ComposeOptions, RuntimeApp } from "@forerunner/runtime/daemon/compose";
-import { jobDefaultUsdMicro } from "@forerunner/runtime/jobs/calibration";
 import {
-  DEFAULT_HANDOVER_RUN_CHF,
+  DEFAULT_HANDOVER_RUN_USD,
   formatHandoverReport,
   type HandoverRunResult,
   handoverSettingsOf,
@@ -192,8 +191,7 @@ export function preflight(
   if (!repo) refusals.push("--repo <owner/name> is required (the repository the run works on).");
   else if (!REPO_RE.test(repo)) refusals.push("--repo must be owner/name.");
 
-  // The handover test's default run cap, CHF 4.00, at 0.80 (USD 5; w8j-carried-rest).
-  let budgetUsd = jobDefaultUsdMicro(DEFAULT_HANDOVER_RUN_CHF, undefined) / 1_000_000;
+  let budgetUsd = DEFAULT_HANDOVER_RUN_USD;
   if (typeof values["budget-usd"] === "string") {
     const n = Number(values["budget-usd"]);
     if (!Number.isFinite(n) || n <= 0) refusals.push("--budget-usd must be a positive number.");
@@ -452,7 +450,7 @@ export async function handoverLive(
     const session = await rt.store.costLedger.sum({ sessionId: r.report.sessionId });
     const run = await rt.store.costLedger.sum({ projectId, from: startedAt });
     out(
-      `Cost (cost ledger): session ${r.report.sessionId} USD ${usd(session.usd_micro)} (CHF ${usd(session.chf_micro)}, ${session.entries} entries); project since the run started USD ${usd(run.usd_micro)} (CHF ${usd(run.chf_micro)})`,
+      `Cost (cost ledger): session ${r.report.sessionId} USD ${usd(session.usd_micro)} (${session.entries} entries); project since the run started USD ${usd(run.usd_micro)}`,
     );
     return handoverPassed(r) ? result("passed", 0) : result("stuck", 1);
   } catch (e) {

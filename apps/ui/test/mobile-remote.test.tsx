@@ -5,7 +5,7 @@ import { buildPlanCard } from "../src/mobile/change-card.ts";
 import { createMobileHarness, postedCalls, renderMobile } from "./mobile-helpers.tsx";
 
 const SENTENCE =
-  "switch to the game, give it 15 francs until tomorrow and start a session on my PC";
+  "switch to the game, give it 15 dollars until tomorrow and start a session on my PC";
 
 describe("Remote control screen (scenario 9)", () => {
   it("one sentence -> ONE change card -> confirm -> ONE remote command with the three commands -> the PC starts -> undo", async () => {
@@ -27,7 +27,7 @@ describe("Remote control screen (scenario 9)", () => {
     expect(text).toMatch(/Plan of 3 changes:/);
     expect(text).toMatch(/1\. the active project: PharmaWatch to Space game\./);
     expect(text).toMatch(
-      /2\. tonight's session budget for Space game: the current budget to CHF 15\.00, until 06:00\./,
+      /2\. tonight's session budget for Space game: the current budget to \$15\.00, until 06:00\./,
     );
     expect(text).toMatch(/3\. a session on Space game on your PC: no session to running\./);
     expect(text).toMatch(/Undo: Tap Undo in the change log\./);
@@ -61,7 +61,7 @@ describe("Remote control screen (scenario 9)", () => {
     ]);
     expect(body.params.plan[1]?.params).toEqual({
       scope: "session",
-      amountChf: 15,
+      amountUsd: 15,
       project: "proj_game",
       until: "2026-10-21T04:00:00.000Z",
     });
@@ -150,7 +150,7 @@ describe("Remote control screen (scenario 9)", () => {
     const user = userEvent.setup();
     renderMobile("/remote", h);
     await screen.findByRole("heading", { name: "Remote control" });
-    await user.type(screen.getByTestId("m-say"), "raise the monthly cap to 250 francs");
+    await user.type(screen.getByTestId("m-say"), "raise the monthly cap to 250 dollars");
     await user.click(screen.getByTestId("m-say-submit"));
     const card = await screen.findByTestId("m-card");
     expect(card).toHaveAttribute("data-risk", "high");
@@ -224,7 +224,7 @@ describe("Remote control screen (scenario 9)", () => {
 describe("w8-start-money, wave 8: the phone's Start through the one start check (L4i-left-1)", () => {
   it("a Start the PC refuses above the month's cap shows the Start dialog's sentence on the phone row; no session starts", async () => {
     const said =
-      "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+      "That is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.";
     const h = await createMobileHarness({ fake: { pcRefusesStart: said } });
     const user = userEvent.setup();
     renderMobile("/remote", h);
@@ -245,25 +245,23 @@ describe("w8-start-money, wave 8: the phone's Start through the one start check 
 });
 
 /**
- * w8i-tests-carried, wave 8 (W8h-wf6-mobile375, never cut; W8h-st5-mobilerate's money line at
- * the person's boundary): the phone screen at 375 px, paired to a state service started with
- * FORERUNNER_CHF_PER_USD=1.25 (its cards carry that rate, as services/state-api's do: its
- * `state-api rate` case), with no project budget set: the change card the person reads says a
- * USD 50 budget in CHF at that rate. Before W8h-st5-mobilerate it read CHF 40.00 (the UI's 0.80);
- * the earlier case asserted the controller's value only, never the rendered card.
+ * w8i-tests-carried, wave 8 (W8h-wf6-mobile375, never cut: money at the person's boundary): the
+ * phone screen at 375 px with no project budget set: the change card the person reads says the
+ * budget they gave, "$50.00", as every amount reads. The earlier case asserted the controller's
+ * value only, never the rendered card.
  */
-describe("w8i-tests-carried, wave 8: the phone's change card reads CHF at the service's rate (W8h-wf6-mobile375)", () => {
+describe("w8i-tests-carried, wave 8: the phone's change card reads the amount as given (W8h-wf6-mobile375)", () => {
   const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
   afterEach(() => {
     if (width) Object.defineProperty(window, "innerWidth", width);
   });
-  it("at 375 px, 'set the project budget to 50 USD' on a service at 1.25: the card reads CHF 62.50, never CHF 40.00 or USD", async () => {
+  it("at 375 px, 'set the project budget to 50 USD': the card reads from no budget to $50.00, never 'USD'", async () => {
     // w8i-redo-minor-b (W8i-tc-tidy NB6): the width is put back after the case (`afterEach`).
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
-    const h = await createMobileHarness({ fake: { chfPerUsd: 1.25 } });
+    const h = await createMobileHarness({ fake: {} });
     for (const p of h.service.state.projects) {
-      p.budget = { usdMicro: 0, chfMicro: 0 };
-      p.spend = { usdMicro: 0, chfMicro: 0 };
+      p.budget = { usdMicro: 0 };
+      p.spend = { usdMicro: 0 };
     }
     const user = userEvent.setup();
     renderMobile("/remote", h);
@@ -275,9 +273,8 @@ describe("w8i-tests-carried, wave 8: the phone's change card reads CHF at the se
     await user.click(screen.getByTestId("m-say-submit"));
     const card = await screen.findByTestId("m-card");
     const text = screen.getByTestId("m-card-text").textContent ?? "";
-    expect(text).toContain("CHF 62.50");
-    expect(text).not.toContain("CHF 40");
-    expect(card.textContent ?? "").not.toMatch(/USD|\$/);
+    expect(text).toContain("From no budget to $50.00.");
+    expect(card.textContent ?? "").not.toMatch(/USD/);
     expect(postedCalls(h, "/remote/commands")).toHaveLength(0);
   }, 20_000);
 
@@ -289,17 +286,17 @@ describe("w8i-tests-carried, wave 8: the phone's change card reads CHF at the se
 
 /**
  * w8i-redo-minor-b, wave 8 (W8h-wr7-mobilechf; design section 5 rule 7, W8h-st5-chftwo's
- * sibling): every CHF figure the person reads has its two decimals. The phone said "the current
- * budget to CHF 15" (`chfShort` dropped ".00") and the state service's monthly cap card "From
- * CHF 150 to CHF 250"; the daemon's own budget.set words (packages/commands, `chfExact`) say
- * "CHF 15.00", and a project budget of 0 is "no budget" there (later #43), never "CHF 0.00".
+ * sibling): every dollar figure the person reads has its two decimals. The phone said "the current
+ * budget to $15" (`formatUsd` dropped ".00") and the state service's monthly cap card "From
+ * $150 to $250"; the daemon's own budget.set words (packages/commands, `formatUsd`) say
+ * "$15.00", and a project budget of 0 is "no budget" there (later #43), never "$0.00".
  */
-describe("w8i-redo-minor-b, wave 8: the phone and the state service say CHF with two decimals (W8h-wr7-mobilechf)", () => {
-  /** The CHF figures of a text that lack their two decimals. */
+describe("w8i-redo-minor-b, wave 8: the phone and the state service say an amount with two decimals (W8h-wr7-mobilechf)", () => {
+  /** The dollar figures of a text that lack their two decimals. */
   const short = (text: string) =>
-    (text.match(/CHF \d+(?:\.\d+)?/g) ?? []).filter((m) => !/\.\d{2}$/.test(m));
+    (text.match(/\$\d+(?:\.\d+)?/g) ?? []).filter((m) => !/\.\d{2}$/.test(m));
 
-  it("'give it 15 francs until tomorrow': the plan card reads CHF 15.00, and so does the card the phone leaves at the state service", async () => {
+  it("'give it 15 dollars until tomorrow': the plan card reads $15.00, and so does the card the phone leaves at the state service", async () => {
     const h = await createMobileHarness();
     const user = userEvent.setup();
     renderMobile("/remote", h);
@@ -311,9 +308,9 @@ describe("w8i-redo-minor-b, wave 8: the phone and the state service say CHF with
     await user.click(screen.getByTestId("m-say-submit"));
     await screen.findByTestId("m-card");
     const text = screen.getByTestId("m-card-text").textContent ?? "";
-    // Before: "... the current budget to CHF 15, until 06:00."
+    // Before: "... the current budget to $15, until 06:00."
     expect(text).toContain(
-      "2. tonight's session budget for Space game: the current budget to CHF 15.00, until 06:00.",
+      "2. tonight's session budget for Space game: the current budget to $15.00, until 06:00.",
     );
     expect(short(text)).toEqual([]);
     await user.click(screen.getByTestId("m-confirm"));
@@ -321,16 +318,16 @@ describe("w8i-redo-minor-b, wave 8: the phone and the state service say CHF with
     const kept = h.service.state.remoteCommands.at(-1)?.params.card as {
       parts: { newValue: string; sentence: string }[];
     };
-    expect(kept.parts[1]?.newValue).toBe("CHF 15.00");
+    expect(kept.parts[1]?.newValue).toBe("$15.00");
     expect(kept.parts[1]?.sentence).toBe(
-      "Raised tonight's session budget for Space game from the current budget to CHF 15.00, until 06:00. Undo.",
+      "Raised tonight's session budget for Space game from the current budget to $15.00, until 06:00. Undo.",
     );
     expect(short(JSON.stringify(kept))).toEqual([]);
   }, 20_000);
 
-  it("a project with no budget: 'set the project budget to 60' reads From no budget to CHF 60.00 and +CHF 60.00, as the daemon says it", async () => {
+  it("a project with no budget: 'set the project budget to 60' reads From no budget to $60.00 and +$60.00, as the daemon says it", async () => {
     const h = await createMobileHarness();
-    for (const p of h.service.state.projects) p.budget = { usdMicro: 0, chfMicro: 0 };
+    for (const p of h.service.state.projects) p.budget = { usdMicro: 0 };
     const user = userEvent.setup();
     renderMobile("/remote", h);
     await screen.findByRole("heading", { name: "Remote control" });
@@ -341,40 +338,40 @@ describe("w8i-redo-minor-b, wave 8: the phone and the state service say CHF with
     await user.click(screen.getByTestId("m-say-submit"));
     await screen.findByTestId("m-card");
     const text = screen.getByTestId("m-card-text").textContent ?? "";
-    // Before: "From CHF 0 to CHF 60." (two decimals would have made it "CHF 0.00").
-    expect(text).toContain("From no budget to CHF 60.00.");
-    expect(text).toContain("Spend impact: +CHF 60.00.");
+    // Before: "From $0 to $60." (two decimals would have made it "$0.00").
+    expect(text).toContain("From no budget to $60.00.");
+    expect(text).toContain("Spend impact: +$60.00.");
     expect(short(text)).toEqual([]);
     await user.click(screen.getByTestId("m-confirm"));
     await screen.findByTestId("m-result");
     const kept = h.service.state.remoteCommands.at(-1)?.params.card as { sentence: string };
     expect(kept.sentence).toBe(
-      "Set the project budget for PharmaWatch from no budget to CHF 60.00. Undo.",
+      "Set the project budget for PharmaWatch from no budget to $60.00. Undo.",
     );
   }, 20_000);
 
-  it("the state service's monthly cap card in the phone's Inbox reads From CHF 150.00 to CHF 250.00", async () => {
+  it("the state service's monthly cap card in the phone's Inbox reads From $150.00 to $250.00", async () => {
     const h = await createMobileHarness();
     renderMobile("/inbox", h);
     const requests = await screen.findAllByTestId("m-request");
     const card = requests.find((r) => r.getAttribute("data-risk") === "high") as HTMLElement;
     const shown = card.textContent ?? "";
-    // Before: "Raise the monthly hard ceiling from CHF 150 to CHF 250?" and "From CHF 150 to CHF 250".
-    expect(shown).toContain("From CHF 150.00 to CHF 250.00");
+    // Before: "Raise the monthly hard ceiling from $150 to $250?" and "From $150 to $250".
+    expect(shown).toContain("From $150.00 to $250.00");
     expect(short(shown)).toEqual([]);
   }, 20_000);
 });
 
 /**
- * A01 fixup1 (W8j-lce-budgetround, never cut; ADR 0008 amendment of 2026-12-09, point 3): a CHF
+ * A01 fixup1 (W8j-lce-budgetround, never cut; ADR 0008 amendment of 2026-12-09, point 3): a amount
  * amount the person types on the phone has at most two decimals, as on the desktop. Before, the
- * Remote screen's amount field and its sentence took 0.015: the card said "CHF 0.01" (cut) while
- * the plan sent amountChf 0.015, so the PC refused a change the person had confirmed on a card
+ * Remote screen's amount field and its sentence took 0.015: the card said "$0.01" (cut) while
+ * the plan sent amountUsd 0.015, so the PC refused a change the person had confirmed on a card
  * that showed another figure. Now the field and the sentence say the one sentence in place and
  * nothing is sent; the controller refuses such a plan at its one send.
  */
-describe("A01 fixup1: the phone refuses a CHF amount with more than two decimals (W8j-lce-budgetround)", () => {
-  const TWO = "A CHF amount has at most two decimals, like 0.01 or 0.02.";
+describe("A01 fixup1: the phone refuses a dollar amount with more than two decimals (W8j-lce-budgetround)", () => {
+  const TWO = "A dollar amount has at most two decimals, like 0.01 or 0.02.";
 
   it("the amount field: 0.015 says the sentence under the field, shows no card and sends nothing; 0.01 is taken as typed", async () => {
     const h = await createMobileHarness();
@@ -388,7 +385,7 @@ describe("A01 fixup1: the phone refuses a CHF amount with more than two decimals
     expect(screen.getByTestId("m-remote-error")).toHaveTextContent(TWO);
     // A decimal comma counts the same.
     await user.clear(screen.getByTestId("m-amount"));
-    await user.type(screen.getByTestId("m-amount"), "1,005");
+    await user.type(screen.getByTestId("m-amount"), "0,015");
     expect(screen.getByTestId("m-amount-problem")).toHaveTextContent(TWO);
     await user.click(screen.getByTestId("m-preview"));
     expect(screen.queryByTestId("m-card")).toBeNull();
@@ -399,7 +396,7 @@ describe("A01 fixup1: the phone refuses a CHF amount with more than two decimals
     expect(screen.queryByTestId("m-amount-problem")).toBeNull();
     await user.click(screen.getByTestId("m-preview"));
     await screen.findByTestId("m-card");
-    expect(screen.getByTestId("m-card-text").textContent ?? "").toContain("to CHF 0.01.");
+    expect(screen.getByTestId("m-card-text").textContent ?? "").toContain("to $0.01.");
     await user.click(screen.getByTestId("m-confirm"));
     await screen.findByTestId("m-result");
     const body = postedCalls(h, "/remote/commands")[0]?.body as {
@@ -407,16 +404,33 @@ describe("A01 fixup1: the phone refuses a CHF amount with more than two decimals
     };
     expect(body.params.plan[0]).toMatchObject({
       name: "budget.set",
-      params: { scope: "session", amountChf: 0.01 },
+      params: { scope: "session", amountUsd: 0.01 },
     });
+  }, 20_000);
+
+  it("what is no amount above zero is said under the field and sends nothing", async () => {
+    const h = await createMobileHarness();
+    const user = userEvent.setup();
+    renderMobile("/remote", h);
+    await screen.findByRole("heading", { name: "Remote control" });
+    for (const typed of ["abc", "-5", "1e3", "0"]) {
+      await user.clear(screen.getByTestId("m-amount"));
+      await user.type(screen.getByTestId("m-amount"), typed);
+      expect(screen.getByTestId("m-amount-problem")).toHaveTextContent(
+        "The budget is an amount in dollars above zero, like 2.40.",
+      );
+      await user.click(screen.getByTestId("m-preview"));
+      expect(screen.queryByTestId("m-card")).toBeNull();
+    }
+    expect(postedCalls(h, "/remote/commands")).toHaveLength(0);
   }, 20_000);
 
   for (const said of [
     "set the project budget to 0.015",
-    "give it 0.015 francs until tomorrow",
-    "raise the monthly cap to 150.005 CHF",
-    "start a session with 2.345 chf",
-    "set the session budget to 1,005",
+    "give it 0.015 dollars until tomorrow",
+    "raise the monthly cap to 150.005 dollars",
+    "start a session with 2.345 dollars",
+    "set the session budget to 0,015",
   ]) {
     it(`the sentence "${said}" is refused in place with the sentence; no card, nothing sent`, async () => {
       const h = await createMobileHarness();
@@ -455,8 +469,8 @@ describe("A01 fixup1: the phone refuses a CHF amount with more than two decimals
       expect(screen.getByTestId("m-remote-active")).toHaveTextContent("PharmaWatch"),
     );
     for (const plan of [
-      [{ name: "budget.set", params: { scope: "session", amountChf: 0.015 } }],
-      [{ name: "session.start", params: { runner: "pc", budgetChf: 4.986 } }],
+      [{ name: "budget.set", params: { scope: "session", amountUsd: 0.015 } }],
+      [{ name: "session.start", params: { runner: "pc", budgetUsd: 4.986 } }],
     ]) {
       await expect(h.controller.sendPlan({ words: "typed", plan, source: "ui" })).rejects.toThrow(
         TWO,
@@ -464,7 +478,7 @@ describe("A01 fixup1: the phone refuses a CHF amount with more than two decimals
       // With the card a screen built beside it (the card is then not built again): the send
       // still refuses, so a card that says a cut figure never carries the uncut one to the PC.
       const card = buildPlanCard(
-        [{ name: "budget.set", params: { scope: "session", amountChf: 0.01 } }],
+        [{ name: "budget.set", params: { scope: "session", amountUsd: 0.01 } }],
         h.controller.cardContext(),
       );
       await expect(
@@ -475,9 +489,9 @@ describe("A01 fixup1: the phone refuses a CHF amount with more than two decimals
     expect(h.controller.changeLog.all()).toHaveLength(0);
   }, 20_000);
 
-  it("undo of a project budget stored at CHF 0.015 before the rule restores CHF 0.01, the figure its card said", async () => {
+  it("undo of a project budget stored at $0.015 before the rule restores $0.02, the figure its card said", async () => {
     const h = await createMobileHarness();
-    for (const p of h.service.state.projects) p.budget = { usdMicro: 18_750, chfMicro: 15_000 };
+    for (const p of h.service.state.projects) p.budget = { usdMicro: 15_000 };
     const user = userEvent.setup();
     renderMobile("/remote", h);
     await screen.findByRole("heading", { name: "Remote control" });
@@ -487,16 +501,14 @@ describe("A01 fixup1: the phone refuses a CHF amount with more than two decimals
     await user.type(screen.getByTestId("m-say"), "set the project budget to 60");
     await user.click(screen.getByTestId("m-say-submit"));
     await screen.findByTestId("m-card");
-    expect(screen.getByTestId("m-card-text").textContent ?? "").toContain(
-      "From CHF 0.01 to CHF 60.00.",
-    );
+    expect(screen.getByTestId("m-card-text").textContent ?? "").toContain("From $0.02 to $60.00.");
     await user.click(screen.getByTestId("m-confirm"));
     await screen.findByTestId("m-result");
     const entry = h.controller.changeLog.all()[0];
     expect(entry?.undoPlan).toEqual([
       {
         name: "budget.set",
-        params: { scope: "project", restore: true, project: "proj_pharma", amountChf: 0.01 },
+        params: { scope: "project", restore: true, project: "proj_pharma", amountUsd: 0.02 },
       },
     ]);
   }, 20_000);

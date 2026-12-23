@@ -49,9 +49,9 @@ describe("CommandRegistry", () => {
 
   it("validates parameters with the command schema and reports the issues", () => {
     const reg = defaultRegistry();
-    expect(reg.validate("budget.set", { amountChf: 20 })).toEqual({
+    expect(reg.validate("budget.set", { amountUsd: 20 })).toEqual({
       scope: "session",
-      amountChf: 20,
+      amountUsd: 20,
     });
     try {
       reg.validate("budget.set", { scope: "session" });
@@ -61,6 +61,20 @@ describe("CommandRegistry", () => {
       expect((e as { details: { issues: unknown[] } }).details.issues.length).toBeGreaterThan(0);
     }
     expect(() => reg.validate("nope.cmd", {})).toThrow(/unknown command/);
+  });
+
+  it("an amount an older page sends in francs is refused, never dropped (ADR 0128)", () => {
+    const reg = defaultRegistry();
+    for (const [name, params] of [
+      ["session.start", { budgetChf: 2 }],
+      [
+        "settings.set",
+        { key: "calibration", value: { enabled: true, day: 1, time: "06:00", budget_chf: 2 } },
+      ],
+      ["budget.set", { scope: "month", amountChf: 200 }],
+      ["task.create", { title: "Page", outcome: "A page", budget_chf_micro: 2_000_000 }],
+    ] as const)
+      expect(() => reg.validate(name, params), name).toThrow(/counts in US dollars now/);
   });
 
   it("persists the definitions into the command table and is idempotent", async () => {
@@ -123,8 +137,8 @@ describe("CommandRegistry", () => {
             card: {
               command: "budget.set",
               what: "the session budget",
-              oldValue: "CHF 5",
-              newValue: "CHF 20",
+              oldValue: "$5",
+              newValue: "$20",
               scope: "session",
               scopeLabel: "this session",
               duration: "permanent",
@@ -146,11 +160,11 @@ describe("CommandRegistry", () => {
     expect(await by("project_switch").execute({ project: "x" }, toolCtx)).toEqual({
       content: "Switched. Undo.",
     });
-    const pending = await by("budget_set").execute({ amountChf: 20 }, toolCtx);
+    const pending = await by("budget_set").execute({ amountUsd: 20 }, toolCtx);
     // In words, with no id the model could repeat to the person (phase E).
     expect(pending.content).toMatch(/^Needs confirmation\. The person is asked: /);
     expect(pending.content).not.toContain("p1");
-    expect(pending.content).toContain("CHF 5 to CHF 20");
+    expect(pending.content).toContain("$5 to $20");
     const refused = await by("device_revoke").execute({ device: "x" }, toolCtx);
     expect(refused.isError).toBe(true);
     expect(calls).toEqual(["project.switch", "budget.set", "device.revoke"]);

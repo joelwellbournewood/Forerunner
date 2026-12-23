@@ -363,7 +363,7 @@ describe("d1109-onerepo-link, run C: the Overview's line about the repository (O
 
 /**
  * Review of fix/d1109-onerepo-link (bench, 2026-11-15): the plan card of Add to it, and every
- * plan of a project worked on together, read "About CHF 0.31 for the 5 tasks; the docs go to the
+ * plan of a project worked on together, read "About $0.31 for the 5 tasks; the docs go to the
  * project's repository as a pull request." although its approval writes no document (design
  * section 5 rule 9). The take-over's Undo refusal read "Cannot be undone now: Its pull request on
  * GitHub already names this project: close it there first.." on Changes.
@@ -405,8 +405,8 @@ describe("d1109-onerepo-link, run C: a plan-only plan promises no documents; the
         firstSession: {
           summary: "The shop.",
           items: [
-            { key: "a", estimateUsdMicro: 400_000 },
-            { key: "b", estimateUsdMicro: 250_000 },
+            { key: "a", estimateUsdMicro: 320_000 },
+            { key: "b", estimateUsdMicro: 200_000 },
           ],
         },
       },
@@ -434,9 +434,9 @@ describe("d1109-onerepo-link, run C: a plan-only plan promises no documents; the
         .find((r) => r.getAttribute("data-request-id") === requestId) as HTMLElement;
       return within(request).getByTestId("intake-total");
     };
-    expect(totalOf("req_only")).toHaveTextContent(/^About CHF 0\.52 for the 2 tasks\.$/);
+    expect(totalOf("req_only")).toHaveTextContent(/^About \$0\.52 for the 2 tasks\.$/);
     expect(totalOf("req_first")).toHaveTextContent(
-      /^About CHF 0\.52 for the 2 tasks; the docs go to the project's repository as a pull request\.$/,
+      /^About \$0\.52 for the 2 tasks; the docs go to the project's repository as a pull request\.$/,
     );
   });
 
@@ -466,7 +466,7 @@ describe("d1109-onerepo-link, run C: a plan-only plan promises no documents; the
       within(card)
         .getAllByTestId("intake-task")
         .map((t) => t.textContent),
-    ).toEqual([expect.stringMatching(/^Add a shop page\. · the agent chooses who · about CHF /)]);
+    ).toEqual([expect.stringMatching(/^Add a shop page\. · the agent chooses who · about \$/)]);
     expect(within(card).getByTestId("intake-total")).not.toHaveTextContent(/docs|pull request/);
     const filed = harness.daemon.state.requests[0]?.changeCard as { plan_only?: unknown } | null;
     expect(filed?.plan_only).toBe(true);

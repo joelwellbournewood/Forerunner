@@ -123,7 +123,7 @@ describe("the PC's watcher runs the phone's voice envelope", () => {
     commands = new CommandLoop({
       store,
       clock,
-      ports: { chfPerUsd: async () => 0.8, ...sessionCommandPorts({ scheduler, kill, store }) },
+      ports: { ...sessionCommandPorts({ scheduler, kill, store }) },
     });
     await commands.start();
     calls = [];
@@ -420,7 +420,7 @@ describe("VoiceRelay over the daemon's voice sessions", () => {
     expect(first.heard).toBe(STATUS_REPLY);
     const ask = await drive(
       clock,
-      relay.turn({ deviceId: "phone-1", projectId, transcript: "Give it 20 francs tonight." }),
+      relay.turn({ deviceId: "phone-1", projectId, transcript: "Give it 20 dollars tonight." }),
     );
     expect(ask.sessionId).toBe(first.sessionId);
     expect(ask.pending).toMatchObject({ decision: "needs_yes", commands: ["budget.set"] });

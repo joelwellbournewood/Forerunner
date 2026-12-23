@@ -11,7 +11,7 @@
  * `EnforcementHooks.beforeModelCall`). The runner then stops the session and the task pauses at
  * the session's budget with one card, at the first stop (budget-resume, the owner's decision of
  * 2026-11-02: before, it went back to ready with no card, and C-36 filed one at the second
- * stop): '"Metrics exporter" paused at this session's budget of CHF 0.12' with Continue (CHF N
+ * stop): '"Metrics exporter" paused at this session's budget of $0.15' with Continue ($N
  * more) and Cancel task. The third task is never started, the handoff goes to Bob, the summary to
  * J. Asserted on the ledger, the run and session rows, the run events, the audit rows, the
  * messages and the git host; then J's Continue, as the card shows it, puts it back and a second
@@ -177,10 +177,10 @@ describe("scenario 5: budget", () => {
     // The result (design §5): the pause first, by the limit its card names, then what was done,
     // how it ended and what is left.
     expect(session.summary.split("\n")).toEqual([
-      '"Metrics exporter" paused at this session\'s budget of CHF 0.12: continue or cancel it in the Inbox.',
+      '"Metrics exporter" paused at this session\'s budget of $0.15: continue or cancel it in the Inbox.',
       'Did 1 task: "Config loader".',
       expect.stringMatching(
-        /^The session's budget is used\. "Docs page" is ready to continue\. CHF \d+\.\d{2}\.$/,
+        /^The session's budget is used\. "Docs page" is ready to continue\. \$\d+\.\d{2}\.$/,
       ),
     ]);
     // One card, at the first stop.
@@ -189,7 +189,7 @@ describe("scenario 5: budget", () => {
     });
     expect(cards).toHaveLength(1);
     expect(cards[0]?.options).toEqual([
-      expect.stringMatching(/^Continue \(CHF \d+\.\d{2} more\)$/),
+      expect.stringMatching(/^Continue \(\$\d+\.\d{2} more\)$/),
       "Cancel task",
     ]);
     // J's Inbox gets one line for the session, naming the project (design §3.8); the decision
@@ -208,7 +208,7 @@ describe("scenario 5: budget", () => {
     // stopped it); J's Continue, as the card shows it, puts it back to ready.
     const paused = await w.store.task.mustGet(t2.id);
     expect(paused.status).toBe("needs_human");
-    expect(paused.reason).toBe('"Metrics exporter" paused at this session\'s budget of CHF 0.12.');
+    expect(paused.reason).toBe('"Metrics exporter" paused at this session\'s budget of $0.15.');
     const card = cards[0];
     if (!card) throw new Error("no card for the exporter");
     await w.store.humanRequest.answer(card.id, card.version, card.options[0] ?? "", w.j.id);
@@ -222,7 +222,7 @@ describe("scenario 5: budget", () => {
     const stopped = await w.store.task.mustGet(t2.id);
     expect(stopped.status).toBe("ready");
     expect(stopped.reason).toMatch(
-      /^you gave it CHF \d+\.\d{2} more in the Inbox: it continues from where it stopped$/,
+      /^you gave it \$\d+\.\d{2} more in the Inbox: it continues from where it stopped$/,
     );
     expect(stopped.claimed_by).toBeNull();
     expect(stopped.claim_expires).toBeNull();
@@ -256,47 +256,43 @@ describe("scenario 5: budget", () => {
 });
 
 /**
- * w8j-chf-budgets, wave 8 (W8i-rw-e2eusd, W8j-chf-task; ADR 0008's amendment of 2026-12-03): the
- * world at 1.25 CHF per USD. A session started without a budget gets the spec's CHF 5.00 at that
- * rate, USD 4.00, built with the daemon's one helper (before: the world's USD 6.25 constant, which
- * is CHF 7.81 at 1.25); a task's budget set as CHF 2.00 is kept as CHF 2.00 and allows USD 1.60.
+ * W8i-rw-e2eusd: a session started without a budget gets the app's default, $5.00, and a task's budget
+ * is kept and enforced as it was set.
  */
-describe("w8j-chf-budgets, wave 8: scenario 5 at 1.25 CHF per USD", () => {
+describe("scenario 5: the budgets nobody and somebody set", () => {
   let w: ScenarioWorld;
   beforeAll(async () => {
-    w = await scenarioWorld({ start: START, chfPerUsd: 1.25 });
+    w = await scenarioWorld({ start: START });
   });
   afterAll(async () => {
     await w?.close();
   });
 
-  it("a session started without a budget may spend CHF 5.00, USD 4.00 at 1.25; a task's CHF 2.00 allows USD 1.60; the task completes", async () => {
-    const title = "Rate note";
+  it("a session started without a budget may spend $5.00; a task's $2.00 is what is stored; the task completes", async () => {
+    const title = "Price note";
     w.provider.pushReplies(
-      ...coderWrites(title, { "docs/rate.md": "# Rate\n\nCHF per USD, read each day.\n" }),
+      ...coderWrites(title, { "docs/price.md": "# Price\n\nIn US dollars.\n" }),
       ...criticAccepts(),
     );
     const t = await w.addTask({
       title,
-      outcome: "docs/rate.md says how the rate is read",
+      outcome: "docs/price.md says the currency",
       priority: 90,
       estimateUsdMicro: 10_000,
-      budgetChfMicro: 2_000_000,
+      budgetUsdMicro: 2_000_000,
     });
     const task = await w.store.task.mustGet(t.id);
-    expect(task.budget_chf_micro).toBe(2_000_000);
-    expect(task.budget_usd_micro).toBe(1_600_000);
+    expect(task.budget_usd_micro).toBe(2_000_000);
 
     const result = await w.runSession(w.alice);
     expect(result.status).toBe("completed");
     expect(result.completed).toEqual([t.id]);
     const session = await w.store.session.mustGet(result.sessionId);
-    // CHF 5.00 at 1.25 (the 0.80 world's figure, USD 6.25, is not this world's).
-    expect(session.budget_cap_usd_micro).toBe(4_000_000);
-    expect(DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO).toBe(6_250_000);
+    expect(session.budget_cap_usd_micro).toBe(5_000_000);
+    expect(DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO).toBe(5_000_000);
     const ledger = (await w.store.costLedger.sum({ sessionId: result.sessionId })).usd_micro;
     expect(ledger).toBeGreaterThan(0);
-    expect(ledger).toBeLessThanOrEqual(4_000_000);
+    expect(ledger).toBeLessThanOrEqual(5_000_000);
     expect((await w.store.task.mustGet(t.id)).status).toBe("done");
   }, 90_000);
 });

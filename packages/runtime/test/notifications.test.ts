@@ -475,8 +475,8 @@ describe("notifier", () => {
       paused: ["decide"],
     });
     expect(stop.notification.kind).toBe("budget_stop");
-    // CHF, as the person reads money (U-074): USD 5.00 at the default rate.
-    expect(stop.notification.title).toContain("CHF 4.00");
+    // Dollars, as the person reads money (U-074).
+    expect(stop.notification.title).toContain("$5.00");
     expect(stop.urgency).toBe("urgent");
     // budget-resume: the task paused at the session's budget has its card with Continue; before,
     // "Start a session with a larger budget to go on".

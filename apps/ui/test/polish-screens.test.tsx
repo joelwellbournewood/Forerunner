@@ -260,19 +260,19 @@ describe("the Start dialog counts right (later #48, #69, C-45, P7-16)", () => {
   it("two tasks ready now: 'and 1 more', not 'as they become ready'", async () => {
     const harness = createHarness();
     const ready = readyTask(harness);
-    ready.estimate = money(1_000_000);
+    ready.estimate = money(800_000);
     harness.daemon.state.tasks.push({
       ...ready,
       id: "task_two",
       title: "Write the FAQ",
-      estimate: money(500_000),
+      estimate: money(400_000),
       priority: "low",
     });
     const { dialog } = await openDialog(harness);
-    // Before: "... and continues with up to 1 more as they become ready (about CHF 0.40)."
-    // d1116-budget-all (BA-10): the price holds the task's review part (CHF 0.07 for this tier-2 task); before: 0.80 and 0.40.
+    // Before: "... and continues with up to 1 more as they become ready (about $0.40)."
+    // d1116-budget-all (BA-10): the price holds the task's review part ($0.09 for this tier-2 task); before: 0.80 and 0.40.
     expect(await within(dialog).findByTestId("start-session-plan")).toHaveTextContent(
-      /^This session runs "Decide the versioning scheme" \(about CHF 0\.87\) and 1 more \(about CHF 0\.47\)\.$/,
+      /^This session runs "Decide the versioning scheme" \(about \$0\.89\) and 1 more \(about \$0\.49\)\.$/,
     );
     expect(dialog).not.toHaveTextContent("as they become ready");
   });
@@ -283,18 +283,18 @@ describe("the Start dialog counts right (later #48, #69, C-45, P7-16)", () => {
   it("a follower the work budget does not hold waits for a later Start; the join line says when made-ready work joins", async () => {
     const harness = createHarness();
     const ready = readyTask(harness);
-    ready.estimate = money(1_000_000);
+    ready.estimate = money(800_000);
     harness.daemon.state.tasks.push({
       ...ready,
       id: "task_big_follow",
       title: "Write the whole manual",
-      estimate: money(20_000_000),
+      estimate: money(16_000_000),
       dependsOn: ["task_3"],
     });
     const { dialog } = await openDialog(harness);
     expect(await within(dialog).findByTestId("start-session-plan")).toHaveTextContent(
       // d1116-budget-all (BA-10): with its review part (before: 0.80).
-      /^This session runs "Decide the versioning scheme" \(about CHF 0\.87\); 1 more waits for a later Start\.$/,
+      /^This session runs "Decide the versioning scheme" \(about \$0\.89\); 1 more waits for a later Start\.$/,
     );
     expect(within(dialog).getByTestId("start-session-join")).toHaveTextContent(
       "Work you make ready while it runs joins it if its budget has room.",
@@ -304,7 +304,7 @@ describe("the Start dialog counts right (later #48, #69, C-45, P7-16)", () => {
   it("a stuck line names what holds it in words, never '(cancelled)' or '(draft)'", async () => {
     const harness = createHarness();
     const ready = readyTask(harness);
-    ready.estimate = money(10_000_000);
+    ready.estimate = money(8_000_000);
     harness.daemon.state.tasks.push(
       { ...ready, id: "task_old", title: "Try the old approach", status: "cancelled" },
       { ...ready, id: "task_sketch", title: "Sketch the layout", status: "draft" },
@@ -327,12 +327,12 @@ describe("the Start dialog counts right (later #48, #69, C-45, P7-16)", () => {
   it("two tasks larger than the work budget: the first runs with the warning, the second comes after it", async () => {
     const harness = createHarness();
     const ready = readyTask(harness);
-    ready.estimate = money(10_000_000);
+    ready.estimate = money(8_000_000);
     harness.daemon.state.tasks.push({
       ...ready,
       id: "task_big",
       title: "Port the app",
-      estimate: money(12_000_000),
+      estimate: money(9_600_000),
       priority: "low",
     });
     const { dialog } = await openDialog(harness);
@@ -341,7 +341,7 @@ describe("the Start dialog counts right (later #48, #69, C-45, P7-16)", () => {
     expect(within(dialog).queryByTestId("start-session-cannot-run")).toBeNull();
     expect(await within(dialog).findByTestId("start-session-oversized")).toHaveTextContent(
       // d1116-budget-all (BA-10): with its review part (before: 8.00).
-      '"Decide the versioning scheme" needs about CHF 8.07, more than this session\'s work budget of CHF 4.00: it works until that budget is used, keeps its work, and asks you to continue.',
+      '"Decide the versioning scheme" needs about $8.09, more than this session\'s work budget of $4.00: it works until that budget is used, keeps its work, and asks you to continue.',
     );
     // d1109-oversize-pause (OP-0): the second comes after the first, said once in the note
     // (before: 'one task that large runs a session, so it waits for the next one.').
@@ -355,26 +355,26 @@ describe("the Start dialog counts right (later #48, #69, C-45, P7-16)", () => {
   it("'the tasks that run first' sums only the tasks ordered before the one left out", async () => {
     const harness = createHarness();
     const ready = readyTask(harness);
-    // Work budget CHF 4.00: "Decide" (2.47) runs, "About page" (2.47) does not fit after it,
+    // Work budget $4.00: "Decide" (2.49) runs, "About page" (2.49) does not fit after it,
     // "Contact page" (0.80, its own budget, after it in the order) fits and runs. d1116-budget-all
     // (BA-10): each price holds its review part (before: 2.40).
-    ready.estimate = money(3_000_000);
+    ready.estimate = money(2_400_000);
     harness.daemon.state.tasks.push(
       { ...ready, id: "task_about", title: "About page", priority: "low" },
       {
         ...ready,
         id: "task_small",
         title: "Contact page",
-        estimate: money(10_000_000),
-        budget: money(1_000_000),
+        estimate: money(8_000_000),
+        budget: money(800_000),
         priority: "low",
       },
     );
     const { dialog } = await openDialog(harness);
     const left = await within(dialog).findByTestId("start-session-over-budget");
-    // Before: "take about CHF 3.20", which added "Contact page", run after it.
+    // Before: "take about $3.20", which added "Contact page", run after it.
     expect(left).toHaveTextContent(
-      '"About page" (about CHF 2.47) may be left for next time: the tasks that run first take about CHF 2.47 of this session\'s work budget of CHF 4.00',
+      '"About page" (about $2.49) may be left for next time: the tasks that run first take about $2.49 of this session\'s work budget of $4.00',
     );
   });
 
@@ -438,7 +438,7 @@ describe("Settings says what is true (later #43, P7-32, W14-8)", () => {
     );
   });
 
-  it("a project without a budget reads 'no budget' on its row, never 'CHF 0.00'", async () => {
+  it("a project without a budget reads 'no budget' on its row, never '$0.00'", async () => {
     const harness = createHarness();
     const atlas = harness.daemon.state.projects.find((p) => p.id === "proj_atlas");
     if (!atlas) throw new Error("fixture changed");
@@ -475,17 +475,17 @@ describe("Settings says what is true (later #43, P7-32, W14-8)", () => {
     await waitFor(() => expect(postedCalls(harness, "/commands/execute")).toHaveLength(1));
     expect(postedCalls(harness, "/commands/execute")[0]?.body).toMatchObject({
       commands: [
-        { name: "budget.set", params: { scope: "project", amountChf: 0, project: "proj_atlas" } },
+        { name: "budget.set", params: { scope: "project", amountUsd: 0, project: "proj_atlas" } },
       ],
       wordsUsed: "Settings: Project budget to no budget",
     });
   });
 
-  it("no USD in Settings with Advanced open, the subscription allowance and fast mode included", async () => {
-    // Review of later #43: the allowance read "the default (USD 50) is set low on purpose" and
-    // "Now: CHF 40.00 a month (the default), stored as USD 50.00 at today's rate." Design §5
-    // rule 7: CHF everywhere, never USD. Fast mode quoted the provider's price table until
-    // W15-47; it now reads about CHF at the day's rate, so no part of the page is left out.
+  it("no currency code in Settings with Advanced open, the subscription allowance and fast mode included", async () => {
+    // Review of later #43: the allowance read "the default (USD 50) is set low on purpose".
+    // Design §5 rule 7: every amount reads "$40.00", never "USD". Fast mode quoted the
+    // provider's price table until W15-47; it now reads "$8.00 / $40.00", so no part of the page
+    // is left out.
     const user = userEvent.setup();
     const harness = createHarness({
       setup: { credentials: { github: true, anthropicApiKey: true, subscription: true } },
@@ -495,10 +495,10 @@ describe("Settings says what is true (later #43, P7-32, W14-8)", () => {
     renderApp("/settings", harness);
     await screen.findAllByTestId("setting-row");
     await user.click(screen.getByTestId("settings-advanced-summary"));
-    expect(screen.getByTestId("fast-mode-card")).toHaveTextContent("about CHF 6.40 / 32.00");
+    expect(screen.getByTestId("fast-mode-card")).toHaveTextContent("about $8.00 / $40.00");
     const allowance = screen.getByTestId("plan-allowance-section");
     expect(await within(allowance).findByTestId("plan-allowance-current")).toHaveTextContent(
-      /^Now: CHF 40\.00 a month \(the default\)\.$/,
+      /^Now: \$40\.00 a month \(the default\)\.$/,
     );
     expect(allowance).toHaveTextContent("the default is set low on purpose");
     await screen.findAllByTestId("model-settings-row");

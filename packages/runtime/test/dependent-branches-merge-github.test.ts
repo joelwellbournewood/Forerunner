@@ -1226,7 +1226,7 @@ describe("l4-github-carried, run L4", { timeout: 240_000 }, () => {
     await m.host.settle();
     await m.poll();
     expect(await m.record(a.id)).toMatchObject({ last_outcome: "merged_through" });
-    const summary = await projectSummary(m.w.store, m.w.project, 1);
+    const summary = await projectSummary(m.w.store, m.w.project);
     // Before: ["Since then: merged #1 and #2."].
     expect(summary.lastSession?.since).toEqual([
       `Since then: merged #${prB}. #${prA}'s change reached main through #${prB}.`,

@@ -15,7 +15,7 @@ describe("w15-chat, wave 15", () => {
     const user = userEvent.setup();
     const harness = createHarness();
     const lowered = await harness.client.executeCommands({
-      commands: [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 100 } }],
       source: "ui",
       confirm: "tap",
     });
@@ -31,7 +31,7 @@ describe("w15-chat, wave 15", () => {
     expect(within(asking).getByTestId("command-readback")).toHaveTextContent(
       // W15B-16 (w15-words): the fake says the daemon's sentence ("the monthly cap").
       // W15B-24 (w15-words): in the app the short form reads "Confirm on this device." too.
-      /^Take back "Lowered the monthly cap from CHF 150(\.00)? to CHF 100(\.00)?"\? Confirm on this device\.$/,
+      /^Take back "Lowered the monthly cap from \$150(\.00)? to \$100(\.00)?"\? Confirm on this device\.$/,
     );
     expect(within(asking).queryByTestId("card-old")).not.toBeInTheDocument();
     expect(within(asking).queryByTestId("card-undo")).not.toBeInTheDocument();
@@ -119,7 +119,7 @@ describe("w15-chat, wave 15", () => {
 
   // W15-47 (design §5 rule 7, "Never USD"): fast mode's row and card were the one place in
   // Settings that still quoted USD ("at USD 8 / 40 per million input / output tokens").
-  it("Settings shows no USD anywhere, Advanced open; fast mode's price reads about CHF (W15-47)", async () => {
+  it("Settings shows no currency code anywhere, Advanced open; fast mode's price reads in dollars (W15-47)", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     harness.daemon.state.fastMode = { proj_atlas: false, proj_beacon: true };
@@ -129,7 +129,7 @@ describe("w15-chat, wave 15", () => {
     const card = await screen.findByTestId("fast-mode-card");
     await within(card).findAllByTestId("fast-mode-row");
     expect(within(card).getByTestId("fast-mode-effect")).toHaveTextContent(
-      "at about CHF 6.40 / 32.00 per million input / output tokens instead of CHF 3.20 / 16.00",
+      "at about $8.00 / $40.00 per million input / output tokens instead of $4.00 / $20.00",
     );
     await waitFor(() => expect(screen.getAllByTestId("setting-row").length).toBeGreaterThan(4));
     expect(document.body.textContent ?? "").not.toMatch(/USD/);

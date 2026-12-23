@@ -23,7 +23,7 @@ import {
   Loading,
   Money,
 } from "../../components/ui.tsx";
-import { formatMoney, type MoneyLike } from "../../lib/money.ts";
+import { formatMoney } from "../../lib/money.ts";
 import { verdictLabel } from "../../lib/plain-words.ts";
 import { displayNow, useRunKnown } from "../../lib/run-known.ts";
 import {
@@ -80,9 +80,9 @@ export const TASK_BUDGET_TITLE =
  * What a run of the task stops at (U-042), under its cost, for a task not done or cancelled.
  * d1116-budget-all (BA-9): with a budget of its own, the budget counts the one figure above it,
  * the task's work, the critic's reviews and any fixes (`spent`, the ledger's figure, which is
- * `actual`), so the line goes with it: "of CHF 0.20 budget" while it is below the budget, and
- * "CHF 0.20 budget used up" once nothing is left to start a run (`cap` 0) or the figure reached
- * the budget. Never "CHF 0.00", never that reviews are not counted (before: 'CHF 0.11 of CHF 0.20
+ * `actual`), so the line goes with it: "of $0.20 budget" while it is below the budget, and
+ * "$0.20 budget used up" once nothing is left to start a run (`cap` 0) or the figure reached
+ * the budget. Never "$0.00", never that reviews are not counted (before: '$0.11 of $0.20
  * budget left; reviews are not counted'). Without a budget, the specialist's limit per run. The
  * estimate is the plan's forecast and never stops a run.
  */
@@ -97,7 +97,7 @@ export function taskCapWords(
     const usedUp = task.cap.usdMicro <= 0 || cost.usdMicro >= task.budget.usdMicro;
     return {
       // fixup-w8-l4-leftovers (L4i-left-64): with nothing spent the row shows no amount, so the
-      // line reads on its own ("CHF 0.01 budget"; before, the fragment "of CHF 0.01 budget").
+      // line reads on its own ("$0.01 budget"; before, the fragment "of $0.01 budget").
       text: usedUp
         ? `${budget} budget used up`
         : cost.usdMicro > 0
@@ -108,7 +108,7 @@ export function taskCapWords(
   }
   if (task.capSource === "specialist_limit") {
     // w8h-github-words (W8h-ghw3-heldcost, never cut): another Forerunner's work holds the task,
-    // so no Start runs it: no per-run limit is promised (before: 'each run stops at CHF 2.40
+    // so no Start runs it: no per-run limit is promised (before: 'each run stops at $2.40
     // (the coder's limit)' on a held row). Its own budget, a fact the person set, still shows.
     if (task.display?.key === "held") return null;
     // later #74: the specialist as the log names it ("the writer's limit"); Agent's choice names
@@ -215,13 +215,10 @@ interface Moved {
  */
 export function TasksTab({
   projectId,
-  reference,
   defaultRiskTier,
   closed = null,
 }: {
   projectId: string;
-  /** Money pair carrying the day's rate for the CHF budget fields. */
-  reference?: MoneyLike;
   /** The project card's default tier for a new task, named on the dialog's default option. */
   defaultRiskTier?: number;
   /**
@@ -596,7 +593,7 @@ export function TasksTab({
                     <td className="py-1.5 pr-2 whitespace-nowrap">
                       {/* W15-20: what it cost, its reviews included, as Costs reads it.
                           w8-l4-leftovers (L4i-left-64, design section 5 rule 5): nothing for a
-                          task that spent nothing (before, every such row read "CHF 0.00"). */}
+                          task that spent nothing (before, every such row read "$0.00"). */}
                       {(t.spent ?? t.actual).usdMicro > 0 ? (
                         <Money value={t.spent ?? t.actual} />
                       ) : null}
@@ -665,7 +662,6 @@ export function TasksTab({
         taskId={openId}
         tasks={all}
         latestRun={openId ? byTask.get(openId) : undefined}
-        reference={reference}
         onClose={() => setOpen(null)}
         onAction={(task, key) => start(task, key)}
         onChanged={changed}

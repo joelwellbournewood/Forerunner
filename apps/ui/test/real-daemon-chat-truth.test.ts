@@ -38,7 +38,7 @@ import { NO_ENGINE, REGISTRY } from "./real-daemon-harness.ts";
  * model's own words (FORERUNNER_BENCH_CHAT_SAYS, FORERUNNER_BENCH_THOROUGH_SAYS), over the seeded
  * recall home (four weeks of records), and the person's reply, footer and figures are read
  * through the UI's own client. Money is checked against the bench's model-call log, priced by the
- * app's own table: the footer's seconds and CHF are the calls the turn made.
+ * app's own table: the footer's seconds and amount are the calls the turn made.
  *
  * Time is a simulated clock that moves when a model call sleeps (each stand-in call takes
  * FORERUNNER_BENCH_DELAY_MS of it), so the seconds are exact and no case waits on real time.
@@ -208,16 +208,16 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     );
   }
 
-  /** CHF as the footer words it: two decimals; under a centime said so. */
-  function chfWords(usdMicro: number, chfPerUsd: number): string {
-    const centimes = Math.round((usdMicro * chfPerUsd) / 10_000);
-    return centimes < 1 ? "under CHF 0.01" : `CHF ${(centimes / 100).toFixed(2)}`;
+  /** An amount as the footer words it: to the nearest cent; under a cent said so. */
+  function amountWords(usdMicro: number): string {
+    if (usdMicro < 10_000) return "less than $0.01";
+    return `$${(Math.round(usdMicro / 10_000) / 100).toFixed(2)}`;
   }
 
-  // W8j-lce-footernudge (live E5, never cut): the footer said "Sonnet · 6 s · CHF 0.02" while the
-  // log held five Sonnet calls over 13.7 s for USD 0.054: the claim guard's nudge ran after the
+  // W8j-lce-footernudge (live E5, never cut): the footer said "Sonnet · 6 s · $0.02" while the
+  // log held five Sonnet calls over 13.7 s for $0.054: the claim guard's nudge ran after the
   // pass measured itself. Earlier cases (L4-chat-201/202) never made the closer look nudged.
-  it("POST /chat: a stronger answer the app nudged has the nudge's calls in its footer's seconds and CHF, and the turn's cost is the log's", async () => {
+  it("POST /chat: a stronger answer the app nudged has the nudge's calls in its footer's seconds and amount, and the turn's cost is the log's", async () => {
     const a = await open({
       // The live Sonnet's last sentence, an absence the turn did not look up: nudged.
       FORERUNNER_BENCH_THOROUGH_SAYS: "I found no decision about the logo colour.",
@@ -242,11 +242,10 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       expect(Number.isFinite(micro)).toBe(true);
       const ms = thorough.reduce((s, c) => s + c.durationMs, 0);
       expect(ms).toBe(thorough.length * CALL_MS);
-      const chf = a.rt.chfPerUsd();
       const model = /^Thought it through with (\w+) · /.exec(go.footer ?? "")?.[1];
       expect(model, go.footer ?? "no footer").toBeTruthy();
       expect(go.footer).toBe(
-        `Thought it through with ${model} · ${Math.round(ms / 1000)} s · ${chfWords(micro, chf)}`,
+        `Thought it through with ${model} · ${Math.round(ms / 1000)} s · ${amountWords(micro)}`,
       );
       // The turn's row: its pass and its cost are the log's calls, to the micro-dollar.
       const sid = (await a.rt.conversation?.conversationSessionId(a.agentId, a.seeded.quote)) ?? "";
@@ -407,16 +406,16 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
   });
 
   // W8j-lce-budgetrecord (live E1, never cut): "what did you set the budget to?" was answered
-  // "I set the weekly budget to CHF 2.00 ... The app recorded that change on the project." while
+  // "I set the weekly budget to $2.00 ... The app recorded that change on the project." while
   // the project has no budget and only an earlier chat line said so. The facts now carry the
   // project's budget as set, and the made-up record is a claim the guard sends back.
   it("POST /chat: 'what did you set the budget to?' reads the budget as set; a reply that says the app recorded a change no command made is sent back", async () => {
     const a = await open({
       FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
         "set the budget to": {
-          say: "I set the weekly budget to CHF 2.00, in this conversation. The app recorded that change on the project.",
+          say: "I set the weekly budget to $2.00, in this conversation. The app recorded that change on the project.",
           after:
-            "No budget is set for Quote Page. Earlier in this conversation a reply said CHF 2.00, but nothing changed.",
+            "No budget is set for Quote Page. Earlier in this conversation a reply said $2.00, but nothing changed.",
         },
       }),
     });
@@ -428,11 +427,11 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       expect(sent(turn[0] as ModelCallRecord)).toContain("\n- Project budget: no project budget\n");
       expect(turn.some((c) => sent(c).includes(CLAIM_NUDGE))).toBe(true);
       expect(r.reply).toBe(
-        "[stand-in model] No budget is set for Quote Page. Earlier in this conversation a reply said CHF 2.00, but nothing changed.",
+        "[stand-in model] No budget is set for Quote Page. Earlier in this conversation a reply said $2.00, but nothing changed.",
       );
       expect(r.reply).not.toMatch(/recorded that change/);
       const project = await a.client.project(a.seeded.quote);
-      expect(project.budget?.chfMicro ?? 0).toBe(0);
+      expect(project.budget?.usdMicro ?? 0).toBe(0);
       await settleSessions(a.rt);
     } finally {
       await a.rt.close();
@@ -511,7 +510,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
         "The stronger model is not running yet, so the app will offer it below.",
     };
     const ASK =
-      /^This needs (?:a stronger model|the strongest model|a closer look): about CHF \d+\.\d\d \(at most CHF \d+\.\d\d\) and [^.]+\. Go ahead\?$/;
+      /^This needs (?:a stronger model|the strongest model|a closer look): about \$\d+\.\d\d \(at most \$\d+\.\d\d\) and [^.]+\. Go ahead\?$/;
     // The tool's way: the stand-in calls answer_thoroughly and, told to answer from what it has,
     // says its guess (on base: the reply held it above the ask). Now the ask ends the quick pass:
     // one call, no guess written or paid for, and the person reads the app's ask alone.
@@ -936,10 +935,10 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
   });
 
   // W8j-lce-goaheadfloor (live check on 7fd4024d, a regression of L4-chat-201): Go ahead under
-  // "This needs a stronger model: about CHF 0.06 (at most CHF 0.18) ... Go ahead?" asked again
-  // with "at most CHF 0.19" and made no call (2 of 4 first presses). The Go ahead's own turn
+  // "This needs a stronger model: about $0.06 (at most $0.18) ... Go ahead?" asked again
+  // with "at most $0.19" and made no call (2 of 4 first presses). The Go ahead's own turn
   // measured the floor on a history that now held the offered turn (its line and the ask), so at
-  // a centime's edge the floor crossed the "at most" the person accepted. Earlier cases missed it:
+  // a cent's edge the floor crossed the "at most" the person accepted. Earlier cases missed it:
   // chat-depth's L4-chat-201 cases price with flatPricing on a two-line history, and the
   // real-daemon L4-chat-201 case asks twice on a short history, so no floor sat at an edge.
   //
@@ -947,8 +946,8 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
   // alone (it asks in words; the app attaches its ask), and ten projects whose histories grow by
   // 1,000 characters each. The offered turn adds about 545 tokens (the line, capped at 2,000
   // characters in the history, and the ask), more than the 250-token step, and the ten floors
-  // with it span more than a centime: on base at least one Go ahead met a floor past its line.
-  it("POST /chat: Go ahead under the app's stronger-model ask runs the stronger model once and never asks again, at every centime edge of a long history at the table's prices", async () => {
+  // with it span more than a cent: on base at least one Go ahead met a floor past its line.
+  it("POST /chat: Go ahead under the app's stronger-model ask runs the stronger model once and never asks again, at every cent edge of a long history at the table's prices", async () => {
     const plan =
       `make a plan for the next two sessions: ${"keep the garden page plain, short and easy to read on a phone. ".repeat(40)}`.slice(
         0,
@@ -964,7 +963,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     );
     try {
       const ASK =
-        /^This needs a stronger model: about CHF \d+\.\d\d \(at most CHF (\d+\.\d\d)\) and [^.]+\. Go ahead\?$/;
+        /^This needs a stronger model: about \$\d+\.\d\d \(at most \$(\d+\.\d\d)\) and [^.]+\. Go ahead\?$/;
       const chatIn = (projectId: string, text: string, extra: { offer?: string } = {}) =>
         a.client.chat({
           humanId: a.me.id,
@@ -985,7 +984,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       ).map((r) => (r.payload as { offer?: { model?: string } }).offer?.model)[0];
       const stronger = offered ?? "";
       expect(stronger).toBeTruthy();
-      // The edge holds at these prices: the floors plus the offered turn span over a centime.
+      // The edge holds at these prices: the floors plus the offered turn span over a cent.
       const priceOf = await benchPriceOf({ FORERUNNER_HOME: a.home });
       const perToken =
         priceOf(
@@ -1001,9 +1000,9 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
         perToken,
         `${stronger}: ${JSON.stringify(priceOf({ model: stronger }, { input_tokens: 1_000_000, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }))}`,
       ).toBeGreaterThan(0);
-      const centimeTokens = 10_000 / 0.8 / (3 * perToken);
-      expect(9 * 250 + 545, `one centime is ${centimeTokens} tokens of the floor`).toBeGreaterThan(
-        centimeTokens,
+      const centTokens = 10_000 / (3 * perToken);
+      expect(9 * 250 + 545, `one cent is ${centTokens} tokens of the floor`).toBeGreaterThan(
+        centTokens,
       );
       for (let i = 0; i < 10; i++) {
         const project = await a.client.createProject({ name: `Edge ${i}`, goal: "A page" });
@@ -1050,7 +1049,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
           askTurn.filter((c) => c.model === stronger),
           `Edge ${i}`,
         ).toHaveLength(0);
-        const atMostChf = Number(ASK.exec(asked.reply)?.[1]);
+        const atMostUsd = Number(ASK.exec(asked.reply)?.[1]);
         const mid = a.calls().length;
         const go = await chatIn(project.id, "Go ahead.", { offer: asked.transcriptId });
         const goTurn = a.calls().slice(mid);
@@ -1075,7 +1074,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
         // Money: the turn's cost is the log's calls, within the "at most" the person accepted.
         const logged = goTurn.reduce((s, c) => s + Math.round((c.usd ?? 0) * 1_000_000), 0);
         expect(Math.abs(go.cost.usdMicro - logged), `Edge ${i}`).toBeLessThanOrEqual(goTurn.length);
-        expect(go.cost.usdMicro * 0.8, `Edge ${i}`).toBeLessThanOrEqual(atMostChf * 1_000_000);
+        expect(go.cost.usdMicro, `Edge ${i}`).toBeLessThanOrEqual(atMostUsd * 1_000_000);
       }
       await settleSessions(a.rt);
     } finally {
@@ -1103,7 +1102,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       );
       await t.chat("no");
       const start = await t.chat("ok, get the agents working on this");
-      expect(start.reply).toMatch(/^Start a session on Quote Page \(up to CHF \d+\.\d{2}\)\?/);
+      expect(start.reply).toMatch(/^Start a session on Quote Page \(up to \$\d+\.\d{2}\)\?/);
       expect(start.pendingConfirmation?.readback ?? "").toMatch(/^Start a session on Quote Page/);
       expect(t.calls()).toHaveLength(0);
       await t.chat("no");

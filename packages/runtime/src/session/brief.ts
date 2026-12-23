@@ -1,4 +1,5 @@
 import { priorityLevel } from "../priority.ts";
+import { formatUsd } from "./money-words.ts";
 
 /**
  * The state brief: a compact, structured summary handed to the principal agent at session start
@@ -107,7 +108,7 @@ export interface StateBrief {
   warnings: string[];
 }
 
-const usd = (micro: number) => `$${(micro / 1_000_000).toFixed(2)}`;
+const usd = formatUsd;
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "n/a");
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 

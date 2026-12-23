@@ -136,7 +136,7 @@ async function approve(page, projectId) {
   );
   check(
     "every task line says who does it and its cost (or that it is not known)",
-    tasks.every((t) => / · /.test(t) && /(about CHF \d|cost not known|you: answer)/.test(t)),
+    tasks.every((t) => / · /.test(t) && /(about \$\d|cost not known|you: answer)/.test(t)),
     tasks.join(" | "),
   );
   check(
@@ -147,7 +147,7 @@ async function approve(page, projectId) {
     .getByTestId("intake-total")
     .innerText()
     .catch(() => "");
-  check("the total says what it covers", /About CHF \d/.test(total), total);
+  check("the total says what it covers", /About \$\d/.test(total), total);
   const decision = await card
     .getByTestId("intake-decision-line")
     .innerText()

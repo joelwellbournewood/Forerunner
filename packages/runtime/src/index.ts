@@ -1,5 +1,5 @@
 /**
- * The default session budget, CHF 5.00 at the day's rate (ADR 0008 point 2), for callers that
+ * The default session budget, $5.00 (ADR 0008 point 2), for callers that
  * compose a runtime without the billing package (the e2e scenario worlds, W8i-rw-e2eusd).
  */
 export { defaultSessionCapUsdMicro } from "@forerunner/billing";

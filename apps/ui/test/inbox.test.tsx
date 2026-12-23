@@ -32,7 +32,7 @@ describe("Inbox", () => {
       "Deploy the search preview to staging",
     );
     expect(first.getByTestId("request-body")).toHaveTextContent(
-      "This costs about CHF 0.40 of runner time.",
+      "This costs about $0.40 of runner time.",
     );
     expect(first.getAllByTestId("option").map((b) => b.textContent)).toEqual([
       "Approve",
@@ -125,7 +125,6 @@ describe("Inbox", () => {
           reason: "limit",
           until: "2026-10-31T14:00:00.000Z",
           estimate_usd_micro: 400_000,
-          chf_per_usd: 0.8,
           filed_at: "2026-10-31T09:00:00.000Z",
           applied_at: null,
         },
@@ -440,8 +439,8 @@ describe("Inbox", () => {
           firstSession: {
             summary: "Scaffold first.",
             items: [
-              { key: "scaffold", estimateUsdMicro: 400_000 },
-              { key: "ci", estimateUsdMicro: 250_000 },
+              { key: "scaffold", estimateUsdMicro: 320_000 },
+              { key: "ci", estimateUsdMicro: 200_000 },
             ],
           },
         },
@@ -462,17 +461,17 @@ describe("Inbox", () => {
     expect(within(request).getByTestId("request-body")).toHaveTextContent(
       "Nothing is written until you approve it.",
     );
-    // The plan once: the tasks in order, who does each, what each costs (CHF, U-074), what it
+    // The plan once: the tasks in order, who does each, what each costs (U-074), what it
     // comes after, and "Needs Docker" beside a full-review task while Docker is not ready.
     // skills-agents (SK-32): each task's line ends with the skills its run gets (Atlas has
     // release-notes on for every agent; a task with no specialist named runs as the coder).
     const tasks = within(card).getAllByTestId("intake-task");
     expect(tasks.map((t) => t.textContent)).toEqual([
-      "Scaffold the repository · coder · about CHF 0.32Skills: release-notes",
-      'Set up CI · the agent chooses who · about CHF 0.20 · after "Scaffold the repository" · Needs DockerSkills: release-notes',
+      "Scaffold the repository · coder · about $0.32Skills: release-notes",
+      'Set up CI · the agent chooses who · about $0.20 · after "Scaffold the repository" · Needs DockerSkills: release-notes',
     ]);
     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
-      "About CHF 0.52 for the 2 tasks; the docs go to the project's repository as a pull request.",
+      "About $0.52 for the 2 tasks; the docs go to the project's repository as a pull request.",
     );
     // Not three times (the steps, the milestones, the first session), no doc list, no JSON.
     expect(request).not.toHaveTextContent("Milestone:");
@@ -558,8 +557,8 @@ describe("Inbox", () => {
             firstSession: {
               summary: "Research first.",
               items: [
-                { key: "research", estimateUsdMicro: 500_000 },
-                { key: "build", estimateUsdMicro: 500_000 },
+                { key: "research", estimateUsdMicro: 400_000 },
+                { key: "build", estimateUsdMicro: 400_000 },
               ],
             },
           },
@@ -587,7 +586,7 @@ describe("Inbox", () => {
       ]),
     );
     expect(within(card).getAllByTestId("intake-task")[1]?.textContent).toBe(
-      'Build the docs site · coder · about CHF 0.40 · after "Compare two static site generators"Skills: release-notes',
+      'Build the docs site · coder · about $0.40 · after "Compare two static site generators"Skills: release-notes',
     );
     expect(within(card).queryByTestId("intake-task-cannot-run")).toBeNull();
     // A Claude subscription and no API key: since 'sites' the researcher reads pages there too
@@ -608,7 +607,7 @@ describe("Inbox", () => {
     await waitFor(() => expect(within(card).getAllByTestId("intake-task")).toHaveLength(2));
     expect(runsOnLines(card)).toEqual([null, null]);
     expect(within(card).getAllByTestId("intake-task")[0]?.textContent).toContain(
-      "Compare two static site generators · researcher · about CHF 0.40",
+      "Compare two static site generators · researcher · about $0.40",
     );
     expect(within(card).queryByTestId("intake-task-cannot-run")).toBeNull();
   });
@@ -663,8 +662,8 @@ describe("Inbox", () => {
           firstSession: {
             summary: "Footer first.",
             items: [
-              { key: "footer", estimateUsdMicro: 500_000 },
-              { key: "art", estimateUsdMicro: 500_000 },
+              { key: "footer", estimateUsdMicro: 400_000 },
+              { key: "art", estimateUsdMicro: 400_000 },
             ],
           },
         },
@@ -719,7 +718,7 @@ describe("Inbox", () => {
             "README.md": "# Atlas\n\nA search for the docs.",
             "docs/decisions/0001-stack.md": decision,
           },
-          firstSession: { summary: "Scaffold.", items: [{ key: "a", estimateUsdMicro: 100_000 }] },
+          firstSession: { summary: "Scaffold.", items: [{ key: "a", estimateUsdMicro: 80_000 }] },
         },
       },
       status: "open",
@@ -838,8 +837,8 @@ describe("Inbox", () => {
             summary: "Build, then test.",
             items: [
               { key: "decide-hosting", estimateUsdMicro: 0 },
-              { key: "build-page", estimateUsdMicro: 800_000 },
-              { key: "test-page", estimateUsdMicro: 500_000 },
+              { key: "build-page", estimateUsdMicro: 640_000 },
+              { key: "test-page", estimateUsdMicro: 400_000 },
             ],
           },
         },
@@ -856,15 +855,15 @@ describe("Inbox", () => {
         .getAllByTestId("intake-task")
         .map((t) => t.textContent),
     ).toEqual([
-      "Build the quote page · coder · about CHF 0.64Skills: release-notes",
-      'Test the pick logic and page rendering · tester · about CHF 0.40 · after "Build the quote page"Skills: release-notes',
+      "Build the quote page · coder · about $0.64Skills: release-notes",
+      'Test the pick logic and page rendering · tester · about $0.40 · after "Build the quote page"Skills: release-notes',
       // skills-agents (SK-32): the person's own task names no skill.
       "Human decisions: hosting, repository, quote source · you: answer its questions",
       // W15-43 (w15-words): the specialist in words, never its registry key (before: "ops-deploy").
       'Publish the page and write the runbook · deployment specialist · cost not known · after "Human decisions: hosting, repository, quote source", "Test the pick logic and page rendering" · Needs DockerSkills: release-notes',
     ]);
     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
-      "About CHF 1.04 for 2 of the 3 tasks the agent does; the other one has no estimate yet.",
+      "About $1.04 for 2 of the 3 tasks the agent does; the other one has no estimate yet.",
     );
     // The decision in a line; no status line, no answers placeholder, no markdown on the card.
     expect(within(card).getByTestId("intake-decision-line")).toHaveTextContent(
@@ -1317,26 +1316,25 @@ describe("Inbox", () => {
       taskTitle: "Decide the versioning scheme",
       sessionId: "sess_1",
       kind: "approval",
-      why: '"Decide the versioning scheme" paused at its budget of CHF 0.40.',
+      why: '"Decide the versioning scheme" paused at its budget of $0.40.',
       steps: [],
-      options: ["Continue (CHF 0.40 more)", "Cancel task"],
+      options: ["Continue ($0.40 more)", "Cancel task"],
       blocking: true,
       risk: "medium" as const,
       changeCard: {
         key: "task:budget_stop",
         task_id: "task_3",
         task_title: "Decide the versioning scheme",
-        title: '"Decide the versioning scheme" paused at its budget of CHF 0.40',
+        title: '"Decide the versioning scheme" paused at its budget of $0.40',
         run_id: "run_1",
         source: "task_budget",
         specialist: "writer",
-        cap_usd_micro: 500_000,
-        spent_usd_micro: 420_000,
-        continue_usd_micro: 500_000,
+        cap_usd_micro: 400_000,
+        spent_usd_micro: 336_000,
+        continue_usd_micro: 400_000,
         stopped_by: "wrap_up",
         done: "versioning.md compares three schemes.",
         left: ["pick one", "write the decision"],
-        chf_per_usd: 0.8,
         applied_at: null,
       },
       status: "open",
@@ -1350,9 +1348,9 @@ describe("Inbox", () => {
       const t3 = harness.daemon.state.tasks.find((t) => t.id === "task_3");
       if (t3) {
         t3.status = "needs_human";
-        t3.budget = money(500_000);
-        t3.actual = money(420_000);
-        t3.reason = '"Decide the versioning scheme" paused at its budget of CHF 0.40.';
+        t3.budget = money(400_000);
+        t3.actual = money(336_000);
+        t3.reason = '"Decide the versioning scheme" paused at its budget of $0.40.';
       }
       // W15-56: its run wrote versioning.md before the pause (the daemon reads the run).
       harness.daemon.state.taskMeta.heldWork?.add("task_3");
@@ -1363,20 +1361,19 @@ describe("Inbox", () => {
         (r) => r.getAttribute("data-request-id") === "req_budget",
       ) as HTMLElement;
 
-    it("names the limit in CHF, what it did and what is left, with Continue (CHF N more) and Cancel task", async () => {
+    it("names the limit in dollars, what it did and what is left, with Continue ($N more) and Cancel task", async () => {
       renderApp("/inbox", setUp());
       const card = await cardOf();
       expect(within(card).getByTestId("request-title")).toHaveTextContent(
-        '"Decide the versioning scheme" paused at its budget of CHF 0.40',
+        '"Decide the versioning scheme" paused at its budget of $0.40',
       );
-      // A01 (ADR 0008 amendment of 2026-12-09): USD 0.42 at 0.80 is CHF 0.336, cut to CHF 0.33
-      // (before: CHF 0.34, half-up).
-      // Before: "So far it spent CHF 0.34; its next step would have gone over the budget."
+      // $0.336 spent, to the nearest cent.
+      // Before: "So far it spent $0.34; its next step would have gone over the budget."
       // L3-research-2: what it spent, then where it stopped and what is left as lists, each item
       // whole (before: "Done: versioning.md compares three schemes; left: pick one, write the
       // decision.").
       expect(within(card).getByTestId("request-body")).toHaveTextContent(
-        /^It spent CHF 0\.33 of its budget of CHF 0\.40\.$/,
+        /^It spent \$0\.34 of its budget of \$0\.40\.$/,
       );
       expect(
         within(card)
@@ -1391,18 +1388,18 @@ describe("Inbox", () => {
         ["Where it stopped", ["versioning.md compares three schemes."]],
         ["Left to do", ["pick one", "write the decision"]],
       ]);
-      expect(card).not.toHaveTextContent(/\$|USD/);
+      expect(card).not.toHaveTextContent(/USD/);
       expect(
         within(card)
           .getAllByTestId("option")
           .map((b) => b.textContent),
-      ).toEqual(["Continue (CHF 0.40 more)", "Cancel task"]);
+      ).toEqual(["Continue ($0.40 more)", "Cancel task"]);
       expect(
         within(card)
           .getAllByTestId("option-explain")
           .map((e) => e.textContent),
       ).toEqual([
-        "Adds CHF 0.40 to its budget and starts a session that goes on from where it stopped.",
+        "Adds $0.40 to its budget and starts a session that goes on from where it stopped.",
         "Drops it; its work is set aside unless a later task built on it.",
       ]);
       expect(within(card).queryByTestId("option-link")).toBeNull();
@@ -1414,20 +1411,20 @@ describe("Inbox", () => {
       const harness = setUp();
       renderApp("/inbox", harness);
       const card = await cardOf();
-      await user.click(within(card).getByRole("button", { name: "Continue (CHF 0.40 more)" }));
+      await user.click(within(card).getByRole("button", { name: "Continue ($0.40 more)" }));
       await waitFor(() =>
         expect(postedCalls(harness, "/requests/req_budget/answer")[0]?.body).toEqual({
           version: 1,
-          answer: "Continue (CHF 0.40 more)",
+          answer: "Continue ($0.40 more)",
         }),
       );
       expect(await screen.findByTestId("done-line")).toHaveTextContent(
-        'Done: Gave "Decide the versioning scheme" CHF 0.40 more: a session started.',
+        'Done: Gave "Decide the versioning scheme" $0.40 more: a session started.',
       );
       const task = harness.daemon.state.tasks.find((t) => t.id === "task_3");
       expect(task?.status).toBe("ready");
-      // What its budget covered (USD 0.50) and the USD 0.50 the button named.
-      expect(task?.budget.usdMicro).toBe(1_000_000);
+      // What its budget covered ($0.40) and the $0.40 the button named.
+      expect(task?.budget.usdMicro).toBe(800_000);
     });
 
     it("on the Tasks tab the task reads Paused before its budget ran out, with Answer, Edit and Cancel (ADR 0112, L3-left-3)", async () => {
@@ -1467,7 +1464,7 @@ describe("Inbox", () => {
       // because it read "Paused" with Resume) and what to do; never "Paused by you", never Resume.
       expect(drawer).toHaveTextContent("Paused before its budget ran out");
       expect(drawer).toHaveTextContent("Continue or cancel in the Inbox.");
-      expect(drawer).not.toHaveTextContent(/\$|USD|Paused by you|Press Resume/);
+      expect(drawer).not.toHaveTextContent(/USD|Paused by you|Press Resume/);
     });
 
     it("on the Tasks tab Cancel's dialog says its work is set aside, and Undo brings it back", async () => {
@@ -1480,7 +1477,7 @@ describe("Inbox", () => {
       expect(within(row).getByTestId("task-status")).toHaveTextContent(
         "Paused before its budget ran out",
       );
-      expect(row).not.toHaveTextContent(/\$|USD|Paused by you|Press Resume/);
+      expect(row).not.toHaveTextContent(/USD|Paused by you|Press Resume/);
       await user.click(within(row).getByTestId("action-cancel"));
       const dialog = await screen.findByTestId("action-dialog");
       // W6-7: one line of at most 100 characters after "Drops it.".
@@ -1513,7 +1510,7 @@ describe("Inbox", () => {
       sessionId: "sess_1",
       kind: "approval",
       // fixup-w8-l4-leftovers (L4i-left-28): the title the runner files now (before: '... paused
-      // at this month's cap of CHF 150.00'); an outer limit is never passed.
+      // at this month's cap of $150.00'); an outer limit is never passed.
       why: '"Decide the versioning scheme" paused before this month\'s cap ran out.',
       steps: [],
       options: ["Cancel task"],
@@ -1527,14 +1524,13 @@ describe("Inbox", () => {
         run_id: "run_1",
         source: "month",
         specialist: "writer",
-        cap_usd_micro: 187_500_000,
-        spent_usd_micro: 420_000,
+        cap_usd_micro: 150_000_000,
+        spent_usd_micro: 336_000,
         continue_usd_micro: null,
         stopped_by: "budget",
         done: "",
         left: [],
         resets_at: "2026-12-01T00:00:00.000Z",
-        chf_per_usd: 0.8,
         applied_at: null,
       },
       status: "open",
@@ -1865,8 +1861,8 @@ describe("the plan card's figures (leftovers7-session)", () => {
           firstSession: {
             summary: "Scaffold first.",
             items: [
-              { key: "scaffold", estimateUsdMicro: 400_000 },
-              { key: "readme", estimateUsdMicro: 250_000 },
+              { key: "scaffold", estimateUsdMicro: 320_000 },
+              { key: "readme", estimateUsdMicro: 200_000 },
             ],
           },
         },
@@ -1878,19 +1874,19 @@ describe("the plan card's figures (leftovers7-session)", () => {
     });
     renderApp("/inbox", harness);
     const card = await screen.findByTestId("intake-card");
-    // Before: "about CHF 0.32" and "about CHF 0.20", the plan's guess.
+    // Before: "about $0.32" and "about $0.20", the plan's guess.
     await waitFor(() =>
       expect(
         within(card)
           .getAllByTestId("intake-task")
           .map((t) => t.textContent),
       ).toEqual([
-        "Scaffold the repository · coder · about CHF 0.16Skills: release-notes",
-        'Write the README · coder · about CHF 0.10 · after "Scaffold the repository"Skills: release-notes',
+        "Scaffold the repository · coder · about $0.16Skills: release-notes",
+        'Write the README · coder · about $0.10 · after "Scaffold the repository"Skills: release-notes',
       ]),
     );
     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
-      "About CHF 0.26 for the 2 tasks",
+      "About $0.26 for the 2 tasks",
     );
   });
 });
@@ -1956,8 +1952,8 @@ describe("w15-tail, wave 15 run B: the plan card says a research task can read n
           firstSession: {
             summary: "Research first.",
             items: [
-              { key: "research", estimateUsdMicro: 500_000 },
-              { key: "build", estimateUsdMicro: 500_000 },
+              { key: "research", estimateUsdMicro: 400_000 },
+              { key: "build", estimateUsdMicro: 400_000 },
             ],
           },
         },
@@ -2003,8 +1999,8 @@ describe("w15-tail, wave 15 run B: the plan card says a research task can read n
  * wrap-up cut its note and its items in mid-phrase and ran them together ("Two pages define
  * hint:…; left: Nothing is needed for the two criteria: each listed page gives its…, The list
  * isn't exhaustive. Pages I didn't open, such as popovertarget…."), and its title said "paused at
- * its budget of CHF 0.15" while the session said "paused before its budget of CHF 0.15 ran out:
- * it spent CHF 0.09".
+ * its budget of $0.15" while the session said "paused before its budget of $0.15 ran out:
+ * it spent $0.09".
  */
 describe("l3-handoff-checks, run L3", () => {
   /** The card the runner now files after a wrap-up pause, as the daemon stores it. */
@@ -2018,7 +2014,7 @@ describe("l3-handoff-checks, run L3", () => {
     kind: "approval",
     why: '"Decide the versioning scheme" paused before its budget ran out.',
     steps: [],
-    options: ["Continue (CHF 0.40 more)", "Cancel task"],
+    options: ["Continue ($0.40 more)", "Cancel task"],
     blocking: true,
     risk: "medium" as const,
     changeCard: {
@@ -2029,9 +2025,9 @@ describe("l3-handoff-checks, run L3", () => {
       run_id: "run_1",
       source: "task_budget",
       specialist: "writer",
-      cap_usd_micro: 500_000,
-      spent_usd_micro: 420_000,
-      continue_usd_micro: 500_000,
+      cap_usd_micro: 400_000,
+      spent_usd_micro: 336_000,
+      continue_usd_micro: 400_000,
       stopped_by: "wrap_up",
       // Kept whole now (before: cut at 160 and at 80 characters).
       done: "versioning.md compares three schemes: calendar, semantic and date-based. The `semantic` part has its examples; the other two have none yet.",
@@ -2041,7 +2037,6 @@ describe("l3-handoff-checks, run L3", () => {
         "Check the links in versioning.md.",
         "Ask the team which tag the last release had.",
       ],
-      chf_per_usd: 0.8,
       applied_at: null,
     },
     status: "open",
@@ -2055,8 +2050,8 @@ describe("l3-handoff-checks, run L3", () => {
     const t3 = harness.daemon.state.tasks.find((t) => t.id === "task_3");
     if (t3) {
       t3.status = "needs_human";
-      t3.budget = money(500_000);
-      t3.actual = money(420_000);
+      t3.budget = money(400_000);
+      t3.actual = money(336_000);
       t3.reason = '"Decide the versioning scheme" paused before its budget ran out.';
     }
     harness.daemon.state.taskMeta.heldWork?.add("task_3");
@@ -2073,10 +2068,10 @@ describe("l3-handoff-checks, run L3", () => {
     expect(within(card).getByTestId("request-title")).toHaveTextContent(
       '"Decide the versioning scheme" paused before its budget ran out',
     );
-    // As the session's line: "paused before its budget of CHF 0.40 ran out: it spent CHF 0.33"
-    // (A01: USD 0.42 at 0.80 is CHF 0.336, cut to whole centimes; before: CHF 0.34).
+    // As the session's line: "paused before its budget of $0.40 ran out: it spent $0.34"
+    // ($0.336, to the nearest cent).
     expect(within(card).getByTestId("request-body")).toHaveTextContent(
-      /^It spent CHF 0\.33 of its budget of CHF 0\.40\.$/,
+      /^It spent \$0\.34 of its budget of \$0\.40\.$/,
     );
     const lists = within(card).getAllByTestId("request-list");
     expect(lists.map((l) => within(l).getByTestId("request-list-label").textContent)).toEqual([
@@ -2099,12 +2094,12 @@ describe("l3-handoff-checks, run L3", () => {
       "Check the links in versioning.md.",
       "and 1 more",
     ]);
-    expect(card).not.toHaveTextContent(/…|`|\$|USD|; left:/);
+    expect(card).not.toHaveTextContent(/…|`|USD|; left:/);
     expect(
       within(card)
         .getAllByTestId("option")
         .map((b) => b.textContent),
-    ).toEqual(["Continue (CHF 0.40 more)", "Cancel task"]);
+    ).toEqual(["Continue ($0.40 more)", "Cancel task"]);
   });
 
   it("L3-research-2: Continue on that card sends the option the card shows", async () => {
@@ -2112,11 +2107,11 @@ describe("l3-handoff-checks, run L3", () => {
     const harness = setUp();
     renderApp("/inbox", harness);
     const card = await cardOf();
-    await user.click(within(card).getByRole("button", { name: "Continue (CHF 0.40 more)" }));
+    await user.click(within(card).getByRole("button", { name: "Continue ($0.40 more)" }));
     await waitFor(() =>
       expect(postedCalls(harness, "/requests/req_l3/answer")[0]?.body).toEqual({
         version: 1,
-        answer: "Continue (CHF 0.40 more)",
+        answer: "Continue ($0.40 more)",
       }),
     );
   });
@@ -2139,7 +2134,7 @@ describe("d1109-oversize-pause, run C", () => {
     kind: "approval",
     why: '"Build the shop" paused before this session\'s budget ran out.',
     steps: [],
-    options: ["Continue (CHF 2.00 more)", "Cancel task"],
+    options: ["Continue ($2.00 more)", "Cancel task"],
     blocking: true,
     risk: "medium" as const,
     changeCard: {
@@ -2150,15 +2145,14 @@ describe("d1109-oversize-pause, run C", () => {
       run_id: "run_1",
       source: "session",
       specialist: "coder",
-      cap_usd_micro: 2_500_000,
-      spent_usd_micro: 2_000_000,
-      continue_usd_micro: 2_500_000,
+      cap_usd_micro: 2_000_000,
+      spent_usd_micro: 1_600_000,
+      continue_usd_micro: 2_000_000,
       stopped_by: "wrap_up",
       done: "The cart works.",
       left: ["Finish checkout"],
       kept_checks: { passed: [], failed: ["test"] },
-      estimate_usd_micro: 7_500_000,
-      chf_per_usd: 0.8,
+      estimate_usd_micro: 6_000_000,
       applied_at: null,
       ...over,
     },
@@ -2187,14 +2181,14 @@ describe("d1109-oversize-pause, run C", () => {
     renderApp("/inbox", setUp());
     const c = await cardOf();
     expect(within(c).getByTestId("request-body")).toHaveTextContent(
-      /^This session's budget was CHF 2\.00; the project's test fails on its work\.$/,
+      /^This session's budget was \$2\.00; the project's test fails on its work\.$/,
     );
     expect(
       within(c)
         .getAllByTestId("option-explain")
         .map((e) => e.textContent),
     ).toEqual([
-      "Starts a session now with CHF 2.00; without it, your next Start takes it in its turn.",
+      "Starts a session now with $2.00; without it, your next Start takes it in its turn.",
       "Drops it; its work is set aside unless a later task built on it.",
     ]);
   });
@@ -2208,17 +2202,17 @@ describe("d1109-oversize-pause, run C", () => {
       '"Build the shop" paused again without getting further',
     );
     expect(within(c).getByTestId("request-body")).toHaveTextContent(
-      "This session's budget was CHF 2.00; the project's checks pass on its work. Its last run changed no file and left the same list: continue with a note on what to do differently, or cancel it.",
+      "This session's budget was $2.00; the project's checks pass on its work. Its last run changed no file and left the same list: continue with a note on what to do differently, or cancel it.",
     );
     expect(within(c).getAllByTestId("option-explain")[0]).toHaveTextContent(
-      "Starts a session of CHF 2.00; your note goes into its next brief.",
+      "Starts a session of $2.00; your note goes into its next brief.",
     );
     await user.type(within(c).getByTestId("choice-note"), "use the existing parser");
-    await user.click(within(c).getByRole("button", { name: "Continue (CHF 2.00 more)" }));
+    await user.click(within(c).getByRole("button", { name: "Continue ($2.00 more)" }));
     await waitFor(() =>
       expect(postedCalls(harness, "/requests/req_pause/answer")[0]?.body).toEqual({
         version: 1,
-        answer: { choice: "Continue (CHF 2.00 more)", note: "use the existing parser" },
+        answer: { choice: "Continue ($2.00 more)", note: "use the existing parser" },
       }),
     );
   });
@@ -2226,8 +2220,8 @@ describe("d1109-oversize-pause, run C", () => {
 
 /**
  * l4-selftasks-check, run L4 (L4-selftasks-101; live check 4's LC-C30; the owner's answer 8: "it
- * should get a warning, but it should get done anyway"): the plan card said "about CHF 0.08" for
- * a task whose own budget of CHF 0.08 then left no room for its review. The daemon words the line
+ * should get a warning, but it should get done anyway"): the plan card said "about $0.08" for
+ * a task whose own budget of $0.08 then left no room for its review. The daemon words the line
  * (`planTaskViews`, which the fake daemon calls as the daemon does); the card shows it under the
  * task, where it shows the other limits a task meets as planned.
  */
@@ -2269,8 +2263,8 @@ describe("l4-selftasks-check, run L4: the plan card warns under a task whose bud
                     priority: "high",
                     dependsOn: [],
                     specialist: "coder",
-                    // USD 0.10 (CHF 0.08), as the live model's plan set it.
-                    budgetUsdMicro: 100_000,
+                    // $0.08, as the live model's plan set it.
+                    budgetUsdMicro: 80_000,
                   },
                   {
                     key: "build",
@@ -2280,7 +2274,7 @@ describe("l4-selftasks-check, run L4: the plan card warns under a task whose bud
                     priority: "medium",
                     dependsOn: ["readme"],
                     specialist: "coder",
-                    budgetUsdMicro: 5_000_000,
+                    budgetUsdMicro: 4_000_000,
                   },
                 ],
               },
@@ -2291,8 +2285,8 @@ describe("l4-selftasks-check, run L4: the plan card warns under a task whose bud
           firstSession: {
             summary: "The README first.",
             items: [
-              { key: "readme", estimateUsdMicro: 200_000 },
-              { key: "build", estimateUsdMicro: 500_000 },
+              { key: "readme", estimateUsdMicro: 160_000 },
+              { key: "build", estimateUsdMicro: 400_000 },
             ],
           },
         },
@@ -2305,7 +2299,7 @@ describe("l4-selftasks-check, run L4: the plan card warns under a task whose bud
     return harness;
   };
 
-  it("the README task's line says its budget of CHF 0.08 may leave too little for its review; the task with room says nothing", async () => {
+  it("the README task's line says its budget of $0.08 may leave too little for its review; the task with room says nothing", async () => {
     renderApp("/inbox", withPlan(createHarness()));
     const card = await screen.findByTestId("intake-card");
     await waitFor(() => expect(within(card).getAllByTestId("intake-task")).toHaveLength(2));
@@ -2315,7 +2309,7 @@ describe("l4-selftasks-check, run L4: the plan card warns under a task whose bud
         .map((t) => within(t).queryByTestId("intake-task-note")?.textContent ?? null),
     ).toEqual([
       // W8f-left-34: under its own row, so its title is not said again.
-      "Its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.",
+      "Its budget of $0.08 may leave too little for its review, which then waits for Continue.",
       null,
     ]);
   });
@@ -2323,7 +2317,7 @@ describe("l4-selftasks-check, run L4: the plan card warns under a task whose bud
 
 describe("l4-money-pause, run L4: a card whose review waits says the work is done (L4-money-111)", () => {
   // Live check 4: the title and the notification read '"Search MDN ..." paused at its budget of
-  // CHF 0.15' while the body said "The work is done; its review waits for room in the budget."
+  // $0.15' while the body said "The work is done; its review waits for room in the budget."
   const setUp = () => {
     const harness = createHarness();
     harness.daemon.state.requests.unshift({
@@ -2336,7 +2330,7 @@ describe("l4-money-pause, run L4: a card whose review waits says the work is don
       kind: "approval",
       why: '"Decide the versioning scheme" is done; its review waits for room in its budget.',
       steps: [],
-      options: ["Continue (CHF 0.04 more)", "Cancel task"],
+      options: ["Continue ($0.04 more)", "Cancel task"],
       blocking: true,
       risk: "medium" as const,
       changeCard: {
@@ -2348,13 +2342,12 @@ describe("l4-money-pause, run L4: a card whose review waits says the work is don
         source: "task_budget",
         specialist: "writer",
         cap_usd_micro: 187_500,
-        spent_usd_micro: 100_000,
-        continue_usd_micro: 50_000,
+        spent_usd_micro: 80_000,
+        continue_usd_micro: 40_000,
         stopped_by: "budget",
         review_waits: true,
         done: "",
         left: [],
-        chf_per_usd: 0.8,
         applied_at: null,
       },
       status: "open",
@@ -2481,8 +2474,8 @@ describe("l4-starts-sessions, run L4: the crash Update offers Continue (L4-money
       s.stopReason = "interrupted";
       s.projectId = "proj_atlas";
       s.endedAt = "2026-11-17T08:36:56.000Z";
-      // What is left of its budget: CHF 4.20.
-      s.spent = { usdMicro: 1_000_000, chfMicro: s.budgetCap.chfMicro - 4_200_000 };
+      // What is left of its budget: $4.20.
+      s.spent = { usdMicro: s.budgetCap.usdMicro - 4_200_000 };
     }
     const t1 = harness.daemon.state.tasks.find((t) => t.id === "task_1");
     if (t1) t1.status = "ready";
@@ -2515,7 +2508,7 @@ describe("l4-starts-sessions, run L4: the crash Update offers Continue (L4-money
     const button = within(row).getByTestId("message-continue");
     expect(button).toHaveTextContent("Continue");
     expect(within(row).getByTestId("message-continue-explain")).toHaveTextContent(
-      "Opens Start with the rest of your last session and the CHF 4.20 left of its budget.",
+      "Opens Start with the rest of your last session and the $4.20 left of its budget.",
     );
     await user.click(button);
     // The press marks the Update read (the review of run L4g: it stayed unread after the press).

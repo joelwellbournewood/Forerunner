@@ -4,13 +4,12 @@ import { describe, expect, it } from "vitest";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 
 /**
- * Settings -> Claude subscription allowance (U-052): 1.0.4 fixed the allowance at the USD 50
+ * Settings -> Claude subscription allowance (U-052): 1.0.4 fixed the allowance at the $50
  * default in the installed app, so a Max subscriber's tasks stopped early. The section shows the
- * allowance in CHF, the person types what the plan covers and Save sends CHF; the daemon stores
- * USD. When FORERUNNER_PLAN_USD_MONTHLY decides, the field says so and cannot be saved.
+ * allowance in dollars, the person types what the plan covers and Save sends that amount. When FORERUNNER_PLAN_USD_MONTHLY decides, the field says so and cannot be saved.
  */
 describe("Settings -> Claude subscription allowance (U-052)", () => {
-  it("shows the default in CHF, saves what the person types and says when it applies", async () => {
+  it("shows the default in dollars, saves what the person types and says when it applies", async () => {
     const user = userEvent.setup();
     const harness = createHarness({
       setup: { credentials: { github: true, anthropicApiKey: false, subscription: true } },
@@ -21,9 +20,9 @@ describe("Settings -> Claude subscription allowance (U-052)", () => {
       within(section).getByRole("heading", { name: "Claude subscription allowance" }),
     ).toBeInTheDocument();
     expect(await within(section).findByTestId("plan-allowance-current")).toHaveTextContent(
-      "Now: CHF 40.00 a month (the default).",
+      "Now: $40.00 a month (the default).",
     );
-    // CHF only (design §5 rule 7): the daemon stores USD, the person never reads it.
+    // Amounts read "$40.00" (design §5 rule 7), never "USD".
     expect(section).not.toHaveTextContent("USD");
     const input = within(section).getByTestId("plan-allowance-input");
     expect(input).toHaveValue("40");
@@ -32,14 +31,14 @@ describe("Settings -> Claude subscription allowance (U-052)", () => {
     await user.type(input, "160");
     await user.click(within(section).getByTestId("plan-allowance-save"));
     expect(await within(section).findByTestId("plan-allowance-saved")).toHaveTextContent(
-      "Saved. Subscription work stops at 95% of CHF 160.00 a month, from the next task on.",
+      "Saved. Subscription work stops at 95% of $160.00 a month, from the next task on.",
     );
     expect(within(section).getByTestId("plan-allowance-current")).toHaveTextContent(
-      "Now: CHF 160.00 a month.",
+      "Now: $160.00 a month.",
     );
     expect(section).not.toHaveTextContent("USD");
     expect(postedCalls(harness, "/settings/plan-allowance").map((c) => c.body)).toEqual([
-      { chfMonthly: 160 },
+      { usdMonthly: 160 },
     ]);
   });
 
@@ -75,10 +74,10 @@ describe("Settings -> Claude subscription allowance (U-052)", () => {
     await user.type(input, "200");
     await user.click(within(section).getByTestId("plan-allowance-save"));
     expect(await within(section).findByTestId("plan-allowance-saved")).toHaveTextContent(
-      "Saved. Subscription work stops at 95% of CHF 200.00 a month, from the next task on. Your subscription's allowance is raised: your session of 10:00 goes on now.",
+      "Saved. Subscription work stops at 95% of $200.00 a month, from the next task on. Your subscription's allowance is raised: your session of 10:00 goes on now.",
     );
     expect(postedCalls(harness, "/settings/plan-allowance").map((c) => c.body)).toEqual([
-      { chfMonthly: 200 },
+      { usdMonthly: 200 },
     ]);
   });
 
@@ -96,8 +95,8 @@ describe("Settings -> Claude subscription allowance (U-052)", () => {
 
 /**
  * A01 fixup1 (W8j-lce-budgetround, a sibling the review of A01 did not name; ADR 0008 amendment of
- * 2026-12-09, point 3): the allowance is a CHF amount the person types, so it has at most two
- * decimals too. Before, 160.005 was sent and the daemon kept CHF 160.01 (half-up), a figure the
+ * 2026-12-09, point 3): the allowance is a dollar amount the person types, so it has at most two
+ * decimals too. Before, 160.005 was sent and the daemon kept $160.01 (half-up), a figure the
  * person did not type. Now the field says the one sentence and nothing is sent; the daemon and
  * the fake refuse it in the same words (real-daemon-budgets.test.ts, "A01 fixup1: the allowance").
  */
@@ -113,7 +112,7 @@ describe("A01 fixup1: the subscription allowance takes at most two decimals", ()
     await user.clear(input);
     await user.type(input, "160.005");
     expect(within(section).getByTestId("plan-allowance-problem").textContent).toBe(
-      "A CHF amount has at most two decimals, like 0.01 or 0.02.",
+      "A dollar amount has at most two decimals, like 0.01 or 0.02.",
     );
     expect(within(section).getByTestId("plan-allowance-save")).toBeDisabled();
     await user.type(input, "{Enter}");
@@ -123,10 +122,10 @@ describe("A01 fixup1: the subscription allowance takes at most two decimals", ()
     expect(within(section).queryByTestId("plan-allowance-problem")).toBeNull();
     await user.click(within(section).getByTestId("plan-allowance-save"));
     expect(await within(section).findByTestId("plan-allowance-saved")).toHaveTextContent(
-      "of CHF 160.01 a month",
+      "of $160.01 a month",
     );
     expect(postedCalls(harness, "/settings/plan-allowance").map((c) => c.body)).toEqual([
-      { chfMonthly: 160.01 },
+      { usdMonthly: 160.01 },
     ]);
   });
 
@@ -139,9 +138,9 @@ describe("A01 fixup1: the subscription allowance takes at most two decimals", ()
     expect(refused).toMatchObject({
       status: 400,
       code: "validation",
-      message: "A CHF amount has at most two decimals, like 0.01 or 0.02.",
-      details: { reason: "chf_decimals" },
+      message: "A dollar amount has at most two decimals, like 0.01 or 0.02.",
+      details: { reason: "usd_decimals" },
     });
-    expect((await harness.client.planAllowance()).chfMonthly).toBe(40);
+    expect((await harness.client.planAllowance()).usdMonthly).toBe(40);
   });
 });

@@ -138,9 +138,7 @@ describe("session log lines", () => {
           estimateUsdMicro: 204_400,
         },
       }),
-    ).toBe(
-      "Session review measured: 0 of 1 planned task done, CHF 0.00 spent of a CHF 0.16 estimate.",
-    );
+    ).toBe("Session review measured: 0 of 1 planned task done, $0.00 spent of a $0.20 estimate.");
   });
 });
 
@@ -281,13 +279,13 @@ describe("session log lines in plain words (U-074)", () => {
   ];
 
   it.each(SAMPLES)("%s reads as a sentence: no JSON, no USD, no jargon", (type, payload) => {
-    const line = describeEvent(type, payload, 0.8);
+    const line = describeEvent(type, payload);
     expect(line.trim().length).toBeGreaterThan(5);
     expect(line).not.toMatch(JARGON);
   });
 
-  it("says what the types the log printed as JSON mean, with money in CHF and names, not ids", () => {
-    const line = (type: string, p: Record<string, unknown>) => describeEvent(type, p, 0.8);
+  it("says what the types the log printed as JSON mean, with money in dollars and names, not ids", () => {
+    const line = (type: string, p: Record<string, unknown>) => describeEvent(type, p);
     expect(
       line("peers.feed", {
         peers: [
@@ -327,7 +325,7 @@ describe("session log lines in plain words (U-074)", () => {
         autonomy: 2,
       }),
       // A person-level line (design §3.7): the steps and the autonomy level are Details.
-    ).toBe("You started the session with a budget of CHF 4.00.");
+    ).toBe("You started the session with a budget of $5.00.");
     expect(
       line("critic.verdict", {
         title: "Add clamp",
@@ -349,7 +347,7 @@ describe("session log lines in plain words (U-074)", () => {
     );
   });
 
-  it("a real session's log has no JSON, no USD and no jargon, and its summary says CHF", async () => {
+  it("a real session's log has no JSON, no USD and no jargon, and its summary says the amount", async () => {
     const w = await loopWorld({
       replies: [
         submitReply({
@@ -371,11 +369,11 @@ describe("session log lines in plain words (U-074)", () => {
       const rows = await w.store.event.list(result.sessionId);
       expect(rows.length).toBeGreaterThan(5);
       for (const e of rows) {
-        const line = describeEvent(e.type, (e.payload ?? {}) as Record<string, unknown>, 0.8);
+        const line = describeEvent(e.type, (e.payload ?? {}) as Record<string, unknown>);
         expect(line, e.type).not.toMatch(JARGON);
       }
-      expect(result.summary).toMatch(/CHF \d+\.\d{2}\./);
-      expect(result.summary).not.toMatch(/\$|USD/);
+      expect(result.summary).toMatch(/\$\d+\.\d{2}\./);
+      expect(result.summary).not.toMatch(/USD|CHF/);
     } finally {
       await w.close();
     }
@@ -385,19 +383,15 @@ describe("session log lines in plain words (U-074)", () => {
 /** w15-run, wave 15 (W15-69): the session's end line said "1 needs you" for a paused task. */
 describe("w15-run, wave 15: the end line counts a task paused at its budget as paused (W15-69)", () => {
   it("1 paused, never 1 needs you", () => {
-    const line = personLine(
-      "session.ended",
-      {
-        status: "completed",
-        stopReason: "queue_empty",
-        spentUsdMicro: 300_000,
-        completed: 1,
-        needsHuman: 0,
-        paused: 1,
-      },
-      0.8,
-    );
-    expect(line).toBe("Session over: 1 done, 1 paused. CHF 0.24.");
+    const line = personLine("session.ended", {
+      status: "completed",
+      stopReason: "queue_empty",
+      spentUsdMicro: 300_000,
+      completed: 1,
+      needsHuman: 0,
+      paused: 1,
+    });
+    expect(line).toBe("Session over: 1 done, 1 paused. $0.30.");
     expect(line).not.toMatch(/needs you/);
   });
 });
@@ -488,10 +482,10 @@ describe("l4-money-pause, run L4: a session review sends nothing back (L4-money-
         grade: 85,
         findings: 1,
         noted:
-          "Planned tasks cost CHF 0.11, over their estimate of CHF 0.07 by 51%, with one task tried twice",
+          "Planned tasks cost $0.11, over their estimate of $0.07 by 51%, with one task tried twice",
       }),
     ).toBe(
-      "Session review: planned tasks cost CHF 0.11, over their estimate of CHF 0.07 by 51%, with one task tried twice (grade 85, 1 finding).",
+      "Session review: planned tasks cost $0.11, over their estimate of $0.07 by 51%, with one task tried twice (grade 85, 1 finding).",
     );
     for (const verdict of ["revise", "escalate"])
       expect(
@@ -504,7 +498,7 @@ describe("l4-money-pause, run L4: a session review sends nothing back (L4-money-
   // result (grade 85, 1 finding).").
   it("a long cause reads cut at a word with an ellipsis in the session log (l4c-workstate)", () => {
     const long =
-      "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1426%, with one task tried twice; its second try rewrote the pairing rules, the tests and the README after the critic asked for a results table the brief did not name";
+      "Planned tasks cost $0.37, over their estimate of $0.02 by 1426%, with one task tried twice; its second try rewrote the pairing rules, the tests and the README after the critic asked for a results table the brief did not name";
     expect(
       describeEvent("critic.session_review", {
         verdict: "revise",
@@ -513,51 +507,42 @@ describe("l4-money-pause, run L4: a session review sends nothing back (L4-money-
         noted: reviseCause([{ severity: "medium", description: long }]),
       }),
     ).toBe(
-      "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1426%, with one task tried twice; its second try rewrote the pairing rules, the tests and the README after the critic asked for a… (grade 85, 1 finding).",
+      "Session review: planned tasks cost $0.37, over their estimate of $0.02 by 1426%, with one task tried twice; its second try rewrote the pairing rules, the tests and the README after the critic asked for a results… (grade 85, 1 finding).",
     );
   });
 });
 
 describe("l4-money-pause, run L4: the session's size is said once, as its promise (L4-github-110)", () => {
-  const RATE = 0.8;
   it("with the promise's line after it, the Plan line says how the tasks were chosen and no count or figure", () => {
     expect(
-      describeEvent(
-        "session.planned",
-        {
-          items: 1,
-          estimateUsdMicro: 112_500,
-          promised: 3,
-          summary: "the first session you approved with the project plan, in its order",
-        },
-        RATE,
-      ),
+      describeEvent("session.planned", {
+        items: 1,
+        estimateUsdMicro: 90_000,
+        promised: 3,
+        summary: "the first session you approved with the project plan, in its order",
+      }),
     ).toBe("Plan: the first session you approved with the project plan, in its order.");
     expect(
-      describeEvent(
-        "session.planned",
-        {
-          items: 1,
-          estimateUsdMicro: 112_500,
-          promised: 1,
-          summary: "1 ready task in priority order",
-        },
-        RATE,
-      ),
+      describeEvent("session.planned", {
+        items: 1,
+        estimateUsdMicro: 90_000,
+        promised: 1,
+        summary: "1 ready task in priority order",
+      }),
     ).toBe("Plan: 1 ready task in priority order.");
   });
 
   it("without a promise, or without words of its own, the Plan line keeps its count and figure", () => {
     expect(
-      describeEvent(
-        "session.planned",
-        { items: 1, estimateUsdMicro: 112_500, summary: "1 ready task in priority order" },
-        RATE,
-      ),
-    ).toBe("Plan: 1 task, about CHF 0.09. 1 ready task in priority order.");
+      describeEvent("session.planned", {
+        items: 1,
+        estimateUsdMicro: 90_000,
+        summary: "1 ready task in priority order",
+      }),
+    ).toBe("Plan: 1 task, about $0.09. 1 ready task in priority order.");
     expect(
-      describeEvent("session.planned", { items: 2, estimateUsdMicro: 250_000, promised: 2 }, RATE),
-    ).toBe("Plan: 2 tasks, about CHF 0.20.");
+      describeEvent("session.planned", { items: 2, estimateUsdMicro: 200_000, promised: 2 }),
+    ).toBe("Plan: 2 tasks, about $0.20.");
   });
 
   it("notes given to a task are given now, never 'for the next session'", () => {
@@ -571,49 +556,49 @@ describe("l4-money-pause, run L4: the session's size is said once, as its promis
 });
 
 // l4-starts-sessions, run L4 (L4-money-206): live check 4 (LC-C19): a session the hands-off
-// setting started read "The session started with a budget of CHF 1.00." on its page while its
+// setting started read "The session started with a budget of $1.00." on its page while its
 // Sessions row said "started by itself when work was ready". The first line says who started it,
 // from the event's `by`, with the row's map.
 describe("l4-starts-sessions, run L4: the session page's first line says who started it", () => {
   const line = (p: Record<string, unknown>) =>
-    personLine("session.started", { budgetCapUsdMicro: 1_250_000, ...p }, 0.8);
+    personLine("session.started", { budgetCapUsdMicro: 1_000_000, ...p });
   it.each<[string, Record<string, unknown>, string]>([
     [
       "the hands-off setting",
       { trigger: "message", by: "hands_off" },
-      "Started by itself when work was ready (this project's setting), with a budget of CHF 1.00.",
+      "Started by itself when work was ready (this project's setting), with a budget of $1.00.",
     ],
     [
       "the person's start of an answer (trigger message)",
       { trigger: "message", by: "person" },
-      "You started the session with a budget of CHF 1.00.",
+      "You started the session with a budget of $1.00.",
     ],
     [
       "the person's phone",
       { trigger: "remote", by: "person" },
-      "You started the session from your phone with a budget of CHF 1.00.",
+      "You started the session from your phone with a budget of $1.00.",
     ],
     [
       "a schedule",
       { trigger: "schedule", by: "schedule" },
-      "Started on its schedule, with a budget of CHF 1.00.",
+      "Started on its schedule, with a budget of $1.00.",
     ],
     [
       "the person's session going on",
       { trigger: "manual", by: "continuation" },
       // w8i-words-nc (W8e-left-67): its first line says it goes on; this one its budget (before:
-      // "It goes on with a budget of CHF 1.00.").
-      "It has CHF 1.00 left of its budget.",
+      // "It goes on with a budget of $1.00.").
+      "It has $1.00 left of its budget.",
     ],
     [
       "an old event of a press, with no by",
       { trigger: "manual" },
-      "You started the session with a budget of CHF 1.00.",
+      "You started the session with a budget of $1.00.",
     ],
     [
       "an old event of another start, with no by",
       { trigger: "budget_reset" },
-      "The session started with a budget of CHF 1.00.",
+      "The session started with a budget of $1.00.",
     ],
   ])("%s", (_what, p, expected) => {
     expect(line(p)).toBe(expected);
@@ -628,7 +613,7 @@ describe("l4-starts-sessions, run L4: the session page's first line says who sta
  */
 describe("l4-chat-carried, run L4: the measured line names the replaced tasks (SC-13)", () => {
   const measured = (metrics: Record<string, number>) =>
-    describeEvent("critic.session_review_metrics", { metrics }, 0.8);
+    describeEvent("critic.session_review_metrics", { metrics });
 
   it("with planned tasks left, the replaced count follows the done count", () => {
     expect(
@@ -642,7 +627,7 @@ describe("l4-chat-carried, run L4: the measured line names the replaced tasks (S
         estimateUsdMicro: 200_000,
       }),
     ).toBe(
-      "Session review measured: 1 of 1 planned task done, 1 replaced; the work cost CHF 0.08 against an estimate of CHF 0.16.",
+      "Session review measured: 1 of 1 planned task done, 1 replaced; the work cost $0.10 against an estimate of $0.20.",
     );
   });
 
@@ -652,13 +637,13 @@ describe("l4-chat-carried, run L4: the measured line names the replaced tasks (S
         plannedDoneTasks: 0,
         plannedTasks: 0,
         replacedTasks: 2,
-        actualUsdMicro: 25_000,
-        workUsdMicro: 25_000,
+        actualUsdMicro: 20_000,
+        workUsdMicro: 20_000,
         reviewsUsdMicro: 0,
         estimateUsdMicro: 200_000,
       }),
     ).toBe(
-      "Session review measured: 2 planned tasks replaced; the work cost CHF 0.02 against an estimate of CHF 0.16.",
+      "Session review measured: 2 planned tasks replaced; the work cost $0.02 against an estimate of $0.20.",
     );
     // A review written before the count (no replacedTasks) reads as written.
     expect(
@@ -671,7 +656,7 @@ describe("l4-chat-carried, run L4: the measured line names the replaced tasks (S
         estimateUsdMicro: 200_000,
       }),
     ).toBe(
-      "Session review measured: 0 of 1 planned task done; the work cost CHF 0.00 against an estimate of CHF 0.16.",
+      "Session review measured: 0 of 1 planned task done; the work cost $0.00 against an estimate of $0.20.",
     );
   });
 });

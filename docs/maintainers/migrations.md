@@ -226,6 +226,18 @@ task) on SQLite and Postgres. Existing claims keep their holder and read NULL. T
 schema.test.ts and migrations.integration.test.ts ('migrates a v10 store to v11 keeping every
 claim'), the conformance suite's two-devices case (SQLite and FORERUNNER_TEST_PG).
 
+## Francs in the store (ADR 0128, 2026-12-22)
+
+Migrations 0012 and 0013 below gave budgets a franc column when the app counted in Swiss francs.
+Since ADR 0128 it counts in US dollars: nothing reads or writes `*_chf_micro` and `rate_chf_per_usd`
+but the one conversion at start (`packages/state/src/francs.ts`, runtime
+`setup/francs-to-dollars.ts`), which turns each franc figure into dollars and sets its column to 0,
+and a write of a limit in dollars, which clears the franc figure beside it (`limitsInDollars`): an
+older Forerunner on the same store may have written one again.
+The columns stay, since dropping them would break an older Forerunner on a shared store. The two
+migrations still run on a store older than they are, and what they fill is what the conversion then
+reads, so their text stays as it was.
+
 ## 0012 budget-chf (2026-12-03, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03)
 
 Adds `project.budget_chf_micro` and `task.budget_chf_micro` (integer micro-CHF, default 0) on
@@ -234,7 +246,7 @@ a budget and no CHF figure: a project's CHF pair (`settings.budget_chf_micro`, b
 W8i), else the USD at the row's stored rate (`settings.session_budget_override.rate_chf_per_usd`;
 task rows store none), else the USD at 0.80. Rounding is half away from zero. Neither `version`
 nor `updated_at` moves. It takes the number the notes below kept free for the skills area: that
-area's migration is 0013. Tests: packages/state/test/budget-chf.test.ts (the v11 to v12 fill, old
+area's migration is 0013. Tests: packages/state/test/old-install-budgets.test.ts (the v11 to v12 fill, old
 stores reopened at three rates), schema.test.ts and migrations.integration.test.ts (SQLite).
 The Postgres statements are written to the same rule and not yet run against a Postgres server.
 
@@ -247,7 +259,7 @@ that names only the USD figure gets its CHF at the day's rate (`budgetWrite`). T
 row with a cap and no CHF figure: the USD at 0.80 (`BUDGET_FILL_CHF_PER_USD`), rounded half away
 from zero; a row without a cap keeps 0. Neither `version` nor `updated_at` moves. It takes the
 number 0012's note gave the skills area: that area's migration is now 0014. Tests:
-packages/state/test/budget-chf.test.ts "w8j-start-truth, wave 8" (the v12 to v13 fill, a session
+packages/state/test/old-install-budgets.test.ts "w8j-start-truth, wave 8" (the v12 to v13 fill, a session
 reopened at 1.25, 0.70 and 0.80), schema.test.ts and migrations.integration.test.ts (SQLite).
 The Postgres statements are written to the same rule and not yet run against a Postgres server.
 

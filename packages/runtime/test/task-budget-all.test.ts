@@ -14,6 +14,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { composeRuntime } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import type { ModelRequest } from "../src/provider/types.ts";
+import { usdWords } from "../src/session/money-words.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { pricingFor } from "../src/wiring/billing-ports.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
@@ -306,7 +307,6 @@ async function budgetBelowFloor(
   await w.rt.store.task.patch(taskId, { budget_usd_micro: budget } as never);
   return { floor, budget };
 }
-const chfOf = (usd: number) => `CHF ${((usd * 0.8) / 1e6).toFixed(2)}`;
 
 /** The session's log lines. */
 async function linesOf(w: Opened, sessionId: string): Promise<string[]> {
@@ -425,7 +425,7 @@ describe("d1116-budget-all", () => {
       await settleSessions(o.rt);
       const runs = await o.rt.store.run.forTask(taskId);
       const review = runs.find((r) => r.specialist === "critic");
-      // The cut-off call is billed: 20,000 input tokens on Sonnet 5.5 is USD 0.04.
+      // The cut-off call is billed: 20,000 input tokens is $0.04.
       expect(review?.cost_usd_micro).toBe(40_000);
       const task = await o.rt.store.task.mustGet(taskId);
       const ledger = (await o.rt.store.costLedger.sum({ taskId })).usd_micro;
@@ -462,8 +462,6 @@ describe("d1116-budget-all", () => {
           billing_source_id: null,
           kind: "api",
           usd_micro: usdMicro,
-          chf_micro: 0,
-          rate_chf_per_usd: 0,
           plan_usage_share: null,
           model: "claude-sonnet-5-5",
           specialist,
@@ -494,7 +492,7 @@ describe("d1116-budget-all", () => {
       o = await w.open(h);
       expect(o.rt.store.migration?.applied).toEqual([]);
       expect((await o.rt.store.task.mustGet(taskId)).actual_cost_usd_micro).toBe(450_000);
-      // Its next run pauses before it starts: its budget of CHF 0.32 is spent.
+      // Its next run pauses before it starts: its budget of $0.40 is spent.
       const sessionId = await start(o, projectId);
       await ended(o, sessionId);
       await settleSessions(o.rt);
@@ -507,13 +505,13 @@ describe("d1116-budget-all", () => {
       const finished = events.find((e) => e.type === "task.finished");
       expect(finished?.text).toBe('"Write the members page" paused at a budget.');
       expect((finished?.payload as Json | undefined)?.summary).toBe(
-        "Its budget of CHF 0.32 is spent (CHF 0.36 so far), so nothing ran.",
+        "Its budget of $0.40 is spent ($0.45 so far), so nothing ran.",
       );
       const inbox = (await o.json("/inbox")) as Json;
       const cards = ((inbox.requests as Json[]) ?? []).filter((r) => r.taskId === taskId);
       expect(cards).toHaveLength(1);
       expect((cards[0]?.options as string[]) ?? []).toEqual([
-        expect.stringMatching(/^Continue \(CHF \d+\.\d{2} more\)$/),
+        expect.stringMatching(/^Continue \(\$\d+\.\d{2} more\)$/),
         "Cancel task",
       ]);
     } finally {
@@ -525,10 +523,10 @@ describe("d1116-budget-all", () => {
   it("BA-3: a review its task's budget cannot pay a first call for is not started: the task pauses at its budget with its work kept and one card, and the session goes on with the next task", async () => {
     const FOOTER = "Write the footer";
     const HEADER = "Write the header";
-    // The footer's work bills USD 0.01 (two calls of 1,000 tokens in and 300 out); its budget
+    // The footer's work bills $0.01 (two calls of 1,000 tokens in and 300 out); its budget
     // leaves 1,000 less than the review's floor after it: the first call's whole price at its
     // smallest output (l4-selftasks-101: 2,048 tokens out plus the critic's prompt and a typical
-    // task's evidence in; before, the floor was 8,192 tokens out alone and the budget USD 0.075).
+    // task's evidence in; before, the floor was 8,192 tokens out alone and the budget $0.075).
     const w = world([
       ...codes(FOOTER, "footer.html", [
         { input_tokens: 1_000, output_tokens: 300 },
@@ -539,7 +537,7 @@ describe("d1116-budget-all", () => {
     const o = await w.open(home());
     try {
       const { projectId, taskId } = await projectWithTask(o, FOOTER, {
-        budgetUsdMicro: 75_000,
+        budgetUsdMicro: 80_000,
         file: "footer.html",
       });
       const header = await addTask(o, projectId, HEADER, { file: "header.html" });
@@ -557,13 +555,13 @@ describe("d1116-budget-all", () => {
       expect(task.actual_cost_usd_micro).toBe(10_000);
       expect(task.status).toBe("needs_human");
       // l4-money-pause (L4-money-111, live check 4): the work is done and only its review waits
-      // (before: '"Write the footer" paused at its budget of CHF 0.06.' beside "The work is done").
+      // (before: '"Write the footer" paused at its budget of ...' beside "The work is done").
       expect(task.reason).toBe(
         '"Write the footer" is done; its review waits for room in its budget.',
       );
       const lines = await linesOf(o, sessionId);
       expect(lines).toContain(
-        `"Write the footer" is done; its review waits for room in its budget of ${chfOf(budget)}.`,
+        `"Write the footer" is done; its review waits for room in its budget of ${usdWords(budget)}.`,
       );
       expect(lines.join(" | ")).not.toMatch(/this session's budget/);
       const cards = await cardsOf(o, taskId);
@@ -572,10 +570,12 @@ describe("d1116-budget-all", () => {
         '"Write the footer" is done; its review waits for room in its budget',
       );
       expect(cards[0]?.body).toBe("The work is done; its review waits for room in the budget.");
-      const paused = new RegExp(`paused at its budget of ${chfOf(budget).replace(".", "\\.")}`);
+      const paused = new RegExp(
+        `paused at its budget of ${usdWords(budget).replace(/[$.]/g, "\\$&")}`,
+      );
       expect(JSON.stringify(cards)).not.toMatch(paused);
       expect(cards[0]?.options).toEqual([
-        expect.stringMatching(/^Continue \(CHF \d+\.\d{2} more\)$/),
+        expect.stringMatching(/^Continue \(\$\d+\.\d{2} more\)$/),
         "Cancel task",
       ]);
       // C4b-left-6 (d1109-cred-screens): Continue says the next session runs only its review, and
@@ -583,7 +583,7 @@ describe("d1116-budget-all", () => {
       // "Paused at its budget").
       const choices = (cards[0]?.choices ?? []) as { explain?: string }[];
       expect(choices[0]?.explain).toMatch(
-        /^Adds CHF \d+\.\d{2} to its budget and starts a session that runs only its review\.$/,
+        /^Adds \$\d+\.\d{2} to its budget and starts a session that runs only its review\.$/,
       );
       const rows = (await o.json(`/projects/${projectId}/tasks`)) as unknown as Json[];
       const row = rows.find((t) => t.id === taskId) as { display?: { detail?: string } };
@@ -606,7 +606,7 @@ describe("d1116-budget-all", () => {
       expect((summary.next ?? []).join("\n")).not.toContain(": Review waits");
       // The session's result and the card's notification say it too.
       expect(String(s.summary)).toContain(
-        `"Write the footer" is done; its review waits for room in its budget of ${chfOf(budget)}: continue or cancel it in the Inbox.`,
+        `"Write the footer" is done; its review waits for room in its budget of ${usdWords(budget)}: continue or cancel it in the Inbox.`,
       );
       expect(String(s.summary)).not.toMatch(paused);
       const notes = (
@@ -632,7 +632,7 @@ describe("d1116-budget-all", () => {
   // by the precheck and the task paused; now each call is sized to the room and the review fits.
   it("BA-3: a review is capped at what is left of its task's budget: each call is sized to the room (2,048 to 8,192 tokens out), the review is made and the task never passes its budget", async () => {
     const TITLE = "Write the contact page";
-    // The work bills USD 0.0525 of the budget of USD 0.1375 (CHF 0.11): 85,000 is left, below
+    // The work bills $0.0525 of the budget of $0.14: 87,500 is left, below
     // the first call's worst case at 8,192 tokens out but above it at the room's size.
     const w = world(
       codes(TITLE, "contact.html", [
@@ -649,17 +649,17 @@ describe("d1116-budget-all", () => {
     };
     try {
       const { projectId, taskId } = await projectWithTask(o, TITLE, {
-        budgetUsdMicro: 137_500,
+        budgetUsdMicro: 140_000,
         file: "contact.html",
       });
       const sessionId = await start(o, projectId);
       await ended(o, sessionId);
       await settleSessions(o.rt);
-      // The critic's token for this task's review carries what was left: 85,000.
+      // The critic's token for this task's review carries what was left: 87,500.
       const criticTokens = issued.filter(
         (c) => c.agentId === o.rt.criticAgent.id && c.taskId === taskId,
       );
-      expect(criticTokens.map((c) => c.budgetUsdMicro)).toEqual([85_000]);
+      expect(criticTokens.map((c) => c.budgetUsdMicro)).toEqual([87_500]);
       // Its calls asked for what fits the room, never the whole 8,192 and never below 2,048.
       const calls = w.seen.filter((r) => isCritic(r) && text(r).includes(TITLE));
       expect(calls.length).toBeGreaterThan(0);
@@ -669,7 +669,7 @@ describe("d1116-budget-all", () => {
       }
       const task = await o.rt.store.task.mustGet(taskId);
       expect(task.status).toBe("done");
-      expect(task.actual_cost_usd_micro).toBeLessThanOrEqual(137_500);
+      expect(task.actual_cost_usd_micro).toBeLessThanOrEqual(140_000);
       expect(task.actual_cost_usd_micro).toBe(
         (await o.rt.store.costLedger.sum({ taskId })).usd_micro,
       );
@@ -722,7 +722,7 @@ describe("d1116-budget-all", () => {
       const task = await o.rt.store.task.mustGet(taskId);
       expect(task.status).toBe("done");
       const kept = (await linesOf(o, sessionId)).filter((l) =>
-        /^This run may spend CHF \d+\.\d\d \(CHF \d+\.\d\d of the task's budget is kept for its review\): /.test(
+        /^This run may spend \$\d+\.\d\d \(\$\d+\.\d\d of the task's budget is kept for its review\): /.test(
           l,
         ),
       );
@@ -765,7 +765,7 @@ describe("d1116-budget-all", () => {
     try {
       // l4-selftasks-101: the budget leaves 1,000 less than the review's floor after the work.
       const { projectId, taskId } = await projectWithTask(o, TITLE, {
-        budgetUsdMicro: 75_000,
+        budgetUsdMicro: 80_000,
         file: "footer.html",
       });
       const { floor } = await budgetBelowFloor(o, taskId, 10_000, 1_000);
@@ -848,7 +848,7 @@ describe("d1116-budget-all", () => {
       const figure = done.actual_cost_usd_micro;
       expect(figure).toBeGreaterThan(0);
       expect(figure).toBe((await o.rt.store.costLedger.sum({ taskId })).usd_micro);
-      // Its budget is what it spent (as a CHF 0.20 task whose work and review used it all).
+      // Its budget is what it spent (as a $0.20 task whose work and review used it all).
       await o.rt.store.task.patch(taskId, { budget_usd_micro: figure } as never);
       const before = await o.rt.store.task.mustGet(taskId);
       const redo = await o.req(
@@ -872,14 +872,13 @@ describe("d1116-budget-all", () => {
       expect(w.seen.filter(isCoderOn(TITLE)).length).toBe(coderBefore);
       const events = (await o.json(`/sessions/${second}/events`)) as unknown as Json[];
       const finished = events.find((e) => e.type === "task.finished");
-      const chf = (usd: number) => `CHF ${((usd * 0.8) / 1e6).toFixed(2)}`;
       expect((finished?.payload as Json | undefined)?.summary).toBe(
-        `Its budget of ${chf(figure)} is spent (${chf(figure)} so far), so nothing ran.`,
+        `Its budget of ${usdWords(figure)} is spent (${usdWords(figure)} so far), so nothing ran.`,
       );
       const cards = await cardsOf(o, taskId);
       expect(cards).toHaveLength(1);
       expect((cards[0]?.options as string[]) ?? []).toEqual([
-        expect.stringMatching(/^Continue \(CHF \d+\.\d{2} more\)$/),
+        expect.stringMatching(/^Continue \(\$\d+\.\d{2} more\)$/),
         "Cancel task",
       ]);
     } finally {
@@ -891,8 +890,8 @@ describe("d1116-budget-all", () => {
 
 /**
  * l4-selftasks-check, run L4 (L4-selftasks-101 with L4-money-303; live check 4's LC-C30: the
- * README task, budget CHF 0.08, did its work for CHF 0.02 and then "paused before its review: its
- * own budget of CHF 0.08 has no room for it"; the owner, 2026-11-16: a task's budget counts
+ * README task, budget $0.08, did its work for $0.02 and then "paused before its review: its
+ * own budget of $0.08 has no room for it"; the owner, 2026-11-16: a task's budget counts
  * "critics reviews, and fixes"). Through the composed runtime on the Messages API stand-in.
  */
 describe("l4-selftasks-check, run L4", () => {
@@ -906,7 +905,7 @@ describe("l4-selftasks-check, run L4", () => {
 
   it("L4-selftasks-101: a small task whose work used a quarter of its budget is reviewed within what is left: a critic Run row, Done, no budget card, each call sized to the room", async () => {
     const TITLE = "Write the README";
-    // The work bills USD 0.024 (two calls of 2,000 tokens in and 800 out) of USD 0.10.
+    // The work bills $0.024 (two calls of 2,000 tokens in and 800 out) of $0.10.
     const w = world(
       codes(TITLE, "README.md", [
         { input_tokens: 2_000, output_tokens: 800 },
@@ -935,7 +934,7 @@ describe("l4-selftasks-check, run L4", () => {
         expect(c.max_tokens).toBeLessThanOrEqual(8_192);
       }
       expect(calls[0]?.max_tokens).toBeLessThan(8_192);
-      // The row reads its one figure against the budget, in CHF.
+      // The row reads its one figure against the budget, in dollars.
       const rows = (await o.json(`/projects/${projectId}/tasks`)) as unknown as Json[];
       const row = rows.find((t) => t.id === taskId) as Json;
       expect((row.spent as Json).usdMicro).toBe(task.actual_cost_usd_micro);
@@ -956,7 +955,7 @@ describe("l4-selftasks-check, run L4", () => {
     const o = await w.open(home());
     try {
       const { projectId, taskId } = await projectWithTask(o, TITLE, {
-        budgetUsdMicro: 75_000,
+        budgetUsdMicro: 80_000,
         file: "times.html",
       });
       // The work bills 50,000; what is left lies between the price of 2,048 tokens out alone
@@ -1054,9 +1053,9 @@ describe("l4-selftasks-check, run L4", () => {
 /**
  * fixup-w8-l4-leftovers, wave 8 (L4i-left-31, the review's blocking item 1): a done task whose
  * review waits for room is said one way wherever the session's end is shown. Before, its row
- * said 'Done; its review waits for room in its budget of CHF 0.01' while the session page's
+ * said 'Done; its review waits for room in its budget of $0.01' while the session page's
  * badge (GET /sessions/:id statusText) said "Ended: 1 paused", the Sessions row "1 done, 1 paused
- * · Ended: 1 paused" and the log's end line "Session over: 1 done, 1 paused. CHF 0.02.": the
+ * · Ended: 1 paused" and the log's end line "Session over: 1 done, 1 paused. $0.02.": the
  * daemon's `stillBlocked`, the list's counts and the end event never told the review apart.
  */
 describe("w8-l4-leftovers, wave 8: a review that waits is said one way where the session's end is shown (L4i-left-31)", () => {
@@ -1078,7 +1077,7 @@ describe("w8-l4-leftovers, wave 8: a review that waits is said one way where the
     let o = await w.open(h);
     try {
       const { projectId, taskId } = await projectWithTask(o, FOOTER, {
-        budgetUsdMicro: 75_000,
+        budgetUsdMicro: 80_000,
         file: "footer.html",
       });
       const header = await addTask(o, projectId, HEADER, { file: "header.html" });
@@ -1092,7 +1091,7 @@ describe("w8-l4-leftovers, wave 8: a review that waits is said one way where the
       const lines = await linesOf(o, sessionId);
       expect(lines.filter((l) => l.startsWith("Session over"))).toEqual([
         expect.stringMatching(
-          /^Session over: 1 done, 1 review waits for room\. (?:Less than )?CHF \d+\.\d{2}\.$/,
+          /^Session over: 1 done, 1 review waits for room\. (?:Less than )?\$\d+\.\d{2}\.$/,
         ),
       ]);
       expect(lines.join(" | ")).not.toMatch(/\b1 paused\b/);
@@ -1171,7 +1170,7 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
     let o = await w.open(h);
     try {
       const { projectId, taskId } = await projectWithTask(o, TITLE, {
-        budgetUsdMicro: 75_000,
+        budgetUsdMicro: 80_000,
         file: "footer.html",
       });
       await budgetBelowFloor(o, taskId, 10_000, 1_000);
@@ -1216,16 +1215,16 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
       await settleSessions(o.rt);
       expect((await o.rt.store.task.mustGet(taskId)).status).toBe("done");
       const lines = await linesOf(o, second);
-      expect(lines).toContain(`It promised 1 task, about ${chfOf(figure)}.`);
+      expect(lines).toContain(`It promised 1 task, about ${usdWords(figure)}.`);
       const measured = lines.find((l) => l.startsWith("Session review measured:"));
-      expect(measured).toContain(`against an estimate of ${chfOf(figure)}`);
+      expect(measured).toContain(`against an estimate of ${usdWords(figure)}`);
     } finally {
       await settleSessions(o.rt);
       await o.rt.close();
     }
   }, 120_000);
 
-  it("W8b-left-44: under a project budget of CHF 0.06, a review whose estimate and smallest first call fit what is left runs, sized to it; the task is done, with no card, inside the budget", async () => {
+  it("W8b-left-44: under a project budget of $0.075, a review whose estimate and smallest first call fit what is left runs, sized to it; the task is done, with no card, inside the budget", async () => {
     const TITLE = "Write the footer";
     const w = footerWorld(TITLE);
     const h = home();
@@ -1264,8 +1263,8 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
       expect(runs.filter((r) => r.specialist === "critic").length).toBeGreaterThanOrEqual(1);
       const spent = (await o.rt.store.costLedger.sum({ projectId })).usd_micro;
       expect(spent).toBeLessThanOrEqual(75_000);
-      // The figures of the case: the work spent CHF 0.01, so CHF 0.05 was left for a review whose
-      // smallest first call is CHF 0.04 and whose worst is CHF 0.09 (the critic's prompt of
+      // The figures of the case: the work spent $0.010, so $0.065 was left for a review whose
+      // smallest first call is $0.047 and whose worst is $0.108 (the critic's prompt of
       // critic.md 1.5.0, which lists the Helpers block as data: 102 micro-USD more than 1.4.0;
       // F24 part B's critic.md 1.6.0, with the skills sections (the run's skills and the
       // critic's own), the person's notes, the step that puts the person's words, notes and
@@ -1289,7 +1288,7 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
     }
   }, 120_000);
 
-  it("W8b-left-27: with a learned estimate that a task of the session teaches again while it runs, the promise's CHF figure and the session review's estimate are one figure, read through GET /sessions/:id/events, also after a restart", async () => {
+  it("W8b-left-27: with a learned estimate that a task of the session teaches again while it runs, the promise's dollar figure and the session review's estimate are one figure, read through GET /sessions/:id/events, also after a restart", async () => {
     const w = world([
       ...codes("Write the header", "header.html", [
         { input_tokens: 4_000, output_tokens: 1_500 },
@@ -1329,7 +1328,7 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
       o = await w.open(h);
       const lines = await linesOf(o, second);
       const promised = lines.find((l) => l.startsWith("It promised 2 tasks, about "));
-      const figure = /about (CHF \d+\.\d{2})\./.exec(promised ?? "")?.[1];
+      const figure = /about (\$\d+\.\d{2})\./.exec(promised ?? "")?.[1];
       expect(figure, lines.join("\n")).toBeDefined();
       const measured = lines.find((l) => l.startsWith("Session review measured:"));
       expect(measured, lines.join("\n")).toContain(`against an estimate of ${figure}`);

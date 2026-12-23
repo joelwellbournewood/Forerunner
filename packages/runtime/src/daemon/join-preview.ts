@@ -1,9 +1,8 @@
-import { DEFAULT_SESSION_CAP_CHF, formatChf } from "@forerunner/billing";
+import { DEFAULT_SESSION_CAP_USD } from "@forerunner/billing";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
-import { budgetAt } from "@forerunner/state/budget-chf";
 import { isClosedRecord, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import { type StatusPlace, statusIssuePolicy } from "../loop/status-board-words.ts";
-import { moneyWords } from "../session/money-words.ts";
+import { usdWords } from "../session/money-words.ts";
 import { startPendingOf } from "../session/prepared-work.ts";
 import {
   isLinkRefusal,
@@ -61,8 +60,6 @@ export interface JoinDeps {
    * is not known); undefined when none waits (`keptContinuationOf`, `keptStartOf`).
    */
   keptWaitWhen(projectId: string): Promise<string | null | undefined>;
-  /** CHF per USD at the day's rate. */
-  chfPerUsd(): number;
   /**
    * w8-together (OJ-11): the repository's own project for Work together, read from GitHub now
    * (`RepositoryUse.togetherJoinFacts`); throws a refusal in words. Absent: refused as GitHub
@@ -301,34 +298,20 @@ export async function togetherJoinRefusal(
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** "CHF 3.20", never "CHF 0.00" for an amount above zero. */
-function chfWords(chfMicro: number): string {
-  return moneyWords(formatChf(chfMicro), chfMicro);
-}
-
-/** A project's budget per session as Settings names it (CHF 5.00 unless set). */
-export function sessionBudgetWords(p: Pick<ProjectRow, "settings">, chfPerUsd: number): string {
-  const s = p.settings as { session_cap_usd_micro?: unknown; session_cap_chf_micro?: unknown };
+/** A project's budget per session as Settings names it ($5.00 unless set). */
+export function sessionBudgetWords(p: Pick<ProjectRow, "settings">): string {
+  const s = p.settings as { session_cap_usd_micro?: unknown };
   if (typeof s.session_cap_usd_micro === "number" && s.session_cap_usd_micro > 0) {
-    const chf =
-      typeof s.session_cap_chf_micro === "number"
-        ? s.session_cap_chf_micro
-        : Math.round(s.session_cap_usd_micro * chfPerUsd);
-    return chfWords(chf);
+    return usdWords(s.session_cap_usd_micro);
   }
-  return chfWords(DEFAULT_SESSION_CAP_CHF * 1_000_000);
+  return usdWords(DEFAULT_SESSION_CAP_USD * 1_000_000);
 }
 
 /**
  * A project's budget in all ("no project budget" for 0: only the monthly cap limits it).
- * w8j-chf-budgets (W8j-chf-project): the CHF set, as set (`budgetAt`), at any rate.
  */
-export function projectBudgetWords(
-  p: Pick<ProjectRow, "budget_usd_micro" | "budget_chf_micro">,
-  chfPerUsd: number,
-): string {
-  const at = budgetAt(p, chfPerUsd);
-  return at.usdMicro > 0 ? chfWords(at.chfMicro) : "no project budget";
+export function projectBudgetWords(p: Pick<ProjectRow, "budget_usd_micro">): string {
+  return p.budget_usd_micro > 0 ? usdWords(p.budget_usd_micro) : "no project budget";
 }
 
 /** Whether the project's link is a repository on the host (who merges applies only there). */
@@ -363,7 +346,6 @@ const STATUS_ISSUE_LABEL = "Status issue";
 async function projectFacts(
   deps: JoinDeps,
   p: ProjectRow,
-  rate: number,
 ): Promise<{
   view: JoinPreviewView["projects"][number];
   own: { label: string; value: string }[];
@@ -374,8 +356,8 @@ async function projectFacts(
   const prs = await openPullRequests(deps.store, tasks);
   const spent = await deps.store.costLedger.sum({ projectId: p.id });
   const own: { label: string; value: string }[] = [
-    { label: "Budget per session", value: sessionBudgetWords(p, rate) },
-    { label: "Project budget", value: projectBudgetWords(p, rate) },
+    { label: "Budget per session", value: sessionBudgetWords(p) },
+    { label: "Project budget", value: projectBudgetWords(p) },
     ...(onRepository(deps, p)
       ? [{ label: "Who merges", value: MERGE_MODE_WORDS[mergeModeOf(p.settings)] }]
       : []),
@@ -410,7 +392,7 @@ async function projectFacts(
         taskWords,
         ...(prs ? [plural(prs, "open pull request")] : []),
         // W8b-left-25 (design section 5 rule 5): no zero figure.
-        ...(spent.chf_micro > 0 ? [`Spent so far: ${chfWords(spent.chf_micro)}`] : []),
+        ...(spent.usd_micro > 0 ? [`Spent so far: ${usdWords(spent.usd_micro)}`] : []),
         ...own.flatMap((s) =>
           s.label === STATUS_ISSUE_LABEL && deps.statusPlace
             ? status
@@ -460,7 +442,6 @@ export async function togetherPreview(
       ? { ...deps, statusPlace: () => ({ kind: "other_project", repo: "", projectName: name }) }
       : deps,
     project,
-    deps.chfPerUsd(),
   );
   return {
     projectId: project.id,
@@ -482,7 +463,7 @@ export async function togetherPreview(
 
 /**
  * OJ-05: the dialog's facts (GET /projects/:id/join-preview): each project with its open and done
- * tasks, open pull requests, what it spent so far in CHF, its budget per session, project budget,
+ * tasks, open pull requests, what it spent so far in dollars, its budget per session, project budget,
  * who merges and what research reads; and, for each project as the kept one, what moves, what
  * stays, each setting of the kept project that differs and what holds the join now.
  */
@@ -497,11 +478,10 @@ export async function joinPreview(
         (p) => p.id === project.id || !withIds.length || withIds.includes(p.id),
       )
     : [project];
-  const rate = deps.chfPerUsd();
   const projects: JoinPreviewView["projects"] = [];
   const settings = new Map<string, { label: string; value: string }[]>();
   for (const p of rows) {
-    const facts = await projectFacts(deps, p, rate);
+    const facts = await projectFacts(deps, p);
     settings.set(p.id, facts.own);
     projects.push(facts.view);
   }
@@ -522,7 +502,7 @@ export async function joinPreview(
           settingAppliesLine(
             s.label,
             keep.name,
-            /^CHF /.test(s.value) ? s.value : s.value.charAt(0).toLowerCase() + s.value.slice(1),
+            /^\$/.test(s.value) ? s.value : s.value.charAt(0).toLowerCase() + s.value.slice(1),
           ),
         );
     }

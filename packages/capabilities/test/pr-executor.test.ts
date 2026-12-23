@@ -1630,7 +1630,7 @@ describe("a paused task keeps its work and continues from it (budget-resume)", {
   const pausedResult = (leftToDo: string[]) => ({
     outcome: "paused" as const,
     summary:
-      "The run paused before its budget of CHF 0.08 ran out: it spent CHF 0.06 and listed 2 things left to do.",
+      "The run paused before its budget of $0.08 ran out: it spent $0.06 and listed 2 things left to do.",
     costUsdMicro: 60_000,
     budgetStop: {
       capUsdMicro: 100_000,

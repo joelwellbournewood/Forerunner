@@ -1,11 +1,10 @@
-import { sessionBookedRate } from "@forerunner/runtime/daemon/left-money";
 import { SESSION_STATUSES, type SessionRow, type SessionStatus } from "@forerunner/state";
 import { type Principal, requireScope } from "../auth/principal.ts";
 import { ApiError, forbidden, notFound } from "../errors.ts";
 import { type App, agentName, intParam, principal, type RouteContext } from "../http.ts";
 import type { ChangeEvent } from "../realtime.ts";
 import { deviceStillActive, sseLoop } from "../sse.ts";
-import { currentChfRate, eventView, sessionView } from "../views.ts";
+import { eventView, sessionView } from "../views.ts";
 
 async function currentTaskOf(ctx: RouteContext, s: SessionRow) {
   if (s.status !== "running" && s.status !== "paused") return null;
@@ -19,11 +18,10 @@ async function currentTaskOf(ctx: RouteContext, s: SessionRow) {
   return task ? { id: task.id, title: task.title, specialist: run.specialist } : null;
 }
 
-async function toView(ctx: RouteContext, s: SessionRow, rate: number) {
+async function toView(ctx: RouteContext, s: SessionRow) {
   return sessionView(
     s,
     await agentName(ctx.store, s.agent_id),
-    rate,
     await currentTaskOf(ctx, s),
     // A01 (SK-hv-17): its spend as the ledger booked it.
     await ctx.store.costLedger.sum({ sessionId: s.id }),
@@ -74,9 +72,8 @@ export function registerSessionRoutes(app: App, ctx: RouteContext): void {
       orderBy: "created_at desc",
       limit: intParam(c.req.query("limit"), 50),
     });
-    const rate = await currentChfRate(ctx.store, ctx.chfPerUsd);
     const views = [];
-    for (const s of rows) views.push(await toView(ctx, s, rate));
+    for (const s of rows) views.push(await toView(ctx, s));
     return c.json({ sessions: views });
   });
 
@@ -86,7 +83,7 @@ export function registerSessionRoutes(app: App, ctx: RouteContext): void {
     const s = await ctx.store.session.get(c.req.param("id"));
     if (!s) throw notFound("session", c.req.param("id"));
     await assertOwnSession(ctx, p, s);
-    return c.json(await toView(ctx, s, await currentChfRate(ctx.store, ctx.chfPerUsd)));
+    return c.json(await toView(ctx, s));
   });
 
   // JSON page or, with Accept: text/event-stream, a live stream that resumes from afterSeq.
@@ -102,10 +99,6 @@ export function registerSessionRoutes(app: App, ctx: RouteContext): void {
     if (!Number.isInteger(afterSeq) || afterSeq < 0) {
       throw new ApiError(400, "validation", "afterSeq must be a non-negative integer");
     }
-    const rate = await currentChfRate(ctx.store, ctx.chfPerUsd);
-    // A01 part (b): each line's USD at the rate its session booked at, as the desktop's log
-    // (ADR 0008's amendment of 2026-12-04, point 2); the session's own view stays at `rate`.
-    const lineRate = await sessionBookedRate(ctx.store, sessionId, rate);
     const wantsStream = (c.req.header("accept") ?? "").includes("text/event-stream");
     if (!wantsStream) {
       const rows = await ctx.store.event.list(
@@ -113,7 +106,7 @@ export function registerSessionRoutes(app: App, ctx: RouteContext): void {
         afterSeq,
         intParam(c.req.query("limit"), 500, 5000),
       );
-      return c.json({ events: rows.map((e) => eventView(e, lineRate)) });
+      return c.json({ events: rows.map((e) => eventView(e)) });
     }
     const lastEventId = c.req.header("last-event-id");
     if (lastEventId && /^\d+$/.test(lastEventId))
@@ -123,17 +116,13 @@ export function registerSessionRoutes(app: App, ctx: RouteContext): void {
     const sendNew = async (send: (event: string, data: unknown, id?: string) => Promise<void>) => {
       const rows = await ctx.store.event.list(sessionId, afterSeq, 500);
       for (const e of rows) {
-        await send(
-          "session.event",
-          eventView(e, await sessionBookedRate(ctx.store, sessionId, rate)),
-          String(e.seq),
-        );
+        await send("session.event", eventView(e), String(e.seq));
         afterSeq = e.seq;
       }
       const current = await ctx.store.session.get(sessionId);
       if (current && current.version !== sessionVersion) {
         sessionVersion = current.version;
-        await send("session.changed", await toView(ctx, current, rate));
+        await send("session.changed", await toView(ctx, current));
       }
     };
 

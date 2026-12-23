@@ -184,7 +184,7 @@ describe("project docs at session end (spec G.5)", () => {
     expect(status).not.toContain(result.sessionId);
     expect(status).toMatch(/## Done\n\n- Add clamp\n/);
     // The spend is the person's own record, in the app only (R11: never on GitHub).
-    expect(status).toContain("- Note: Done. Spent CHF 0.24.");
+    expect(status).toContain("- Note: Done. Spent $0.30.");
     expect(w.events.find((e) => e.type === "docs.status_written")?.payload).toMatchObject({
       location: "app",
       path: STATUS_DOC,
@@ -212,7 +212,7 @@ describe("project docs at session end (spec G.5)", () => {
     const status = await file();
     expect(status).toContain(await startedHeading(w, result.sessionId));
     expect(status).toContain("- Blocked: Deploy to staging");
-    expect(status).toContain("- Note: Ended: 1 task needs you. Spent CHF");
+    expect(status).toContain("- Note: Ended: 1 task needs you. Spent $");
     expect(status).toMatch(/## Blocked\n\n- Deploy to staging\n/);
     // The top sections are the project's state, so a task this session never ran is listed.
     expect(status).toMatch(/## Next\n\n- Write the runbook\n/);
@@ -358,7 +358,7 @@ describe("project docs at session end (spec G.5)", () => {
     expect(tracked.stdout).toContain("notes.md");
     expect(w.events.find((e) => e.type === "docs.status_written")).toBeUndefined();
     const failed = w.events.find((e) => e.type === "docs.status_failed");
-    expect(describeEvent("docs.status_failed", failed?.payload ?? {}, 0.8)).toBe(
+    expect(describeEvent("docs.status_failed", failed?.payload ?? {})).toBe(
       'The status update was not written: "docs" in the project\'s folder is a link, and Forerunner writes no file through a link. Remove the link and the next session writes the status again.',
     );
     await w.close();
@@ -1336,13 +1336,13 @@ describe("w15-merge, wave 15", () => {
 /**
  * l3-small, run L3 (live check 3, L3-github-6; W15-08): the status pull request's file still read
  * '### 2026-11-15 session 01a1ddbe-2b5e-7624-a194-e62a9e74accd' and '- Note: stop reason completed;
- * spent CHF 0.09' on GitHub, and the Docs tab showed the same. The session is named by when it
+ * spent $0.09' on GitHub, and the Docs tab showed the same. The session is named by when it
  * started, and how it ended is said in the words the Sessions list uses.
  */
 describe("l3-small, run L3: the status file names the session by its start, in words (L3-github-6)", () => {
   const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i;
 
-  it("the app's docs/status.md has no id: 'Session started <when> UTC' and 'Done. Spent CHF 0.24.'", async () => {
+  it("the app's docs/status.md has no id: 'Session started <when> UTC' and 'Done. Spent $0.30.'", async () => {
     const w = await loopWorld({ replies: [submitReply({ grade: 91 }), closingReply()] });
     await w.store.project.patch(w.project, { repos: ["o/sample"] });
     const { root, bare } = await bareRepo();
@@ -1358,7 +1358,7 @@ describe("l3-small, run L3: the status file names the session by its start, in w
       "utf8",
     );
     expect(status).toContain(`## Sessions\n\n### Session started ${when}\n`);
-    expect(status).toContain("- Note: Done. Spent CHF 0.24.\n");
+    expect(status).toContain("- Note: Done. Spent $0.30.\n");
     expect(status).not.toContain(result.sessionId);
     expect(status).not.toMatch(UUID);
     expect(status).not.toContain("stop reason");
@@ -1383,7 +1383,7 @@ describe("l3-small, run L3: the status file names the session by its start, in w
         inFlight: [],
         blocked: [],
         next: [],
-        note: "Stopped by you. Spent CHF 0.09.",
+        note: "Stopped by you. Spent $0.09.",
       },
     });
     const text = await readFile(
@@ -1391,7 +1391,7 @@ describe("l3-small, run L3: the status file names the session by its start, in w
       "utf8",
     );
     expect(text).toContain("### Session started 2026-11-15 05:46 UTC\n");
-    expect(text).toContain("- Note: Stopped by you. Spent CHF 0.09.\n");
+    expect(text).toContain("- Note: Stopped by you. Spent $0.09.\n");
     expect(text).not.toMatch(UUID);
     await w.close();
   });
@@ -1444,7 +1444,7 @@ describe("l3-small, run L3: the session-end commit in the folder names the sessi
         inFlight: [],
         blocked: [],
         next: [],
-        note: "Done. Spent CHF 0.01.",
+        note: "Done. Spent $0.01.",
       },
     });
     const last = (await run(["git", "-C", folder, "log", "-n", "1", "--format=%B"])).stdout;
@@ -1587,20 +1587,20 @@ describe("d1109-onerepo-link, run C: W15-01's ownership through the one index; a
 
 describe("l4-starts-carried, run L4", () => {
   // L4g-left-3 (fixup-l4-starts-sessions' bench walk B): the folder's docs/status.md said
-  // "Spent CHF 0.00." for a session whose result said "Less than CHF 0.01." (W14-6: an amount
-  // above zero never reads CHF 0.00; one money wording everywhere).
-  it("L4g-left-3: the status note of a session that spent under a centime says 'less than CHF 0.01', never 'CHF 0.00'", async () => {
+  // "Spent $0.00." for a session whose result said "Less than $0.01." (W14-6: an amount
+  // above zero never reads $0.00; one money wording everywhere).
+  it("L4g-left-3: the status note of a session that spent under a cent says 'less than $0.01', never '$0.00'", async () => {
     const w = await loopWorld({ replies: [submitReply({ grade: 91 }), closingReply()] });
     const { root } = await bareRepo();
     const { docs } = await docsFor(w, root, null);
     const task = await w.addTask("Add clamp", { risk_tier: 1 });
-    // USD 0.003 is CHF 0.0024: under a centime, above zero.
+    // $0.003: under a cent, above zero.
     const result = await w.start(w.runner(doneExecutor(w, { costPerTask: 3_000 }), { docs }));
     expect(result.completed).toEqual([task.id]);
     const file = join(root, "projects", w.project, WORKSPACE_DIR, fromPosix(STATUS_DOC));
     const status = await readFile(file, "utf8");
-    expect(status).toContain("- Note: Done. Spent less than CHF 0.01.\n");
-    expect(status).not.toContain("CHF 0.00");
+    expect(status).toContain("- Note: Done. Spent less than $0.01.\n");
+    expect(status).not.toContain("$0.00");
     await w.close();
   });
 });

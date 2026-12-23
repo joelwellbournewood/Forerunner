@@ -37,7 +37,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const money = (chfMicro: number) => ({ usdMicro: Math.round(chfMicro / 0.8), chfMicro });
+const money = (usdMicro: number) => ({ usdMicro });
 
 function row(over: Partial<ProjectSessionRowView> & { id: string }): ProjectSessionRowView {
   return {
@@ -51,7 +51,7 @@ function row(over: Partial<ProjectSessionRowView> & { id: string }): ProjectSess
     countsWords: "",
     endedWords: "Done",
     spent: money(50_000),
-    spentWords: "CHF 0.05 on your API key",
+    spentWords: "$0.05 on your API key",
     startedBy: null,
     ...over,
   };
@@ -85,7 +85,7 @@ const atlasRows = (): ProjectSessionRowView[] => {
       gist: "Nothing finished.",
       endedWords: "Stopped by you",
       spent: money(3_000),
-      spentWords: "less than CHF 0.01 on your API key",
+      spentWords: "less than $0.01 on your API key",
     }),
     row({
       id: "sess_plan",
@@ -187,7 +187,7 @@ describe("d1109-sessions, run C: the Sessions tab (SL-7)", () => {
       /^Atlas · the writer works on "Write the pipeline brief"$/,
     );
     expect(within(live).getByTestId("session-row-line")).toHaveTextContent(
-      /^\d\d:\d\d · 3 min · CHF 0\.40 so far on your API key$/,
+      /^\d\d:\d\d · 3 min · \$0\.40 so far on your API key$/,
     );
     const rows = within(tab).getAllByTestId("session-row");
     expect(rows.map((r) => within(r).getByTestId("session-row-gist").textContent)).toEqual([
@@ -197,13 +197,13 @@ describe("d1109-sessions, run C: the Sessions tab (SL-7)", () => {
     ]);
     const first = harness.daemon.state.projectSessions.proj_atlas?.[0];
     expect(within(rows[0] as HTMLElement).getByTestId("session-row-line")).toHaveTextContent(
-      `${formatClock(first?.startedAt)} · 12 min · 2 done · Done · CHF 0.05 on your API key`,
+      `${formatClock(first?.startedAt)} · 12 min · 2 done · Done · $0.05 on your API key`,
     );
     expect(within(rows[1] as HTMLElement).getByTestId("session-row-line")).toHaveTextContent(
-      /^\d\d:\d\d · under a minute · Stopped by you · less than CHF 0\.01 on your API key$/,
+      /^\d\d:\d\d · under a minute · Stopped by you · less than \$0\.01 on your API key$/,
     );
     expect(within(rows[2] as HTMLElement).getByTestId("session-row-line")).toHaveTextContent(
-      /^\d\d:\d\d · 1 min · CHF 0\.05 on your API key$/,
+      /^\d\d:\d\d · 1 min · \$0\.05 on your API key$/,
     );
     // What the person reads: no total, no id, no raw state, no USD.
     const text = tab.textContent ?? "";
@@ -235,8 +235,8 @@ describe("d1109-sessions, run C: the Sessions tab (SL-7)", () => {
       .getAllByTestId("session-row-line")
       .map((l) => l.textContent);
     expect(lines).toEqual([
-      "00:10 · 12 min · Done · CHF 0.05 on your API key",
-      "15 Nov, 22:30 · 12 min · Done · CHF 0.05 on your API key",
+      "00:10 · 12 min · Done · $0.05 on your API key",
+      "15 Nov, 22:30 · 12 min · Done · $0.05 on your API key",
     ]);
   });
 
@@ -420,13 +420,13 @@ describe("d1109-sessions, run C: the Sessions tab (SL-7)", () => {
     harness.daemon.state.projectSessions.proj_atlas = atlasRows();
     harness.daemon.state.projectSessionsChat.proj_atlas = {
       spent: money(30_000),
-      words: "Chat about this project: CHF 0.03.",
+      words: "Chat about this project: $0.03.",
     };
     await user.click(screen.getByTestId("tab-summary"));
     await user.click(within(screen.getByTestId("tab-more")).getByText("Sessions"));
     const again = await screen.findByTestId("sessions-tab");
     const chat = await within(again).findByTestId("sessions-chat");
-    expect(chat).toHaveTextContent("Chat about this project: CHF 0.03. Open Chat");
+    expect(chat).toHaveTextContent("Chat about this project: $0.03. Open Chat");
     await user.click(within(chat).getByTestId("sessions-chat-open"));
     expect(await screen.findByTestId("tab-panel-chat")).toBeInTheDocument();
   });
@@ -460,18 +460,18 @@ describe("d1109-sessions, run C: the two ways to the list and the session's task
     expect(section).toHaveTextContent("Tasks in this session");
     const items = within(section).getAllByTestId("session-task");
     expect(items.map((i) => i.textContent)).toEqual([
-      '"Index the documentation pages"DoneCHF 2.20',
-      '"Add the search box to the header"Needed your answernow: Being reviewedCHF 3.60',
+      '"Index the documentation pages"Done$2.20',
+      '"Add the search box to the header"Needed your answernow: Being reviewed$3.60',
     ]);
     await user.click(within(items[0] as HTMLElement).getByTestId("session-task-open"));
     expect(await screen.findByTestId("tab-panel-tasks")).toBeInTheDocument();
     expect(await screen.findByTestId("task-drawer")).toBeInTheDocument();
   });
 
-  it("while the session works, the running task's CHF follows the session's spend, read at most once a second", async () => {
-    // Review of d1109-sessions (bench step 11): "Spent of this session's budget" read CHF 0.03
-    // while the only task, running, read CHF 0.00 for the whole run: the section was read again
-    // only when a task started or finished (W15-21's "CHF 0.00 until the run returns" again).
+  it("while the session works, the running task's amount follows the session's spend, read at most once a second", async () => {
+    // Review of d1109-sessions (bench step 11): "Spent of this session's budget" read $0.03
+    // while the only task, running, read $0.00 for the whole run: the section was read again
+    // only when a task started or finished (W15-21's "$0.00 until the run returns" again).
     const { harness, urls } = recording();
     const s = working(harness);
     s.spent = money(30_000);
@@ -482,32 +482,32 @@ describe("d1109-sessions, run C: the two ways to the list and the session's task
       here: "Running",
       now: null,
       spent: money(0),
-      spentWords: "CHF 0.00",
+      spentWords: "$0.00",
     };
     harness.daemon.state.sessionTasks.sess_live = [task];
     renderApp("/sessions/sess_live", harness, liveEvents(harness));
     const section = await screen.findByTestId("session-tasks");
     const spent = () => within(section).getByTestId("session-task-spent");
-    expect(spent()).toHaveTextContent("CHF 0.00");
+    expect(spent()).toHaveTextContent("$0.00");
     const reads = () => urls.filter((u) => u.includes("/sessions/sess_live/tasks")).length;
     const before = reads();
 
     // A model call of the running task is booked: the session's spend moves on its stream.
-    const book = async (chfMicro: number, words: string) => {
-      s.spent = money(s.spent.chfMicro + chfMicro);
-      task.spent = money(task.spent.chfMicro + chfMicro);
+    const book = async (usdMicro: number, words: string) => {
+      s.spent = money(s.spent.usdMicro + usdMicro);
+      task.spent = money(task.spent.usdMicro + usdMicro);
       task.spentWords = words;
       await act(async () => {
         for (const l of harness.daemon.state.listeners) l("session.changed", { ...s });
       });
     };
-    await book(30_000, "CHF 0.03");
-    await waitFor(() => expect(spent()).toHaveTextContent("CHF 0.03"), { timeout: 10_000 });
+    await book(30_000, "$0.03");
+    await waitFor(() => expect(spent()).toHaveTextContent("$0.03"), { timeout: 10_000 });
     expect(reads()).toBe(before + 1);
     // Two more bookings at once: one read for both, not one per frame.
-    await book(10_000, "CHF 0.04");
-    await book(10_000, "CHF 0.05");
-    await waitFor(() => expect(spent()).toHaveTextContent("CHF 0.05"), {
+    await book(10_000, "$0.04");
+    await book(10_000, "$0.05");
+    await waitFor(() => expect(spent()).toHaveTextContent("$0.05"), {
       timeout: 15_000,
     });
     expect(reads()).toBe(before + 2);
@@ -555,10 +555,10 @@ describe("d1109-sessions, run C: the two ways to the list and the session's task
 });
 
 // fixup-w8-carried-tail (review finding 2, W8d-left-20's sibling, design section 5 rule 5): the
-// Session page's task row of a task the session spent nothing on read "CHF 0.00" beside a
+// Session page's task row of a task the session spent nothing on read "$0.00" beside a
 // summary that names no money; the daemon now sends no words for it and the row shows none.
 describe("w8-carried-tail, wave 8: a task the session spent nothing on shows no figure (W8d-left-20)", () => {
-  it("the row of a task that only waited has no CHF; a row that spent keeps its figure", async () => {
+  it("the row of a task that only waited has no amount; a row that spent keeps its figure", async () => {
     const harness = createHarness();
     harness.daemon.state.sessionTasks.sess_1 = [
       {
@@ -577,7 +577,7 @@ describe("w8-carried-tail, wave 8: a task the session spent nothing on shows no 
         here: "Done",
         now: null,
         spent: money(400_000),
-        spentWords: "CHF 0.40",
+        spentWords: "$0.40",
       },
     ];
     renderApp("/sessions/sess_1", harness);
@@ -585,10 +585,10 @@ describe("w8-carried-tail, wave 8: a task the session spent nothing on shows no 
     const items = await within(section).findAllByRole("listitem");
     expect(items.map((i) => i.textContent)).toEqual([
       '"Write kite/about.txt about the club"Needs your decision',
-      '"Index the documentation pages"DoneCHF 0.40',
+      '"Index the documentation pages"Done$0.40',
     ]);
     expect(within(items[0] as HTMLElement).queryByTestId("session-task-spent")).toBeNull();
-    expect(section).not.toHaveTextContent("CHF 0.00");
+    expect(section).not.toHaveTextContent("$0.00");
   });
 });
 

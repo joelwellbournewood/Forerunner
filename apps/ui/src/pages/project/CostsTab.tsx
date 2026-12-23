@@ -1,5 +1,6 @@
 import type { CostView } from "../../api/client.ts";
 import { Badge, ErrorBanner, Loading, Money } from "../../components/ui.tsx";
+import { roundToCents, rowsTotal } from "../../lib/money.ts";
 import { formatDayMonth } from "../../lib/time.ts";
 import { useAsync } from "../../lib/use-async.ts";
 import { useClient } from "../../store/context.tsx";
@@ -19,7 +20,6 @@ export function costPerAccepted(bucket: Bucket): Bucket["cost"] | null {
   if (bucket.accepted === null || bucket.accepted <= 0) return null;
   return {
     usdMicro: Math.round(bucket.cost.usdMicro / bucket.accepted),
-    chfMicro: Math.round(bucket.cost.chfMicro / bucket.accepted),
   };
 }
 
@@ -36,6 +36,12 @@ export function acceptedWords(bucket: Bucket): string {
   if (tries <= 0) return wait || "—";
   const figure = `${bucket.accepted} / ${tries} (${Math.round((bucket.accepted / tries) * 100)}%)`;
   return wait ? `${figure}, ${wait}` : figure;
+}
+
+/** Whether a table that holds the whole total reads as another one, each figure to the cent. */
+function roundedApart(rows: readonly Bucket[], total: number): boolean {
+  const costs = rows.map((r) => r.cost.usdMicro);
+  return costs.reduce((sum, c) => sum + c, 0) === total && rowsTotal(costs) !== roundToCents(total);
 }
 
 function BucketTable({ title, rows, testId }: { title: string; rows: Bucket[]; testId: string }) {
@@ -95,7 +101,7 @@ export interface SavingsLineView {
 /**
  * The lines of "Savings (not spend)" (ADR 0003, ADR 0008), with no zero counts (design §5 rule
  * 5, L3-run-13): a line that saved nothing is left out (live check 3 read "Context compression /
- * CHF 0.00 · 0 tokens" on a project whose only spend was planning), and no line means no box.
+ * $0.00 · 0 tokens" on a project whose only spend was planning), and no line means no box.
  */
 export function savingsLines(savings: CostView["savings"]): SavingsLineView[] {
   const lines: SavingsLineView[] = [
@@ -107,15 +113,15 @@ export function savingsLines(savings: CostView["savings"]): SavingsLineView[] {
     },
     { kind: "cache", label: "Prompt cache", money: savings.cache, tokens: savings.cacheTokens },
   ];
-  return lines.filter((l) => l.tokens > 0 || l.money.chfMicro > 0);
+  return lines.filter((l) => l.tokens > 0 || l.money.usdMicro > 0);
 }
 
 /**
- * "CHF 2.30 · 1,200,000 tokens"; tokens that no price covers (a model without a price row) read
- * as the tokens alone, never "CHF 0.00" beside them.
+ * "$2.30 · 1,200,000 tokens"; tokens that no price covers (a model without a price row) read
+ * as the tokens alone, never "$0.00" beside them.
  */
 function SavingsLine({ line }: { line: SavingsLineView }) {
-  const worth = line.money.chfMicro > 0;
+  const worth = line.money.usdMicro > 0;
   const tokens = line.tokens > 0 ? `${line.tokens.toLocaleString()} tokens` : "";
   return (
     <>
@@ -153,7 +159,7 @@ export function CostsTab({ projectId }: { projectId: string }) {
         {data.planUsageShare !== null ? (
           <Badge
             tone="info"
-            title="Subscription usage is a share of the plan; the CHF figure is the estimated API-equivalent"
+            title="Subscription usage is a share of the plan; the dollar figure is what the same work would cost on an API key"
           >
             plan usage {Math.round(data.planUsageShare * 100)}% (est. API-equivalent shown)
           </Badge>
@@ -185,6 +191,13 @@ export function CostsTab({ projectId }: { projectId: string }) {
           {j.words}
         </p>
       ))}
+      {[data.byModel, data.bySpecialist, data.byTask].some((rows) =>
+        roundedApart(rows, data.totals.usdMicro),
+      ) ? (
+        <p className="text-xs text-neutral-500" data-testid="cost-rounded">
+          Each figure is rounded to the cent, so a list can differ from the total by a few cents.
+        </p>
+      ) : null}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <BucketTable title="By model" rows={data.byModel} testId="cost-by-model" />
         <BucketTable title="By specialist" rows={data.bySpecialist} testId="cost-by-specialist" />

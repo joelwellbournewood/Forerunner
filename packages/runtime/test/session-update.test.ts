@@ -12,7 +12,7 @@ import { closingReply, doneExecutor, loopWorld, submitReply } from "./loop-helpe
 /**
  * The Inbox Update of a session (design §3.8, §5.10, §5.11): one line of news. Before, it
  * repeated the card beside it ('"X" needs your decision (Inbox).', stale once answered) and,
- * after the person stopped the only task, read just "<Project>: CHF 0.00." (waves 1 and 2).
+ * after the person stopped the only task, read just "<Project>: $0.00." (waves 1 and 2).
  */
 describe("a session's Update", () => {
   it("leaves what a card says to the card and says what was done", () => {
@@ -22,7 +22,7 @@ describe("a session's Update", () => {
         [
           '"Style the page" needs your decision (Inbox).',
           'Did 2 tasks: "Create index.html" and "Write script.js".',
-          "1 task waits on it. CHF 0.06.",
+          "1 task waits on it. $0.06.",
         ],
         ["Style the page"],
       ),
@@ -30,20 +30,20 @@ describe("a session's Update", () => {
     expect(
       sessionUpdateLine(
         "Quote page",
-        ['"A" failed: Claude did not answer. "B" needs your decision (Inbox).', "CHF 0.02."],
+        ['"A" failed: Claude did not answer. "B" needs your decision (Inbox).', "$0.02."],
         ["B"],
       ),
     ).toBe('Quote page: "A" failed: Claude did not answer.');
   });
 
-  it("a cost under a centime is money, not news: no Update says only that (the review of polish-words)", () => {
-    // polish-words' moneyWordsFirst starts a line "Less than CHF 0.01."; the bench's Update read
-    // "Guides: Less than CHF 0.01." and nothing else, where "CHF 0.00." gave none.
-    expect(isNewsLine("Less than CHF 0.01.")).toBe(false);
-    expect(isNewsLine("Stopped by you. Less than CHF 0.01.")).toBe(false);
-    expect(sessionUpdateLine("Guides", ["Less than CHF 0.01."], [])).toBeNull();
+  it("a cost under a cent is money, not news: no Update says only that (the review of polish-words)", () => {
+    // polish-words' moneyWordsFirst starts a line "Less than $0.01."; the bench's Update read
+    // "Guides: Less than $0.01." and nothing else, where "$0.00." gave none.
+    expect(isNewsLine("Less than $0.01.")).toBe(false);
+    expect(isNewsLine("Stopped by you. Less than $0.01.")).toBe(false);
+    expect(sessionUpdateLine("Guides", ["Less than $0.01."], [])).toBeNull();
     expect(
-      sessionUpdateLine("Guides", ['Did 1 task: "Write the guide".', "Less than CHF 0.01."], []),
+      sessionUpdateLine("Guides", ['Did 1 task: "Write the guide".', "Less than $0.01."], []),
     ).toBe('Guides: did 1 task: "Write the guide".');
   });
 
@@ -65,11 +65,11 @@ describe("a session's Update", () => {
         ],
         waitingForDocker: [],
         stopReason: "completed",
-        spentChfMicro: 60_000,
+        spentUsdMicro: 60_000,
       },
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 5_000_000,
+      sessionCapUsdMicro: 5_000_000,
       openTasks: 2,
     });
     // fixup-l4-selftasks-chat (L4-selftasks-130): what waits on it is said right after it; the
@@ -86,7 +86,7 @@ describe("a session's Update", () => {
         "Quote page",
         [
           '"Style the page in styles.css" needs your decision (Inbox). "Check every file loads in index.html" failed: Claude did not answer.',
-          "CHF 0.02.",
+          "$0.02.",
         ],
         ["Style the page in styles.css"],
       ),
@@ -98,7 +98,7 @@ describe("a session's Update", () => {
         [
           '"Write notes/todo.md" and "Add a "Quote of the day" header to index.html" need your decision (Inbox).',
           'Did 1 task: "Create styles.css".',
-          "CHF 0.03.",
+          "$0.03.",
         ],
         ["Write notes/todo.md", 'Add a "Quote of the day" header to index.html'],
       ),
@@ -107,7 +107,7 @@ describe("a session's Update", () => {
     expect(
       sessionUpdateLine(
         "Quote page",
-        ['"Style the page in styles.css" needs your decision (Inbox).', "CHF 0.01."],
+        ['"Style the page in styles.css" needs your decision (Inbox).', "$0.01."],
         ["Style the page in styles.css"],
       ),
     ).toBeNull();
@@ -122,7 +122,7 @@ describe("a session's Update", () => {
     const line =
       sessionUpdateLine(
         "Quote page",
-        [`Did 3 tasks: ${titles.map((t) => `"${t}"`).join(", ")}.`, "Nothing left. CHF 0.40."],
+        [`Did 3 tasks: ${titles.map((t) => `"${t}"`).join(", ")}.`, "Nothing left. $0.40."],
         [],
       ) ?? "";
     expect(line.startsWith('Quote page: did 3 tasks: "Create the page skeleton')).toBe(true);
@@ -137,12 +137,12 @@ describe("a session's Update", () => {
     expect(
       sessionUpdateLine(
         "Quote page",
-        ['"Style the page" needs your decision (Inbox).', "CHF 0.01."],
+        ['"Style the page" needs your decision (Inbox).', "$0.01."],
         ["Style the page"],
       ),
     ).toBeNull();
-    expect(sessionUpdateLine("Quote page", ["CHF 0.00."], [])).toBeNull();
-    expect(sessionUpdateLine("Quote page", ["Stopped by you. CHF 0.00."], [])).toBeNull();
+    expect(sessionUpdateLine("Quote page", ["$0.00."], [])).toBeNull();
+    expect(sessionUpdateLine("Quote page", ["Stopped by you. $0.00."], [])).toBeNull();
   });
 
   it("in the Inbox: a task that waits on the person with a file name in its title leaves the Update whole", async () => {
@@ -193,7 +193,7 @@ describe("a session's Update", () => {
         expect.stringMatching(/: did 1 task: "Write the README"\./),
       ]);
       // A second session whose only task the person stops while it runs (the Tasks tab's
-      // Stop pauses it; the session goes on and finds nothing else): no "<Project>: CHF 0.00."
+      // Stop pauses it; the session goes on and finds nothing else): no "<Project>: $0.00."
       const second = await w.addTask("Write the FAQ");
       await w.start(
         w.runner({
@@ -216,7 +216,7 @@ describe("a session's Update", () => {
 /**
  * d1109-selftasks-run, run C (ST-12, ADR 0119; design §3.8 "What becomes an Update: one line per
  * session", §5's lengths). The sentences of the agent's own task changes: the result line, the
- * Update's count, the Details line of a check; CHF with two decimals, no id, no raw state, no
+ * Update's count, the Details line of a check; dollars with two decimals, no id, no raw state, no
  * markdown.
  */
 describe("d1109-selftasks-run, run C: the words of the agent's own task changes (ST-12)", () => {
@@ -256,12 +256,12 @@ describe("d1109-selftasks-run, run C: the words of the agent's own task changes 
         waiting: [],
         waitingForDocker: [],
         stopReason: "completed",
-        spentChfMicro: 120_000,
+        spentUsdMicro: 120_000,
       },
       inReview: [],
       leftOutForBudget: [],
       tasksChanged: changes,
-      sessionCapChfMicro: 3_000_000,
+      sessionCapUsdMicro: 3_000_000,
       openTasks: 0,
     });
     expect(lines.join("\n")).toContain(
@@ -276,32 +276,32 @@ describe("d1109-selftasks-run, run C: the words of the agent's own task changes 
     );
   });
 
-  it("the Details line of a check says how it ended and what it cost, in CHF", () => {
+  it("the Details line of a check says how it ended and what it cost, in dollars", () => {
     expect(taskCheckedLine("Create the page", { kind: "no_change" }, 30_000)).toBe(
-      'Checked the task list after "Create the page": no change (CHF 0.03).',
+      'Checked the task list after "Create the page": no change ($0.03).',
     );
     expect(taskCheckedLine("Create the page", { kind: "changed", count: 2 }, 40_000)).toBe(
-      'Checked the task list after "Create the page": changed 2 tasks (CHF 0.04).',
+      'Checked the task list after "Create the page": changed 2 tasks ($0.04).',
     );
     expect(taskCheckedLine("Create the page", { kind: "suggested", count: 3 }, 30_000)).toBe(
-      'Checked the task list after "Create the page": suggested 3 changes in the Inbox (CHF 0.03).',
+      'Checked the task list after "Create the page": suggested 3 changes in the Inbox ($0.03).',
     );
     expect(taskCheckedLine(null, { kind: "unreadable" }, 2_000)).toBe(
-      "Checked the task list: its reply could not be read, so nothing changed (less than CHF 0.01).",
+      "Checked the task list: its reply could not be read, so nothing changed (less than $0.01).",
     );
   });
 
   it("the left-for-next-Start line names a promised task after the step it waits for", () => {
     expect(
       leftForNextStartLine([
-        { id: "s", title: "Check the links", estimateChfMicro: 200_000 },
-        { id: "p", title: "Publish", estimateChfMicro: 300_000, waitsFor: "Check the links" },
+        { id: "s", title: "Check the links", estimateUsdMicro: 200_000 },
+        { id: "p", title: "Publish", estimateUsdMicro: 300_000, waitsFor: "Check the links" },
       ]),
     ).toBe(
-      'Left for your next Start: "Check the links" (about CHF 0.20) and "Publish", which waits for it.',
+      'Left for your next Start: "Check the links" (about $0.20) and "Publish", which waits for it.',
     );
-    expect(leftForNextStartLine([{ id: "d", title: "D", estimateChfMicro: 500_000 }])).toBe(
-      'Left for your next Start: "D" (about CHF 0.50).',
+    expect(leftForNextStartLine([{ id: "d", title: "D", estimateUsdMicro: 500_000 }])).toBe(
+      'Left for your next Start: "D" (about $0.50).',
     );
   });
 
@@ -330,10 +330,10 @@ describe("d1109-selftasks-chat, run C: an edit is named as edited, never reworde
 });
 
 describe("fixup-l4-selftasks-chat, run L4: what waits on a decision is said beside it (L4-selftasks-130)", () => {
-  // Live check 4 (L4-selftasks-8): '"Write menu.html with five teas in CHF" needs your decision
+  // Live check 4 (L4-selftasks-8): '"Write menu.html with five teas in dollars" needs your decision
   // (Inbox). Did 3 tasks: ... Changed 2 tasks: added "Write book.html"; added "Write thanks.html".
-  // 1 task waits on it. CHF 0.17.': the "it" was three sentences from what it named.
-  const MENU = { id: "menu", title: "Write menu.html with five teas in CHF" };
+  // 1 task waits on it. $0.17.': the "it" was three sentences from what it named.
+  const MENU = { id: "menu", title: "Write menu.html with five teas in dollars" };
   const STYLES = { id: "styles", title: "Write styles.css and link it from every page" };
   const facts = (outcome: Partial<Parameters<typeof sessionResultLines>[0]["outcome"]>) => ({
     outcome: {
@@ -348,7 +348,7 @@ describe("fixup-l4-selftasks-chat, run L4: what waits on a decision is said besi
       waiting: [],
       waitingForDocker: [],
       stopReason: "completed",
-      spentChfMicro: 170_000,
+      spentUsdMicro: 170_000,
       ...outcome,
     },
     inReview: [],
@@ -357,7 +357,7 @@ describe("fixup-l4-selftasks-chat, run L4: what waits on a decision is said besi
       { kind: "added" as const, title: "Write book.html" },
       { kind: "added" as const, title: "Write thanks.html" },
     ],
-    sessionCapChfMicro: 3_000_000,
+    sessionCapUsdMicro: 3_000_000,
     openTasks: 4,
   });
 
@@ -375,10 +375,10 @@ describe("fixup-l4-selftasks-chat, run L4: what waits on a decision is said besi
       }),
     );
     expect(lines[0]).toBe(
-      '"Write menu.html with five teas in CHF" needs your decision (Inbox). "Write styles.css and link it from every page" waits on it.',
+      '"Write menu.html with five teas in dollars" needs your decision (Inbox). "Write styles.css and link it from every page" waits on it.',
     );
     expect(lines.join("\n")).not.toMatch(/\d+ tasks? waits? on it/);
-    expect(lines[2]).toBe("CHF 0.17.");
+    expect(lines[2]).toBe("$0.17.");
     // The Update leaves the card's sentence and its clause to the card.
     expect(sessionUpdateLine("Tea shop", lines, [MENU.title])).toBe(
       'Tea shop: did 3 tasks: "Write index.html", "Write about.html" and "Write contact.html". Changed 2 tasks: added "Write book.html"; added "Write thanks.html".',
@@ -414,7 +414,7 @@ describe("fixup-l4-selftasks-chat, run L4: what waits on a decision is said besi
       }),
     );
     expect(lines[0]).toBe(
-      '"Write menu.html with five teas in CHF" needs your decision (Inbox). "Write the notes" failed: Claude did not answer. "Write styles.css and link it from every page" waits on "Write menu.html with five teas in CHF". "Print the notes" waits on "Write the notes".',
+      '"Write menu.html with five teas in dollars" needs your decision (Inbox). "Write the notes" failed: Claude did not answer. "Write styles.css and link it from every page" waits on "Write menu.html with five teas in dollars". "Print the notes" waits on "Write the notes".',
     );
     expect(lines.join("\n")).not.toContain("on it");
   });
@@ -434,7 +434,9 @@ describe("fixup-l4-selftasks-chat, run L4: what waits on a decision is said besi
         ],
       }),
     );
-    expect(lines[0]).toBe('"Write menu.html with five teas in CHF" needs your decision (Inbox).');
+    expect(lines[0]).toBe(
+      '"Write menu.html with five teas in dollars" needs your decision (Inbox).',
+    );
     expect(lines.join("\n")).toContain("1 task waits on other tasks.");
     expect(lines.join("\n")).not.toContain("on it");
   });
@@ -444,7 +446,7 @@ describe("fixup-l4-selftasks-chat, run L4: what waits on a decision is said besi
       facts({ needsYou: [MENU], waiting: [{ ...STYLES, waitsOn: [`"${MENU.title}"`] }] }),
     );
     expect(lines[0]).toBe(
-      '"Write menu.html with five teas in CHF" needs your decision (Inbox). "Write styles.css and link it from every page" waits on it.',
+      '"Write menu.html with five teas in dollars" needs your decision (Inbox). "Write styles.css and link it from every page" waits on it.',
     );
   });
 });
@@ -460,7 +462,7 @@ describe("w8h-words-redo, wave 8: the Update names the task the session left (W8
   const LEFT = `"Write the about page in about.md" waits for ada's pull request #3, which does the same work.`;
 
   it("after what the session did, once, whole; the gist is cut first", () => {
-    const lines = ['Did 1 task: "Write the news page in news.md".', LEFT, "CHF 0.40."];
+    const lines = ['Did 1 task: "Write the news page in news.md".', LEFT, "$0.40."];
     expect(sessionUpdateLine("Team site", lines, [], [], [LEFT])).toBe(
       `Team site: did 1 task: "Write the news page in news.md". ${LEFT}`,
     );
@@ -498,16 +500,15 @@ describe("w8i-words-nc, wave 8: the Last result says a task left for its budget 
         waiting: [],
         waitingForDocker: [],
         stopReason: "budget_exceeded",
-        spentChfMicro: 3_800_000,
+        spentUsdMicro: 3_800_000,
         ...extra,
       },
       inReview: [],
-      leftOutForBudget: [{ id: "t1", title: "Write the FAQ", estimateChfMicro: 1_200_000 }],
-      sessionCapChfMicro: 4_000_000,
+      leftOutForBudget: [{ id: "t1", title: "Write the FAQ", estimateUsdMicro: 1_200_000 }],
+      sessionCapUsdMicro: 4_000_000,
       openTasks: 2,
     }) as never;
-  const LEFT =
-    'Left for next time: "Write the FAQ" (about CHF 1.20); this session\'s CHF 4.00 was used.';
+  const LEFT = 'Left for next time: "Write the FAQ" (about $1.20); this session\'s $4.00 was used.';
 
   it("the budget's task and another Forerunner's pull request, then GitHub: each said once, exact; the Update carries it", () => {
     const pr = `"Write the about page in about.md" waits for ada's pull request #3, which does the same work.`;

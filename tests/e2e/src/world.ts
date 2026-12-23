@@ -302,7 +302,7 @@ export async function gateWorld(opts: GateWorldOptions = {}): Promise<GateWorld>
   const store = await openStore({ url: "sqlite::memory:", clock });
   const tokens = new TokenIssuer({ now: () => clock.now() });
   const kill = new KillSwitch(tokens);
-  const ports = statePorts(store, { chfPerUsd: () => 0.8 });
+  const ports = statePorts(store);
   const hooks = new EnforcementHooks({
     tokens,
     caps: new AllowAllCaps(),

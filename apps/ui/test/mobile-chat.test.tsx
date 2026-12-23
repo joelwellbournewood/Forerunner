@@ -47,7 +47,7 @@ describe("Chat screen", () => {
     await screen.findByRole("heading", { name: "Chat" });
     await user.type(
       screen.getByTestId("m-chat-input"),
-      "switch to the game and give it 15 francs until tomorrow",
+      "switch to the game and give it 15 dollars until tomorrow",
     );
     await user.click(screen.getByTestId("m-chat-send"));
     await screen.findByRole("heading", { name: "Remote control" });

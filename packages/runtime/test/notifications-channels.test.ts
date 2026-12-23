@@ -717,8 +717,8 @@ describe("producers", () => {
       stopReason: "done",
       // The session's result as the runner writes it (design §5, "Session result").
       summary:
-        '"Style the page" needs your decision (Inbox).\nDid 2 tasks: "Create index.html" and "Write script.js".\n1 task waits on it. CHF 1.87.',
-      spentUsdMicro: 2_345_678,
+        '"Style the page" needs your decision (Inbox).\nDid 2 tasks: "Create index.html" and "Write script.js".\n1 task waits on it. $1.87.',
+      spentUsdMicro: 1_874_000,
       completed: ["a", "b"],
       needsHuman: ["c"],
       projectId: "p-1",
@@ -731,7 +731,7 @@ describe("producers", () => {
     expect(ended).toMatchObject({
       kind: "session_ended",
       title: 'Quote page: "Style the page" needs your decision',
-      body: 'Did 2 tasks: "Create index.html" and "Write script.js". 1 task waits on it. CHF 1.87. Answer it in the Inbox.',
+      body: 'Did 2 tasks: "Create index.html" and "Write script.js". 1 task waits on it. $1.87. Answer it in the Inbox.',
       link: "/sessions/s-1",
       sessionId: "s-1",
       projectId: "p-1",
@@ -740,26 +740,24 @@ describe("producers", () => {
     const done = producers.sessionEnded("h-1", {
       ...facts,
       needsHuman: [],
-      summary: 'Did 2 tasks: "Create index.html" and "Write script.js". Nothing left. CHF 0.20.',
+      summary: 'Did 2 tasks: "Create index.html" and "Write script.js". Nothing left. $0.20.',
     });
     // A long title shortens the names in it at a word, never what happened.
     expect(done.title).toBe('Quote page: did 2 tasks: "Create…" and "Write script.js"');
     // The body says what the title does not: the title's sentence is never said twice (phase
     // E #89: a one-line result was the title and then the body again).
-    expect(done.body).toBe("Nothing left. CHF 0.20. Open the session for the details.");
+    expect(done.body).toBe("Nothing left. $0.20. Open the session for the details.");
     const stop = producers.sessionEnded("h-1", { ...facts, stopReason: "budget_exceeded" });
     expect(stop.kind).toBe("budget_stop");
-    // CHF (U-074): the ledger's figure when the facts carry it, else the default rate. A01 (ADR
-    // 0008): CHF 1.876542 in whole centimes toward zero (before, half-up: CHF 1.88), as the
-    // session's result says it.
-    expect(stop.title).toBe("Quote page: stopped, the budget is used (CHF 1.87 spent)");
+    // The exact amount spent to the nearest cent (ADR 0128), as the session's result says it.
+    expect(stop.title).toBe("Quote page: stopped, the budget is used ($1.87 spent)");
     expect(
       producers.sessionEnded("h-1", {
         ...facts,
         stopReason: "budget_exceeded",
-        spentChfMicro: 2_111_000,
+        spentUsdMicro: 2_111_000,
       }).title,
-    ).toBe("Quote page: stopped, the budget is used (CHF 2.11 spent)");
+    ).toBe("Quote page: stopped, the budget is used ($2.11 spent)");
     expect(stop.dedupeKey).toBe("session:s-1:budget");
   });
 
@@ -771,12 +769,11 @@ describe("producers", () => {
       sessionId: "s-2",
       status: "stopped",
       stopReason: "budget_month",
-      stopCapChfMicro: 230_000,
+      stopCapUsdMicro: 230_000,
       summary:
-        '"Write the manual" needs your decision (Inbox).\nEnded before this month\'s cap of CHF 0.23 ran out. CHF 0.04.',
-      news: ["Ended before this month's cap of CHF 0.23 ran out. CHF 0.04."],
-      spentUsdMicro: 50_000,
-      spentChfMicro: 40_000,
+        '"Write the manual" needs your decision (Inbox).\nEnded before this month\'s cap of $0.23 ran out. $0.04.',
+      news: ["Ended before this month's cap of $0.23 ran out. $0.04."],
+      spentUsdMicro: 40_000,
       completed: [],
       needsHuman: ["t-1"],
       projectId: "p-1",
@@ -785,46 +782,46 @@ describe("producers", () => {
     expect(producers.sessionEndIsNews(facts)).toBe(true);
     const month = producers.sessionEnded("h-1", facts);
     // The title has 60 characters: the limit; the amounts lead the body.
-    // fixup-w8-l4-leftovers (L4i-left-28): it ended before the cap ran out (CHF 0.04 of 0.23), as
+    // fixup-w8-l4-leftovers (L4i-left-28): it ended before the cap ran out ($0.04 of 0.23), as
     // the result says (before: "stopped at this month's cap").
     expect(month).toMatchObject({
       kind: "budget_stop",
       title: "Quote page: ended before this month's cap ran out",
-      body: "This month's cap is CHF 0.23. The session spent CHF 0.04. Raise the monthly spending cap in Settings to go on.",
+      body: "This month's cap is $0.23. The session spent $0.04. Raise the monthly spending cap in Settings to go on.",
       dedupeKey: "session:s-2:budget",
     });
     const project = producers.sessionEnded("h-1", {
       ...facts,
       stopReason: "budget_project",
-      stopCapChfMicro: 400_000,
-      news: ["Ended before the project's budget of CHF 0.40 ran out. CHF 0.04."],
+      stopCapUsdMicro: 400_000,
+      news: ["Ended before the project's budget of $0.40 ran out. $0.04."],
     });
     expect(project.title).toBe("Quote page: ended before the project's budget ran out");
     expect(project.body).toBe(
-      "The project's budget is CHF 0.40. The session spent CHF 0.04. Raise the project budget in Settings to go on.",
+      "The project's budget is $0.40. The session spent $0.04. Raise the project budget in Settings to go on.",
     );
     const plan = producers.sessionEnded("h-1", {
       ...facts,
       stopReason: "budget_plan",
       news: [
-        "Ended before the share of your Claude subscription that Forerunner may use ran out. CHF 0.04.",
+        "Ended before the share of your Claude subscription that Forerunner may use ran out. $0.04.",
       ],
     });
     expect(plan.title).toBe("Quote page: ended before your subscription's share ran out");
     expect(plan.body).toBe(
-      "The session spent CHF 0.04. It can go on once your Claude subscription's usage resets.",
+      "The session spent $0.04. It can go on once your Claude subscription's usage resets.",
     );
     // fixup-w8-l4-leftovers (L4i-left-28): a session that spent all of the limit (a call billed
     // more than it was checked for) says it stopped at it, as its result does.
     const past = producers.sessionEnded("h-1", {
       ...facts,
       stopReason: "budget_project",
-      stopCapChfMicro: 30_000,
-      news: ["Stopped at the project's budget of CHF 0.03. CHF 0.04."],
+      stopCapUsdMicro: 30_000,
+      news: ["Stopped at the project's budget of $0.03. $0.04."],
     });
     expect(past.title).toBe("Quote page: stopped at the project's budget");
     expect(past.body).toBe(
-      "The project's budget is CHF 0.03. The session spent CHF 0.04. Raise the project budget in Settings to go on.",
+      "The project's budget is $0.03. The session spent $0.04. Raise the project budget in Settings to go on.",
     );
   });
 
@@ -1098,18 +1095,17 @@ describe("producers", () => {
 
 describe("l4-starts-carried, run L4", () => {
   // L4g-left-3's sibling (validation rule 8): the budget-stop notification said "The session
-  // spent CHF 0.00." and "(CHF 0.00 spent)" for a session that spent under a centime, beside a
-  // result that said "Less than CHF 0.01." (W14-6: one money wording everywhere).
-  it("L4g-left-3 sibling: a budget stop that spent under a centime says 'less than CHF 0.01', never CHF 0.00", () => {
+  // spent $0.00." and "($0.00 spent)" for a session that spent under a cent, beside a
+  // result that said "Less than $0.01." (W14-6: one money wording everywhere).
+  it("L4g-left-3 sibling: a budget stop that spent under a cent says 'less than $0.01', never $0.00", () => {
     const facts = {
       sessionId: "s-3",
       status: "stopped",
       stopReason: "budget_project",
-      stopCapChfMicro: 400_000,
-      summary: "Ended before the project's budget of CHF 0.40 ran out. Less than CHF 0.01.",
-      news: ["Ended before the project's budget of CHF 0.40 ran out. Less than CHF 0.01."],
-      spentUsdMicro: 3_000,
-      spentChfMicro: 2_400,
+      stopCapUsdMicro: 400_000,
+      summary: "Ended before the project's budget of $0.40 ran out. Less than $0.01.",
+      news: ["Ended before the project's budget of $0.40 ran out. Less than $0.01."],
+      spentUsdMicro: 2_400,
       completed: [],
       needsHuman: ["t-1"],
       projectId: "p-1",
@@ -1117,12 +1113,12 @@ describe("l4-starts-carried, run L4", () => {
     };
     const project = producers.sessionEnded("h-1", facts);
     expect(project.body).toBe(
-      "The project's budget is CHF 0.40. The session spent less than CHF 0.01. Raise the project budget in Settings to go on.",
+      "The project's budget is $0.40. The session spent less than $0.01. Raise the project budget in Settings to go on.",
     );
     const used = producers.budgetStop("h-1", { ...facts, stopReason: "budget", news: [] });
-    // The title keeps its 60 characters (design §5 rule 1); it never says CHF 0.00.
-    expect(used.title).toMatch(/^Quote page: stopped, the budget is used \(less than CHF/);
+    // The title keeps its 60 characters (design §5 rule 1); it never says $0.00.
+    expect(used.title).toMatch(/^Quote page: stopped, the budget is used \(less than \$/);
     expect(used.title.length).toBeLessThanOrEqual(60);
-    expect(`${used.title} ${used.body}`).not.toContain("CHF 0.00");
+    expect(`${used.title} ${used.body}`).not.toContain("$0.00");
   });
 });

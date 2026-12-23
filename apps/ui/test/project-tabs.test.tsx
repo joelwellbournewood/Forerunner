@@ -531,16 +531,16 @@ describe("Costs tab", () => {
       costPerAccepted({
         key: "k",
         label: "l",
-        cost: { usdMicro: 1000, chfMicro: 800 },
+        cost: { usdMicro: 800 },
         runs: 3,
         accepted: 2,
       }),
-    ).toEqual({ usdMicro: 500, chfMicro: 400 });
+    ).toEqual({ usdMicro: 400 });
     expect(
       costPerAccepted({
         key: "k",
         label: "l",
-        cost: { usdMicro: 1000, chfMicro: 800 },
+        cost: { usdMicro: 800 },
         runs: 3,
         accepted: null,
       }),
@@ -548,7 +548,7 @@ describe("Costs tab", () => {
     renderApp("/projects/proj_atlas/costs");
     const model = await screen.findByTestId("cost-by-model");
     expect(model).toHaveTextContent("7 / 9 (78%)");
-    expect(within(model).getAllByTestId("cost-per-accepted")[0]).toHaveTextContent("CHF 3.20");
+    expect(within(model).getAllByTestId("cost-per-accepted")[0]).toHaveTextContent("$3.20");
     expect(within(model).getAllByTestId("cost-per-accepted")[1]).toHaveTextContent("—");
   });
 });

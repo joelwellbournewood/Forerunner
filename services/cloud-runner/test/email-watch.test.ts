@@ -117,7 +117,6 @@ async function world(
     pricing: { estimate: (i, o) => i + o * 5, cost: (u) => u.input_tokens + u.output_tokens },
     estimateModel: "fake-sonnet",
     classifierModel: "fake-haiku",
-    rates: { chfPerUsd: async () => 0.8 },
     dataDir: server.host, // never written in these tests (no attachments)
     pollIntervalMs: 60_000,
     push: opts.push ?? true,
@@ -191,10 +190,10 @@ describe("email watch", () => {
       autonomyLevel: 2,
       trigger: "email",
     });
-    // CHF 5 at 0.8 CHF/USD: the per-email cap in USD micro-units.
-    expect(w.cloud.started[0]?.capUsdMicro).toBe(6_250_000);
+    // The per-email cap, $5.00.
+    expect(w.cloud.started[0]?.capUsdMicro).toBe(5_000_000);
     const task = await w.store.task.mustGet(w.cloud.started[0]?.taskId ?? "");
-    expect(task).toMatchObject({ status: "ready", budget_usd_micro: 6_250_000 });
+    expect(task).toMatchObject({ status: "ready", budget_usd_micro: 5_000_000 });
     expect(w.outcomes).toEqual(["task"]);
     expect(w.watch.status).toMatchObject({ state: "watching", handled: 1 });
   });

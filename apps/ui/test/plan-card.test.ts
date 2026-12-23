@@ -53,15 +53,13 @@ describe("the plan card's words", () => {
 
   it("the total says what it covers", () => {
     const words = (agentTasks: number, estimated: number, personTasks = false) =>
-      planTotalWords({ agentTasks, estimated, total: "CHF 1.04", personTasks });
-    expect(words(3, 3)).toBe("About CHF 1.04 for the 3 tasks.");
-    expect(words(1, 1)).toBe("About CHF 1.04 for the task.");
+      planTotalWords({ agentTasks, estimated, total: "$1.04", personTasks });
+    expect(words(3, 3)).toBe("About $1.04 for the 3 tasks.");
+    expect(words(1, 1)).toBe("About $1.04 for the task.");
     expect(words(3, 2, true)).toBe(
-      "About CHF 1.04 for 2 of the 3 tasks the agent does; the other one has no estimate yet.",
+      "About $1.04 for 2 of the 3 tasks the agent does; the other one has no estimate yet.",
     );
-    expect(words(4, 2)).toBe(
-      "About CHF 1.04 for 2 of the 4 tasks; the other 2 have no estimate yet.",
-    );
+    expect(words(4, 2)).toBe("About $1.04 for 2 of the 4 tasks; the other 2 have no estimate yet.");
     expect(words(2, 0)).toBe("The cost of the 2 tasks is not known yet.");
     expect(words(0, 0, true)).toBe("");
   });

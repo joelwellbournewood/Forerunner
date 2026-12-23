@@ -39,7 +39,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106, U-107 and U-108 to U-118 are open; U-036 is won't fix. U-089 to U-098 are already named
+  U-106, U-107 and U-108 to U-119 are open; U-036 is won't fix. U-089 to U-098 are already named
   in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their
   entries are not written here yet.
 
@@ -139,6 +139,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-116 | 2026-12-20, the step-4 plan's read of the code (R0-16) | At 80% of the monthly spending cap or a project's budget nothing you could see marked the line (the agent loop raised an internal warning that nothing stored or showed), and the next task started anyway: the session ended Done, the money kept going until the cap itself stopped a task midway, and nothing on screen said the 80% line had been passed. The requirements promise the opposite (I.5: "At 80% of a cap: finish the current task, no new work."). | At 80% of this month's cap or the project's budget the task that runs finishes and no new one starts: the session ends "Stopped at 80% of this month's cap", its log names the tasks that did not start and what lets them start ('"Write the second page" did not start: no new task starts past 80% of this month's cap of CHF 40.00; raise it in Settings, or wait for next month.'), its result, the Inbox and the session's notification say "No new task started past 80% of this month's cap of CHF 40.00: raise it in Settings, or wait for next month.", and the phone's budget warning says "No new task started past 80% of this month's cap: raise it in Settings, or wait for next month.". On the Tasks tab those tasks read "Waits: this month's cap is past 80%" with **Open Settings**, and the project's status line says "2 tasks wait: this month's cap is past 80%". Once the cap is raised past the line, the rows read Ready and the next Start runs them; nothing starts by itself. While this month is past its cap, the project's line is not said. The share of your Claude subscription Forerunner may use stops new tasks at 80% too, as seen in a run's own calls, with "press Start next month, or raise its allowance first" (ADR 0112, amendment of 2026-12-21). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-117 | 2026-12-21, step 4's live calibration subset (R3a-01, critic 1.7.0) | The review sent back correct code at 72 because the worker's own test covered one criterion of three, in tasks whose brief said "Change only the files named in the goal", while tasks under the same line with no test at all were accepted; 8 of 10 clean outputs were accepted, under the 0.9 bar. It also said "The brief says new behaviour needs a test that runs it", which no brief says: that rule is the review's own. | The critic's test rule (critic 1.8.0) decides in order: tests a brief, a criterion, your words, a note or a skill the work must follow ask for are judged as that ask; where nothing asks and an explicit limit keeps the change to files that are not tests, or the tests are left to another task, a missing or partial test is no finding; otherwise new code with no test is sent back, and a test that covers part of it is a minor point at most, which never sends the work back on its own. A review that leans on one of its rules calls it "the review rules", never your brief, and the user guide says what those are. The calibration report keeps each review's findings in words (ADR 0104, amendment of 2026-12-21, for the owner to confirm). The live re-run on the real model is still to come. | open (fix committed; fixed once step 4's live re-run passes, CI is green and the owner has tried it) |
 | U-118 | 2026-12-21, step 4's walk with the real model (F116 to F119, F162, F163) | A project linked to a folder on your computer did no work: every task ended "needs you" and asked you to widen allowed paths, which nothing in the app offers. "Never uploaded" under Local only sounded as if agents would keep what is in it to themselves. | Agents work right in your folder; what you change meanwhile stays yours; Take this work out and Put it back undo and redo a task's work there; a whole drive or your home folder is refused; the Local only line says what agents do with it (ADR 0127). | open |
+| U-119 | 2026-12-22, the owner | Amounts are in Swiss francs while Claude is charged in dollars, so no figure in the app can be compared with the bill, a limit moves with the exchange rate, and small costs are cut off instead of rounded. | US dollars for everything, to the nearest cent; limits set in francs are converted once, with an Inbox card that names each (ADR 0128). | open |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1869,6 +1870,43 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   `docs` folder with the plan's documents (the plan's card said so). In Tasks, click **Take this work out** on a done task: its changes leave the
   folder. Click **Put it back**: they return. New project with `C:\` as the link: it is refused, and
   says why.
+
+### U-119 US dollars for everything
+
+- **Status:** open.
+- **Found:** 2026-12-22, the owner: "I think the whole app should be in the billing currency, which is
+  currently USD… just have dollars everywhere for everything."
+- **Cause:** every limit was a figure in francs with dollars built beside it at the day's rate (ADR
+  0008). Two amounts for one limit disagreed again and again, and shown amounts were cut toward zero.
+- **Fix ([ADR 0128](../decisions/0128-us-dollars-everywhere.md)):** one amount, in dollars, typed,
+  stored, enforced and shown; no exchange rate; one set of words for the app, the phone and the
+  logs. Limits an earlier version kept in francs are converted as the app starts, all of them
+  or none, with one card in the Inbox. "CHF 5" typed is refused in words, never taken as $5.
+- **Found while testing, before release:** a person with no monthly limit could not run anything
+  (rounding "no limit" left the whole numbers a computer holds exactly); the Undo of a budget change
+  would have written over a later one; two helpers called themselves for ever.
+- **Found by the review, before release:** the Undo of a change made before the update could leave no
+  limit at all; prices in francs in the person's own mails, tasks and briefs were turned into dollars; a
+  limit lowered in the new version went back up when an older one shared the store; "set the monthly
+  cap to 1,000" set $1; a yes given before the update could be refused after it.
+- **Found by a walk through the app as its owner, before release:** the result of a session from before
+  the update still named a budget in francs; the notice left out a budget raised for a night and the
+  budgets of unfinished tasks; Continue added a fraction of a cent more than its button said; on the
+  phone "50 cents" was read as $50 and "2k" as $2; the Undo of a budget that had been changed again
+  wrote over the later one, and the Undo of a project's first budget took its only limit away
+  without asking; the Start dialog, the log and the session review each gave another total for the
+  same three estimates.
+- **Tests:** `packages/billing/test/money.test.ts`, `packages/billing/test/caps.test.ts` ("the largest
+  amount there is"), `packages/runtime/test/francs-to-dollars.test.ts`,
+  `packages/commands/test/commands.test.ts` ("a limit another computer still keeps in francs"),
+  `packages/commands/test/undo.test.ts` ("a limit set again since is never written over"),
+  `apps/ui/test/mobile-intent.test.ts`, `apps/ui/test/project.test.tsx` ("Costs, to the cent"),
+  `apps/ui/test/real-daemon-dollars.test.ts` (a store the version before this one wrote),
+  `scripts/one-currency.test.ts`.
+- **Check in the app:** open Forerunner on your existing data. The Inbox has one card, "Forerunner now
+  counts in US dollars", with each limit as it was and as it is; press **Got it**. Settings → Basics
+  shows the same dollars. Close and open the app: the card does not come back. In Chat, type "set the
+  project budget to 5 francs": it asks for the amount in dollars.
 
 ### U-117 The review's test rule: a partial test under a file limit, and rules credited to the brief
 

@@ -19,7 +19,7 @@ export const ASK_HELPER_TOOL = "ask_helper";
 /**
  * The session event a helper's end writes (HL-4, HL-11). helpers-visible: its line is the
  * person's and carries the helper's cost as the event's own (its payload's `costUsdMicro` too);
- * the asker's `task.finished` carries only its own run's (`ownUsdMicro`), so each CHF is on one
+ * the asker's `task.finished` carries only its own run's (`ownUsdMicro`), so each amount is on one
  * line and the person's lines add up to the session's spend.
  */
 export const HELPER_FINISHED_EVENT = "helper.finished";

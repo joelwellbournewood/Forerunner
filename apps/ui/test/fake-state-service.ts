@@ -63,13 +63,6 @@ export interface FakeStateOptions {
    * project's session already waiting): the row fails with this sentence and nothing starts.
    */
   pcRefusesStart?: string | null;
-  /**
-   * w8i-tests-carried (W8h-wf6-mobile375): the service as started with FORERUNNER_CHF_PER_USD:
-   * every project card's money (budget, spend and `rate`, one US dollar) at this rate, as the
-   * real service's `projectCard` builds it (`money(usdMicro, chfPerUsd)`, services/state-api
-   * views.ts). Absent: the fixtures' 0.80.
-   */
-  chfPerUsd?: number;
 }
 
 /** A failure the simulated PC reports as a failed command. */
@@ -243,8 +236,7 @@ export const SCOPES_PHONE = [
 ];
 export const SCOPES_WEB = ["read", "write:inbox", "write:queue", "write:approvals"];
 
-export const RATE = 0.8;
-export const money = (usdMicro: number) => ({ usdMicro, chfMicro: Math.round(usdMicro * RATE) });
+export const money = (usdMicro: number) => ({ usdMicro });
 
 export const HUMAN_J = { id: "human_j", name: "J" };
 export const AGENT_J = { id: "agent_j", name: "J's agent", ownerHumanId: "human_j" };
@@ -259,10 +251,8 @@ export const FAKE_PROJECTS: ProjectCard[] = [
     autonomyLevel: 2,
     nextMilestone: { id: "ms_feeds", name: "Feeds parsed", targetDate: "2026-11-01" },
     health: "attention",
-    spend: money(12_500_000),
-    budget: money(62_500_000),
-    // w8f-words-fake (W8h-st5-mobilerate), as the state service: one US dollar at its rate.
-    rate: money(1_000_000),
+    spend: money(10_000_000),
+    budget: money(50_000_000),
     waitingOnYou: 2,
     latestCriticGrade: 78,
     lastSessionAt: "2026-10-19T20:00:00.000Z",
@@ -278,9 +268,7 @@ export const FAKE_PROJECTS: ProjectCard[] = [
     nextMilestone: null,
     health: "good",
     spend: money(0),
-    budget: money(25_000_000),
-    // w8f-words-fake (W8h-st5-mobilerate), as the state service: one US dollar at its rate.
-    rate: money(1_000_000),
+    budget: money(20_000_000),
     waitingOnYou: 0,
     latestCriticGrade: null,
     lastSessionAt: null,
@@ -295,10 +283,8 @@ export const FAKE_PROJECTS: ProjectCard[] = [
     autonomyLevel: 2,
     nextMilestone: { id: "ms_trade", name: "Trading loop", targetDate: "2026-11-15" },
     health: "good",
-    spend: money(5_000_000),
-    budget: money(50_000_000),
-    // w8f-words-fake (W8h-st5-mobilerate), as the state service: one US dollar at its rate.
-    rate: money(1_000_000),
+    spend: money(4_000_000),
+    budget: money(40_000_000),
     waitingOnYou: 1,
     latestCriticGrade: 85,
     lastSessionAt: "2026-10-18T22:00:00.000Z",
@@ -333,21 +319,21 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
     taskId: null,
     sessionId: null,
     kind: "approval",
-    // w8i-redo-minor-b (W8h-wr7-mobilechf): CHF with two decimals, as the daemon's budget.set
-    // card says it (before: "CHF 150", "CHF 250").
+    // w8i-redo-minor-b (W8h-wr7-mobilechf): amounts with two decimals, as the daemon's budget.set
+    // card says them (before: "$150", "$250").
     // w8j-plain-words (W8i-mb-fakeceiling, design section 5 rule 6): the row the commands
     // executor files for a raised monthly cap (`why` is the change's `what`, the steps its
     // rendered card, the options "approve on device" and "reject", the question in
     // `change_card.ask`), so the phone shows the words the person sees: "Raise the monthly cap
-    // to CHF 250.00?" with Approve and Reject. Before: "Raise the monthly hard ceiling from ...",
+    // to $250.00?" with Approve and Reject. Before: "Raise the monthly hard ceiling from ...",
     // with "Confirm" and "Decline", which the real service never sends.
     why: "the monthly cap",
     steps: [
       "Change: the monthly cap.",
-      "From CHF 150.00 to CHF 250.00.",
+      "From $150.00 to $250.00.",
       "Scope: everything.",
       "How long: until reverted.",
-      "Risk: high. Spend impact: +CHF 100.00.",
+      "Risk: high. Spend impact: +$100.00.",
       "Undo: Say undo or tap Undo in the change log.",
     ],
     options: ["approve on device", "reject"],
@@ -356,20 +342,20 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
     changeCard: {
       command: "budget.set",
       what: "the monthly cap",
-      oldValue: "CHF 150.00",
-      newValue: "CHF 250.00",
+      oldValue: "$150.00",
+      newValue: "$250.00",
       scope: "global",
       scopeLabel: "everything",
       duration: "until reverted",
-      impact: { risk: "high", costChfMicro: 100_000_000 },
+      impact: { risk: "high", costUsdMicro: 100_000_000 },
       undoHint: "Say undo or tap Undo in the change log.",
-      sentence: "Raised the monthly cap from CHF 150.00 to CHF 250.00. Undo.",
+      sentence: "Raised the monthly cap from $150.00 to $250.00. Undo.",
       projectId: null,
       projectName: null,
       usesActiveProject: false,
       expiresAt: null,
       reversible: true,
-      ask: "Raise the monthly cap to CHF 250.00?",
+      ask: "Raise the monthly cap to $250.00?",
       decision: "needs_device",
     },
     status: "open",
@@ -545,21 +531,7 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
   const state: FakeStateState = {
     humans: [clone(HUMAN_J)],
     agents: [clone(AGENT_J)],
-    projects:
-      options.chfPerUsd === undefined
-        ? clone(FAKE_PROJECTS)
-        : clone(FAKE_PROJECTS).map((p) => {
-            const at = (usdMicro: number) => ({
-              usdMicro,
-              chfMicro: Math.round(usdMicro * (options.chfPerUsd as number)),
-            });
-            return {
-              ...p,
-              budget: at(p.budget.usdMicro),
-              spend: at(p.spend.usdMicro),
-              rate: at(1_000_000),
-            };
-          }),
+    projects: clone(FAKE_PROJECTS),
     requests: clone(FAKE_REQUESTS),
     messages: clone(FAKE_MESSAGES),
     devices: [],
@@ -635,10 +607,10 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
     );
     // sk-carried-nc (W8j-pm5-phoneplan): an open plan card's tasks with the figures the daemon
     // kept on it, as the real service's view (`humanRequestViews`, `storedPlanTaskViews`).
-    const planTasks = storedPlanTaskViews(
-      { change_card: (r.changeCard ?? null) as never, status: r.status as never },
-      options.chfPerUsd ?? 0.8,
-    );
+    const planTasks = storedPlanTaskViews({
+      change_card: (r.changeCard ?? null) as never,
+      status: r.status as never,
+    });
     return {
       ...r,
       ...words,
@@ -662,7 +634,7 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
     return pending;
   };
 
-  const sessionFor = (projectId: string, budgetUsd: number): SessionView => ({
+  const sessionFor = (projectId: string, budgetUsdMicro: number): SessionView => ({
     id: nextId("sess"),
     agentId: AGENT_J.id,
     agentName: AGENT_J.name,
@@ -671,7 +643,7 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
     status: "running",
     startedAt: nowIso(),
     endedAt: null,
-    budgetCap: money(budgetUsd),
+    budgetCap: money(budgetUsdMicro),
     spent: money(0),
     stepCap: 60,
     steps: 0,
@@ -785,11 +757,8 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
           // As the PC's one start check: a refused start fails the row with its sentence.
           if (options.pcRefusesStart) throw new FakePcError("validation", options.pcRefusesStart);
           const pid = typeof step.params.project === "string" ? step.params.project : projectId;
-          const budgetChf = typeof step.params.budgetChf === "number" ? step.params.budgetChf : 5;
-          const session = sessionFor(
-            pid ?? "proj_pharma",
-            Math.round((budgetChf / RATE) * 1_000_000),
-          );
+          const budgetUsd = typeof step.params.budgetUsd === "number" ? step.params.budgetUsd : 5;
+          const session = sessionFor(pid ?? "proj_pharma", Math.round(budgetUsd * 1_000_000));
           state.sessions.push(session);
           sessionId = session.id;
           announce(

@@ -451,7 +451,7 @@ describe("w8i-redo-minor-b, wave 8: the kept-gone blocker is one line and keeps 
  * W8i-tc-replycut, review fixup (B2, design section 5 rule 1: a card body is at most two
  * sentences, longer detail elsewhere): a run that wrote no note and whose replies were cut off at
  * their length limit paused at the project's budget. Its card's body said the cut first, three
- * sentences ('Two of its replies were cut off at their length limit (CHF 0.07). It stopped before
+ * sentences ('Two of its replies were cut off at their length limit ($0.07). It stopped before
  * it wrote anything. Ready again once ...'). The body says what happened and what is next; the cut
  * is the item under "Where it stopped", as after a note. Real twins: real-daemon-budgets.test.ts
  * 'w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit' and
@@ -459,7 +459,7 @@ describe("w8i-redo-minor-b, wave 8: the kept-gone blocker is one line and keeps 
  */
 describe("w8i-redo-minor-b, wave 8: a paused card names cut replies under 'Where it stopped', its body two sentences (W8i-tc-replycut)", () => {
   for (const width of [375, 1280])
-    it(`at ${width} px: the body is two sentences with no word of the cut; 'Where it stopped' says the two cut replies and their CHF`, async () => {
+    it(`at ${width} px: the body is two sentences with no word of the cut; 'Where it stopped' says the two cut replies and their amount`, async () => {
       window.innerWidth = width;
       const harness = createHarness();
       const template = harness.daemon.state.requests[0];
@@ -485,8 +485,7 @@ describe("w8i-redo-minor-b, wave 8: a paused card names cut replies under 'Where
           title: '"Write the heron page" paused before the project\'s budget ran out',
           done: null,
           left: [],
-          chf_per_usd: 0.8,
-          reply_cut: { times: 2, cost_usd_micro: 87_500 },
+          reply_cut: { times: 2, cost_usd_micro: 70_000 },
         } as never,
       });
       renderApp("/inbox", harness);
@@ -509,6 +508,6 @@ describe("w8i-redo-minor-b, wave 8: a paused card names cut replies under 'Where
         within(lists[0] as HTMLElement)
           .getAllByTestId("request-list-item")
           .map((i) => i.textContent),
-      ).toEqual(["Two of its replies were cut off at their length limit (CHF 0.07)."]);
+      ).toEqual(["Two of its replies were cut off at their length limit ($0.07)."]);
     });
 });

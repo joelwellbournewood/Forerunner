@@ -12,7 +12,14 @@ import { ExternalLink } from "../components/ExternalLink.tsx";
 import { ReadAloud } from "../components/ReadAloud.tsx";
 import { EventText } from "../components/RichText.tsx";
 import { Badge, Button, ErrorBanner, Loading, SpendBar, statusTone } from "../components/ui.tsx";
-import { formatChf, formatMoney, type MoneyLike } from "../lib/money.ts";
+import {
+  centShares,
+  formatMoney,
+  formatUsd,
+  MICRO_PER_CENT,
+  type MoneyLike,
+  UNDER_A_CENT,
+} from "../lib/money.ts";
 import { currentFromLog, ENDED_SESSION } from "../lib/session-steps.ts";
 import { formatTime } from "../lib/time.ts";
 import { useClient, useStreamOptions, useUiState } from "../store/context.tsx";
@@ -49,9 +56,9 @@ const LEVEL_WORDS: Record<Exclude<Level, "info">, string> = {
 const ACTIVE = new Set(["planned", "running", "paused"]);
 /**
  * How often a working session's spend may read "Tasks in this session" again (d1109-sessions):
- * once a second, the stream's own pace, because the running task's CHF sits beside "Spent of
+ * once a second, the stream's own pace, because the running task's cost sits beside "Spent of
  * this session's budget" and the two must not disagree for longer than a glance (on the bench,
- * with 5 s, a one-task session read CHF 0.03 on the meter beside CHF 0.02 on its task).
+ * with 5 s, a one-task session read $0.03 on the meter beside $0.02 on its task).
  */
 const TASKS_READ_MS = 1_000;
 /** A session in one of these has ended: its log is complete and nothing more streams (U-071). */
@@ -96,10 +103,10 @@ export interface SessionPullRequest {
 }
 
 /**
- * live-early (W8j-lce-retrylogcost): the CHF figure a log line shows. The person's lines show the
+ * live-early (W8j-lce-retrylogcost): the dollar figure a log line shows. The person's lines show the
  * daemon's `lineCost` where it has one (a critic's line that tells a run that could not do the
  * work shows that run's spend too, its own line being a detail), so they add up to the session's
- * spend. Details shows the daemon's `detailCost` where it has one: the review's CHF is on its own
+ * spend. Details shows the daemon's `detailCost` where it has one: the review's cost is on its own
  * "Critic review" line there, so the critic's verdict line shows none of it (fixup live-early,
  * B2), and Details adds up to the session's spend as well.
  */
@@ -107,75 +114,51 @@ export function shownCost(e: EventView, details: boolean): EventView["cost"] {
   return details ? (e.detailCost ?? e.cost) : (e.lineCost ?? e.cost);
 }
 
-/** A line's CHF as the session page shows it, and its text saying the same figure. */
+/** A line's cost as the session page shows it, and its text saying the same figure. */
 export interface ShownFigure {
-  /** "CHF 0.02", or "less than CHF 0.01" for a line that moves the spend by less than a centime. */
+  /** "$0.02", or "less than $0.01" for a line that moves the spend by less than a cent. */
   words: string;
   text: string;
 }
 
 /**
- * fixup2 live-early (N5, W8j-lce-retrylogcost): the CHF figure each line of `lines` (the lines the
+ * fixup2 live-early (N5, W8j-lce-retrylogcost): the dollar figure each line of `lines` (the lines the
  * page shows, in order, Details on or off) shows, and its text, so the figures the person reads
- * add up, at the centimes shown, to the session's spend the page shows (`spent`). Each line's own
- * figure rounded alone did not: three runs of CHF 0.015 each read CHF 0.02 three times, CHF 0.06,
- * against the session's CHF 0.05 (spent 45000 µCHF). Each line shows instead how far it moves the
- * running total, rounded to the centime: the total in USD (each line's figure, `shownCost`) at
- * the session's own rate (its spend's CHF over its USD, the rate the daemon books its lines at),
- * so the last line ends on the spend exactly. A line is within a centime of its own figure; one
- * that moves the rounded total by nothing reads "less than CHF 0.01". A line whose text says its
+ * add up, at the cents shown, to the session's spend the page shows. Each line's own figure
+ * rounded alone did not: three runs of $0.015 each read $0.02 three times, $0.06, against the
+ * session's $0.05. Each line shows instead how far it moves the running total as it reads
+ * (`centShares`), so the last line ends on the spend exactly. A line is within a cent of its own
+ * figure; one that moves the total by nothing reads "less than $0.01". A line whose text says its
  * own figure (`costQuote`) says this one in its place. Lines without a cost show none.
  */
 export function shownFigures(
   lines: readonly EventView[],
   details: boolean,
-  spent?: MoneyLike | null,
 ): Map<string, ShownFigure> {
-  const rate = spent && spent.usdMicro > 0 && spent.chfMicro > 0 ? spent : null;
-  let usd = 0;
-  let chf = 0;
-  let centimes = 0;
-  const parts: {
-    e: EventView;
-    part: number;
-    own: number;
-    at?: number;
-    quote?: string;
-    most?: number;
-  }[] = [];
-  for (const e of lines) {
-    const own = shownCost(e, details);
-    usd += own.usdMicro;
-    chf += own.chfMicro;
-    if (!(own.chfMicro > 0)) continue;
-    const total = rate
-      ? usd === rate.usdMicro
-        ? rate.chfMicro
-        : Math.round((usd * rate.chfMicro) / rate.usdMicro)
-      : chf;
-    // A01 (W8j-lce-sharetasks; ADR 0008): the running total in the whole centimes it holds, as
-    // the header says the spend; before, half-up, so the shares could add up to a centime more.
-    const now = Math.max(centimes, Math.floor(Math.round(total) / 10_000));
+  const paid = lines
+    .map((e) => ({ e, usd: shownCost(e, details).usdMicro }))
+    .filter((l) => l.usd > 0);
+  const shares = centShares(paid.map((l) => l.usd));
+  const parts = paid.map(({ e, usd }, i) => {
     // A01 (W8j-lce-quotematch): the quote only where the daemon says it starts; before, a line
     // without one had its last match of the words replaced, which could be in a task's title.
     const quoted =
       !!e.costQuote &&
-      own.usdMicro === e.cost.usdMicro &&
+      usd === e.cost.usdMicro &&
       typeof e.costQuoteAt === "number" &&
       e.text.startsWith(e.costQuote, e.costQuoteAt);
-    parts.push({
+    return {
       e,
-      part: now - centimes,
-      own: Math.floor(own.chfMicro / 10_000),
+      part: (shares[i] ?? 0) / MICRO_PER_CENT,
+      own: Math.floor(usd / MICRO_PER_CENT),
       ...(quoted ? { at: e.costQuoteAt, quote: e.costQuote } : {}),
       ...(quoted && typeof e.costQuoteMost === "number" ? { most: e.costQuoteMost } : {}),
-    });
-    centimes = now;
-  }
+    };
+  });
   keepWithinMost(parts);
   const out = new Map<string, ShownFigure>();
   for (const { e, part, at, quote } of parts) {
-    const words = part > 0 ? formatChf(part * 10_000) : "less than CHF 0.01";
+    const words = part > 0 ? formatUsd(part * MICRO_PER_CENT) : UNDER_A_CENT;
     out.set(e.id, {
       words,
       text: at !== undefined && quote ? sayPart(e.text, at, quote, words, part) : e.text,
@@ -186,29 +169,29 @@ export function shownFigures(
 
 const THIS_RUN = "this run spent ";
 const IN_ALL =
-  /^( and its helpers? ((?:less than )?CHF [\d',]+\.\d\d))?, ((?:less than )?CHF [\d',]+\.\d\d) in all,/;
+  /^( and its helpers? ((?:less than )?\$[\d,]+\.\d\d))?, ((?:less than )?\$[\d,]+\.\d\d) in all,/;
 
-/** "CHF 0.03" as 3 centimes, "CHF 1'234.50" as 123450; "less than CHF 0.01" as 0. */
-function centimesOfWords(words: string): number {
-  const m = /^CHF ([\d',]+)\.(\d\d)$/.exec(words);
+/** "$0.03" as 3 cents, "$1,234.50" as 123450; "less than $0.01" as 0. */
+function centsOfWords(words: string): number {
+  const m = /^\$([\d,]+)\.(\d\d)$/.exec(words);
   return m?.[1] && m[2] ? Number(m[1].replace(/[',]/g, "")) * 100 + Number(m[2]) : 0;
 }
 
 /**
- * A line's text with its part (`words`, `part` centimes) said where its sentence says its own
+ * A line's text with its part (`words`, `part` cents) said where its sentence says its own
  * figure (`quote` at `at`). A01 (W8j-lce-stopquote; ADR 0008 amendment of 2026-12-09): a run's
- * sentence that says the task's spend in all after its own ('this run spent CHF 0.24, CHF 0.25
+ * sentence that says the task's spend in all after its own ('this run spent $0.24, $0.25
  * in all, and listed ...') says its part in one figure where the part reaches what is left of
- * the in all after its helpers ('it spent CHF 0.25 and listed ...'): before, it read "this run
- * spent CHF 0.25, CHF 0.25 in all", the run's figure and the running total one figure.
+ * the in all after its helpers ('it spent $0.25 and listed ...'): before, it read "this run
+ * spent $0.25, $0.25 in all", the run's figure and the running total one figure.
  */
 function sayPart(text: string, at: number, quote: string, words: string, part: number): string {
   const before = text.slice(0, at);
   const after = text.slice(at + quote.length);
   const pair = before.endsWith(THIS_RUN) ? IN_ALL.exec(after) : null;
   if (pair?.[3]) {
-    const helpers = pair[2] === undefined ? 0 : centimesOfWords(pair[2]);
-    if (part > centimesOfWords(pair[3]) - Math.max(1, helpers))
+    const helpers = pair[2] === undefined ? 0 : centsOfWords(pair[2]);
+    if (part > centsOfWords(pair[3]) - Math.max(1, helpers))
       return `${before.slice(0, -THIS_RUN.length)}it spent ${words}${pair[1] ?? ""}${after.slice(pair[0].length)}`;
   }
   return `${before}${words}${after}`;
@@ -217,11 +200,11 @@ function sayPart(text: string, at: number, quote: string, words: string, part: n
 /**
  * A01 (W8j-lce-stopquote; ADR 0008 amendment of 2026-12-09): a line whose sentence bounds what it
  * may say it spent (`costQuoteMost`: the limit it names less the room it keeps, a helper's cap,
- * below the task's spend in all) says no more than that; the centime over goes to the nearest
+ * below the task's spend in all) says no more than that; the cent over goes to the nearest
  * line, earlier first, whose part was cut down (its part is its own figure, not one more) and
  * that has room for it, so the parts still add up to the session's spend and each stays within a
- * centime of its own CHF. Before, a run's part a centime over its own figure read "paused before
- * its budget of CHF 0.04 ran out: it spent CHF 0.05", or "this run spent CHF 0.13, CHF 0.13 in
+ * cent of its own figure. Before, a run's part a cent over its own figure read "paused before
+ * its budget of $0.04 ran out: it spent $0.05", or "this run spent $0.13, $0.13 in
  * all". Where no line can take it (none in practice), the part stays as it was.
  */
 function keepWithinMost(parts: { part: number; own: number; most?: number }[]): void {
@@ -246,13 +229,13 @@ function keepWithinMost(parts: { part: number; own: number; most?: number }[]): 
 }
 
 /**
- * fixup3 live-early (R3): the CHF "Tasks in this session" shows for each task, so the page says
+ * fixup3 live-early (R3): the amount "Tasks in this session" shows for each task, so the page says
  * one figure for what a task spent: the figures beside the task's lines in the log as the person
  * reads it (`personFigures`, Details off), added up, where those lines hold all the task spent in
  * the session (`spent`, the daemon's ledger figure for the task in this session). Each task's
- * own spend rounded alone did not: a paused run of CHF 0.0252 read CHF 0.03 there beside its
- * line's "it spent CHF 0.02" (its part of the session's CHF 0.07), and the tasks added up to
- * CHF 0.08. Where the lines hold less (a run still in flight, a log read only in part), the
+ * own spend rounded alone did not: a paused run of $0.0252 read $0.03 there beside its
+ * line's "it spent $0.02" (its part of the session's $0.07), and the tasks added up to
+ * $0.08. Where the lines hold less (a run still in flight, a log read only in part), the
  * daemon's figure (`spentWords`) stays.
  */
 export function taskFigures(
@@ -263,7 +246,7 @@ export function taskFigures(
   const out = new Map<string, string>();
   for (const t of tasks) {
     let usd = 0;
-    let centimes = 0;
+    let cents = 0;
     let any = false;
     for (const e of lines) {
       const f = personFigures.get(e.id);
@@ -271,15 +254,15 @@ export function taskFigures(
       if (!f || p.taskId !== t.id) continue;
       any = true;
       usd += shownCost(e, false).usdMicro;
-      // A01: a figure of a thousand francs or more reads "CHF 1'234.50" (it was left out).
-      centimes += centimesOfWords(f.words);
+      // A01: a figure of a thousand dollars or more reads "$1,234.50" (it was left out).
+      cents += centsOfWords(f.words);
     }
     out.set(
       t.id,
       any && usd === t.spent.usdMicro && t.spent.usdMicro > 0
-        ? centimes > 0
-          ? formatChf(centimes * 10_000)
-          : "less than CHF 0.01"
+        ? cents > 0
+          ? formatUsd(cents * MICRO_PER_CENT)
+          : UNDER_A_CENT
         : t.spentWords,
     );
   }
@@ -290,16 +273,15 @@ export function taskFigures(
  * fixup3 live-early (R3): "Tasks in this session" says the figures of each task's lines as the
  * person reads them (Details off), whichever view the log is in (`taskFigures`). A01
  * (W8j-lce-sharetasks): the page's one place for it, so a case reads the panel the page shows
- * beside the paused line's share under Details as well (the shares are cut to whole centimes, as
+ * beside the paused line's share under Details as well (the shares are cut to whole cents, as
  * the header says the spend).
  */
 export function sessionTaskWords(
   events: readonly EventView[],
-  spent: MoneyLike | null | undefined,
   tasks: readonly { id: string; spent: MoneyLike; spentWords: string }[],
 ): Map<string, string> {
   const person = events.filter((e) => e.audience === "person");
-  return taskFigures(person, shownFigures(person, false, spent), tasks);
+  return taskFigures(person, shownFigures(person, false), tasks);
 }
 
 /**
@@ -365,7 +347,7 @@ export function SessionPage() {
    * Design §3.7: the log shows person-level lines; Details adds the internal events in their own
    * words and the level filters. Their type names, numbers and payloads are behind a switch of
    * their own, "Show the raw events" (l3-small, run L3; live check 3, L3-run-12: Details showed
-   * "#47 critic.session_review" and a JSON block with ids and USD micro-units).
+   * "#47 critic.session_review" and a JSON block with ids and micro-units).
    */
   const [details, setDetails] = useState(false);
   const [raw, setRaw] = useState(false);
@@ -477,16 +459,16 @@ export function SessionPage() {
 
   // The session's tasks, read again when a task starts or ends here, when the session ends, and
   // while it works when its spend moves (a model call of the running task was booked), at most
-  // every TASKS_READ_MS, so the running task's CHF follows "Spent of this session's budget"
-  // (W15-21's "CHF 0.00 until the run returns" on this page; d1109-sessions review).
+  // every TASKS_READ_MS, so the running task's cost follows "Spent of this session's budget"
+  // (W15-21's "$0.00 until the run returns" on this page; d1109-sessions review).
   const tasksAbort = useRef<AbortController | null>(null);
   /** When the spend last read the tasks, and the spend the tasks were last read at. */
-  const spendRead = useRef<{ at: number; chfMicro: number | null }>({ at: 0, chfMicro: null });
+  const spendRead = useRef<{ at: number; usdMicro: number | null }>({ at: 0, usdMicro: null });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new session's page starts afresh
   useEffect(() => {
     const controller = new AbortController();
     tasksAbort.current = controller;
-    spendRead.current = { at: 0, chfMicro: null };
+    spendRead.current = { at: 0, usdMicro: null };
     setTasks(null);
     return () => controller.abort();
   }, [id]);
@@ -517,19 +499,19 @@ export function SessionPage() {
     void readTasks();
   }, [readTasks, sessionStatus, taskMoves, whereItRuns]);
   const spentWhileWorking =
-    session?.id === id && !ENDED.has(session.status) ? session.spent.chfMicro : null;
+    session?.id === id && !ENDED.has(session.status) ? session.spent.usdMicro : null;
   useEffect(() => {
     if (spentWhileWorking === null) return;
     const was = spendRead.current;
     // The first figure is the one the tasks were first read at.
-    if (was.chfMicro === null) {
-      spendRead.current = { ...was, chfMicro: spentWhileWorking };
+    if (was.usdMicro === null) {
+      spendRead.current = { ...was, usdMicro: spentWhileWorking };
       return;
     }
-    if (was.chfMicro === spentWhileWorking) return;
+    if (was.usdMicro === spentWhileWorking) return;
     const timer = setTimeout(
       () => {
-        spendRead.current = { at: Date.now(), chfMicro: spentWhileWorking };
+        spendRead.current = { at: Date.now(), usdMicro: spentWhileWorking };
         void readTasks();
       },
       Math.max(0, was.at + TASKS_READ_MS - Date.now()),
@@ -547,17 +529,10 @@ export function SessionPage() {
     () => (details ? shown.filter((e) => filters.has(e.level)) : shown),
     [shown, filters, details],
   );
-  // fixup2 live-early (N5): each line's CHF as its part of the session's spend, over every line
+  // fixup2 live-early (N5): each line's cost as its part of the session's spend, over every line
   // of this view (a level filter hides lines, never moves a figure), so the figures add up.
-  const shownSpent = session?.spent ?? null;
-  const figures = useMemo(
-    () => shownFigures(shown, details, shownSpent),
-    [shown, details, shownSpent],
-  );
-  const taskWords = useMemo(
-    () => sessionTaskWords(events, shownSpent, tasks?.tasks ?? []),
-    [events, shownSpent, tasks],
-  );
+  const figures = useMemo(() => shownFigures(shown, details), [shown, details]);
+  const taskWords = useMemo(() => sessionTaskWords(events, tasks?.tasks ?? []), [events, tasks]);
   const counts = useMemo(() => {
     const c: Record<Level, number> = { info: 0, warning: 0, escalation: 0, error: 0 };
     for (const e of shown) c[e.level] += 1;
@@ -748,7 +723,7 @@ export function SessionPage() {
               </div>
               {/* w8f-words-fake (W8h-od3-runline, never cut): a gone computer's session shows
                   no live steps under "Its task when last seen": they said what the run does now
-                  ("This run may spend CHF 2.40: before a step ... it is told to wrap up"), which
+                  ("This run may spend $2.40: before a step ... it is told to wrap up"), which
                   nothing here knows. The log below keeps each line with its time. */}
               {current && !between.review && !gone && current.steps.length > 0 ? (
                 <ul
@@ -772,10 +747,10 @@ export function SessionPage() {
               cap={session.budgetCap}
               label="Spent of this session's budget"
               testId="session-spend"
-              // w8i-words-nc (W8e-left-73): no "CHF 0.00 of CHF 5.00 (0%)" for a session that
+              // w8i-words-nc (W8e-left-73): no "$0.00 of $5.00 (0%)" for a session that
               // spent nothing.
               nothingSpent={
-                session.budgetCap.chfMicro > 0
+                session.budgetCap.usdMicro > 0
                   ? `Nothing spent of this session's budget of ${formatMoney(session.budgetCap)}`
                   : "Nothing spent"
               }

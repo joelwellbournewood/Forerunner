@@ -135,8 +135,6 @@ export interface ExtensionRegistryDeps {
   events?: ExtensionEventSink;
   fetch?: FetchLike;
   fetchTimeoutMs?: number;
-  /** CHF per USD for the cost column; the billing package supplies the daily rate. */
-  chfPerUsd?: () => number;
   /** Cost recorded elsewhere for this extension (a ledger query), added to the row counter. */
   ledgerCost?: (extensionId: string) => Promise<number>;
 }
@@ -1314,7 +1312,6 @@ export class ExtensionRegistry {
       }
     }
     const usdMicro = row.cost_usd_micro + extra;
-    const rate = this.deps.chfPerUsd?.() ?? 0;
     const managedIn = managedPlaceOf(row);
     return {
       id: row.id,
@@ -1331,7 +1328,7 @@ export class ExtensionRegistry {
       confirmIn: row.status === ROW_STATUS_PENDING ? (cfg.confirmIn ?? "inbox") : null,
       managedIn,
       review: cfg.pendingReview ?? cfg.review,
-      cost: { usdMicro, chfMicro: Math.round(usdMicro * rate) },
+      cost: { usdMicro },
       version: row.ext_version,
       source: row.source_url,
       installedAt: row.created_at,

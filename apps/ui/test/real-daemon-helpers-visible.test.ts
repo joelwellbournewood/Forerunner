@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
-import { formatChf } from "../src/lib/money.ts";
+import { formatUsd } from "../src/lib/money.ts";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { shownCost, shownFigures } from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually, ShiftedClock } from "./real-daemon-harness.ts";
@@ -113,8 +113,8 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
 
   /**
    * The money every way a helper ends keeps: the task's figure is its runs' rows (the helper's
-   * included) and its ledger; each line's CHF, Details off and on, adds up to the session's spend;
-   * the task's line is its own run's row, the helper's line the helper's row (each CHF once).
+   * included) and its ledger; each line's amount, Details off and on, adds up to the session's spend;
+   * the task's line is its own run's row, the helper's line the helper's row (each amount once).
    */
   async function moneyAgrees(
     w: { rt: RuntimeApp; client: DaemonClient },
@@ -167,7 +167,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     return { task, runs, events, session, shown };
   }
 
-  it("the log says when the coder asked a helper, how it ended and what the coder kept; the drawer's Helpers section says the same; each CHF once", async () => {
+  it("the log says when the coder asked a helper, how it ended and what the coder kept; the drawer's Helpers section says the same; each amount once", async () => {
     const w = await world();
     const { projectId, workspace } = await project(w);
     const created = await w.client.createTask(projectId, {
@@ -177,7 +177,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       specialist: "coder",
     });
     const sessionId = await runToEnd(w.client, w.agentId, projectId);
-    const { runs, events, session } = await moneyAgrees(w, sessionId, created.id);
+    const { runs, events } = await moneyAgrees(w, sessionId, created.id);
     const helper = runs.find((r) => r.parent_run_id);
     const parent = runs.find((r) => r.id === helper?.parent_run_id);
     if (!helper || !parent) throw new Error("no helper ran");
@@ -217,17 +217,16 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       "helper.used",
       "task.finished",
     ]);
-    const rate = session.spent.chfMicro / session.spent.usdMicro;
     const started = person.find((e) => e.type === "helper.started")?.text ?? "";
-    const cap = /; it may spend up to (CHF \d+\.\d\d) of this task's budget\.$/.exec(started)?.[1];
+    const cap = /; it may spend up to (\$\d+\.\d\d) of this task's budget\.$/.exec(started)?.[1];
     expect(started).toMatch(/^The coder asked a helper (\((Haiku|Sonnet|Opus)\) )?to \S/);
-    expect(cap).toBe(formatChf(Math.round(brief.capUsdMicro * rate)));
+    expect(cap).toBe(formatUsd(brief.capUsdMicro));
     const end = person.find((e) => e.type === "helper.finished");
-    // Its CHF as the person reads it: never "CHF 0.00" for a cost above nothing.
-    const endChf = formatChf(end?.cost.chfMicro ?? 0);
+    // Its amount as the person reads it: never "$0.00" for a cost above nothing.
+    const endUsd = formatUsd(end?.cost.usdMicro ?? 0);
     const endWords = (
-      (end?.cost.usdMicro ?? 0) > 0 && endChf === "CHF 0.00" ? "less than CHF 0.01" : endChf
-    ).replace(".", "\\.");
+      (end?.cost.usdMicro ?? 0) > 0 && endUsd === "$0.00" ? "less than $0.01" : endUsd
+    ).replace(/[.$]/g, "\\$&");
     expect(end?.cost.usdMicro).toBeGreaterThan(0);
     // The coder may run commands here (its own lease is this computer's process stand-in) and
     // asked its helper for them; this home has no container engine, so the helper's copy got no
@@ -257,8 +256,8 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     expect(person.find((e) => e.type === "helper.used")?.text).toBe(
       `The coder used the helper's draft (${kept} of ${addedCount} ${addedCount === 1 ? "line" : "lines"} kept).`,
     );
-    // The figures the page shows add up, the helper's CHF on its own line, once.
-    const figures = shownFigures(person, false, session.spent);
+    // The figures the page shows add up, the helper's amount on its own line, once.
+    const figures = shownFigures(person, false);
     expect(figures.get(end?.id ?? "")?.text).toContain(" for ");
 
     // The drawer: the Helpers section says the same as the log.
@@ -570,7 +569,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     }
   }, 120_000);
 
-  it("Stop while the helper works: its line says it was stopped with the coder's run, the drawer says Stopped, each CHF once", async () => {
+  it("Stop while the helper works: its line says it was stopped with the coder's run, the drawer says Stopped, each amount once", async () => {
     const w = await world();
     const { projectId } = await project(w);
     let reached: () => void = () => {};
@@ -614,7 +613,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     const end = events.find((e) => e.type === "helper.finished");
     expect(end?.audience).toBe("person");
     expect(end?.text).toMatch(
-      /^The coder's helper was stopped with the coder's run after (less than a minute|\d+ min)( for (CHF \d+\.\d\d|less than CHF 0\.01))?\.$/,
+      /^The coder's helper was stopped with the coder's run after (less than a minute|\d+ min)( for (\$\d+\.\d\d|less than \$0\.01))?\.$/,
     );
     expect(end?.cost.usdMicro).toBe(helper?.cost_usd_micro);
     const drawer = await w.client.task(created.id);
@@ -622,17 +621,17 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
   }, 120_000);
 
   // fixup2 of helpers-visible (item C, HL-11's acceptance): a helper stopped by this month's cap
-  // names the cap with its CHF figure, on its log line and in the drawer, as the session's own
+  // names the cap with its dollar figure, on its log line and in the drawer, as the session's own
   // end does. The person lowers the month's cap in Settings while the helper's first call is
   // answered (it was admitted under the old cap); a minute later (the caps are read once a
   // minute, `DynamicCaps`) the helper's next call meets the new one.
-  it("a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once; the same after a restart", async () => {
+  it("a helper stopped by this month's cap: its line and the drawer name the cap with its amount, as Settings shows it; each amount once; the same after a restart", async () => {
     const clock = new SteppedClock("2026-03-05T08:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-ui-helpers-cap-"));
     homes.push(home);
     const w = await world({}, home, clock);
     const { projectId } = await project(w);
-    // A first task this month, with its helper, so the month has booked more than CHF 0.01.
+    // A first task this month, with its helper, so the month has booked more than $0.01.
     await w.client.createTask(projectId, {
       title: TITLE,
       outcome: OUTCOME,
@@ -641,15 +640,15 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     });
     const before = await runToEnd(w.client, w.agentId, projectId);
     await settleSessions(w.rt);
-    expect((await w.client.session(before)).spent.chfMicro).toBeGreaterThan(10_000);
+    expect((await w.client.session(before)).spent.usdMicro).toBeGreaterThan(10_000);
     let lowered = null as Promise<unknown> | null;
     const inner = w.provider.stream.bind(w.provider);
     w.provider.stream = (req) => {
       const helperCall = (req.origin?.label ?? "").startsWith("coder-helper ");
       if (!helperCall || lowered) return inner(req);
-      // As Settings sends a lowered monthly cap: CHF 0.01, below what the month has booked.
+      // As Settings sends a lowered monthly cap: $0.01, below what the month has booked.
       lowered = w.client.executeCommands({
-        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 0.01 } }],
+        commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 0.01 } }],
         source: "ui",
         confirm: "tap",
       });
@@ -679,14 +678,14 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     const { events, runs } = await moneyAgrees(w, sessionId, created.id);
     const helper = runs.find((r) => r.parent_run_id);
     expect(helper, "the helper ran").toBeDefined();
-    // The cap's CHF as Settings shows it now.
-    const capWords = formatChf((await w.client.me()).monthlyCap.chfMicro);
-    expect(capWords).toBe("CHF 0.01");
+    // The cap as Settings shows it now.
+    const capWords = formatUsd((await w.client.me()).monthlyCap.usdMicro);
+    expect(capWords).toBe("$0.01");
     const end = events.find((e) => e.type === "helper.finished");
     expect(end?.audience).toBe("person");
     expect(end?.text).toMatch(
       new RegExp(
-        `^The coder's helper stopped at this month's cap of ${capWords.replace(".", "\\.")} after (less than a minute|\\d+ min)( for (CHF \\d+\\.\\d\\d|less than CHF 0\\.01))?; (its partial (draft|answer) went back to the coder|it had nothing to hand back)\\.$`,
+        `^The coder's helper stopped at this month's cap of ${capWords.replace(/[.$]/g, "\\$&")} after (less than a minute|\\d+ min)( for (\\$\\d+\\.\\d\\d|less than \\$0\\.01))?; (its partial (draft|answer) went back to the coder|it had nothing to hand back)\\.$`,
       ),
     );
     expect(end?.cost.usdMicro).toBe(helper?.cost_usd_micro);
@@ -695,9 +694,8 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       `Stopped at this month's cap of ${capWords}`,
     ]);
 
-    // The daemon starts again on the same home (U-104 part A's suite run: the cap's CHF is kept
-    // with the helper's line and its result, so the restart reads the same figure, never the
-    // USD read back at the session's booked rate).
+    // The daemon starts again on the same home (U-104 part A's suite run: the cap is kept
+    // with the helper's line and its result, so the restart reads the same figure).
     await settleSessions(w.rt);
     await w.rt.close();
     rt = undefined;
@@ -711,22 +709,22 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     ]);
   }, 180_000);
 
-  // A01 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09): a CHF budget the person types
-  // has at most two decimals, and the route refuses CHF 0.012 in words; a case at CHF 0.012 keeps
+  // A01 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09): a dollar budget the person types
+  // has at most two decimals, and the route refuses $0.012 in words; a case at $0.012 keeps
   // its figure as a budget stored before that rule (the store's row), the others go through the
   // route as New task sends them.
-  const wholeCentimes = (chf: number) => Math.abs(Math.round(chf * 100) - chf * 100) < 1e-9;
-  const storeBudgetIfOffCentime = async (
+  const wholeCents = (usd: number) => Math.abs(Math.round(usd * 100) - usd * 100) < 1e-9;
+  const storeBudgetIfOffCent = async (
     w: Awaited<ReturnType<typeof world>>,
     taskId: string,
-    chf: number | null,
+    usd: number | null,
   ) => {
-    if (chf !== null && !wholeCentimes(chf))
-      await w.rt.store.task.patch(taskId, { budget_chf_micro: Math.round(chf * 1_000_000) });
+    if (usd !== null && !wholeCents(usd))
+      await w.rt.store.task.patch(taskId, { budget_usd_micro: Math.round(usd * 1_000_000) });
   };
 
-  for (const chf of [0.06, 0.02, 0.012])
-    it(`a task budget of CHF ${chf}: the coder's row, its line and its own sentence say the same CHF, the helper's CHF is on its own line, all add up`, async () => {
+  for (const usd of [0.06, 0.02, 0.012])
+    it(`a task budget of $${usd}: the coder's row, its line and its own sentence say the same amount, the helper's amount is on its own line, all add up`, async () => {
       const w = await world();
       const { projectId } = await project(w);
       const created = await w.client.createTask(projectId, {
@@ -734,15 +732,15 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
         outcome: OUTCOME,
         riskTier: 1,
         specialist: "coder",
-        ...(wholeCentimes(chf) ? { budgetChfMicro: Math.round(chf * 1_000_000) } : {}),
+        ...(wholeCents(usd) ? { budgetUsdMicro: Math.round(usd * 1_000_000) } : {}),
       });
-      await storeBudgetIfOffCentime(w, created.id, chf);
+      await storeBudgetIfOffCent(w, created.id, usd);
       const sessionId = await runToEnd(w.client, w.agentId, projectId);
       const { events, runs } = await moneyAgrees(w, sessionId, created.id);
       const work = runs.filter((r) => !r.parent_run_id && r.specialist !== "critic");
-      // A paused run's own sentence ("this run spent CHF x") is its own row's CHF.
+      // A paused run's own sentence ("this run spent $x") is its own row's amount.
       for (const e of events.filter((x) => x.type === "task.finished")) {
-        const said = /this run spent ((?:less than )?CHF [\d.]+)/.exec(e.text)?.[1];
+        const said = /this run spent ((?:less than )?\$[\d.]+)/.exec(e.text)?.[1];
         if (said) expect(said).toBe(e.costQuote);
       }
       expect(work.length).toBeGreaterThan(0);
@@ -753,12 +751,12 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
 
   // fixup2 of helpers-visible (item G): the Start dialog's helper sentence ("The coder may use
   // helpers, ...") is said only where a task of the coder has room for a helper. At a budget too
-  // small for one (CHF 0.012, CHF 0.02: a quarter of what the run has left after its first call
+  // small for one ($0.012, $0.02: a quarter of what the run has left after its first call
   // is below a helper's first call), the dialog says nothing of helpers and the run starts none;
   // wherever it says the sentence, the run's helper starts. Each figure is the store's (helper
   // run rows) and the session's own lines; the sentence is the daemon's.
-  for (const chf of [0.012, 0.02, 0.03, 0.06, null])
-    it(`a task budget of ${chf === null ? "none of its own" : `CHF ${chf}`}: the Start dialog promises a helper only if the run can start one`, async () => {
+  for (const usd of [0.012, 0.02, 0.03, 0.06, null])
+    it(`a task budget of ${usd === null ? "none of its own" : `$${usd}`}: the Start dialog promises a helper only if the run can start one`, async () => {
       const w = await world();
       const { projectId } = await project(w);
       const created = await w.client.createTask(projectId, {
@@ -766,11 +764,11 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
         outcome: OUTCOME,
         riskTier: 1,
         specialist: "coder",
-        ...(chf === null || !wholeCentimes(chf)
+        ...(usd === null || !wholeCents(usd)
           ? {}
-          : { budgetChfMicro: Math.round(chf * 1_000_000) }),
+          : { budgetUsdMicro: Math.round(usd * 1_000_000) }),
       });
-      await storeBudgetIfOffCentime(w, created.id, chf);
+      await storeBudgetIfOffCent(w, created.id, usd);
       const said = (await w.client.startCheck(projectId)).helpers;
       const sessionId = await runToEnd(w.client, w.agentId, projectId);
       const runs = await w.rt.store.run.forTask(created.id);
@@ -780,7 +778,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       expect(started).toBe(helpers.length > 0);
       // Never a promise the run cannot keep.
       if (said.length > 0) expect(started).toBe(true);
-      if (chf === 0.012 || chf === 0.02) {
+      if (usd === 0.012 || usd === 0.02) {
         expect(said).toEqual([]);
         expect(started).toBe(false);
       } else {
@@ -791,11 +789,11 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     }, 120_000);
 
   // fixup2 of helpers-visible (item G, the second part): the session's budget caps every run of
-  // it, so a coder task with no budget of its own, in a session the person gives CHF 0.02 in the
+  // it, so a coder task with no budget of its own, in a session the person gives $0.02 in the
   // Start dialog, hears no helper sentence and its run starts none; the same task with the
   // project's own session budget hears it and its helper starts.
-  for (const sessionChf of [0.02, null])
-    it(`a coder task with no budget of its own in a session of ${sessionChf === null ? "the project's budget" : `CHF ${sessionChf}`}: the dialog promises a helper only if the session's run can start one`, async () => {
+  for (const sessionUsd of [0.02, null])
+    it(`a coder task with no budget of its own in a session of ${sessionUsd === null ? "the project's budget" : `$${sessionUsd}`}: the dialog promises a helper only if the session's run can start one`, async () => {
       const w = await world();
       const { projectId } = await project(w);
       const created = await w.client.createTask(projectId, {
@@ -805,7 +803,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
         specialist: "coder",
       });
       const budget =
-        sessionChf === null ? {} : { budgetChfMicro: Math.round(sessionChf * 1_000_000) };
+        sessionUsd === null ? {} : { budgetUsdMicro: Math.round(sessionUsd * 1_000_000) };
       const said = (await w.client.startCheck(projectId, budget)).helpers;
       const startedSession = await w.client.startSession({
         agentId: w.agentId,
@@ -825,7 +823,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       const started = events.some((e) => e.type === "helper.started");
       expect(started).toBe(helpers.length > 0);
       if (said.length > 0) expect(started).toBe(true);
-      if (sessionChf === null) {
+      if (sessionUsd === null) {
         expect(said).toEqual(["The coder may use helpers, paid from each task's budget."]);
         expect(started).toBe(true);
       } else {
@@ -837,11 +835,11 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
   // fixup3 of helpers-visible (item G): the plan card's helper lines (GET /inbox planHelpers)
   // follow the same room as the Start dialog's: its tasks' room in the project's session budget.
   // The stand-in's plan sets no task budget, so the session's budget is what caps each run.
-  // A project whose sessions get CHF 0.02 has no room for a helper in any task of the plan, and
-  // its card promises none; the same card under CHF 20 names the coder and the researcher; back
-  // at CHF 0.02 it names none again. Before, only the fake daemon read the card's room: the
+  // A project whose sessions get $0.02 has no room for a helper in any task of the plan, and
+  // its card promises none; the same card under $20 names the coder and the researcher; back
+  // at $0.02 it names none again. Before, only the fake daemon read the card's room: the
   // daemon's own call could drop the plan's tasks or the session's budget, and every test passed.
-  it("the plan card promises helpers only where its tasks have room in the project's session budget: none at CHF 0.02, the coder and the researcher at CHF 20, none again at CHF 0.02 (fixup3, item G)", async () => {
+  it("the plan card promises helpers only where its tasks have room in the project's session budget: none at $0.02, the coder and the researcher at $20, none again at $0.02 (fixup3, item G)", async () => {
     const w = await composeWithRolePlayer({ FORERUNNER_BENCH_PLAN: "research" });
     rt = w.rt;
     homes.push(dirname(w.rt.dirs.data));
@@ -858,9 +856,9 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     await w.rt.intake.inFlight(created.id);
     const me = await client.me();
     // As Settings, Budgets sends a project's session budget, and its yes when one is asked.
-    const sessionBudget = async (amountChf: number) => {
+    const sessionBudget = async (amountUsd: number) => {
       const set = await client.executeCommands({
-        commands: [{ name: "budget.set", params: { scope: "session", amountChf, project: name } }],
+        commands: [{ name: "budget.set", params: { scope: "session", amountUsd, project: name } }],
         source: "ui",
         confirm: "tap",
       });
@@ -870,7 +868,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
           : set;
       expect(done.status, JSON.stringify(done)).toBe("done");
       const check = await client.startCheck(created.id);
-      expect(check.workBudget.chfMicro).toBeLessThan(Math.round(amountChf * 1_000_000));
+      expect(check.workBudget.usdMicro).toBeLessThan(Math.round(amountUsd * 1_000_000));
     };
     const card = async () => {
       const found = (await client.inbox(me.id)).requests.find(
@@ -885,10 +883,10 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     const both = specialists
       .filter((s) => s === "researcher" || s === "coder")
       .map((s) => `The ${s} may use helpers, paid from each task's budget.`);
-    for (const chf of [0.02, 20, 0.02]) {
-      await sessionBudget(chf);
+    for (const usd of [0.02, 20, 0.02]) {
+      await sessionBudget(usd);
       const lines = (await card()).planHelpers ?? [];
-      expect(lines, `CHF ${chf}`).toEqual(chf === 20 ? both : []);
+      expect(lines, `$${usd}`).toEqual(usd === 20 ? both : []);
     }
   }, 120_000);
 });

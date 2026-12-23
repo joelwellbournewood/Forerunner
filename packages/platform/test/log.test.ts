@@ -38,8 +38,8 @@ describe("redaction", () => {
   });
 
   it("leaves ordinary text alone", () => {
-    expect(redact("Raised tonight's budget from CHF 5 to CHF 20.")).toBe(
-      "Raised tonight's budget from CHF 5 to CHF 20.",
+    expect(redact("Raised tonight's budget from $5 to $20.")).toBe(
+      "Raised tonight's budget from $5 to $20.",
     );
   });
 

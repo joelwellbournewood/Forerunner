@@ -47,16 +47,16 @@ describe("Change log", () => {
     expect(first).toHaveAttribute("data-source", "voice");
     // Design §5 rule 6: never "Undo." as text next to the Undo button.
     expect(within(first).getByTestId("change-sentence")).toHaveTextContent(
-      /^Raised tonight's session budget for Atlas from CHF 5\.00 to CHF 20\.00, until 06:00\.$/,
+      /^Raised tonight's session budget for Atlas from \$5\.00 to \$20\.00, until 06:00\.$/,
     );
     expect(within(first).getByTestId("change-words")).toHaveTextContent(
-      "give Atlas 20 francs tonight",
+      "give Atlas 20 dollars tonight",
     );
     expect(first).toHaveTextContent("Alice");
     expect(within(first).getByTestId("change-source")).toHaveTextContent("Voice");
     // W15-48: what changed is the sentence; no command name, no before / after as JSON.
     expect(first).not.toHaveTextContent("budget.set");
-    expect(first).not.toHaveTextContent('"sessionBudgetChf": 5');
+    expect(first).not.toHaveTextContent('"sessionBudgetUsd": 5');
     expect(within(first).getByTestId("change-undo-state")).toHaveTextContent("Can be undone");
     expect(within(first).getByTestId("change-undo")).toBeInTheDocument();
     const second = rows[1];
@@ -75,7 +75,7 @@ describe("Change log", () => {
       source: "ui",
       wordsUsed: "Start session",
       commands: [{ name: "session.start", params: { project: "proj_atlas" } }],
-      sentence: "Started a session on Atlas with a budget of CHF 5.00. Undo.",
+      sentence: "Started a session on Atlas with a budget of $5.00. Undo.",
       undoState: "undoable",
       expiresAt: null,
       before: { session_id: null },
@@ -91,7 +91,7 @@ describe("Change log", () => {
       "Cannot be undone now: the session this start began has already ended; there is nothing to undo.",
     );
     expect(within(row).getByTestId("change-sentence")).toHaveTextContent(
-      /^Started a session on Atlas with a budget of CHF 5\.00\.$/,
+      /^Started a session on Atlas with a budget of \$5\.00\.$/,
     );
     expect(within(row).queryByTestId("change-words")).toBeNull();
     expect(row).not.toHaveTextContent("Said:");
@@ -106,7 +106,7 @@ describe("Change log", () => {
     await user.click(within(rows[0] as HTMLElement).getByTestId("change-undo"));
     await waitFor(() => expect(postedCalls(harness, "/changes/chg_2/undo")).toHaveLength(1));
     expect(await screen.findByTestId("changes-note")).toHaveTextContent(
-      "Undone: Raised tonight's session budget for Atlas from CHF 5.00 to CHF 20.00, until 06:00.",
+      "Undone: Raised tonight's session budget for Atlas from $5.00 to $20.00, until 06:00.",
     );
     await waitFor(() => expect(screen.getAllByTestId("change")).toHaveLength(3));
     expect(screen.getAllByTestId("change")[0]).toHaveAttribute("data-undo-state", "irreversible");

@@ -351,10 +351,10 @@ describe("sk-carried-nc: the page's cards say what the desktop's say (W8j-fxpw-a
     why: "the monthly cap",
     steps: [
       "Change: the monthly cap.",
-      "From CHF 150.00 to CHF 250.00.",
+      "From $150.00 to $250.00.",
       "Scope: everything.",
       "How long: until reverted.",
-      "Risk: high. Spend impact: +CHF 100.00.",
+      "Risk: high. Spend impact: +$100.00.",
       "Undo: Say undo or tap Undo in the change log.",
     ],
     options: ["approve on device", "reject"],
@@ -363,20 +363,20 @@ describe("sk-carried-nc: the page's cards say what the desktop's say (W8j-fxpw-a
     changeCard: {
       command: "budget.set",
       what: "the monthly cap",
-      oldValue: "CHF 150.00",
-      newValue: "CHF 250.00",
+      oldValue: "$150.00",
+      newValue: "$250.00",
       scope: "global",
       scopeLabel: "everything",
       duration: "until reverted",
-      impact: { risk: "high", costChfMicro: 100_000_000 },
+      impact: { risk: "high", costUsdMicro: 100_000_000 },
       undoHint: "Say undo or tap Undo in the change log.",
-      sentence: "Raised the monthly cap from CHF 150.00 to CHF 250.00. Undo.",
+      sentence: "Raised the monthly cap from $150.00 to $250.00. Undo.",
       projectId: null,
       projectName: null,
       usesActiveProject: false,
       expiresAt: null,
       reversible: true,
-      ask: "Raise the monthly cap to CHF 250.00?",
+      ask: "Raise the monthly cap to $250.00?",
       decision: "needs_device",
     },
     status: "open",
@@ -414,10 +414,10 @@ describe("sk-carried-nc: the page's cards say what the desktop's say (W8j-fxpw-a
     await openInbox(h);
     const el = card("req-cap");
     expect(shown(el)).toEqual(expected(cap));
-    expect(must("request-title", el).textContent).toBe("Raise the monthly cap to CHF 250.00?");
+    expect(must("request-title", el).textContent).toBe("Raise the monthly cap to $250.00?");
     expect($$("option", el).map((b) => b.textContent)).toEqual(["Approve", "Reject"]);
     expect($$("request-detail", el).map((d) => d.textContent)).toContain(
-      "From CHF 150.00 to CHF 250.00.",
+      "From $150.00 to $250.00.",
     );
     expectNoRawWords(el);
     // The one line the desktop's card has not: what this page does before it sends.

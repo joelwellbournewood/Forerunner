@@ -698,10 +698,9 @@ export interface DaemonClient {
   startCheck(
     projectId: string,
     /**
-     * w8j-start-truth (W8j-chf-queuedstart): `budgetChfMicro` is the CHF the person typed; the
-     * daemon builds its USD at the day's rate. `budgetUsdMicro` stays for callers that hold USD.
+     * w8j-start-truth (W8j-chf-queuedstart): `budgetUsdMicro` is the amount the person typed.
      */
-    filter?: { budgetUsdMicro?: number; budgetChfMicro?: number },
+    filter?: { budgetUsdMicro?: number },
     signal?: AbortSignal,
   ): Promise<StartCheckView>;
   runs(projectId: string, filter?: { limit?: number }, signal?: AbortSignal): Promise<RunView[]>;
@@ -1041,9 +1040,9 @@ export interface DaemonClient {
   setupGitHub(body: SetupGitHubBody): Promise<SetupCheckView>;
   setupFinish(): Promise<SetupFinishView>;
 
-  // Settings -> Claude subscription allowance (U-052): CHF a month in, USD stored by the daemon.
+  // Settings -> Claude subscription allowance (U-052), in dollars a month.
   planAllowance(signal?: AbortSignal): Promise<PlanAllowanceView>;
-  setPlanAllowance(chfMonthly: number): Promise<PlanAllowanceView>;
+  setPlanAllowance(usdMonthly: number): Promise<PlanAllowanceView>;
 
   // Settings -> Claude: which to use first (U-078): the person's order of credentials.
   billingOrder(signal?: AbortSignal): Promise<BillingOrderView>;
@@ -1251,7 +1250,7 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
       get(
         routePath("startCheck", { id: projectId }),
         StartCheckViewSchema,
-        { budgetUsdMicro: filter?.budgetUsdMicro, budgetChfMicro: filter?.budgetChfMicro },
+        { budgetUsdMicro: filter?.budgetUsdMicro },
         signal,
       ),
     runs: (projectId, filter, signal) =>
@@ -1608,8 +1607,8 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
     setupFinish: () => post(routePath("setupFinish"), SetupFinishViewSchema, {}),
     planAllowance: (signal) =>
       get(routePath("planAllowance"), PlanAllowanceViewSchema, undefined, signal),
-    setPlanAllowance: (chfMonthly) =>
-      post(routePath("setPlanAllowance"), PlanAllowanceViewSchema, { chfMonthly }),
+    setPlanAllowance: (usdMonthly) =>
+      post(routePath("setPlanAllowance"), PlanAllowanceViewSchema, { usdMonthly }),
     billingOrder: (signal) =>
       get(routePath("billingOrder"), BillingOrderViewSchema, undefined, signal),
     setBillingOrder: (order) =>

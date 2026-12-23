@@ -1,6 +1,7 @@
 import { type Clock, ForerunnerError } from "@forerunner/platform";
 import { quoteIdent } from "../db/dialect.ts";
 import type { Database, Row } from "../db/types.ts";
+import { limitsInDollars } from "../francs.ts";
 import { monotonicId } from "../ids.ts";
 import { allColumns, type EntityDef } from "../schema.ts";
 import type { BaseRow } from "../types.ts";
@@ -317,7 +318,7 @@ export class Repository<T extends BaseRow> {
       clean[k] = v;
     }
     clean.updated_at = this.clock.nowIso();
-    const { columns, values } = encodePatch(this.entity, clean, this.db.dialect);
+    const { columns, values } = encodePatch(this.entity, limitsInDollars(clean), this.db.dialect);
     const sets = [
       ...columns.map((c) => `${quoteIdent(c)} = ?`),
       '"version" = "version" + 1',

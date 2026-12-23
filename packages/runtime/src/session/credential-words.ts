@@ -3,7 +3,7 @@ import { type CredentialWait, clockTime, yourCredential } from "./credential-wai
 
 /**
  * Every person-facing sentence of the credential policy (d1109-cred-engine, ADR 0120; design §5:
- * one sentence read at a glance, CHF only, no ids, no raw states, a sentence promises only what
+ * one sentence read at a glance, dollars, no ids, no raw states, a sentence promises only what
  * the app does). The card words are computed when the card is shown; the screens of
  * d1109-cred-screens read them from here.
  */
@@ -60,8 +60,8 @@ export interface AskCardInput {
   wait: Pick<CredentialWait, "reason" | "kind" | "until" | "stop">;
   timezone?: string;
   nowMs: number;
-  /** "CHF 0.90": what the waiting work's next calls would cost on the other credential. */
-  estimateChf: string;
+  /** "$0.90": what the waiting work's next calls would cost on the other credential. */
+  estimateUsd: string;
   /** A session the person started waits for this stop (it goes on by itself after a Wait). */
   sessionWaits: boolean;
   /** When the person's waiting session goes on, when their quiet hours end later (ISO). */
@@ -79,14 +79,14 @@ export interface AskCardWords {
 }
 
 /**
- * d1109-cred-screens (CS-8; design §5 rule 7): the ask card's figure: "about CHF 0.40", "less than
- * CHF 0.01" alone under a centime, and none when no figure is known ("CHF 0.00": the work's
+ * d1109-cred-screens (CS-8; design §5 rule 7): the ask card's figure: "about $0.40", "less than
+ * $0.01" alone under a cent, and none when no figure is known ("$0.00": the work's
  * estimate was not known when the card was filed): the sentence then says the cost per use.
  */
-function askFigure(estimateChf: string): { body: string; use: string } {
-  if (/^CHF 0\.00$/.test(estimateChf.trim()))
+function askFigure(estimateUsd: string): { body: string; use: string } {
+  if (/^\$0\.00$/.test(estimateUsd.trim()))
     return { body: ", at a cost per use", use: ", at a cost per use" };
-  const est = /^less than /.test(estimateChf) ? estimateChf : `about ${estimateChf}`;
+  const est = /^less than /.test(estimateUsd) ? estimateUsd : `about ${estimateUsd}`;
   return { body: `: ${est}`, use: `: ${est} for what waits now` };
 }
 
@@ -102,7 +102,7 @@ export const ASK_OPTIONS = ["Use API key", "Wait"] as const;
 function refusedAskWords(input: AskCardInput): AskCardWords {
   const saved =
     input.wait.kind === "subscription" ? "a new sign-in is saved" : "a new key is saved";
-  const fig = askFigure(input.estimateChf);
+  const fig = askFigure(input.estimateUsd);
   return {
     title: `Use your API key until ${saved}?`,
     body: `${stoppedPhrase(input.wait, null)}. Your API key can do the waiting work now${fig.body}.`,
@@ -146,7 +146,7 @@ export function askCardWords(input: AskCardInput): AskCardWords {
   const title = share
     ? `Use your API key until ${w?.untilShort ?? "the month's end"}?`
     : `Use your API key until ${until}?`;
-  const fig = askFigure(input.estimateChf);
+  const fig = askFigure(input.estimateUsd);
   const body = `${stoppedPhrase(input.wait, share ? null : until)}${
     share ? " this month" : ""
   }. Your API key can do the waiting work now${fig.body}.`;
@@ -241,22 +241,22 @@ export function refusalWhy(category: RefusalCategory | null | undefined): string
 
 /**
  * The refused card's body by the person's rule (CE-8): what the work does until a new one is
- * saved. `other` is the credential that can take the work (absent: none can), `estimateChf` the
+ * saved. `other` is the credential that can take the work (absent: none can), `estimateUsd` the
  * waiting work's next calls on the API key (ask).
  */
 export function refusedBody(input: {
   category: RefusalCategory | null | undefined;
   rule: "wait" | "next" | "ask";
   other?: BillingSourceKind | string | null;
-  estimateChf?: string;
+  estimateUsd?: string;
 }): string {
   const why = refusalWhy(input.category);
   if (input.rule === "next" && input.other)
     return input.other === "subscription"
       ? `${why} Save a new one in Settings; until then your Claude subscription does the work.`
       : `${why} Save a new one in Settings; until then your API key does the work, at a cost per use.`;
-  if (input.rule === "ask" && input.other === "api_key" && input.estimateChf)
-    return `${why} Save a new one in Settings, or go on with your API key until then (about ${input.estimateChf}).`;
+  if (input.rule === "ask" && input.other === "api_key" && input.estimateUsd)
+    return `${why} Save a new one in Settings, or go on with your API key until then (about ${input.estimateUsd}).`;
   return `${why} Save a new one in Settings; until then the work waits.`;
 }
 
@@ -327,12 +327,12 @@ export function switchNotificationWords(input: {
   projectName: string;
   wait: Pick<CredentialWait, "reason" | "kind" | "stop">;
   until: string | null;
-  estimateChf: string;
+  estimateUsd: string;
 }): { title: string; body: string } {
-  // d1109-cred-screens (C5-left-2): "less than CHF 0.01" stands alone, as in chat's one-off line.
-  const est = /^less than /.test(input.estimateChf)
-    ? input.estimateChf
-    : `about ${input.estimateChf}`;
+  // d1109-cred-screens (C5-left-2): "less than $0.01" stands alone, as in chat's one-off line.
+  const est = /^less than /.test(input.estimateUsd)
+    ? input.estimateUsd
+    : `about ${input.estimateUsd}`;
   return {
     title: `${input.projectName}: work goes on with your API key`,
     body: `${stoppedPhrase(input.wait, input.until)}. Your API key costs money: ${est} for what is left.`,
@@ -367,10 +367,10 @@ export function chatHoldReply(
   return `${stoppedPhrase(wait, until)}, so I have not answered. I can still add and change tasks${start}.`;
 }
 
-/** The one-off press's consequence line: "Answers this question on your API key: about CHF 0.02." */
-export function chatOneOffExplain(to: BillingSourceKind | string, estimateChf: string): string {
-  // d1109-cred-screens: "less than CHF 0.01" stands alone ("about less than" says nothing more).
-  const est = /^less than /.test(estimateChf) ? estimateChf : `about ${estimateChf}`;
+/** The one-off press's consequence line: "Answers this question on your API key: about $0.02." */
+export function chatOneOffExplain(to: BillingSourceKind | string, estimateUsd: string): string {
+  // d1109-cred-screens: "less than $0.01" stands alone ("about less than" says nothing more).
+  const est = /^less than /.test(estimateUsd) ? estimateUsd : `about ${estimateUsd}`;
   return `Answers this question on ${yourCredential(to)}: ${est}.`;
 }
 

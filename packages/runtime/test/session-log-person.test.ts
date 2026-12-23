@@ -14,18 +14,14 @@ describe("person-level session log (design §3.7)", () => {
     "**Summary** [stand-in model] I could not complete this task. The work needs something I do not have here, so I stopped without changing any file.\n\n**Files changed**: none.\n\n**Criteria**\n- styles.css exists and styles the page";
 
   it("a run that reported it could not do the work reads 'could not', never 'done', and quotes it whole", () => {
-    const line = describeEvent(
-      "task.finished",
-      {
-        taskId: "t1",
-        title: "Style the page in styles.css",
-        specialist: "writer-marketing",
-        outcome: "done",
-        costUsdMicro: 0,
-        summary: COULD_NOT_REPORT,
-      },
-      0.8,
-    );
+    const line = describeEvent("task.finished", {
+      taskId: "t1",
+      title: "Style the page in styles.css",
+      specialist: "writer-marketing",
+      outcome: "done",
+      costUsdMicro: 0,
+      summary: COULD_NOT_REPORT,
+    });
     expect(line).toBe(
       'The writer could not do "Style the page in styles.css": "The work needs something I do not have here, so I stopped without changing any file".',
     );
@@ -34,43 +30,35 @@ describe("person-level session log (design §3.7)", () => {
 
   it("the end, the stop and the delivery of a notification read as a person's lines or Details", () => {
     expect(
-      describeEvent(
-        "session.ended",
-        {
-          status: "killed",
-          stopReason: "stop_all",
-          spentUsdMicro: 0,
-          completed: 0,
-          failed: 0,
-          needsHuman: 0,
-          retried: 0,
-          inReview: 0,
-          skipped: 0,
-        },
-        0.8,
-      ),
+      describeEvent("session.ended", {
+        status: "killed",
+        stopReason: "stop_all",
+        spentUsdMicro: 0,
+        completed: 0,
+        failed: 0,
+        needsHuman: 0,
+        retried: 0,
+        inReview: 0,
+        skipped: 0,
+      }),
     ).toBe("Stopped: Stop all: nothing done.");
     expect(
-      describeEvent(
-        "session.ended",
-        {
-          status: "completed",
-          stopReason: "completed",
-          spentUsdMicro: 75_000,
-          completed: 2,
-          needsHuman: 1,
-          retried: 0,
-        },
-        0.8,
-      ),
-    ).toBe("Session over: 2 done, 1 needs you. CHF 0.06.");
+      describeEvent("session.ended", {
+        status: "completed",
+        stopReason: "completed",
+        spentUsdMicro: 60_000,
+        completed: 2,
+        needsHuman: 1,
+        retried: 0,
+      }),
+    ).toBe("Session over: 2 done, 1 needs you. $0.06.");
     expect(eventAudience("notification", {})).toBe("detail");
     expect(eventAudience("task.step", {})).toBe("detail");
     expect(eventAudience("memory.loaded", {})).toBe("detail");
     expect(eventAudience("task.finished", { outcome: "killed" })).toBe("detail");
     // A retry in the same session is told by what came of it: the same specialist starting
     // again is a detail, and so is the line of a reviewed run that could not do the work, which
-    // the critic's line tells with the run's CHF.
+    // the critic's line tells with the run's amount.
     expect(eventAudience("task.started", { again: true })).toBe("detail");
     expect(eventAudience("task.started", { again: true, handedFrom: "designer" })).toBe("person");
     expect(eventAudience("task.finished", { outcome: "done", review: true })).toBe("person");
@@ -78,27 +66,21 @@ describe("person-level session log (design §3.7)", () => {
       "detail",
     );
     // live-early (W8j-lce-retrylogcost): a retry the critic sent back keeps its own line with
-    // its CHF, so the person's lines add up to the session's spend (before: a detail).
+    // its amount, so the person's lines add up to the session's spend (before: a detail).
     expect(eventAudience("task.finished", { outcome: "done", review: true, again: true })).toBe(
       "person",
     );
     expect(
-      describeEvent(
-        "task.finished",
-        {
-          title: "Build the random quote page",
-          specialist: "coder",
-          outcome: "done",
-          costUsdMicro: 20_000,
-          summary: "Wrote index.html.",
-          review: true,
-          again: true,
-        },
-        0.8,
-      ),
-      // A01 (ADR 0008): USD 0.02 at 0.80 is CHF 0.016, in whole centimes toward zero (before,
-      // half-up: CHF 0.02).
-    ).toBe('The coder tried "Build the random quote page" again (CHF 0.01).');
+      describeEvent("task.finished", {
+        title: "Build the random quote page",
+        specialist: "coder",
+        outcome: "done",
+        costUsdMicro: 20_000,
+        summary: "Wrote index.html.",
+        review: true,
+        again: true,
+      }),
+    ).toBe('The coder tried "Build the random quote page" again ($0.02).');
     // Without the critic after it, the run's line is the only one that says how it ended.
     expect(eventAudience("task.finished", { outcome: "done", couldNot: "x", again: true })).toBe(
       "person",
@@ -149,7 +131,7 @@ describe("person-level session log (design §3.7)", () => {
         }),
       );
       const rows = await w.store.event.list(result.sessionId);
-      const views = rows.map((e) => eventView(e, 0.8));
+      const views = rows.map((e) => eventView(e));
       const person = views.filter((v) => v.audience === "person");
       const details = views.filter((v) => v.audience === "detail");
       expect(details.length).toBeGreaterThan(0);
@@ -163,17 +145,17 @@ describe("person-level session log (design §3.7)", () => {
       expectPlain(lines);
       // The run that could not do the work and the critic sending it back are one line, the
       // design's own (§5 "Log line"); the second start is the same specialist again: a detail.
-      // live-early (W8j-lce-retrylogcost): the second run keeps its own line with its CHF.
+      // live-early (W8j-lce-retrylogcost): the second run keeps its own line with its amount.
       expect(ofTask).toEqual([
         expect.stringMatching(/^The coder started "Style the page in styles\.css"/),
         'The coder could not do "Style the page in styles.css": "The work needs something I do not have here, so I stopped without changing any file". Trying again.',
         "Changed src/x.ts.",
         expect.stringMatching(
-          /^The coder tried "Style the page in styles\.css" again \(CHF \d+\.\d\d\)\.$/,
+          /^The coder tried "Style the page in styles\.css" again \(\$\d+\.\d\d\)\.$/,
         ),
         'The critic accepted "Style the page in styles.css".',
       ]);
-      // The critic's line that tells the run that could not do the work shows that run's CHF
+      // The critic's line that tells the run that could not do the work shows that run's amount
       // with the review's (the real-daemon case reads the sum against the session's spend).
       const firstRun = rows.find((e) => e.type === "task.finished");
       const told = person.find(
@@ -183,7 +165,7 @@ describe("person-level session log (design §3.7)", () => {
         (told?.cost.usdMicro ?? 0) + (firstRun?.cost_usd_micro ?? 0),
       );
       expect(firstRun?.cost_usd_micro ?? 0).toBeGreaterThan(0);
-      expect(lines.at(-1)).toMatch(/^Session over: 1 done\. CHF \d+\.\d{2}\.$/);
+      expect(lines.at(-1)).toMatch(/^Session over: 1 done\. \$\d+\.\d{2}\.$/);
     } finally {
       await w.close();
     }
@@ -233,7 +215,7 @@ describe("person-level session log (design §3.7)", () => {
       expect(result.needsHuman).toEqual([task.id]);
       const rows = await w.store.event.list(result.sessionId);
       expect(rows.filter((e) => e.type === "task.started")).toHaveLength(4);
-      const views = rows.map((e) => eventView(e, 0.8));
+      const views = rows.map((e) => eventView(e));
       const person = views.filter((v) => v.audience === "person");
       const ofTask = person
         .filter((v) => (v.payload as Record<string, unknown> | null)?.taskId === task.id)
@@ -265,7 +247,7 @@ describe("person-level session log (design §3.7)", () => {
 function expectPlain(lines: readonly string[]): void {
   for (const l of lines) {
     expect(l, l).not.toMatch(/\b(?:session|task|critic|memory|queue|peers|docs|inbox)\.[a-z_]+/);
-    expect(l, l).not.toMatch(/\*\*|[{}]|\(s\)|\bUSD\b|\$/);
+    expect(l, l).not.toMatch(/\*\*|[{}]|\(s\)|\b(?:USD|CHF)\b/);
     expect(l, l).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
     expect(l, l).not.toMatch(/telegram|skipped \(|signal|desktop unavailable/i);
     expect(l.split("\n").length, l).toBe(1);

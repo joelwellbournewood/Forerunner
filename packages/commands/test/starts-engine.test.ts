@@ -46,12 +46,12 @@ describe("d1109-starts-engine S-5: 'When work is ready' (start_by_itself)", () =
     });
     expect(status(on)).toBe("pending");
     expect(JSON.stringify(on)).toContain(
-      "sessions of Game will start by themselves when work you made ready can run, up to CHF",
+      "sessions of Game will start by themselves when work you made ready can run, up to $",
     );
     // w8-start-money (W8b-left-28's check, W8b-left-43): turning it on starts nothing for the
     // tasks already ready, and the yes says so.
-    expect(startByItselfEffect(true, { name: "Game", sessionCapChfMicro: 4_000_000 })).toBe(
-      "sessions of Game will start by themselves when work you made ready can run, up to CHF 4.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for the session that new work starts",
+    expect(startByItselfEffect(true, { name: "Game", sessionCapUsdMicro: 4_000_000 })).toBe(
+      "sessions of Game will start by themselves when work you made ready can run, up to $4.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for the session that new work starts",
     );
     expect(JSON.stringify(on)).toContain(
       "Tasks ready now wait for your Start, or for the session that new work starts",
@@ -133,7 +133,7 @@ describe("d1109-starts-engine S-11: a start in chat is the person's, read back",
   it("session.start is read back from chat at any budget, and its definition says so word for word", () => {
     expect(sessionStart.askFromChat).toBe(true);
     expect(sessionStart.description).toBe(
-      "Start a work session now on the person's say-so, on a project, on the PC or the cloud runner, with an optional budget in CHF; read back for their yes. Answers and task changes never start one.",
+      "Start a work session now on the person's say-so, on a project, on the PC or the cloud runner, with an optional budget in US dollars; read back for their yes. Answers and task changes never start one.",
     );
   });
 

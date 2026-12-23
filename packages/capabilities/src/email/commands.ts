@@ -19,6 +19,7 @@
  * is done, so a runner restart, a catch-up poll or a second watcher never repeats a task, a
  * session start or an acknowledgement. The daily task cap is checked under the same lock.
  */
+
 import { type Clock, ForerunnerError, join, log, redact, safeSegment } from "@forerunner/platform";
 import {
   type ActionClass,
@@ -29,6 +30,7 @@ import {
   scanForInjection,
   wrapUntrusted,
 } from "@forerunner/runtime";
+import { formatUsd, usdWords } from "@forerunner/runtime/session/money-words";
 import type {
   AuditLogRepo,
   JsonObject,
@@ -48,14 +50,7 @@ import {
   stripQuotedText,
 } from "./inbound.ts";
 import { KeyedLock } from "./locks.ts";
-import {
-  chfMicroWords,
-  chfToUsdMicro,
-  formatChfMicro,
-  localDayKey,
-  usdMicroAsChfWords,
-  usdToChfMicro,
-} from "./money.ts";
+import { localDayKey } from "./money.ts";
 import type { EmailPolicy, MailboxProvider } from "./policy.ts";
 import {
   EMAIL_COMMAND_TOOL,
@@ -72,7 +67,6 @@ import {
   type EventSink,
   emailCommandsActive,
   type IdentityPort,
-  type RatePort,
   type StartCloudSessionPort,
 } from "./types.ts";
 
@@ -381,7 +375,6 @@ export interface EmailCommandHandlerDeps {
   estimateUsdMicro: CostEstimatePort;
   /** Model id the estimate is priced for (the session's working model). */
   estimateModel: string;
-  rates: RatePort;
   clock: Clock;
   /** Where attachments of a command go: the project's data directory. */
   projectDataDir: (projectId: string, agentId: string) => string;
@@ -421,28 +414,8 @@ interface AuditInput extends JsonObject {
   injection: { suspicious: boolean; rules: string[] };
 }
 
-export function effectivePerEmailCapUsdMicro(
-  commands: EmailCommandSettings,
-  rateChfPerUsd: number,
-): number {
-  return effectivePerEmailCap(commands, rateChfPerUsd).usdMicro;
-}
-
-/**
- * The per-email cap at `rateChfPerUsd` (A01, SK-hv-17; ADR 0008): the CHF the person set and the
- * USD it allows at the rate; an explicit USD cap and its CHF at the rate. What the replies name
- * and what the task and its session are given is this CHF, never the USD read back at the rate.
- */
-export function effectivePerEmailCap(
-  commands: EmailCommandSettings,
-  rateChfPerUsd: number,
-): { usdMicro: number; chfMicro: number } {
-  const usd = commands.perEmailCapUsdMicro;
-  if (usd !== null && usd !== undefined) {
-    return { usdMicro: usd, chfMicro: usdToChfMicro(usd, rateChfPerUsd) };
-  }
-  const chf = commands.perEmailCapChfMicro;
-  return { usdMicro: chfToUsdMicro(chf, rateChfPerUsd), chfMicro: chf };
+export function effectivePerEmailCapUsdMicro(commands: EmailCommandSettings): number {
+  return commands.perEmailCapUsdMicro;
 }
 
 export class EmailCommandHandler {
@@ -901,9 +874,7 @@ export class EmailCommandHandler {
       return { kind: "task_capped", auditId, replyMessageId };
     }
 
-    const rate = await this.deps.rates.chfPerUsd(this.deps.clock.nowIso());
-    const cap = effectivePerEmailCap(config.commands, rate);
-    const capUsdMicro = cap.usdMicro;
+    const capUsdMicro = effectivePerEmailCapUsdMicro(config.commands);
     const tokens = (this.deps.taskEstimate ?? defaultTaskEstimate)(verdict.commandText);
     const estimateUsdMicro = this.deps.estimateUsdMicro(tokens, this.deps.estimateModel);
     if (estimateUsdMicro > capUsdMicro) {
@@ -912,7 +883,7 @@ export class EmailCommandHandler {
         identity.humanId,
         message,
         EmailCommandHandler.reSubject(message.subject),
-        `Estimated cost ${usdMicroAsChfWords(estimateUsdMicro, rate)} exceeds the per-email cap ${formatChfMicro(cap.chfMicro)}; the session was not started. Raise the cap in Settings or split the task.`,
+        `Estimated cost ${usdWords(estimateUsdMicro)} exceeds the per-email cap ${formatUsd(capUsdMicro)}; the session was not started. Raise the cap in Settings or split the task.`,
         "reply",
         { projectId: project.id },
       );
@@ -937,9 +908,7 @@ export class EmailCommandHandler {
       risk_tier: defaultRiskTier(project),
       status: "ready",
       priority: 10,
-      // The cap's CHF is the task's budget, its USD the one it allows at the rate (A01, SK-hv-17).
       budget_usd_micro: capUsdMicro,
-      budget_chf_micro: cap.chfMicro,
       est_cost_usd_micro: estimateUsdMicro,
       owner_agent_id: agentId,
       reason: `email command ${message.messageId ?? message.id}`,
@@ -954,7 +923,6 @@ export class EmailCommandHandler {
         projectId: project.id,
         taskId: task.id,
         capUsdMicro,
-        capChfMicro: cap.chfMicro,
         autonomyLevel,
         trigger: "email",
         source: {
@@ -989,7 +957,7 @@ export class EmailCommandHandler {
       `Understood: ${interpretation.summary}`,
       `Project: ${project.name}`,
       `Task: ${interpretation.title} (${task.id})`,
-      `Estimated cost: ${usdMicroAsChfWords(estimateUsdMicro, rate)} (cap ${formatChfMicro(cap.chfMicro)})`,
+      `Estimated cost: ${usdWords(estimateUsdMicro)} (cap ${formatUsd(capUsdMicro)})`,
       `Starts: ${started.startsAt}`,
       `Autonomy for this task: level ${autonomyLevel}; anything above it will be asked by email.`,
       ...(started.logUrl ? [`Session log: ${started.logUrl}`] : []),
@@ -1215,11 +1183,6 @@ export class EmailCommandHandler {
     files?: string[];
     logUrl?: string;
     costUsdMicro?: number;
-    /**
-     * The session's spend as its cost ledger booked it in CHF (A01, SK-hv-17; ADR 0008): what
-     * "Cost:" says. Without it, the USD at today's rate (an older caller).
-     */
-    costChfMicro?: number;
   }): Promise<string | null> {
     const identity = await this.deps.identity.lookup(input.agentId);
     const since = new Date(this.deps.clock.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -1232,7 +1195,6 @@ export class EmailCommandHandler {
     const taskId = typeof origin?.result.taskId === "string" ? origin.result.taskId : undefined;
     const projectId =
       typeof origin?.result.projectId === "string" ? origin.result.projectId : undefined;
-    const rate = await this.deps.rates.chfPerUsd(this.deps.clock.nowIso());
     const lines = [
       `Done: ${input.summary}`,
       ...(input.prUrls?.length
@@ -1240,11 +1202,7 @@ export class EmailCommandHandler {
         : []),
       ...(input.files?.length ? [`Files:\n${input.files.map((f) => `- ${f}`).join("\n")}`] : []),
       ...(input.logUrl ? [`Session log: ${input.logUrl}`] : []),
-      ...(input.costChfMicro !== undefined
-        ? [`Cost: ${chfMicroWords(input.costChfMicro)}`]
-        : input.costUsdMicro !== undefined
-          ? [`Cost: ${usdMicroAsChfWords(input.costUsdMicro, rate)}`]
-          : []),
+      ...(input.costUsdMicro !== undefined ? [`Cost: ${usdWords(input.costUsdMicro)}`] : []),
     ];
     const outcome = await this.deps.policy.send(
       {

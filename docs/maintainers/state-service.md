@@ -156,7 +156,7 @@ biometric API succeeded for that action. Admin callers hold every scope and do n
 | `GET /remote/commands/pending?target=&deviceId=&humanId=&agentId=` (admin) | atomic pick-up (`RemoteCommandRepo.pickUp`): 200 with the command or 204; `humanId` restricts it to commands from that human's devices and `agentId` to commands for that agent (the runner passes its own) |
 | `POST /remote/commands/:id/complete|fail { result }` (admin) | |
 | `GET /sessions?agentId=&projectId=&status=`, `GET /sessions/:id` | `SessionView` with the current task; a device sees only sessions of its own human's agents (summaries and handoff text are that human's notes), `agentId` of another human is 403; admins see every session |
-| `GET /sessions/:id/events?afterSeq=` | JSON page, or SSE with `Accept: text/event-stream` (`session.event`, `session.changed`, heartbeat; `Last-Event-ID` = seq). Each line's cost and figures read at the rate its session booked at (`sessionBookedRate` from `@forerunner/runtime/daemon/left-money`, the daemon's own; A01 part b, ADR 0008's amendment of 2026-12-04 point 2): before, at the service's rate, so a review's cost on the phone said another CHF than beside the meter (test: routes.test.ts "a session's log lines read at the rate it booked at") |
+| `GET /sessions/:id/events?afterSeq=` | JSON page, or SSE with `Accept: text/event-stream` (`session.event`, `session.changed`, heartbeat; `Last-Event-ID` = seq). |
 | `GET /events` | SSE change feed, see Realtime |
 | `GET /costs?projectId=&humanId=&from=&to=` | `CostView`; devices only for their own human |
 | `GET /audit/export?agentId=&sessionId=&from=&to=&format=jsonl\|csv&humanId=` | spec S.9, ADR 0050: the audit log as a file download, streamed in pages of 500 through the daemon's export module (`@forerunner/runtime/daemon/audit-export`; `runtime.md`, "Audit log export"), JSON lines or RFC 4180 CSV with the summaries as stored; a device gets the rows naming its human or one of its human's agents (never the install-level rows that name nobody), another human's agent or an unknown one is 404 `not_found`, another human's `humanId` is 403; an admin reads the whole log, or one human's rows with `humanId`; a bad format, timestamp or inverted window is 400 before anything streams; `Content-Disposition` names the file after the clock |
@@ -171,9 +171,8 @@ biometric API succeeded for that action. Admin callers hold every scope and do n
 | `POST /secrets/shared/:id/revoke` | the owner's install (admin) or the owner's own signed device ends a grant (pending or active): blobs dropped, open cards withdrawn, the other humans' agents removed from the `secret_ref` mirror (the owner's own agents stay: S.14's local grant); another human's device is 403 (and so is the daemon's own revoke route for a grant its human does not own); idempotent |
 | `POST /sync/outbox { actions: [{ clientId, kind, payload, createdAt }] }` | the offline queue; per-action `applied` / `duplicate` / `rejected` |
 
-Views are the daemon's (`packages/runtime/src/daemon/api-types.ts`): money is USD micro-units
-plus CHF micro-units; ledger sums carry exact CHF, USD-only figures (budgets, estimates) are
-converted at the latest ledger rate, else `FORERUNNER_CHF_PER_USD`, else 0.
+Views are the daemon's (`packages/runtime/src/daemon/api-types.ts`): money is US dollars in
+whole micro-dollars, `{ usdMicro }` (ADR 0128).
 
 ### Realtime (spec F.3)
 
@@ -369,7 +368,6 @@ Environment:
 | `FORERUNNER_STATE_API_TOKEN_TTL_MS` / `_SIGNATURE_WINDOW_MS` | 30 days / 5 min | auth windows |
 | `FORERUNNER_STATE_API_POLL_MS` / `_HEARTBEAT_MS` | 2000 / 15000 | realtime timers |
 | `FORERUNNER_STATE_API_MIGRATE` | unset | `1` applies pending migrations on start (an empty database is always migrated; a newer database refuses to start) |
-| `FORERUNNER_CHF_PER_USD` | ledger rate | fallback conversion for USD-only figures |
 | `FORERUNNER_MIRROR_REPO` / `_TOKEN_REF` / `_INTERVAL_MS` / `_API_URL` | off | GitHub mirror: `owner/name`, vault name of the token, pass interval (60 s), API base URL (api.github.com) |
 | `FORERUNNER_FCM_SERVICE_ACCOUNT_REF` | off | Android push: vault name of the Firebase service-account JSON (injected as `FORERUNNER_SECRET_<NAME>`); unset = push off, visible in `/health` |
 | `FORERUNNER_FCM_PROJECT_ID` / `FORERUNNER_FCM_API_URL` | the account's `project_id` / `https://fcm.googleapis.com` | Firebase project override and FCM API base URL (a stand-in in tests) |
@@ -463,8 +461,8 @@ the store's B.5 insert guard refuses without them.
 
 ## Budget-stop push words (w8-own-devices, W8b-left-37, 2026-11-30)
 
-`push/fanout.ts` reads the session row's handoff outcome (`spentChfMicro` against
-`stopCapChfMicro`, as the runtime's `outerLimitPassed`): an outer-limit stop with part of the
+`push/fanout.ts` reads the session row's handoff outcome (`spentUsdMicro` against
+`stopCapUsdMicro`, as the runtime's `outerLimitPassed`): an outer-limit stop with part of the
 limit left is titled "Session ended before its limit" with "A session ended before this month's
 cap ran out." (the project's budget, your Claude subscription's share alike); at the limit the
 old "Budget reached: session stopped" / "A session stopped at ..." stay. The state service
@@ -494,27 +492,18 @@ other instances' (NOTIFY) do not go through this pass. Reading the window newest
 it, would close that at the cost of more reads per pass; neither is done, since a writer whose
 clock is behind and a window that busy have not been seen together.
 
-## Project cards carry the rate (w8f-words-fake, W8h-st5-mobilerate, 2026-12-02)
+## No amount text here (W8i-mb-stateapichf)
 
-`views.ts` `projectCard` adds `rate`: one US dollar in CHF at the rate the service applies (`money(1_000_000, rate)`), as the daemon's card does since W8h-st2-typedbudget. The phone converts a USD amount on a change card at it, also when no project has a budget yet (before: the pairs only, else 0.80). Older phones ignore the field (optional in `ProjectCard`).
+The service builds no text with an amount. Money leaves as whole micro-dollars (`money()`:
+`{ usdMicro }`), which the phone words (apps/ui/src/mobile/change-card.ts). The push notices
+(`push/fanout.ts`) say a share or a limit's name, never a figure, because what goes to Google is
+data-minimal. Test: `push.test.ts` "the state service builds no text with an amount".
 
-Test (w8i-tests-carried, W8h-wf6-mobile375): `main.test.ts` "FORERUNNER_CHF_PER_USD=1.25: each project card carries rate" starts the service with the variable and no ledger row and reads `GET /projects`: `rate` is USD 1 = CHF 1.25 with no budget and no spend. A ledger row's rate, when there is one, comes first (`currentChfRate`).
-
-
-
-## Budgets are the CHF set; no amount text here (w8j-chf-budgets, 2026-12-03)
-
-Budgets (W8j-chf-project, W8j-chf-task; ADR 0008's amendment of 2026-12-03): `views.ts` reads a project's and a task's budget through `budgetAt` (`@forerunner/state/budget-chf`, the entry point without `node:sqlite`). The CHF the person set is the CHF the card says, and the USD is what it allows at the service's rate. A task's "left of its budget" cap is that USD less what the task spent. Before, the views converted the stored USD at the rate, so a budget set as CHF 1.20 read another CHF figure once the rate moved. A row from before migration 0012 has its CHF filled by the migration (docs/maintainers/migrations.md). Test: `routes.test.ts` "w8j-chf-budgets, wave 8: the phone's budgets are the CHF set": at a ledger rate of 1.25, GET /projects says CHF 40.00 (USD 32.00) and GET /tasks/:id CHF 2.00 (USD 1.60) with its cap. Before the change: CHF 62.50 and CHF 3.13.
-
-Two decimals (W8i-mb-stateapichf): the service builds no text with an amount, so it has no CHF to round (design section 5). Money leaves as whole micro-unit pairs (`money()`: `{ usdMicro, chfMicro }`), which the phone words with two decimals (apps/ui/src/mobile/change-card.ts). The push notices (`push/fanout.ts`) say a share or a limit's name, never a figure, because what goes to Google is data-minimal. A card text with an amount added here would round as `chfText` does (packages/runtime/src/money-words.ts). Test: `push.test.ts` "w8j-chf-budgets, wave 8: the state service builds no text with an amount": a warning and a stop on a cap of CHF 0.9876536 name no amount, and `money()` returns whole micro-units.
-
-## A session's cap is the CHF set (w8j-start-truth, 2026-12-04)
-
-`sessionView` (views.ts) reads a session's `budgetCap` through `budgetAt` over `budget_cap_usd_micro` and `budget_cap_chf_micro` (migration 0013, W8j-rvchf-sessioncap; ADR 0008's amendment of 2026-12-04), as it reads a project's and a task's budget: the CHF the person set and the USD it allows at the service's rate. Before, the stored USD at the rate, so CHF 8.00 set at 0.80 read CHF 12.50 at 1.25. A row from before 0013 has its CHF filled by the migration (docs/maintainers/migrations.md). Test: `routes.test.ts` "w8j-start-truth, wave 8: the phone's session cap is the CHF set": at a ledger rate of 1.25 GET /sessions/:id says CHF 8.00 (USD 6.40); on the old view it read USD 10.00 (CHF 12.50).
+## Request cards on the phone
 
 Request cards in the desktop's words (w8j-plain-words W8i-mb-phoneraw, 2026-12-04): `views.ts` `humanRequestView` is the daemon's own `requestView` (`@forerunner/runtime/daemon/views`), and the routes build every request view with `humanRequestViews(store, rows)`, which reads the daemon's `requestContexts` (the project's and task's names, the task's status, the tasks not done that wait on it, the record's place, a budget card's held work). So `GET /inbox`, `GET /requests`, `GET /requests/:id` and the answer's reply carry `title`, `body`, `choices` (each with its `explain`, `tone`, `confirm`, `input`), `links`, `reply`, `details`, `lists`, `outcome` and `followUp` as the desktop's Inbox shows them; the raw `why`, `steps`, `risk` and `kind` stay for older phones and the approvals page. What only the daemon knows (whether a session runs now, `prepared`) is absent, so an option that prepares work is worded as with no session running. `GET /inbox` also says `needsYouCount` (every open card, as the daemon's), which the phone's "Needs you (N)" reads. Before, the service sent the raw row and the phone showed the agent's `why`, its "[high]" step labels and the risk and kind. Test: `routes.test.ts` "w8j-plain-words, wave 8: the state service's cards carry the desktop's words" (a failed sign-off card: the three routes' words equal `requestView` with `requestContexts`; before, every word field was absent).
 
-Plan cards with their tasks and figures (sk-carried-nc W8j-pm5-phoneplan, 2026-12-04, never cut): `humanRequestViews(store, rows, rate)` adds `planTasks` to an open plan card that holds the figures the daemon priced it at when it filed it (`change_card.plan_figures`; `storedPlanTaskViews` in `@forerunner/runtime/daemon/plan-tasks`): each task's title, who the plan names and its figure as Money at the service's rate (`currentChfRate`, the one every route reads), 0 for the person's questions; `runsOn`, `note` and `unknown` are null (the daemon's to say). `GET /inbox`, `GET /requests`, `GET /requests/:id` and the answer's reply carry it. A card filed before the figures were kept carries none, and the phone then shows the plan's own figures, as the desktop does from an older daemon. Before, a plan card's view had empty details and no `planTasks`, and the phone showed 'Plan for "Phone check": 2 tasks' with no task, no figure and no decision. Tests: `routes.test.ts` "sk-carried-nc: the state service's plan card carries each task's figure" (at a ledger rate of 1.25, GET /requests/:id and GET /inbox: each title with its Money; the person's task at 0; a card with no figures carries none).
+Plan cards with their tasks and figures (sk-carried-nc W8j-pm5-phoneplan, 2026-12-04, never cut): `humanRequestViews(store, rows, rate)` adds `planTasks` to an open plan card that holds the figures the daemon priced it at when it filed it (`change_card.plan_figures`; `storedPlanTaskViews` in `@forerunner/runtime/daemon/plan-tasks`): each task's title, who the plan names and its figure as Money, 0 for the person's questions; `runsOn`, `note` and `unknown` are null (the daemon's to say). `GET /inbox`, `GET /requests`, `GET /requests/:id` and the answer's reply carry it. A card filed before the figures were kept carries none, and the phone then shows the plan's own figures, as the desktop does from an older daemon. Before, a plan card's view had empty details and no `planTasks`, and the phone showed 'Plan for "Phone check": 2 tasks' with no task, no figure and no decision. Tests: `routes.test.ts` "sk-carried-nc: the state service's plan card carries each task's figure" (at a ledger rate of 1.25, GET /requests/:id and GET /inbox: each title with its Money; the person's task at 0; a card with no figures carries none).
 
 Updates in the desktop's words (sk-carried-nc W8j-fxpw-phoneinbox, 2026-12-04, never cut): `GET /inbox` builds its messages with `views.ts` `messageViews(store, rows, rate, nameOf)`, through the daemon's own helpers, as the daemon's `GET /inbox` does. The body is `resultAfterWait` (`@forerunner/runtime/daemon/run-indicator`): a stored "then your session goes on" that no longer holds reads "then it runs at your next Start", and a pull request kept for GitHub whose kept work is gone reads its own sentence (with no computer of its own, the service reads a kept pull request as opening at the next Start). The restart's Update about an interrupted session carries the daemon's `action` (`crashContinueOf`, the same rules: its released work still ready, budget left, no session of the Update's agent working on the project and none begun since), with `explain` = `PHONE_CONTINUE_LINE` ("Shows a start on your computer with what is left of that session's budget, for your yes."): the phone's press shows a start on the Remote screen for a yes, and the line names no amount (the service builds no text with one; the card names `budgetLeft`). `GET /messages/:id` and the receipt answer stay the stored row. Before, the phone showed each Update's stored text and no Continue. Tests: `routes.test.ts` "sk-carried-nc: the phone's Updates say what the desktop's say now" (a wait that no longer holds and a gone pull request: the phone's body equals `resultAfterWait`; the crash Update: the phone's `action` equals `crashContinueOf` with the phone's line, and is gone once a session of the project works).
 
@@ -528,25 +517,16 @@ specialist whose run it is, never its helper's row".
 
 ## A helper's line is the daemon's own sentence (helpers-visible, HL-11, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
 
-`views.ts` `eventView` words a `helper.*` event with `helperEventLine` (the daemon's own leaf,
-with the request's CHF rate), so the phone and the web read the same sentence as the session
+`views.ts` `eventView` words a `helper.*` event with `helperEventLine` (the daemon's own leaf), so the phone and the web read the same sentence as the session
 log: how the helper ended and what it spent, never the event's type.
 
-## Spent figures are the CHF booked, and what is left is cut to whole centimes (A01, 2026-12-09, ADR 0008 amendment of 2026-12-09)
+## Spent figures are the ledger's
 
-A task's and a session's spend on the phone is the CHF the ledger booked for it at each entry's
-own rate, as the desktop says it (`bookedMoney` from `@forerunner/runtime/daemon/views`; SK-hv-17).
-`GET /projects/:id/tasks` reads every task's sum in one query (`costLedger.byTaskOf`), `GET
-/tasks/:id` and a transition's reply its own (`costLedger.sum({ taskId })`), and `taskView`
-carries it as `spent` (the phone shows `spent` before `actual`); `GET /sessions` and `GET
-/sessions/:id` give `sessionView` the session's sum, so its `spent` is booked (its counter at the
-service's rate only with no entry), and the phone's session page reads its log shares at that
-spend's rate. Before, a task had no `spent` and a session's was its USD at the service's rate,
-another CHF than the desktop's once the rate moved. What is left (the interrupted session's
-Continue, `crashContinueOf`) comes from the daemon's `leftMoney`: the CHF set less the CHF
-booked, cut to whole centimes (W8j-mgsk-leftcent). Tests: `routes.test.ts` "A01: the phone's
-spent figures are the CHF the ledger booked (SK-hv-17)" (40 calls booked at 0.80, read at 0.70
-and 1.25) and "A01: the phone's Continue carries the CHF left cut to whole centimes".
+A task's and a session's spend on the phone is what the ledger booked for it, as the desktop says it
+(`bookedMoney` from `@forerunner/runtime/daemon/views`; SK-hv-17). `GET /projects/:id/tasks` reads every
+task's sum in one query (`costLedger.byTaskOf`). What is left (the interrupted session's Continue,
+`crashContinueOf`) comes from the daemon's `leftMoney`, cut to whole cents. Tests: `routes.test.ts`
+"A01: ...".
 
 ## The 80% line's warning (U-116, R0-16, 2026-12-21, [ADR 0112](../decisions/0112-a-budget-stop-is-a-clean-pause.md))
 

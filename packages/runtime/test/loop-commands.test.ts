@@ -105,7 +105,7 @@ async function storeWorld(): Promise<StoreWorld> {
       activeProjectId: project.id,
       sessionId: chat.id,
       source: "text",
-      wordsUsed: "start a session on sample with one franc",
+      wordsUsed: "start a session on sample with one dollar",
     },
   };
 }
@@ -297,7 +297,7 @@ describe("session commands over the scheduler", () => {
     const commands = new CommandLoop({
       store,
       clock,
-      ports: { chfPerUsd: async () => 0.8, ...sessionCommandPorts({ scheduler, kill, store }) },
+      ports: { ...sessionCommandPorts({ scheduler, kill, store }) },
     });
     await commands.start();
     // The agent is busy: the registry's start is queued behind it.
@@ -305,7 +305,7 @@ describe("session commands over the scheduler", () => {
       await scheduler.request({ agentId: w.agentId, trigger: "manual", reason: "running" }),
     ).toBe("started");
     const started = await commands.execute(
-      { name: "session.start", params: { project: "Sample", budgetChf: 1 } },
+      { name: "session.start", params: { project: "Sample", budgetUsd: 1 } },
       w.turn,
     );
     expect(started.status).toBe("done");
@@ -336,12 +336,12 @@ describe("session commands over the scheduler", () => {
     const commands = new CommandLoop({
       store,
       clock,
-      ports: { chfPerUsd: async () => 0.8, ...ports },
+      ports: { ...ports },
       startUndoState,
     });
     await commands.start();
     const started = await commands.execute(
-      { name: "session.start", params: { project: "Sample", budgetChf: 1 } },
+      { name: "session.start", params: { project: "Sample", budgetUsd: 1 } },
       w.turn,
     );
     expect(started.status).toBe("done");
@@ -372,11 +372,11 @@ describe("session commands over the scheduler", () => {
     const commands = new CommandLoop({
       store,
       clock,
-      ports: { chfPerUsd: async () => 0.8, ...ports },
+      ports: { ...ports },
       startUndoState,
     });
     await commands.start();
-    const startCommand = { name: "session.start", params: { project: "Sample", budgetChf: 1 } };
+    const startCommand = { name: "session.start", params: { project: "Sample", budgetUsd: 1 } };
 
     // 1. The start ran and its session completed hours ago.
     const ended = await commands.execute(startCommand, w.turn);
@@ -495,11 +495,11 @@ describe("session commands over the scheduler", () => {
     const commands = new CommandLoop({
       store,
       clock,
-      ports: { chfPerUsd: async () => 0.8, ...ports },
+      ports: { ...ports },
       startUndoState,
     });
     await commands.start();
-    const startCommand = { name: "session.start", params: { project: "Sample", budgetChf: 1 } };
+    const startCommand = { name: "session.start", params: { project: "Sample", budgetUsd: 1 } };
     const workSessions = async () =>
       (await store.session.active(w.agentId)).filter((s) => s.summary !== "conversation");
 
@@ -637,7 +637,7 @@ describe("session commands over the scheduler", () => {
     const commands = new CommandLoop({
       store,
       clock,
-      ports: { chfPerUsd: async () => 0.8, ...ports },
+      ports: { ...ports },
       startUndoState,
     });
     await commands.start();
@@ -664,7 +664,7 @@ describe("session commands over the scheduler", () => {
       deviceId: phone.id,
       wordsUsed: "start a session on sample",
     };
-    const startCommand = { name: "session.start", params: { project: "Sample", budgetChf: 1 } };
+    const startCommand = { name: "session.start", params: { project: "Sample", budgetUsd: 1 } };
     const workSessions = async () =>
       (await store.session.active(w.agentId)).filter((s) => s.summary !== "conversation");
     const rowOf = (id: string | undefined) => store.changeLog.mustGet(id ?? "");
@@ -764,7 +764,7 @@ describe("session commands over the scheduler", () => {
     // runner's watcher, an older PC): the session cannot be found from here, so the undo is
     // refused as such and the row marked irreversible; nothing is stopped by guesswork.
     const fourth = await commands.execute(
-      { name: "session.start", params: { project: "Sample", budgetChf: 1, runner: "cloud" } },
+      { name: "session.start", params: { project: "Sample", budgetUsd: 1, runner: "cloud" } },
       phoneTurn,
     );
     const fourthRemoteId = await remoteIdOf(fourth.changeLogId);

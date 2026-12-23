@@ -92,7 +92,7 @@ describe("w8g-github-work, wave 8: a task another Forerunner's work holds says s
 /**
  * w8h-github-words, wave 8 (W8h-ghw3-heldcost, never cut: a money sentence that promises a run).
  * A held row (any held wait, the merged same work too) runs at no Start, so its Cost column says
- * no per-run limit. Before: 'each run stops at CHF 2.40 (the coder's limit)' under it, at both
+ * no per-run limit. Before: 'each run stops at $2.40 (the coder's limit)' under it, at both
  * widths. The same task once nothing holds it says its limit again.
  */
 describe("w8h-github-words, wave 8: a held task's row shows no per-run limit (W8h-ghw3-heldcost)", () => {
@@ -126,7 +126,7 @@ describe("w8h-github-words, wave 8: a held task's row shows no per-run limit (W8
       renderApp("/projects/proj_atlas/tasks", harness);
       const row = await rowOf("task_3");
       expect(row.getAttribute("data-status")).toBe("ready");
-      expect(within(row).getByTestId("task-cap")).toHaveTextContent(/^each run stops at CHF /);
+      expect(within(row).getByTestId("task-cap")).toHaveTextContent(/^each run stops at \$/);
     });
   }
 });

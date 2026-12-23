@@ -1,6 +1,5 @@
 import type { Clock } from "@forerunner/platform";
-import { budgetAt, budgetWrite } from "../budget-chf.ts";
-import type { Database, Row } from "../db/types.ts";
+import type { Database } from "../db/types.ts";
 import { ENTITIES, type EntityDef } from "../schema.ts";
 import type { MilestoneRow, ProjectRow } from "../types.ts";
 import {
@@ -11,42 +10,10 @@ import {
   requireChangeReason,
 } from "./base.ts";
 
-/** The day's CHF per USD the store reads budgets at (w8j-chf-budgets); null: none known. */
-export type StoreRate = () => number | null | undefined;
-
-/**
- * Projects. w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): the budget is its CHF figure,
- * `budget_chf_micro`; every row read builds `budget_usd_micro` from it at the store's rate of the
- * day (`budgetAt`), and every write that names one figure stores the other (`budgetWrite`), so no
- * reader or writer of the USD figure lets the CHF drift.
- */
+/** Projects. `budget_usd_micro` is the budget as the person set it, 0 for none (ADR 0128). */
 export class ProjectRepo extends Repository<ProjectRow> {
-  constructor(
-    db: Database,
-    clock: Clock,
-    private readonly rate: StoreRate = () => null,
-  ) {
+  constructor(db: Database, clock: Clock) {
     super(db, ENTITIES.project as EntityDef, clock);
-  }
-
-  protected override decode(row: Row): ProjectRow {
-    const p = super.decode(row);
-    if (!(p.budget_chf_micro > 0)) return p;
-    const at = budgetAt(p, this.rate());
-    return at.usdMicro === p.budget_usd_micro ? p : { ...p, budget_usd_micro: at.usdMicro };
-  }
-
-  override insert(input: Record<string, unknown>): Promise<ProjectRow> {
-    return super.insert(budgetWrite(input, this.rate()));
-  }
-
-  override updateWhere(
-    patch: Partial<ProjectRow>,
-    whereSql: string,
-    whereParams: unknown[],
-    extra: { set: string[]; params: unknown[] } = { set: [], params: [] },
-  ): Promise<ProjectRow[]> {
-    return super.updateWhere(budgetWrite(patch, this.rate()), whereSql, whereParams, extra);
   }
 
   active(opts: ListOptions = {}): Promise<ProjectRow[]> {

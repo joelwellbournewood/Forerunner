@@ -11,7 +11,7 @@ import { refreshProjects, useClient, useUiStore } from "../../store/context.tsx"
 /**
  * Make one project (d1109-onerepo-join, D1, ADR 0117 amended): the projects on this computer that
  * work in the same repository or folder, each with its open and done tasks, open pull requests,
- * what it spent so far in CHF, its budget per session, project budget, who merges and what
+ * what it spent so far in dollars, its budget per session, project budget, who merges and what
  * research reads (the daemon's `GET /projects/:id/join-preview`). The person chooses the one to
  * keep; nothing is chosen at first and Make one project stays disabled until one is ("without
  * guessing"). The kept project's settings that differ are named, each in one line, before the

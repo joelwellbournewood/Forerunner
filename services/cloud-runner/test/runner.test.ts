@@ -304,12 +304,11 @@ ${HELPERS_OFF_LINE}
     expect(session).toMatchObject({ runner: "cloud", trigger: "manual" });
   });
 
-  // w8i-redo-words (W8i-chf-sessiondefault, never cut: money; ADR 0008 point 2): a session the
-  // runner starts with no budget named runs with the daemon's default, CHF 5.00 at the day's rate,
-  // and a project's budget set in CHF is that figure at the day's rate. Before, USD 6.25 (CHF 7.81
-  // at 1.25) and the USD a CHF budget was stored at.
-  it("at 1.25 a start with no budget runs with CHF 5.00 (USD 4.00); a CHF 8.00 budget set at 0.80 runs with CHF 8.00 (USD 6.40)", async () => {
-    w = await world({ schedules: [], env: { FORERUNNER_CHF_PER_USD: "1.25" } });
+  // w8i-redo-words (W8i-chf-sessiondefault, never cut: money; ADR 0128): a session the runner starts
+  // with no budget named runs with the daemon's default, $5.00, and a project's budget is the
+  // amount the person set.
+  it("a start with no budget runs with $5.00; one of a project whose budget is $8.00 runs with $8.00", async () => {
+    w = await world({ schedules: [], env: {} });
     await addReadyTask(w.store, w.seed.project.id, "Write the readme");
     expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
       "started",
@@ -321,10 +320,10 @@ ${HELPERS_OFF_LINE}
       },
       { saw: sessionsSeen },
     );
-    expect(first.budget_cap_usd_micro).toBe(4_000_000);
-    // The project's budget as budget.set stores it at 0.80: USD 10.00 beside the CHF 8.00 set.
+    expect(first.budget_cap_usd_micro).toBe(5_000_000);
+    // The project's budget as budget.set stores it.
     await w.store.project.patch(w.seed.project.id, {
-      settings: { session_cap_usd_micro: 10_000_000, session_cap_chf_micro: 8_000_000 },
+      settings: { session_cap_usd_micro: 8_000_000 },
     });
     await addReadyTask(w.store, w.seed.project.id, "Write the changelog");
     expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
@@ -337,7 +336,7 @@ ${HELPERS_OFF_LINE}
       },
       { saw: sessionsSeen },
     );
-    expect(second.budget_cap_usd_micro).toBe(6_400_000);
+    expect(second.budget_cap_usd_micro).toBe(8_000_000);
   });
 
   it("a third retry on the runner stays under the project's critic_ceiling (spec D.3)", async () => {
@@ -500,10 +499,10 @@ ${HELPERS_OFF_LINE}
       const rows = await w?.store.session.list({ agent_id: w.seed.agent.id, trigger: "email" });
       return rows?.find((s) => s.status === "completed");
     });
-    expect(session).toMatchObject({ runner: "cloud", budget_cap_usd_micro: 6_250_000 });
+    expect(session).toMatchObject({ runner: "cloud", budget_cap_usd_micro: 5_000_000 });
     const events = await w.store.event.list(session.id);
     const started = events.find((e) => e.type === "session.started");
-    expect(started?.payload).toMatchObject({ autonomy: 2, budgetCapUsdMicro: 6_250_000 });
+    expect(started?.payload).toMatchObject({ autonomy: 2, budgetCapUsdMicro: 5_000_000 });
     const tasks = await w.store.task.list({ project_id: w.seed.project.id });
     expect(tasks).toHaveLength(1);
     // The handler files email tasks at risk tier 1: the critic closes them, not the runner.
@@ -521,65 +520,58 @@ ${HELPERS_OFF_LINE}
     });
   });
 
-  // A01 (SK-hv-17, never cut: money; ADR 0008): an emailed task runs on the per-email cap's CHF
-  // (CHF 5.00 by default), its USD at the day's rate, and its completion mail's "Cost:" is the
-  // CHF the session's cost ledger booked, from the runner's own session result.
-  it.each(["0.7", "1.25"])(
-    "at %s an emailed task runs on the CHF 5.00 cap and its completion's Cost is the CHF booked",
-    async (rate) => {
-      w = await world({ env: { FORERUNNER_CHF_PER_USD: rate } });
-      w.provider.pushReplies(
-        textReply(
-          JSON.stringify({
-            kind: "task",
-            project: "Sample",
-            title: "Fix CI",
-            summary: "Fix the failing CI build",
-            answer: null,
-          }),
-          { when: { lastUserIncludes: "Please fix CI" } },
-        ),
-      );
-      await w.server.sendFrom(OWNER_EMAIL, {
-        to: AGENT_ADDRESS,
-        subject: `${MARKER} Fix CI`,
-        text: "Please fix CI before the morning.",
-      });
-      const ownerBox = w.server.mailbox(OWNER_EMAIL);
-      await advanceUntil(w.clock, () => (ownerBox?.messages.length ?? 0) > 0, 60_000);
-      expect(ownerBox?.messages[0]?.parsed.text).toContain("(cap CHF 5.00)");
-      const session = await waitFor(async () => {
-        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id, trigger: "email" });
-        return rows?.find((s) => s.status === "completed");
-      });
-      expect(session).toMatchObject({
-        budget_cap_chf_micro: 5_000_000,
-        budget_cap_usd_micro: Math.round(5_000_000 / Number(rate)),
-      });
-      const completion = await waitFor(() =>
-        ownerBox?.messages.find((m) => (m.parsed.text ?? "").startsWith("Done:")),
-      );
-      const booked = await w.store.costLedger.sum({ sessionId: session.id });
-      expect(booked.entries).toBeGreaterThan(0);
-      // A01 fix-up 2 (ADR 0008, amendment of 2026-12-09, point 1): the stand-in's short session
-      // books more than nothing and less than a centime, so "Cost:" reads "less than CHF 0.01",
-      // as the summary above it says, never "CHF 0.00".
-      expect(booked.chf_micro).toBeGreaterThan(0);
-      expect(booked.chf_micro).toBeLessThan(10_000);
-      expect(completion.parsed.text).toContain("Less than CHF 0.01.");
-      expect(completion.parsed.text).toContain("Cost: less than CHF 0.01");
-      expect(completion.parsed.text).not.toContain("CHF 0.00");
-    },
-  );
+  // A01 (SK-hv-17, never cut: money; ADR 0128): an emailed task runs on the per-email cap ($5.00
+  // by default), and its completion mail's "Cost:" is the amount the session's cost ledger booked,
+  // from the runner's own session result.
+  it("an emailed task runs on the $5.00 cap and its completion's Cost is the amount booked", async () => {
+    w = await world({ env: {} });
+    w.provider.pushReplies(
+      textReply(
+        JSON.stringify({
+          kind: "task",
+          project: "Sample",
+          title: "Fix CI",
+          summary: "Fix the failing CI build",
+          answer: null,
+        }),
+        { when: { lastUserIncludes: "Please fix CI" } },
+      ),
+    );
+    await w.server.sendFrom(OWNER_EMAIL, {
+      to: AGENT_ADDRESS,
+      subject: `${MARKER} Fix CI`,
+      text: "Please fix CI before the morning.",
+    });
+    const ownerBox = w.server.mailbox(OWNER_EMAIL);
+    await advanceUntil(w.clock, () => (ownerBox?.messages.length ?? 0) > 0, 60_000);
+    expect(ownerBox?.messages[0]?.parsed.text).toContain("(cap $5.00)");
+    const session = await waitFor(async () => {
+      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id, trigger: "email" });
+      return rows?.find((s) => s.status === "completed");
+    });
+    expect(session).toMatchObject({
+      budget_cap_usd_micro: 5_000_000,
+    });
+    const completion = await waitFor(() =>
+      ownerBox?.messages.find((m) => (m.parsed.text ?? "").startsWith("Done:")),
+    );
+    const booked = await w.store.costLedger.sum({ sessionId: session.id });
+    expect(booked.entries).toBeGreaterThan(0);
+    // A01 fix-up 2 (ADR 0128): the stand-in's short session
+    // books more than nothing and less than a cent, so "Cost:" reads "less than $0.01",
+    // as the summary above it says, never "$0.00".
+    expect(booked.usd_micro).toBeGreaterThan(0);
+    expect(booked.usd_micro).toBeLessThan(10_000);
+    expect(completion.parsed.text).toContain("Less than $0.01.");
+    expect(completion.parsed.text).toContain("Cost: less than $0.01");
+    expect(completion.parsed.text).not.toContain("$0.00");
+  });
 
-  // A01 fixup1 (SK-hv-17, never cut: money; ADR 0008): the runner's email port is the seam the
-  // two figures cross. A request whose USD was built at another rate (CHF 5.00 at 0.70 is USD
-  // 7.142857; the port's contract: a start queued across a rate change) runs on the CHF 5.00 the
-  // person set, its USD at the runner's 1.25; and the completion is handed the CHF the ledger
-  // booked, to the micro. Before, the port passed the USD alone (the session ran on CHF 8.92) and
-  // the completion the USD alone (the mail converted it again at the day's rate).
-  it("the email port runs a start built at 0.70 on its CHF 5.00 at 1.25 and hands the completion the CHF booked", async () => {
-    w = await world({ env: { FORERUNNER_CHF_PER_USD: "1.25" } });
+  // A01 fixup1 (SK-hv-17, never cut: money; ADR 0128): the runner's email port is the seam the
+  // figures cross. A start runs on the cap its request carries, and the completion is handed the
+  // amount the ledger booked, to the micro-dollar.
+  it("the email port runs a start on the cap it carries and hands the completion the amount booked", async () => {
+    w = await world({ env: {} });
     const email = w.runner.email;
     if (!email) throw new Error("the runner has no email watch");
     const completed = vi.spyOn(email, "completed").mockResolvedValue(undefined as never);
@@ -590,8 +582,7 @@ ${HELPERS_OFF_LINE}
       humanId: w.seed.human.id,
       projectId: w.seed.project.id,
       taskId: task.id,
-      capUsdMicro: Math.round(5_000_000 / 0.7),
-      capChfMicro: 5_000_000,
+      capUsdMicro: 5_000_000,
       autonomyLevel: 2,
       trigger: "email",
       source: { messageId: null, subject: "Fix CI", from: OWNER_EMAIL },
@@ -601,8 +592,7 @@ ${HELPERS_OFF_LINE}
       return rows?.find((s) => s.status === "completed");
     });
     expect(session).toMatchObject({
-      budget_cap_chf_micro: 5_000_000,
-      budget_cap_usd_micro: 4_000_000,
+      budget_cap_usd_micro: 5_000_000,
     });
     await waitFor(() => (completed.mock.calls.length > 0 ? true : undefined));
     const booked = await w.store.costLedger.sum({ sessionId: session.id });
@@ -610,7 +600,6 @@ ${HELPERS_OFF_LINE}
     expect(completed.mock.calls[0]?.[0]).toMatchObject({
       sessionId: session.id,
       costUsdMicro: booked.usd_micro,
-      costChfMicro: booked.chf_micro,
     });
   });
 });

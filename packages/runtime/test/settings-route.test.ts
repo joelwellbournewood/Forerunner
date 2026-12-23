@@ -1,11 +1,4 @@
-import {
-  MONTHLY_CAP_CHF_KEY,
-  PROJECT_BUDGET_CHF_KEY,
-  SESSION_CAP_CHF_KEY,
-  SESSION_CAP_KEY,
-  SESSION_OVERRIDE_KEY,
-  SETTING_SPECS,
-} from "@forerunner/commands";
+import { SESSION_CAP_KEY, SESSION_OVERRIDE_KEY, SETTING_SPECS } from "@forerunner/commands";
 import { describe, expect, it } from "vitest";
 import { JOINED_INTO_KEY, WAS_LINKED_KEY } from "../src/daemon/join-words.ts";
 import {
@@ -19,15 +12,12 @@ import { JOINED_FROM_KEY, TOGETHER_KEY, TOOK_OVER_KEY } from "../src/sources/rep
 // lists, so a key added to settings.set or budget.set is refused there too.
 describe("w8-own-devices, wave 8: the settings route's owned keys", () => {
   it("budget.set's keys are the commands' constants, and every settings.set key is refused", () => {
-    expect(Object.keys(BUDGET_SET_KEYS).sort()).toEqual(
-      [
-        SESSION_CAP_KEY,
-        SESSION_CAP_CHF_KEY,
-        SESSION_OVERRIDE_KEY,
-        PROJECT_BUDGET_CHF_KEY,
-        MONTHLY_CAP_CHF_KEY,
-      ].sort(),
+    expect(Object.keys(BUDGET_SET_KEYS)).toEqual(
+      expect.arrayContaining([SESSION_CAP_KEY, SESSION_OVERRIDE_KEY]),
     );
+    // ADR 0128: a franc key written here would become a limit at the next start.
+    for (const key of ["session_cap_chf_micro", "budget_chf_micro"])
+      expect(settingsRouteRefusal(key, SETTING_SPECS)?.command).toBe("budget.set");
     for (const key of Object.keys(SETTING_SPECS))
       expect(settingsRouteRefusal(key, SETTING_SPECS)?.command).toBe("settings.set");
     for (const key of ["mirror", "sandbox", "browser"])

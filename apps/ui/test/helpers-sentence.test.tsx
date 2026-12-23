@@ -140,8 +140,8 @@ describe("helpers-core (HL-8): the Start dialog says which specialists may use h
     harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
     for (const t of harness.daemon.state.tasks)
       if (t.projectId === "proj_atlas") {
-        t.budget = money(60_000);
-        t.estimate = money(10_000);
+        t.budget = money(48_000);
+        t.estimate = money(8_000);
       }
     const dialog = await openDialog(harness);
     expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull();
@@ -157,7 +157,7 @@ describe("helpers-core (HL-8): the Start dialog says which specialists may use h
     for (const t of harness.daemon.state.tasks)
       if (t.projectId === "proj_atlas") {
         t.budget = money(0);
-        t.estimate = money(10_000);
+        t.estimate = money(8_000);
       }
     const user = userEvent.setup();
     const dialog = await openDialog(harness);
@@ -183,8 +183,8 @@ describe("helpers-core (HL-8): the Start dialog says which specialists may use h
     harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
     for (const t of harness.daemon.state.tasks)
       if (t.projectId === "proj_atlas") {
-        t.budget = money(100_000);
-        t.estimate = money(10_000);
+        t.budget = money(80_000);
+        t.estimate = money(8_000);
       }
     const dialog = await openDialog(harness);
     expect(await within(dialog).findByTestId("start-session-helpers")).toHaveTextContent(

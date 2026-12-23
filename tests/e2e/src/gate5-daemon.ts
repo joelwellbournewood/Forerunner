@@ -49,7 +49,6 @@ import type {
   TaskView,
 } from "@forerunner/runtime/daemon/api-types";
 import type { DeviceRow } from "@forerunner/state";
-import { SCENARIO_CHF_PER_USD } from "./scenario-commands.ts";
 import type { ScenarioNotifier } from "./scenario-notify.ts";
 import type { Install, ScenarioWorld } from "./scenario-world.ts";
 
@@ -307,7 +306,6 @@ export function daemonFor(
     identity: { humanId, source: "option", selector: humanId },
     agent: { id: agentId, name: install.agent.name },
     billingSourceId: `bs-${install.name.toLowerCase()}`,
-    chfPerUsd: () => SCENARIO_CHF_PER_USD,
     events,
     appVersion: SCENARIO_APP_VERSION,
     startedAt: clock.now(),

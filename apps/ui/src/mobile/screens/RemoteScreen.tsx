@@ -9,8 +9,8 @@ import {
   INPUT_CLASS,
   statusTone,
 } from "../../components/ui.tsx";
-import { chfInputProblem, chfToMicro } from "../../lib/money.ts";
-import { chfShort, type MobileChangeCard, renderCard } from "../change-card.ts";
+import { amountProblem, formatUsd, parseUsd } from "../../lib/money.ts";
+import { type MobileChangeCard, renderCard } from "../change-card.ts";
 import type { ChangeEntry } from "../change-log.ts";
 import { type IntentQuestion, IntentRefused, parseIntent } from "../intent.ts";
 import { activeMobileProject, useMobileController, useMobileState } from "../store.tsx";
@@ -18,9 +18,9 @@ import { nextLocalTime, startOfTomorrow } from "../time.ts";
 import type { ContinueStart } from "./InboxScreen.tsx";
 
 /**
- * Remote control (spec R.4, Q): switch project, raise a budget (CHF amount, until a time),
+ * Remote control (spec R.4, Q): switch project, raise a budget (dollar amount, until a time),
  * start a session on the PC, stop everything. Either say it ("switch to the game, give it
- * 15 francs until tomorrow and start a session on my PC") or use the controls; both make ONE
+ * 15 dollars until tomorrow and start a session on my PC") or use the controls; both make ONE
  * plan, shown as ONE change card, sent as ONE remote command after a tap, logged with Undo.
  */
 type UntilChoice = "none" | "tonight" | "tomorrow" | "time";
@@ -59,7 +59,10 @@ export function RemoteScreen() {
   const [busy, setBusy] = useState(false);
   const [lastEntryId, setLastEntryId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionView[]>([]);
-  const amountProblem = chfInputProblem(amount);
+  const micros = amount.trim() ? parseUsd(amount) : null;
+  const badAmount =
+    amountProblem(amount) ??
+    (amount.trim() && !micros ? "The budget is an amount in dollars above zero, like 2.40." : null);
 
   const spoken = (location.state as { words?: unknown } | null)?.words;
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for the words handed over from Chat
@@ -78,14 +81,14 @@ export function RemoteScreen() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for the start handed over from the Inbox
   useEffect(() => {
     if (!handed || typeof handed.projectId !== "string") return;
-    const chfMicro = typeof handed.budgetChfMicro === "number" ? handed.budgetChfMicro : 0;
-    const budgetChf = Math.floor(chfMicro / 10_000) / 100;
+    const usdMicro = typeof handed.budgetUsdMicro === "number" ? handed.budgetUsdMicro : 0;
+    const budgetUsd = Math.floor(usdMicro / 10_000) / 100;
     const params: Record<string, unknown> = {
       project: handed.projectId,
       runner: "pc",
       reason: "Continue after Forerunner closed",
     };
-    if (budgetChf > 0) params.budgetChf = budgetChf;
+    if (budgetUsd > 0) params.budgetUsd = budgetUsd;
     showPlan([{ name: "session.start", params }], "continue my last session", "ui");
   }, [handed?.projectId]);
 
@@ -136,7 +139,7 @@ export function RemoteScreen() {
     if (!trimmed) return;
     try {
       const result = parseIntent(trimmed, { ...intentContext(), source: "chat" });
-      // A01 fixup1 (W8j-lce-budgetround): a CHF with more than two decimals is refused in place,
+      // A01 fixup1 (W8j-lce-budgetround): a amount with more than two decimals is refused in place,
       // in the one sentence; no card, nothing sent.
       if (result.refusal) {
         setPreview(null);
@@ -169,17 +172,16 @@ export function RemoteScreen() {
       projectId = switchTo;
       parts.push(`switch to ${state.projects.find((p) => p.id === switchTo)?.name ?? switchTo}`);
     }
-    // A01 fixup1 (W8j-lce-budgetround): the amount is read as every CHF field reads it
-    // (`chfToMicro`); with more than two decimals the field says why and no card is made.
-    if (amountProblem) {
+    // A01 fixup1 (W8j-lce-budgetround): the amount is read as every amount field reads it
+    // (`parseUsd`); with more than two decimals the field says why and no card is made.
+    if (badAmount) {
       setPreview(null);
       setQuestion(null);
-      setError(amountProblem);
+      setError(badAmount);
       return;
     }
-    const micro = amount.trim() ? chfToMicro(amount) : null;
-    if (micro !== null && micro > 0) {
-      const params: Record<string, unknown> = { scope: "session", amountChf: micro / 1_000_000 };
+    if (micros) {
+      const params: Record<string, unknown> = { scope: "session", amountUsd: micros / 1_000_000 };
       if (projectId) params.project = projectId;
       const now = controller.env.now();
       const tz = controller.env.timezone;
@@ -194,7 +196,7 @@ export function RemoteScreen() {
       }
       plan.push({ name: "budget.set", params });
       parts.push(
-        `give it ${chfShort(micro)}${until === "none" ? "" : ` ${until === "time" ? `until ${untilTime}` : until}`}`,
+        `give it ${formatUsd(micros)}${until === "none" ? "" : ` ${until === "time" ? `until ${untilTime}` : until}`}`,
       );
     }
     if (startSession) {
@@ -278,7 +280,7 @@ export function RemoteScreen() {
       >
         <Field
           label="Say what to change"
-          hint='e.g. "switch to the game, give it 15 francs until tomorrow and start a session on my PC"'
+          hint='e.g. "switch to the game, give it $15 until tomorrow and start a session on my PC"'
         >
           <input
             className={INPUT_CLASS}
@@ -337,7 +339,7 @@ export function RemoteScreen() {
               ))}
             </select>
           </Field>
-          <Field label="Session budget (CHF)" hint="Raises the session budget of the project">
+          <Field label="Session budget ($)" hint="Raises the session budget of the project">
             <input
               className={INPUT_CLASS}
               value={amount}
@@ -347,9 +349,9 @@ export function RemoteScreen() {
               data-testid="m-amount"
             />
           </Field>
-          {amountProblem ? (
+          {badAmount ? (
             <p className="text-sm text-red-700 dark:text-red-300" data-testid="m-amount-problem">
-              {amountProblem}
+              {badAmount}
             </p>
           ) : null}
           <Field label="Until">

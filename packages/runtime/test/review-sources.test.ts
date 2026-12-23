@@ -220,7 +220,7 @@ describe("w15-review, wave 15", () => {
     await beforeContinue(taskId);
     // Continue: the next session's run reads nothing and finishes; the critic reviews it.
     const choice = ((card.choices ?? []) as Json[])[0] as Json;
-    expect(String(choice.label)).toMatch(/^Continue \(CHF/);
+    expect(String(choice.label)).toMatch(/^Continue \(\$/);
     const answered = await req(`/requests/${String(card.id)}/answer`, {
       method: "POST",
       body: JSON.stringify({ version: card.version, answer: choice.label }),
@@ -494,7 +494,7 @@ describe("w15-tail, wave 15 run B: the kept page text across a restart (W15B-08,
     rt = await compose();
     const card = await cardOf();
     const choice = ((card.choices ?? []) as Json[])[0] as Json;
-    expect(String(choice.label)).toMatch(/^Continue \(CHF/);
+    expect(String(choice.label)).toMatch(/^Continue \(\$/);
     const answered = await req(`/requests/${String(card.id)}/answer`, {
       method: "POST",
       body: JSON.stringify({ version: card.version, answer: choice.label }),

@@ -174,7 +174,7 @@ export async function freshInstall(
   const memoryRoot = join(installRoot, "memory");
   mkdirSync(worktreeRoot, { recursive: true });
   mkdirSync(memoryRoot, { recursive: true });
-  const ports = statePorts(store, { chfPerUsd: () => 0.8 });
+  const ports = statePorts(store);
   const tokens = new TokenIssuer({ now: () => clock.now() });
   const kill = new KillSwitch(tokens, async (scope) => {
     const ids =
@@ -318,7 +318,7 @@ export async function freshInstall(
         agentId: agentRow.id,
         projectId: pid,
         trigger,
-        budgetCapUsdMicro: o.budgetCapUsdMicro ?? 6_250_000,
+        budgetCapUsdMicro: o.budgetCapUsdMicro ?? 5_000_000,
         appVersion: "1.0.0-scenario",
         grant,
         onEvent: (type, payload) =>

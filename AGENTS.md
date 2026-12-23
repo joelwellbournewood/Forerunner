@@ -21,7 +21,7 @@ apps/approvals-web/    web fallback for approvals and chat
 packages/platform/     paths, shell runner, clock, OS facts, logging with redaction
 packages/state/        schema, migrations, SQLite and Postgres adapters, repositories, claims
 packages/vault/        OS keychain + encrypted file store, secret references
-packages/billing/      billing sources (subscription, API key), routing, cost ledger, CHF rates
+packages/billing/      billing sources (subscription, API key), routing, cost ledger, the money words (cents.ts)
 packages/runtime/      orchestrator: agent drivers, hooks (budget, depth, tools, autonomy), sessions
 packages/commands/     command registry, intent parsing, change cards, change log, undo
 packages/memory/       lessons, retrieval, consolidation, promotion
@@ -74,8 +74,8 @@ skip with a visible reason when no daemon is reachable and CI records that in th
 - Paths go through `@forerunner/platform/paths`. Never concatenate with `/` or `\`.
   Processes go through `@forerunner/platform/shell` with argv arrays, never shell strings.
 - Time goes through a `Clock`. Nothing calls `Date.now()` directly outside `platform`.
-- All timestamps are stored as ISO-8601 UTC. Money is stored in USD micro-units plus the CHF
-  conversion at the day's rate; the UI shows CHF.
+- All timestamps are stored as ISO-8601 UTC. Money is US dollars everywhere (ADR 0128), stored
+  as whole micro-dollars; every figure a person reads comes from `packages/billing/src/cents.ts`.
 - Every record carries `id, created_at, updated_at, author_agent, author_human, version`.
 - Limits (budget, steps, depth, tools, paths, domains, secrets, autonomy) are enforced by
   `packages/runtime` hooks before every model call and tool call. A prompt may ask; only code

@@ -387,7 +387,7 @@ the end) holds one entry per session, newest first, headed by when the session s
 start is not known), never by its id (W15-08; run L3, live check 3, L3-github-6: on GitHub the
 status pull request's file read `### 2026-11-15 session 01a1ddbe-…`), with the lines `- Done:`,
 `- In flight:`, `- Blocked:`, `- Next:` (titles joined by `; `, "none" when empty) and `- Note:`
-when given (the runner's words, "Done. Spent CHF 0.24."); the same entry again replaces itself,
+when given (the runner's words, "Done. Spent $0.24."); the same entry again replaces itself,
 so a rerun of the same session changes nothing, while two sessions that started in the same
 minute keep an entry each unless every line of theirs is the same; the log keeps the newest
 `MAX_STATUS_SESSIONS` (20). Entries an earlier version wrote keep their old heading. Titles are made one line and cut at 120 characters. The runtime's

@@ -177,7 +177,7 @@ describe("d1109-onerepo-link, run C: two Forerunners on one repository (OR-15)",
           inFlight: [],
           blocked: [],
           next: [],
-          note: "Spent CHF 0.09.",
+          note: "Spent $0.09.",
         },
       });
       await nothingWritten();

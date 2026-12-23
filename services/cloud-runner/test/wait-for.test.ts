@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { waitFor } from "./helpers.ts";
 
 /**
- * w8i-redo-tests, wave 8 (W8i-rw-runnerwait; area 5's review): runner.test.ts's case at 1.25 and
- * its neighbours waited for a completed session with waitFor's 5 s default and failed on a slow
+ * w8i-redo-tests, wave 8 (W8i-rw-runnerwait; area 5's review): several cases of runner.test.ts
+ * waited for a completed session with waitFor's 5 s default and failed on a slow
  * Windows runner with "waitFor: nothing after 5000 ms", which named nothing it saw. The round's
  * rule for a wait on real work: at least 10 s, and a message that names the state it last saw.
  * The clock here is vitest's fake one, so the case takes no real time.

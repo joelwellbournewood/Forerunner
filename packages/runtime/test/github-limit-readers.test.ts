@@ -454,7 +454,7 @@ describe("live-early fixup 2: GitHub's rate limit on a merge (W8j-stf-sourceword
     expect(sentences).toContain(record.sentence);
     // The session log's line of it.
     const left = m.w.events.find((e) => e.type === "pr.left_open");
-    expect(moreEventLines("pr.left_open", left?.payload ?? {}, 1)).toBe(
+    expect(moreEventLines("pr.left_open", left?.payload ?? {})).toBe(
       `GitHub's limit on changes held up pull request #${pr}: Forerunner tries the merge again.`,
     );
     // The Tasks row.

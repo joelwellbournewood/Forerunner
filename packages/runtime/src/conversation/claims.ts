@@ -145,7 +145,7 @@ const CHANGED: ClaimPattern[] = [
     re: /\bI(?:'ve|’ve| have)\s+(?:now\s+|just\s+|also\s+|already\s+)?(?:changed|set|updated|switched|turned (?:on|off)|added|paused|resumed|cancell?ed|removed|deleted|stopped|started|raised|lowered|widened|narrowed|limited|restricted|allowed|enabled|disabled|reopened|moved|renamed)\b/gi,
     verbEnds: true,
   },
-  // live-early (W8j-lce-budgetrecord): the simple past, "I set the weekly budget to CHF 2.00",
+  // live-early (W8j-lce-budgetrecord): the simple past, "I set the weekly budget to $2.00",
   // "I added a task", "I paused it", up to its object (a word that starts what was changed), so
   // "I started by looking" and "I stopped short" stay free; "Shall I set …?" and "if I set …" are
   // asks or conditions, never this claim.
@@ -208,7 +208,7 @@ const ASKS: { re: RegExp; question: boolean; besideQuestion?: boolean }[] = [
     question: true,
   },
   // A read-back it wrote itself (L4-selftasks-118): 'Make "Write the prices page" high
-  // priority?', 'Start a session on Garden club (up to CHF 1)?'. Only the runtime reads a
+  // priority?', 'Start a session on Garden club (up to $1)?'. Only the runtime reads a
   // change back, with Yes and No under it; "Start which task?" asks which and stays free.
   {
     re: /^(?:\[[^\]]{1,40}\]\s*)?(?:Make|Set|Change|Start|Run|Pause|Resume|Cancel|Add|Remove|Delete|Stop|Raise|Lower|Widen|Narrow|Allow|Block|Reopen|Move|Rename|Switch|Turn|Mark|Split|Retry|Leave|Answer|Let|Give|Put|Drop|Skip|Restart|Reset|Merge|Close)\b(?![^?]*\b(?:which|who|whom|whose|where)\b)[^?]{3,}\?$/g,

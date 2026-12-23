@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   COMMANDS_NEED_SENDING_MODE,
   DEFAULT_DAILY_SEND_CAP,
-  DEFAULT_PER_EMAIL_CAP_CHF_MICRO,
+  DEFAULT_PER_EMAIL_CAP_USD_MICRO,
   DEFAULT_PER_RECIPIENT_DAILY_CAP,
   DEFAULT_POLL_INTERVAL_MS,
   DEFAULT_SIGNATURE_TEXT,
@@ -43,7 +43,7 @@ describe("EmailSettingsStore", () => {
     expect(config.commands.enabled).toBe(false);
     expect(config.commands.marker).toMatch(/^\[FR-[a-z2-9]{4}\]$/);
     expect(config.commands.pollIntervalMs).toBe(DEFAULT_POLL_INTERVAL_MS);
-    expect(config.commands.perEmailCapChfMicro).toBe(DEFAULT_PER_EMAIL_CAP_CHF_MICRO);
+    expect(config.commands.perEmailCapUsdMicro).toBe(DEFAULT_PER_EMAIL_CAP_USD_MICRO);
     expect(config.commands.dailyTaskCap).toBe(10);
     expect(config.commands.autonomyLevel).toBe(2);
     const again = await settings.get("agent-1");
@@ -127,11 +127,11 @@ describe("EmailSettingsStore", () => {
     expect(config.settings.allowlist.domains).toEqual(["*.partner.test"]);
   });
 
-  it("derives the per-email cap from CHF 5 at the day's rate unless a USD cap is set", async () => {
+  it("the per-email cap is $5 until one is set", async () => {
     const config = await settings.get("agent-1");
-    expect(effectivePerEmailCapUsdMicro(config.commands, 0.8)).toBe(6_250_000);
+    expect(effectivePerEmailCapUsdMicro(config.commands)).toBe(5_000_000);
     const explicit = await settings.update("agent-1", { commands: { perEmailCapUsdMicro: 1_000 } });
-    expect(effectivePerEmailCapUsdMicro(explicit.commands, 0.8)).toBe(1_000);
+    expect(effectivePerEmailCapUsdMicro(explicit.commands)).toBe(1_000);
   });
 });
 

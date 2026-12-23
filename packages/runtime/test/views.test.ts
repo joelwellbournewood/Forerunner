@@ -32,8 +32,6 @@ describe("daemon views: cost view savings", () => {
       billing_source_id: null,
       kind: "api",
       usd_micro: 70_500,
-      chf_micro: 56_400,
-      rate_chf_per_usd: 0.8,
       model: "claude-sonnet-4-5",
       specialist: "coder",
       tokens_in: 20_000,
@@ -42,23 +40,23 @@ describe("daemon views: cost view savings", () => {
       cache_write_tokens: 2_000,
       occurred_at: store.clock.nowIso(),
     });
-    const byProject = await costView(store, { projectId: w.project }, 0.8);
-    expect(byProject.totals).toEqual({ usdMicro: 70_500, chfMicro: 56_400 });
+    const byProject = await costView(store, { projectId: w.project });
+    expect(byProject.totals).toEqual({ usdMicro: 70_500 });
     expect(byProject.savings).toEqual({
       compressionTokens: 30_000,
       cacheTokens: 10_000,
       // 30_000 x 3 USD/MTok = 90_000 micro; cache reads 10_000 x (3 - 0.3) = 27_000 micro.
-      compression: { usdMicro: 90_000, chfMicro: 72_000 },
-      cache: { usdMicro: 27_000, chfMicro: 21_600 },
+      compression: { usdMicro: 90_000 },
+      cache: { usdMicro: 27_000 },
     });
-    const byHuman = await costView(store, { humanId: w.human }, 0.8);
+    const byHuman = await costView(store, { humanId: w.human });
     expect(byHuman.savings).toEqual(byProject.savings);
-    const other = await costView(store, { projectId: "nope" }, 0.8);
+    const other = await costView(store, { projectId: "nope" });
     expect(other.savings).toEqual({
       compressionTokens: 0,
       cacheTokens: 0,
-      compression: { usdMicro: 0, chfMicro: 0 },
-      cache: { usdMicro: 0, chfMicro: 0 },
+      compression: { usdMicro: 0 },
+      cache: { usdMicro: 0 },
     });
     await store.close();
   });
@@ -120,8 +118,6 @@ describe("w8-github-feed, wave 8: Costs' one rule for runs and tries (W8b-left-2
         billing_source_id: null,
         kind: "api",
         usd_micro: 10_000,
-        chf_micro: 8_000,
-        rate_chf_per_usd: 0.8,
         model: "claude-sonnet-4-5",
         specialist: "coder",
         tokens_in: 100,
@@ -157,7 +153,7 @@ describe("w8-github-feed, wave 8: Costs' one rule for runs and tries (W8b-left-2
     // Marked done after its pause: the paused run is a try of its own.
     const ended = await task("Write the notes in notes.md", "done");
     await book(ended, await run(ended, "paused"));
-    const view = await costView(store, { projectId: w.project }, 0.8);
+    const view = await costView(store, { projectId: w.project });
     // Before: { runs: 1, accepted: 0, tries: 1 }, read as "0 / 1 (0%)".
     expect(row(view, waits)).toEqual({ runs: 1, accepted: 0, tries: 0, waiting: 1 });
     expect(row(view, ended)).toEqual({ runs: 1, accepted: 0, tries: 1, waiting: 0 });
@@ -189,23 +185,18 @@ describe("w8-github-feed, wave 8: Costs' one rule for runs and tries (W8b-left-2
       from: "2026-11-01T09:00:00.000Z",
       to: "2026-11-01T11:00:00.000Z",
     };
-    const inside = await costView(store, period, 0.8);
+    const inside = await costView(store, period);
     // Before: { runs: 0, accepted: 0, tries: 0 } beside its cost (runs taken by created_at).
     expect(row(inside, late)).toEqual({ runs: 1, accepted: 1, tries: 1, waiting: 0 });
     expect(inside.byTask.find((b) => b.key === late)?.cost).toEqual({
       usdMicro: 10_000,
-      chfMicro: 8_000,
     });
     expect(row(inside, guide)).toEqual({ runs: 1, accepted: 0, tries: 0, waiting: 1 });
-    const after = await costView(
-      store,
-      { projectId: w.project, from: "2026-11-01T11:00:00.000Z" },
-      0.8,
-    );
+    const after = await costView(store, { projectId: w.project, from: "2026-11-01T11:00:00.000Z" });
     expect(row(after, guide)).toEqual({ runs: 1, accepted: 1, tries: 1, waiting: 0 });
     expect(after.byTask.find((b) => b.key === late)).toBeUndefined();
     // Without a period: one try, the pause and the run that continued it, accepted.
-    const whole = await costView(store, { projectId: w.project }, 0.8);
+    const whole = await costView(store, { projectId: w.project });
     expect(row(whole, guide)).toEqual({ runs: 2, accepted: 1, tries: 1, waiting: 0 });
     expect(row(whole, late)).toEqual({ runs: 1, accepted: 1, tries: 1, waiting: 0 });
     await store.close();

@@ -42,8 +42,6 @@ async function world(policy: "native" | "headroom", headroom: FakeHeadroom) {
         billing_source_id: null,
         kind: "api",
         usd_micro: 300_000,
-        chf_micro: 240_000,
-        rate_chf_per_usd: 0.8,
         model: "fake-sonnet",
         tokens_in: 100,
         tokens_out: 50,

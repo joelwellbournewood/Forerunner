@@ -1,12 +1,12 @@
-import { chfMicro, chfToUsdMicro, usdToChfMicro } from "@forerunner/billing";
-import { CHF_TWO_DECIMALS, numberHasMoreThanTwoDecimals } from "@forerunner/billing/cents";
+import { usdMicro } from "@forerunner/billing";
+import { formatUsd, numberHasMoreThanTwoDecimals, TWO_DECIMALS } from "@forerunner/billing/cents";
 import { ForerunnerError } from "@forerunner/platform";
 import type { DeviceRow, SessionRow } from "@forerunner/state";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import type { CommandContext, CommandDef, CommandOutcome } from "../types.ts";
-import { rateOf, sessionBudgetOf } from "./budget.ts";
-import { asObject, authorOf, chfExact, type ResolvedProject, resolveProject } from "./shared.ts";
+import { sessionBudgetOf } from "./budget.ts";
+import { asObject, authorOf, type ResolvedProject, resolveProject } from "./shared.ts";
 
 /**
  * Session control (spec E, Q, R). From a paired phone or web client the commands become
@@ -44,10 +44,10 @@ const startParams = z.object({
   project: z.string().optional(),
   runner: z.enum(["pc", "cloud"]).optional(),
   // A01 (W8j-lce-budgetround): at most two decimals, refused in one sentence.
-  budgetChf: z
+  budgetUsd: z
     .number()
     .positive()
-    .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: CHF_TWO_DECIMALS })
+    .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: TWO_DECIMALS })
     .optional(),
   reason: z.string().optional(),
 });
@@ -56,7 +56,6 @@ export type SessionStartParams = z.infer<typeof startParams>;
 interface StartPlan {
   resolved: ResolvedProject;
   budgetUsd: number;
-  budgetChf: number;
   runner: "pc" | "cloud";
   remote: boolean;
   where: string;
@@ -64,23 +63,18 @@ interface StartPlan {
 
 async function startPlan(p: SessionStartParams, ctx: CommandContext): Promise<StartPlan> {
   const resolved = await resolveProject(ctx, p.project);
-  const rate = await rateOf(ctx);
   let budgetUsd: number;
-  let budgetChf: number;
-  if (p.budgetChf !== undefined) {
-    budgetChf = chfMicro(p.budgetChf);
-    budgetUsd = chfToUsdMicro(budgetChf, rate);
+  if (p.budgetUsd !== undefined) {
+    budgetUsd = usdMicro(p.budgetUsd);
   } else {
     const b = await sessionBudgetOf(resolved.project, ctx);
     budgetUsd = b.usdMicro;
-    budgetChf = b.chfMicro || usdToChfMicro(b.usdMicro, rate);
   }
   const runner = p.runner ?? "pc";
   const remote = await isRemote(ctx);
   return {
     resolved,
     budgetUsd,
-    budgetChf,
     runner,
     remote,
     where: runner === "cloud" ? "on the cloud runner" : "on your PC",
@@ -99,8 +93,8 @@ function startSentence(
   keptWhen?: string | null,
 ): string {
   const where = s.runner === "cloud" ? " on the cloud runner" : "";
-  // l4-chat-depth (L4-chat-210): two decimals (design §5 rule 7), "(up to CHF 1.00)".
-  const up = `(up to ${chfExact(s.budgetChf)})`;
+  // l4-chat-depth (L4-chat-210): two decimals (design §5 rule 7), "(up to $1.00)".
+  const up = `(up to ${formatUsd(s.budgetUsd)})`;
   const name = s.resolved.project.name;
   // fixup-l4-starts-carried: "of", as the run's own sentence ("A session of Map notes starts at
   // 15:40.", `continuations.waiting`); before, the change card said "A session on Map notes".
@@ -128,10 +122,7 @@ function withWarning(sentence: string, warning: string | null): string {
  */
 async function refuseBlockedStart(s: StartPlan, ctx: CommandContext): Promise<void> {
   if (s.remote) return;
-  // sk-carried-nc (W8j-rvpw-floorpaths): with the CHF set, so the check is the CHF-first one.
-  const blocked = await ctx.ports.startBlocked?.(s.resolved.project.id, s.budgetUsd, {
-    budgetChfMicro: s.budgetChf,
-  });
+  const blocked = await ctx.ports.startBlocked?.(s.resolved.project.id, s.budgetUsd);
   if (blocked) throw new ForerunnerError("validation", blocked, { details: { blocked } });
 }
 
@@ -152,8 +143,8 @@ async function refuseWhileWaiting(s: StartPlan, ctx: CommandContext): Promise<vo
 /**
  * The start as one question for the read-back (design §5, "Chat read-back"). D4
  * (d1109-oversize-start): when the session would take a task larger than its work budget, the
- * Start dialog's warning follows ('Start a session on Shop (up to CHF 5.00)? "Build the shop"
- * needs more than its work budget of CHF 4.00: it pauses with its work kept and asks you to
+ * Start dialog's warning follows ('Start a session on Shop (up to $5.00)? "Build the shop"
+ * needs more than its work budget of $4.00: it pauses with its work kept and asks you to
  * continue.'), then the tasks after it in the plan's order (d1109-oversize-pause, OP-0: '"B"
  * comes after it: it runs if "Build the shop" leaves budget, else in your next session.'), as
  * the port's one text; the start itself is not refused for it.
@@ -163,14 +154,14 @@ function startAsk(
   warning: string | null = null,
   /**
    * l4-starts-carried (L4a-left-5): the start is kept for the credential's reset: 'Start a
-   * session on Map notes at 15:40 (up to CHF 5.00)?'; before, the read-back said a start now and
+   * session on Map notes at 15:40 (up to $5.00)?'; before, the read-back said a start now and
    * the session then ended at once to wait.
    */
   keptWhen: string | null = null,
 ): string {
   const where = s.runner === "cloud" ? " on the cloud runner" : "";
   const when = keptWhen ? ` ${keptWhen}` : "";
-  const ask = `Start a session on ${s.resolved.project.name}${where}${when} (up to ${chfExact(s.budgetChf)})?`;
+  const ask = `Start a session on ${s.resolved.project.name}${where}${when} (up to ${formatUsd(s.budgetUsd)})?`;
   return warning ? `${ask} ${warning}` : ask;
 }
 
@@ -187,14 +178,14 @@ async function keptWhenOf(s: StartPlan, ctx: CommandContext): Promise<string | n
  */
 async function startWarningOf(s: StartPlan, ctx: CommandContext): Promise<string | null> {
   if (s.remote) return null;
-  return (await ctx.ports.startWarning?.(s.resolved.project.id, s.budgetUsd, s.budgetChf)) ?? null;
+  return (await ctx.ports.startWarning?.(s.resolved.project.id, s.budgetUsd)) ?? null;
 }
 
 export const sessionStart: CommandDef<SessionStartParams> = {
   name: "session.start",
   // d1109-starts-engine (S-11, ADR 0118): model-facing text, asserted as the model receives it.
   description:
-    "Start a work session now on the person's say-so, on a project, on the PC or the cloud runner, with an optional budget in CHF; read back for their yes. Answers and task changes never start one.",
+    "Start a work session now on the person's say-so, on a project, on the PC or the cloud runner, with an optional budget in US dollars; read back for their yes. Answers and task changes never start one.",
   params: startParams,
   // S-11 (the owner: "the user clearly states when a session will run"): a start said in chat or
   // voice is read back for the person's yes at any budget, whether the parser or the chat model
@@ -230,7 +221,7 @@ export const sessionStart: CommandDef<SessionStartParams> = {
       command: "session.start",
       what: `a session on ${s.resolved.project.name} ${s.where}`,
       oldValue: "no session",
-      newValue: `running with a budget of ${chfExact(s.budgetChf)}`,
+      newValue: `running with a budget of ${formatUsd(s.budgetUsd)}`,
       scope: "session",
       risk: costly ? "medium" : "low",
       sentence: startSentence(s, undefined, keptWhen),
@@ -239,7 +230,6 @@ export const sessionStart: CommandDef<SessionStartParams> = {
       projectName: s.resolved.project.name,
       usesActiveProject: s.resolved.usedActive,
       costUsdMicro: s.budgetUsd,
-      costChfMicro: s.budgetChf,
       ask: startAsk(s, warning, keptWhen),
     });
   },
@@ -283,7 +273,7 @@ export const sessionStart: CommandDef<SessionStartParams> = {
     // "Start at 15:40" keeps it: no session now (it would only meet the wait), one at the reset
     // by the person; Undo drops it. Before, a session started and ended at once to wait.
     if (s.runner !== "cloud" && ctx.ports.keepStart) {
-      const kept = await ctx.ports.keepStart(s.resolved.project.id, s.budgetUsd, s.budgetChf);
+      const kept = await ctx.ports.keepStart(s.resolved.project.id, s.budgetUsd);
       if (kept)
         return {
           before: { session_id: null, remote_command_id: null },
@@ -310,8 +300,6 @@ export const sessionStart: CommandDef<SessionStartParams> = {
       trigger: ctx.deviceId ? "remote" : "manual",
       reason,
       budgetUsdMicro: s.budgetUsd,
-      // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set is the budget, as POST /sessions has it.
-      budgetChfMicro: s.budgetChf,
       runner: s.runner,
       ...(ctx.deviceId ? { deviceId: ctx.deviceId } : {}),
     });

@@ -264,9 +264,9 @@ describe("a stop reason as a person reads it", () => {
     ).toBe(
       "The researcher works from the web, so nothing ran. Add a subscription and try again, or cancel it.",
     );
-    expect(
-      plainStopReason("It wrote docs/data.md and stopped at CHF 0.40. Then more.", 200, 1),
-    ).toBe("It wrote docs/data.md and stopped at CHF 0.40.");
+    expect(plainStopReason("It wrote docs/data.md and stopped at $0.40. Then more.", 200, 1)).toBe(
+      "It wrote docs/data.md and stopped at $0.40.",
+    );
     const long = `${"word ".repeat(60)}end.`;
     const cut = plainStopReason(long, 100, 1);
     expect(cut.length).toBeLessThanOrEqual(100);

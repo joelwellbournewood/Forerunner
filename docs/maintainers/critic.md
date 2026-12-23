@@ -70,7 +70,7 @@ throws `killed`: no Review row and no "Critic review did not complete" finding (
 makes no model call, and `review()` given a signal already aborted throws `killed` before it
 runs a check or writes anything (L-8, live check of phase C: a Cancel in the first moment of
 "Being reviewed" stopped the review, but the critic's run started after the stop on no signal
-and its two calls ran on to an accept, CHF 0.03). A review below the Opus rung, or a project with the flag
+and its two calls ran on to an accept, $0.03). A review below the Opus rung, or a project with the flag
 off, is unchanged and writes nothing.
 
 Checks: `ctx.checks` (argv commands, `ctx.cwd` the worktree) are run through the `CheckRunner`
@@ -554,8 +554,8 @@ tokens by the fake provider's count, through the loader; draft v3 had 10066 and 
 price pin in `task-budget-all.test.ts` moves from [46_233, 107_673] to [46_798, 108_238] (25
 micro-USD more in each figure for v4's 10 tokens, at 2.5 per token), the UI's L4-money-112 figure
 from 1456% to 1461% (1460% on v3), and the Alpha:10500 money edge in
-`real-daemon-session-log-money.test.ts` measures CHF 0.069772 (CHF 0.0697 on v3), still under its
-CHF 0.07 edge. Tests: `test/test-rule.test.ts` (T1 step 5 and T2 the bullet, both read from the
+`real-daemon-session-log-money.test.ts` measures $0.069772 ($0.0697 on v3), still under its
+$0.07 edge. Tests: `test/test-rule.test.ts` (T1 step 5 and T2 the bullet, both read from the
 system text the fake provider received; guards that a coder eval brief's file limit reaches the
 critic inside its own Brief section, and that a criterion naming test cases, marked unmet, sends
 the work back) and `test/calibration.test.ts` "U-117 (T3)" (below). They pin what the model is told
@@ -740,7 +740,7 @@ the project's.
 l4-money-pause, run L4 (L4-money-112; C6L-19's L3-left-16): a session review sends nothing back.
 `reviseCause(findings)` gives the cause its `revise` found, its first finding above low in its own
 words; the runner puts it on `critic.session_review` as `noted`, and the session log reads
-'Session review: planned tasks cost CHF 0.11, over their estimate of CHF 0.07 by 51%, with one
+'Session review: planned tasks cost $0.11, over their estimate of $0.07 by 51%, with one
 task tried twice (grade 85, 1 finding).' (`sessionReviewWords` in the runtime's
 `daemon/event-lines.ts`; "noted" without a cause), never a task review's "sent back for changes";
 the Reviews tab words a session check "accepted", "noted" or "needs you" and its findings "noted".
@@ -757,7 +757,7 @@ l4-money-pause, run L4 (L4-money-104, L4-selftasks-107): the session's size is i
 list (one that waited behind a larger task, at its left-out figure), so "0 of 2 planned tasks
 done" matches "It promised 2 tasks"; `planEstimateOf` is the promise's figure plus what joined it
 (`promiseOf`), so a re-plan's re-priced estimate of a promised task no longer moves the measured
-figure away from "It promised 3 tasks, about CHF X.". A plan without a promise reads as before.
+figure away from "It promised 3 tasks, about $X.". A plan without a promise reads as before.
 A01 (ADR 0008 point 5): `planEstimateRowsOf(plan, items)` gives the same figure as rows (the
 promise's `estimatesUsdMicro`, then each task that joined it once, an `again` item skipped), kept
 as `planEstimateRowsUsdMicro` and in the metrics as `estimateRowsUsdMicro`; "against an estimate
@@ -786,17 +786,14 @@ of 1 planned task done, 1 replaced; …' or '1 planned task replaced; …'. Test
 session-review.test.ts and the runtime's event-lines.test.ts "l4-chat-carried, run L4".
 
 w8i-redo-minor-b (2026-12-03, W8i-ma-reviewusd, never cut: money; design section 5 rules 6 and
-7): every sentence of the session review a person reads says money in CHF with two decimals and
-plurals in words. The rate is the ledger's own conversion where it booked the spend, else the
-day's rate the caller gives (`SessionReviewData.chfPerUsd`, `ReviewSessionOptions.chfPerUsd`,
-`CriticDeps.chfPerUsd`, read at each review), else the default (`reviewRate`); before, the
-default whatever the day's rate. The honesty finding reads 'Summary claims 3 tasks done but 1 of
+7): every sentence of the session review a person reads says money with two decimals and
+plurals in words. The honesty finding reads 'Summary claims 3 tasks done but 1 of
 the 3 tasks the session planned or ran is done' ('the one task ... is done' for one task;
-`recordsDone`), the evidence 'plan: 3 items', '1 done task' and 'claims 2 done and a cost of CHF
-1.80' (before, 'task(s)', 'item(s)' and the claims as JSON). The finding's fingerprint follows
+`recordsDone`), the evidence 'plan: 3 items', '1 done task' and 'claims 2 done and a cost of 
+$1.80' (before, 'task(s)', 'item(s)' and the claims as JSON). The finding's fingerprint follows
 its words, so a repeat across the change counts as two patterns once. Test:
 session-review-words.test.ts, a guard that runs sessions raising every check and asserts no
-finding, fix or evidence line holds USD, a dollar figure, "(s)" or JSON.
+finding, fix or evidence line holds "USD", "(s)" or JSON.
 
 `reviewSession({ store, sessionId, criticAgentId })` runs three deterministic checks against the
 store and persists a `Review` with `session_id` set and `task_id` null:
@@ -818,8 +815,7 @@ store and persists a `Review` with `session_id` set and `task_id` null:
   `critic.session_review_metrics` (the measurements); the runner reports the review as
   `critic.session_review`, so the session log shows it once;
 - honesty: `parseSummaryClaims` reads "Done: N" (also "N tasks done", "completed N tasks"),
-  "failed: N", "Cost: USD x" and "Spent CHF x" (the runner's summary says CHF, U-074; checked
-  against the ledger's `chf_micro`, `ledgerChfMicro`) from the summary and compares them with the task states and the
+  "failed: N", "Cost: USD x" and "Spent $x" (checked against the ledger's sum, `ledgerUsdMicro`) from the summary and compares them with the task states and the
   ledger. Done tasks are counted over every task the session planned or ran
   (`loadSessionReviewData` loads the plan items and the task ids of the session's Run rows), so
   a task a run finished that the plan never listed counts; the planned subset is reported too
@@ -831,32 +827,21 @@ store and persists a `Review` with `session_id` set and `task_id` null:
   summary's own sentences (`ownSummaryText(summary, titles)`): it drops each task's title in
   quotes (the session's task titles first, so a title with a quote mark of its own is still
   dropped), every other quoted span (the model's words), and an earlier "Corrected after the
-  session review: ..." sentence. Before, the paused task "Fix: it spent CHF 9.99" in the runner's
-  summary was read as a cost claim of CHF 9.99 (a medium finding, grade 85), and a title "Mark 2
+  session review: ..." sentence. Before, the paused task "Fix: it spent $9.99" in the runner's
+  summary was read as a cost claim of $9.99 (a medium finding, grade 85), and a title "Mark 2
   tasks done" as a done claim (a high finding that asked the person).
 
-Money in its findings and evidence is CHF (design §5 rule 7): `sessionChecks` converts at the
-ledger's own rate (`ledgerChfMicro / ledgerUsdMicro`), else `DEFAULT_CHF_PER_USD` ("Session cost
-CHF 0.20 exceeded its estimate CHF 0.10 by 100%"); it said "USD 0.2000". A01 (2026-12-09, ADR
-0008 amendment of 2026-12-09, W8j-lce-reviewround): `chfText` says a figure in the whole
-centimes it holds (`formatChf`; before `toFixed(2)`, half-up, so the reviews' CHF 0.048 read CHF
-0.05), and a figure the data does not hold reads CHF 0.00, never "CHF NaN". A01 fix-up 2 (point 1
-of that amendment): `chfText` goes through `moneyWords`, so an amount above zero under a centime
-reads "less than CHF 0.01" in the summary, the evidence, the overrun findings and the claims
-finding ("Summary claims a cost of CHF 5.00 but the ledger shows less than CHF 0.01"); nothing
-spent stays CHF 0.00. A part of a split that cuts to zero but holds money (`shareText`) reads
-"less than CHF 0.01" too. The session's budget in the evidence and the over-budget finding is
-the CHF the person set (`session.budget_cap_chf_micro`), never its USD read back at the
-ledger's rate, which tiny rows each rounded on their own put a hair under the day's ("budget CHF
-4.99" for CHF 5.00 at 1.25). Tests: `test/session-review-a01-fixup2.test.ts` (0.70, 0.80 and
-1.25, real prices) and `apps/ui/test/real-daemon-quote-anchor.test.ts` (the Reviews tab and the
-session log through the real daemon, read again after a restart at another rate). The summary's cost
-with its two parts ("cost CHF 0.28 (the planned tasks ... the session's own checks ...)", or
-work and reviews) splits the booked cost into shares of it (`centShares`, the first part at the
-rate the cost was booked at), so the parts add up to the cost before them; the daemon's log line
+Money in its findings and evidence goes through `usdWords` of `@forerunner/billing` ("Session cost $0.20
+exceeded its estimate $0.10 by 100%"): the nearest cent, "less than $0.01" above zero under a cent, and
+"$0.00" for nothing spent or a figure the data does not hold, never "$NaN". The session's budget in the
+evidence and the over-budget finding is the one the person set (`session.budget_cap_usd_micro`). Tests:
+`test/session-review-a01-fixup2.test.ts` and `apps/ui/test/real-daemon-quote-anchor.test.ts` (the Reviews
+tab and the session log through the real daemon). The summary's cost
+with its two parts ("cost $0.28 (the planned tasks ... the session's own checks ...)", or
+work and reviews) splits the booked cost into shares of it (`centShares`), so the parts add up to the cost before them; the daemon's log line
 for `critic.session_review_metrics` does the same (`daemon/views.ts`). Tests:
 `test/session-review.test.ts` (L3-run-2 and l4-chat-carried read the cut figures),
-`packages/runtime/test/session-review-inbox.test.ts` (449,999 micro-CHF reads CHF 0.44 on the
+`packages/runtime/test/session-review-inbox.test.ts` (449,999 micro-dollars on the
 card and in the corrected summary). d1116-budget-all
 (BA-8, the owner's answer of 2026-11-16: a task's budget and its estimate count its work, its
 reviews and its fixes): a plan the runner marked `counts: "all"` (`planCountsAll`; every plan it
@@ -864,25 +849,25 @@ writes since) is set against what its planned tasks cost, their ledger rows (the
 the session has no ledger row; `SessionReviewData.countsAll`, `plannedTasksUsdMicro`), and the
 session's own spend on no planned task (the task check, lesson reviews) is named apart and never
 counted in an overrun (`metrics.counts`, `tasksUsdMicro`, `otherUsdMicro`): "Planned tasks cost
-CHF 0.17, over their estimate of CHF 0.05 by 240%"; "cost CHF 0.28 (the planned tasks CHF 0.20
-against an estimate of CHF 0.19, the session's own checks CHF 0.02)", or "cost CHF 0.17 against
-an estimate of CHF 0.05" with nothing else spent. A plan written before the mark, whose estimate
+$0.17, over their estimate of $0.05 by 240%"; "cost $0.28 (the planned tasks $0.20
+against an estimate of $0.19, the session's own checks $0.02)", or "cost $0.17 against
+an estimate of $0.05" with nothing else spent. A plan written before the mark, whose estimate
 was the work's, reads as written: the overrun check sets the work's cost against it, the ledger
 less the critic's Run rows (`metrics.workUsdMicro`, `metrics.reviewsUsdMicro`; W15-18), and names
-the reviews apart ("Session work cost CHF 0.12 exceeded its estimate CHF 0.05 by 140% (the
-reviews, CHF 0.05 more, are not in the estimate)"; "cost CHF
-0.25 (work CHF 0.15 against an estimate of CHF 0.14, reviews CHF 0.10)"); without reviews the words
+the reviews apart ("Session work cost $0.12 exceeded its estimate $0.05 by 140% (the
+reviews, $0.05 more, are not in the estimate)"; "cost 
+$0.25 (work $0.15 against an estimate of $0.14, reviews $0.10)"); without reviews the words
 are as before. Tests: `test/session-review.test.ts` "d1116-budget-all, run C". The estimate is the plan's figure
 the person saw on the plan line and in the Start dialog, each task counted once (L3-run-2, live
 check 3): `planEstimateOf` skips an item the runner marked `again` (a task taken again after a
 send-back or a failed try) and any later item of a task already counted, and, when items repeat a
 task, computes the figure from the first item per task instead of trusting the stored total
-(rows written before the mark summed every attempt: "against an estimate of CHF 0.21" where the
-plan said about CHF 0.11). "Plan lists the same task twice" is no finding for a repeat that is
+(rows written before the mark summed every attempt: "against an estimate of $0.21" where the
+plan said about $0.11). "Plan lists the same task twice" is no finding for a repeat that is
 marked `again`, whose task the critic sent back (`handoff.sent_back`) or ran in this session; a
 plan that lists a task twice that never ran is still one. Work that tried a task again is named in
-an overrun finding (`attemptsAgainOf`: "Planned tasks cost CHF 0.17, over their estimate of CHF
-0.05 by 240%, with one task tried twice" for a marked plan), so a
+an overrun finding (`attemptsAgainOf`: "Planned tasks cost $0.17, over their estimate of 
+$0.05 by 240%, with one task tried twice" for a marked plan), so a
 send-back that doubled the cost is flagged instead of hidden by a doubled estimate; more tries
 read "with one task tried 3 times" or "with 2 tasks tried again" (`tasksTriedAgainOf`; before:
 "with 2 more attempts of tasks tried again"). The daemon's `critic.session_review_metrics` log

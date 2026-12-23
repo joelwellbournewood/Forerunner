@@ -18,18 +18,9 @@ import { ANSWER_CARD_KEYS, optionLabel, personQuestionsAnswer } from "./request-
  * Adapters from the state store to the enforcement ports. The runtime never talks to the
  * database directly; everything durable goes through these.
  */
-export interface StatePortsOptions {
-  /** CHF per USD for ledger rows; the billing package supplies the daily rate. */
-  chfPerUsd: () => number;
-}
-
 export class StateLedger implements LedgerPort {
-  constructor(
-    private readonly store: StateStore,
-    private readonly opts: StatePortsOptions,
-  ) {}
+  constructor(private readonly store: StateStore) {}
   async record(e: LedgerEntry): Promise<void> {
-    const rate = this.opts.chfPerUsd();
     await this.store.costLedger.record({
       human_id: e.humanId,
       agent_id: e.agentId,
@@ -42,8 +33,6 @@ export class StateLedger implements LedgerPort {
       // share the run reports (ADR 0044); everything else is exact "api" spend.
       kind: e.kind ?? "api",
       usd_micro: e.usdMicro,
-      chf_micro: Math.round(e.usdMicro * rate),
-      rate_chf_per_usd: rate,
       plan_usage_share: e.planUsageShare ?? null,
       model: e.model,
       tokens_in: e.tokensIn,
@@ -219,12 +208,13 @@ export function isYes(answer: unknown): boolean {
   return false;
 }
 
-export function statePorts(
-  store: StateStore,
-  opts: StatePortsOptions,
-): { ledger: StateLedger; audit: StateAudit; approvals: StateApprovals } {
+export function statePorts(store: StateStore): {
+  ledger: StateLedger;
+  audit: StateAudit;
+  approvals: StateApprovals;
+} {
   return {
-    ledger: new StateLedger(store, opts),
+    ledger: new StateLedger(store),
     audit: new StateAudit(store),
     approvals: new StateApprovals(store),
   };

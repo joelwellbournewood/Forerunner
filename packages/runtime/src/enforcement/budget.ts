@@ -84,7 +84,7 @@ export function wrapUpLineOf(capUsdMicro: number, firstCallUsdMicro: number): Ru
  * reserve kept to finish follows the run's context. It is the larger of the reserve fixed at the
  * first call (`wrapUpLineOf`) and the worst case of `WRAP_UP_CALLS` steps at today's size, so a
  * research run whose context grew to 77,000 tokens still has the money for its wrap-up and its
- * write (task Q of the real project: a reserve of two first calls, CHF 0.08, met a wrap-up step
+ * write (task Q of the real project: a reserve of two first calls, $0.08, met a wrap-up step
  * of USD 0.20). `stepUsdMicro`: the next call at its usual output cap, priced as the cache stands
  * for the steps after it. The cap, the first call and save-only stay as fixed; the line never
  * goes below 0. The start line names the fixed reserve as the least ("keeping at least ...").

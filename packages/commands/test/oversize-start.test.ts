@@ -11,7 +11,7 @@ import { world } from "./helpers.ts";
  * blocker sentence ("Nothing can run within this budget: ...") and read back no warning.
  */
 const WARNING =
-  '"Build the shop" needs more than its work budget of CHF 4.00: it pauses with its work kept and asks you to continue.';
+  '"Build the shop" needs more than its work budget of $4.00: it pauses with its work kept and asks you to continue.';
 
 function done(r: ExecuteResult): Extract<ExecuteResult, { status: "done" }> {
   if (r.status !== "done") throw new Error(`expected done, got ${r.status}: ${JSON.stringify(r)}`);
@@ -30,8 +30,8 @@ describe("d1109-oversize-start, run C: the chat's start warns of a task larger t
     w.ports.startBlocked = async () => null;
     const card = await w.executor.plan({ name: "session.start", params: {} }, w.ctx());
     expect(card.impact.risk).toBe("medium");
-    expect(card.ask).toBe(`Start a session on PharmaWatch (up to CHF 5.00)? ${WARNING}`);
-    expect(asked).toEqual([{ projectId: w.pharma.id, budgetUsdMicro: 6_250_000 }]);
+    expect(card.ask).toBe(`Start a session on PharmaWatch (up to $5.00)? ${WARNING}`);
+    expect(asked).toEqual([{ projectId: w.pharma.id, budgetUsdMicro: 5_000_000 }]);
     // Yes: the session starts with the budget it said.
     const r = done(
       await w.executor.execute({
@@ -42,8 +42,8 @@ describe("d1109-oversize-start, run C: the chat's start warns of a task larger t
       }),
     );
     // The read-back said the warning; what happened is said once, without it again.
-    expect(r.sentence).toBe("Started a session on PharmaWatch (up to CHF 5.00).");
-    expect(w.ports.starts.map((s) => s.budgetUsdMicro)).toEqual([6_250_000]);
+    expect(r.sentence).toBe("Started a session on PharmaWatch (up to $5.00).");
+    expect(w.ports.starts.map((s) => s.budgetUsdMicro)).toEqual([5_000_000]);
     await w.store.close();
   });
 
@@ -54,22 +54,22 @@ describe("d1109-oversize-start, run C: the chat's start warns of a task larger t
     w.ports.startWarning = async () => WARNING;
     const asked = await w.executor.execute({
       name: "session.start",
-      params: { budgetChf: 1 },
+      params: { budgetUsd: 1 },
       ctx: w.ctx(),
     });
     expect(asked).toMatchObject({
       status: "pending",
-      readback: `Start a session on PharmaWatch (up to CHF 1.00)? ${WARNING}`,
+      readback: `Start a session on PharmaWatch (up to $1.00)? ${WARNING}`,
     });
     expect(w.ports.starts).toHaveLength(0);
     const r = done(
       await w.executor.execute({
         name: "session.start",
-        params: { budgetChf: 1 },
+        params: { budgetUsd: 1 },
         ctx: w.ctx({ source: "ui" }),
       }),
     );
-    expect(r.sentence).toBe(`Started a session on PharmaWatch (up to CHF 1.00). ${WARNING}`);
+    expect(r.sentence).toBe(`Started a session on PharmaWatch (up to $1.00). ${WARNING}`);
     expect(w.ports.starts).toHaveLength(1);
     await w.store.close();
   });
@@ -78,15 +78,15 @@ describe("d1109-oversize-start, run C: the chat's start warns of a task larger t
     const w = await world();
     w.ports.startWarning = async () => null;
     const card = await w.executor.plan({ name: "session.start", params: {} }, w.ctx());
-    expect(card.ask).toBe("Start a session on PharmaWatch (up to CHF 5.00)?");
+    expect(card.ask).toBe("Start a session on PharmaWatch (up to $5.00)?");
     const r = done(
       await w.executor.execute({
         name: "session.start",
-        params: { budgetChf: 1 },
+        params: { budgetUsd: 1 },
         ctx: w.ctx({ source: "ui" }),
       }),
     );
-    expect(r.sentence).toBe("Started a session on PharmaWatch (up to CHF 1.00).");
+    expect(r.sentence).toBe("Started a session on PharmaWatch (up to $1.00).");
     await w.store.close();
   });
 });

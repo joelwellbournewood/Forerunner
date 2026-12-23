@@ -53,7 +53,7 @@ describe("w15-chat, wave 15", () => {
     // d1109-chat-depth (run C3): the amount above which chat asks first, then d1109-cred-engine's
     // credential_policy (run C5) appended last (its line: credential-policy.test.ts).
     expect(lines.at(-2)).toBe(
-      "- chat_ask_above (for the person): The CHF above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: CHF 0.10. Value: number. For example 0.1 or 0.",
+      "- chat_ask_above (for the person): The amount in dollars above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: $0.10. Value: number. For example 0.1 or 0.",
     );
     // Every key has its line (run C3's merge: start_by_itself and chat_ask_above, 21 + 2; run C5:
     // credential_policy added, billing_order and mid_session_limit no longer offered: 23 + 1 - 2).
@@ -162,7 +162,7 @@ describe("w15-chat, wave 15", () => {
     const note = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 100 },
+        params: { scope: "month", amountUsd: 100 },
         ctx: w.ctx({ source: "ui" }),
         confirmation: { kind: "tap", by: { kind: "human", id: w.human.id } },
       }),
@@ -170,7 +170,7 @@ describe("w15-chat, wave 15", () => {
     const back = await fresh.undo(note.changeLogId, w.ctx({ source: "ui" }));
     if (back.status !== "pending") throw new Error(`expected pending, got ${back.status}`);
     expect(back.card.ask).toMatch(
-      /^Take back "Lowered the monthly cap from CHF 150(\.00)? to CHF 100(\.00)?"\?$/,
+      /^Take back "Lowered the monthly cap from \$150(\.00)? to \$100(\.00)?"\?$/,
     );
     expect(back.card.what).not.toMatch(/^undo:/);
   });
@@ -182,7 +182,7 @@ describe("w15-chat, wave 15", () => {
     const month = refused(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 0 },
+        params: { scope: "month", amountUsd: 0 },
         ctx: w.ctx({ source: "ui" }),
       }),
     );
@@ -193,12 +193,12 @@ describe("w15-chat, wave 15", () => {
     const typed = refused(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: "ten" },
+        params: { scope: "month", amountUsd: "ten" },
         ctx: w.ctx({ source: "ui" }),
       }),
     );
     expect(typed.reason).toBe(
-      "budget.set: invalid parameters (amountChf: Invalid input: expected number, received string)",
+      "budget.set: invalid parameters (amountUsd: Invalid input: expected number, received string)",
     );
     // Chat's question says the same sentence.
     const parsed = await new IntentParser(w.registry).parse("set the monthly cap to 0", {
@@ -312,15 +312,15 @@ describe("w15-chat, wave 15", () => {
     expect((await w3.store.task.mustGet(older.id)).status).toBe("ready");
   });
 
-  // W15-44 (wave 13 polish-screens): budget.set's sentences wrote whole francs ("from CHF 3 to
-  // CHF 12") against design §5 rule 7's two decimals.
+  // W15-44 (wave 13 polish-screens): budget.set's sentences wrote whole dollars ("from $3 to
+  // $12") against design §5 rule 7's two decimals.
   it("budget.set's sentences, read-backs and values show two decimals (W15-44)", async () => {
     const w = await world();
     const human = { kind: "human" as const, id: w.human.id };
-    const set = async (amountChf: number) => {
+    const set = async (amountUsd: number) => {
       const r = await w.executor.execute({
         name: "budget.set",
-        params: { scope: "project", amountChf, project: "game" },
+        params: { scope: "project", amountUsd, project: "game" },
         ctx: w.ctx(),
       });
       return r.status === "pending"
@@ -329,16 +329,16 @@ describe("w15-chat, wave 15", () => {
     };
     await set(3);
     const card = await w.executor.plan(
-      { name: "budget.set", params: { scope: "project", amountChf: 12, project: "game" } },
+      { name: "budget.set", params: { scope: "project", amountUsd: 12, project: "game" } },
       w.ctx(),
     );
-    expect(card.ask).toBe("Raise the project budget for Game to CHF 12.00?");
-    expect([card.oldValue, card.newValue]).toEqual(["CHF 3.00", "CHF 12.00"]);
+    expect(card.ask).toBe("Raise the project budget for Game to $12.00?");
+    expect([card.oldValue, card.newValue]).toEqual(["$3.00", "$12.00"]);
     expect((await set(12)).sentence).toBe(
-      "Raised the project budget for Game from CHF 3.00 to CHF 12.00. Undo.",
+      "Raised the project budget for Game from $3.00 to $12.00. Undo.",
     );
     expect((await set(12.5)).sentence).toBe(
-      "Raised the project budget for Game from CHF 12.00 to CHF 12.50. Undo.",
+      "Raised the project budget for Game from $12.00 to $12.50. Undo.",
     );
   });
 
@@ -349,12 +349,12 @@ describe("w15-chat, wave 15", () => {
     const r = refused(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 0 },
+        params: { scope: "month", amountUsd: 0 },
         ctx: w.ctx({ source: "ui" }),
       }),
     );
     expect(r.reason).toBe(
-      "The monthly cap must be more than CHF 0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you want to spend in a month.",
+      "The monthly cap must be more than $0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you want to spend in a month.",
     );
     expect(await w.store.changeLog.list()).toEqual([]);
   });
@@ -391,16 +391,15 @@ describe("w15-chat, wave 15", () => {
     );
   });
 
-  // W15-47 (design §5 rule 7, "Never USD"): fast mode's card quoted the provider's table,
-  // "at USD 8 / 40 per million input / output tokens instead of USD 4 / 20".
-  it("fast mode's card and its undo quote the price in CHF at the day's rate (W15-47)", async () => {
+  // W15-47 (design §5 rule 7): fast mode's card says an amount as every screen does ("$8.00"),
+  // not as the provider's table does ("USD 8 / 40 per million input / output tokens").
+  it("fast mode's card and its undo quote the price table's dollars (W15-47)", async () => {
     const w = await world();
-    w.ports.chfPerUsd = async () => 0.9;
     const human = { kind: "human" as const, id: w.human.id };
     const params = { key: "fast_mode", value: true, project: "game" };
     const card = await w.executor.plan({ name: "settings.set", params }, w.ctx());
     expect(card.ask).toContain(
-      "at about CHF 7.20 / 36.00 per million input / output tokens instead of CHF 3.60 / 18.00, a 2x surcharge",
+      "at about $8.00 / $40.00 per million input / output tokens instead of $4.00 / $20.00, a 2x surcharge",
     );
     expect(card.ask).not.toMatch(/USD/);
     const asked = await w.executor.execute({ name: "settings.set", params, ctx: w.ctx() });
@@ -408,7 +407,7 @@ describe("w15-chat, wave 15", () => {
     const on = await w.executor.confirmByText(asked.pendingId, "yes", human);
     if (on.status !== "done") throw new Error(`expected done, got ${on.status}`);
     expect(on.sentence).not.toMatch(/USD/);
-    expect(on.sentence).toContain("about CHF 7.20 / 36.00");
+    expect(on.sentence).toContain("about $8.00 / $40.00");
     // Turning it off; its undo turns it back on, so it waits for a yes and its question
     // quotes the fast price too.
     const askedOff = await w.executor.execute({
@@ -419,12 +418,12 @@ describe("w15-chat, wave 15", () => {
     if (askedOff.status !== "pending") throw new Error(`expected pending, got ${askedOff.status}`);
     const off = await w.executor.confirmByText(askedOff.pendingId, "yes", human);
     if (off.status !== "done") throw new Error(`expected done, got ${off.status}`);
-    expect(off.sentence).toContain("at about CHF 3.60 / 18.00 per million input / output tokens");
+    expect(off.sentence).toContain("at about $4.00 / $20.00 per million input / output tokens");
     const undo = await w.executor.undo(off.changeLogId, w.ctx());
     if (undo.status !== "pending") throw new Error(`expected pending, got ${undo.status}`);
     // W15B-16 (w15-words): a yes/no setting reads "on" or "off", never true, false or unset.
     expect(undo.card.ask).toContain("Put Opus fast mode for Game back to on?");
-    expect(undo.card.ask).toContain("about CHF 7.20 / 36.00");
+    expect(undo.card.ask).toContain("about $8.00 / $40.00");
     expect(JSON.stringify(undo)).not.toMatch(/USD/);
   });
 
@@ -539,7 +538,7 @@ describe("w15-chat, wave 15", () => {
     const id = (await w.store.project.byName("Garden club"))?.id as string;
     const asked = await w.executor.execute({
       name: "budget.set",
-      params: { scope: "project", amountChf: 5, project: id },
+      params: { scope: "project", amountUsd: 5, project: id },
       ctx: w.ctx({ activeProjectId: id, source: "ui" }),
     });
     if (asked.status !== "pending") throw new Error(`expected pending, got ${asked.status}`);

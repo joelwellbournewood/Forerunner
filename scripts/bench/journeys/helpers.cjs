@@ -107,14 +107,14 @@ const SUM_JS = "export function sum(a, b) {\n  return a + b;\n}\n";
     check("the log says the coder asked a helper", /The coder asked a helper/.test(log));
     check(
       "the log says how the helper ended and what it spent",
-      /The coder's helper finished in .+ for (CHF \d+\.\d\d|less than CHF 0\.01)/.test(log),
+      /The coder's helper finished in .+ for (\$\d+\.\d\d|less than \$0\.01)/.test(log),
     );
     // Whether this bench's helper could hold commands: only in a container (HL-5).
     const sandbox = await R.api(NAME, "GET", "/sandbox");
     result.sandboxState = sandbox?.state ?? null;
     const noEngine = sandbox?.state !== "ready";
     const noChecksLine =
-      /The coder's helper finished in .+ for (CHF \d+\.\d\d|less than CHF 0\.01): a draft of \d+ lines?; it could not run checks here: no container sandbox\./;
+      /The coder's helper finished in .+ for (\$\d+\.\d\d|less than \$0\.01): a draft of \d+ lines?; it could not run checks here: no container sandbox\./;
     check(
       "the log says the coder used the helper's draft, measured in lines",
       /The coder used the helper's draft \(\d+ of \d+ lines? kept\)\./.test(log),
@@ -175,7 +175,7 @@ const SUM_JS = "export function sum(a, b) {\n  return a + b;\n}\n";
         JSON.stringify({ drawerChecks }),
       );
       const ranLine =
-        /The coder's helper finished in .+ for (CHF \d+\.\d\d|less than CHF 0\.01): a draft of \d+ lines?, checked in its own copy: 1 command ran without error\./;
+        /The coder's helper finished in .+ for (\$\d+\.\d\d|less than \$0\.01): a draft of \d+ lines?, checked in its own copy: 1 command ran without error\./;
       check(
         "with the sandbox ready, the log says the helper's check ran without error in its own copy",
         ranLine.test(log),

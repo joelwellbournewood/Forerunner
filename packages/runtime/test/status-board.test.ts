@@ -164,7 +164,7 @@ describe("w8-status-write, wave 8: the status issue's words", () => {
   });
 
   it("redactQuoted removes money figures and email addresses, keeps a mention's name, and nothing else", () => {
-    expect(redactQuoted("used CHF 1.20 of the budget")).toBe("used of the budget");
+    expect(redactQuoted("used $1.20 of the budget")).toBe("used of the budget");
     expect(redactQuoted("cost 3.50 USD, then $4 and €2,50 and £1")).toBe("cost, then and and");
     expect(redactQuoted("mail ada@example.com about it")).toBe("mail about it");
     expect(redactQuoted("ask @bob first")).toBe("ask bob first");
@@ -183,7 +183,7 @@ describe("w8-status-write, wave 8: the status issue's words", () => {
       `${Math.floor(rnd() * 900)}.${String(Math.floor(rnd() * 99)).padStart(2, "0")}`;
     const poison = () =>
       pick([
-        () => `CHF ${amount()}`,
+        () => `${amount()}`,
         () => `chf${amount()}`,
         () => `${amount()} CHF`,
         () => `USD ${amount()}`,
@@ -884,7 +884,7 @@ describe("w8-status-write, wave 8: the writer", () => {
       artifacts: [
         {
           handoff: {
-            stopped: "The footer is in footer.html; ask ada@example.com, it used CHF 1.20",
+            stopped: "The footer is in footer.html; ask ada@example.com, it used $1.20",
             leftToDo: ["Style the footer", "Link it from @bob's page"],
             stoppedBy: "budget",
           },
@@ -2306,10 +2306,10 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
     ]);
   });
 
-  it("W8d-left-3: the title takes the guide's redaction (an email address, a CHF figure, a token-like name; exact text) and equals the guide's quoted title", () => {
+  it("W8d-left-3: the title takes the guide's redaction (an email address, a dollar figure, a token-like name; exact text) and equals the guide's quoted title", () => {
     const token = ["ghp", "0123456789abcdefghijklmnopqrstuvwxyzAB"].join("_");
     expect(statusIssueTitle("Team site ada@example.com")).toBe("Forerunner status: Team site");
-    expect(statusIssueTitle("Team site CHF 12.50")).toBe("Forerunner status: Team site");
+    expect(statusIssueTitle("Team site $12.50")).toBe("Forerunner status: Team site");
     expect(statusIssueTitle(`Team site ${token}`)).toBe("Forerunner status: Team site");
     expect(statusIssueTitle(token)).toBe("Forerunner status: a project");
     for (const name of [`Team site ${token}`, "Team site ada@example.com", "Plain"])

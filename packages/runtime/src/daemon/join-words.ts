@@ -5,7 +5,7 @@ import { JOINED_FROM_KEY } from "../sources/repository-words.ts";
  * Make one project (d1109-onerepo-join, ADR 0117 amended 2026-11-16): the words and the settings
  * readers of a join, apart from `join-preview.ts` so the command registry and the UI's fake
  * daemon say the same sentences without the store or the git host. Every sentence follows design
- * section 5: one sentence read at a glance, names in quotes, no ids, CHF only.
+ * section 5: one sentence read at a glance, names in quotes, no ids, dollars.
  *
  * The owner's words (2026-11-09): "There should not be 2 projects in one repo. If there are
  * multiple people and agents, and even if they are working on different parts of a bigger
@@ -137,7 +137,7 @@ export function joinedChatSentence(into: string): string {
   return `This chat is kept to read; ask about its work in the Chat of "${into}".`;
 }
 
-/** OJ-07: the kept project's Costs line: 'Spent in "Kite club" before it joined: CHF 3.20' */
+/** OJ-07: the kept project's Costs line: 'Spent in "Kite club" before it joined: $3.20' */
 export function spentBeforeJoinSentence(name: string, amount: string): string {
   return `Spent in "${name}" before it joined: ${amount}`;
 }

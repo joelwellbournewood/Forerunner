@@ -1010,7 +1010,6 @@ export function defineStateSuite(target: SuiteTarget): void {
           task_id: task.id,
           run_id: run.id,
           usd_micro: 1_000,
-          chf_micro: 900,
           model: "m-big",
           specialist: "coder",
           tokens_in: 100,
@@ -1022,7 +1021,6 @@ export function defineStateSuite(target: SuiteTarget): void {
           project_id: s.project.id,
           session_id: s.session.id,
           usd_micro: 2_000,
-          chf_micro: 1_800,
           model: "m-small",
           specialist: "tester",
           tokens_in: 50,
@@ -1034,7 +1032,6 @@ export function defineStateSuite(target: SuiteTarget): void {
           ...base,
           project_id: p2.id,
           usd_micro: 4_000,
-          chf_micro: 3_600,
           model: "m-big",
           specialist: "coder",
           occurred_at: "2026-03-02T09:00:00.000Z",
@@ -1045,7 +1042,6 @@ export function defineStateSuite(target: SuiteTarget): void {
           kind: "api",
           project_id: p2.id,
           usd_micro: 8_000,
-          chf_micro: 7_200,
           model: "m-big",
           occurred_at: "2026-03-02T09:00:00.000Z",
         });
@@ -1056,7 +1052,6 @@ export function defineStateSuite(target: SuiteTarget): void {
         const { p2, task, run } = await ledger();
         expect(await store.costLedger.sum()).toMatchObject({
           usd_micro: 15_000,
-          chf_micro: 13_500,
           entries: 4,
           tokens_in: 150,
           tokens_out: 10,
@@ -1090,7 +1085,6 @@ export function defineStateSuite(target: SuiteTarget): void {
         });
         expect(await store.costLedger.sum({ projectId: "none" })).toEqual({
           usd_micro: 0,
-          chf_micro: 0,
           plan_usage_share: null,
           entries: 0,
           tokens_in: 0,
@@ -1136,7 +1130,6 @@ export function defineStateSuite(target: SuiteTarget): void {
           project_id: p2.id,
           task_id: task.id,
           usd_micro: 500,
-          chf_micro: 450,
           model: "m-big",
           occurred_at: "2026-02-20T09:00:00.000Z",
         });
@@ -1147,7 +1140,6 @@ export function defineStateSuite(target: SuiteTarget): void {
           project_id: s.project.id,
           task_id: other.id,
           usd_micro: 700,
-          chf_micro: 630,
           model: "m-big",
           occurred_at: "2026-03-01T11:00:00.000Z",
         });
@@ -2031,7 +2023,6 @@ export function defineStateSuite(target: SuiteTarget): void {
               session_id: sessionId,
               billing_source_id: source,
               usd_micro: usd,
-              chf_micro: Math.round(usd * 0.9),
               model: "m",
             });
           await book(spent.id, 1_000, key.id);
@@ -2063,7 +2054,6 @@ export function defineStateSuite(target: SuiteTarget): void {
             project_id: other.id,
             session_id: chat.id,
             usd_micro: 9_000,
-            chf_micro: 8_100,
             model: "m",
           });
           const elsewhere = await store.session.insert({
@@ -2206,24 +2196,22 @@ export function defineStateSuite(target: SuiteTarget): void {
           const of = (id: string) =>
             sums
               .filter((x) => x.sessionId === id)
-              .map((x) => [x.sourceKind, x.usd_micro, x.chf_micro, x.entries]);
+              .map((x) => [x.sourceKind, x.usd_micro, x.entries]);
           expect(of(l.spent.id)).toEqual([
-            ["api_key", 1_500, 1_350, 2],
-            ["subscription", 3_000, 2_700, 1],
+            ["api_key", 1_500, 2],
+            ["subscription", 3_000, 1],
           ]);
-          expect(of(l.ran.id)).toEqual([[null, 2_000, 1_800, 1]]);
+          expect(of(l.ran.id)).toEqual([[null, 2_000, 1]]);
           expect(of(l.empty.id)).toEqual([]);
           for (const id of [l.spent.id, l.ran.id]) {
             const total = await store.costLedger.sum({ sessionId: id });
             const split = sums.filter((x) => x.sessionId === id);
             expect(split.reduce((n, x) => n + x.usd_micro, 0)).toBe(total.usd_micro);
-            expect(split.reduce((n, x) => n + x.chf_micro, 0)).toBe(total.chf_micro);
           }
           expect(await store.costLedger.sumsBySessionAndSource([])).toEqual([]);
           // Chat about the project: the conversation's rows booked to it, nothing else.
           expect(await store.costLedger.chatSpendForProject(s.project.id)).toMatchObject({
             usd_micro: 700,
-            chf_micro: 630,
             entries: 1,
           });
           expect(await store.costLedger.chatSpendForProject(l.other.id)).toMatchObject({

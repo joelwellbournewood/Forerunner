@@ -151,14 +151,14 @@ describe("w8h-own-devices-rest, wave 8: chat says where your other computer's se
     const w = await world();
     stores.push(w.store);
     const here = { deviceId: w.here, timezone: "UTC" };
-    expect(await workingNowBlock(w.store, w.agent, w.project, w.clock.now(), 1, here)).toBe(
+    expect(await workingNowBlock(w.store, w.agent, w.project, w.clock.now(), here)).toBe(
       [
         "# Working now",
-        '- A session on Club site is running on your other computer: "Fix the menu" (the coder); started 0 min ago, 3 steps, CHF 0.00 spent. This computer cannot stop it.',
+        '- A session on Club site is running on your other computer: "Fix the menu" (the coder); started 0 min ago, 3 steps, $0.00 spent. This computer cannot stop it.',
       ].join("\n"),
     );
     await w.clock.advance(31 * 60_000);
-    expect(await workingNowBlock(w.store, w.agent, w.project, w.clock.now(), 1, here)).toBe(
+    expect(await workingNowBlock(w.store, w.agent, w.project, w.clock.now(), here)).toBe(
       [
         "# Working now",
         '- A session on Club site is on your other computer, last seen at 08:00: "Fix the menu" (the coder); nothing here knows that it still works, and this computer cannot stop it.',
@@ -166,14 +166,14 @@ describe("w8h-own-devices-rest, wave 8: chat says where your other computer's se
     );
     // On the computer that runs it, it is its own: the words as before.
     expect(
-      await workingNowBlock(w.store, w.agent, w.project, w.clock.now(), 1, {
+      await workingNowBlock(w.store, w.agent, w.project, w.clock.now(), {
         deviceId: w.other,
         timezone: "UTC",
       }),
     ).toBe(
       [
         "# Working now",
-        '- A session on Club site is running: "Fix the menu" (the coder); started 31 min ago, 3 steps, CHF 0.00 spent.',
+        '- A session on Club site is running: "Fix the menu" (the coder); started 31 min ago, 3 steps, $0.00 spent.',
       ].join("\n"),
     );
   });

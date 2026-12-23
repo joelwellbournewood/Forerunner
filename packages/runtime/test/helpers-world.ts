@@ -284,7 +284,7 @@ export async function runSession(w: World) {
   return result.sessionId;
 }
 
-export type Money = { usdMicro: number; chfMicro: number };
+export type Money = { usdMicro: number };
 export type Line = {
   type: string;
   audience: string;

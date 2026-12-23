@@ -1,4 +1,4 @@
-import { BUILTIN_PRICING, CostLedger, FixedRateSource, roundHalfUp } from "@forerunner/billing";
+import { BUILTIN_PRICING, CostLedger } from "@forerunner/billing";
 import { openStore } from "@forerunner/state";
 import { describe, expect, it } from "vitest";
 import { LoopAgentDriver } from "../src/agent/loop.ts";
@@ -40,7 +40,7 @@ async function setup(policy: "off" | "native" | "headroom", headroom: FakeHeadro
   const holder: { port: LedgerPort | null } = { port: null };
   const h = harness({ ledger: { record: (e: LedgerEntry) => holder.port?.record(e) } });
   const store = await openStore({ url: "sqlite::memory:", clock: h.clock });
-  holder.port = new StateLedger(store, { chfPerUsd: () => 0.8 });
+  holder.port = new StateLedger(store);
   const w = await seedWorld(store, { context: { compression: policy } });
   const task = await store.task.insert({
     project_id: w.project,
@@ -134,7 +134,6 @@ describe("LoopTaskExecutor: context layer", () => {
       query: ledgerStore,
       runs: ledgerStore,
       sessions: ledgerStore,
-      rates: new FixedRateSource(0.8),
       clock: h.clock,
       pricing: {
         ...BUILTIN_PRICING,
@@ -149,11 +148,10 @@ describe("LoopTaskExecutor: context layer", () => {
       },
     });
     const saved = run.tokens_before_compression - run.tokens_after_compression;
-    const view = await costView(store, { projectId: w.project }, 0.8, ledger);
+    const view = await costView(store, { projectId: w.project }, ledger);
     expect(view.savings.compressionTokens).toBe(saved);
     expect(view.savings.compression).toEqual({
       usdMicro: saved * 3,
-      chfMicro: roundHalfUp(saved * 3 * 0.8),
     });
     expect(view.savings.cacheTokens).toBe(0);
     expect(view.totals.usdMicro).toBeGreaterThan(0);
@@ -164,9 +162,9 @@ describe("LoopTaskExecutor: context layer", () => {
     expect(report.bySpecialist[0]?.key).toBe("coder");
     expect(report.byProject[0]?.key).toBe(w.project);
     // Without a priced model the tokens still show and the money is honestly zero.
-    const unpriced = await costView(store, { projectId: w.project }, 0.8);
+    const unpriced = await costView(store, { projectId: w.project });
     expect(unpriced.savings.compressionTokens).toBe(saved);
-    expect(unpriced.savings.compression).toEqual({ usdMicro: 0, chfMicro: 0 });
+    expect(unpriced.savings.compression).toEqual({ usdMicro: 0 });
   });
 
   it("keeps headroom_used false for a provider that cannot be proxied while the baseline still compresses", async () => {

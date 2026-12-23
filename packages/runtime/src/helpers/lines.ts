@@ -5,7 +5,7 @@ import type { HelperSaid } from "./used.ts";
 
 /**
  * helpers-visible (HL-11, ADR 0125): the person's lines for a helper, one sentence each (design
- * §5: CHF only, names not ids, no raw states, no markdown, one line). The runner writes them on
+ * §5: dollars, names not ids, no raw states, no markdown, one line). The runner writes them on
  * the helper's events (`helper.started`, `helper.finished`, `helper.used`, `helper.refused`);
  * the session log, the phone and the fake daemon read them through `personLine`.
  */
@@ -63,17 +63,17 @@ export interface HelperStartedWords {
   asker: string;
   model: string;
   goal: string;
-  /** The helper's cap, in CHF words ("CHF 0.30"). */
+  /** The helper's cap, in dollars words ("$0.30"). */
   cap: string;
 }
 
 /**
  * 'The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may
- * spend up to CHF 0.30 of this task's budget.'
+ * spend up to $0.30 of this task's budget.'
  */
 export function helperStartedLine(w: HelperStartedWords): string {
   const name = modelName(w.model);
-  // A01 (helper cap figure): a cap under a centime is "less than CHF 0.01", said without "up to".
+  // A01 (helper cap figure): a cap under a cent is "less than $0.01", said without "up to".
   const upTo = w.cap.startsWith("less than") ? w.cap : `up to ${w.cap}`;
   return `The ${w.asker} asked a helper${name ? ` (${name})` : ""} ${goalClause(w.goal)}; it may spend ${upTo} of this task's budget.`;
 }
@@ -82,15 +82,15 @@ export interface HelperFinishedWords {
   asker: string;
   ended: HelperEnded;
   stoppedBy: HelperStop | null;
-  /** Its cap in CHF words. */
+  /** Its cap in dollars words. */
   cap: string;
   /**
-   * fixup2 of helpers-visible (item C): the cap of the limit that stopped it, in CHF words, when
+   * fixup2 of helpers-visible (item C): the cap of the limit that stopped it, in dollars words, when
    * its refusal named it (this month's, the project's, the session's, the task's); else absent.
    */
   limit?: string | null;
   durationMs: number | null;
-  /** What it spent in CHF words ("CHF 0.07", "less than CHF 0.01"); null when nothing. */
+  /** What it spent in dollars words ("$0.07", "less than $0.01"); null when nothing. */
   spent: string | null;
   /** The lines its draft added (0: no draft). */
   addedLines: number;
@@ -107,8 +107,8 @@ export function helperCapWords(
   stoppedBy: HelperStop | null,
   cap: string,
   /**
-   * fixup2 of helpers-visible (item C): the stopping limit's own cap in CHF words, when its
-   * refusal named it ("this month's cap of CHF 0.01", as the session's end says it); else the
+   * fixup2 of helpers-visible (item C): the stopping limit's own cap in dollars words, when its
+   * refusal named it ("this month's cap of $0.01", as the session's end says it); else the
    * limit alone.
    */
   limit: string | null = null,
@@ -132,7 +132,7 @@ export function helperCapWords(
 
 /**
  * How a helper ended, in one sentence, with what it spent ('The coder's helper finished in 2 min
- * for CHF 0.07: a draft of 41 lines; it could not run checks here: no container sandbox.'). Each
+ * for $0.07: a draft of 41 lines; it could not run checks here: no container sandbox.'). Each
  * ending says what it was: finished, stopped at a cap (which), stopped with its run, out of time,
  * failed. Before (helpers-core), Session Details said "Helper finished." for each of them.
  */

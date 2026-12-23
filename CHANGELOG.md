@@ -86,7 +86,11 @@ Problems and their status, released or not, are tracked in
   window still keeps Forerunner in the tray, and the first time it says so. The Windows
   installer stops a running Forerunner, older versions included, before it replaces files
   (U-018, ADR 0094).
-- Task priority is **Low / Medium / High** (U-041). Costs are in CHF everywhere, logs and cards
+- Everything is in **US dollars**, the currency Claude is charged in: every limit, cost and card, with
+  no exchange rate. Limits you had set in francs are converted once, and one Inbox card names each
+  as it was and as it is. Amounts read to the nearest cent, so what you add up matches what
+  Anthropic charges (U-119, ADR 0128).
+- Task priority is **Low / Medium / High** (U-041). Logs and cards
   use names and plain words, and each Inbox card names its task (U-073, U-074).
 - Adding a built-in extension is confirmed in the Extensions panel instead of a second Inbox
   card (U-026, ADR 0096); voice is set up only in Settings → Voice, and email only on the Email

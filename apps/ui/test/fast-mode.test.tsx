@@ -11,9 +11,9 @@ import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
  * effect and the surcharge of the direction asked.
  */
 const ON =
-  "Opus runs of this project on an API key are requested in fast mode at about CHF 6.40 / 32.00 per million input / output tokens instead of CHF 3.20 / 16.00, a 2x surcharge; a subscription ignores it (API only)";
+  "Opus runs of this project on an API key are requested in fast mode at about $8.00 / $40.00 per million input / output tokens instead of $4.00 / $20.00, a 2x surcharge; a subscription ignores it (API only)";
 const OFF =
-  "Opus runs of this project go back to the standard speed at about CHF 3.20 / 16.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 6.40 / 32.00) stops";
+  "Opus runs of this project go back to the standard speed at about $4.00 / $20.00 per million input / output tokens; the fast-mode surcharge (2x, about $8.00 / $40.00) stops";
 
 function fastHarness() {
   const harness = createHarness();

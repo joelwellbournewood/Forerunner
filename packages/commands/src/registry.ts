@@ -14,6 +14,20 @@ import type { CommandContext, CommandDef, Risk } from "./types.ts";
 // d1109-onerepo-link), as the tool name already does for the dots ("repo_take_over").
 const NAME_RE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*(\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*)+$/;
 
+/**
+ * An amount in francs (`amountChf`, `budgetChf`, `budget_chf_micro`), as a phone page or a client
+ * from before ADR 0128 sends it. Left to the schema it would be dropped as an unknown field, and a
+ * session started with "CHF 2.00" would run on the usual budget.
+ */
+const namesFrancs = (params: unknown): boolean =>
+  typeof params === "object" &&
+  params !== null &&
+  Object.entries(params).some(
+    ([k, v]) => /Chf(?:Micro)?$|_chf(?:_micro)?$/.test(k) || namesFrancs(v),
+  );
+const FRANCS_REFUSED =
+  "Forerunner counts in US dollars now, and this page still asks in francs. Reload it and ask again.";
+
 export class CommandRegistry {
   private readonly defs = new Map<string, CommandDef<unknown>>();
 
@@ -65,12 +79,13 @@ export class CommandRegistry {
   /**
    * Parse and validate parameters; throws ForerunnerError("validation") with the issues. The
    * reason is the schema's own sentence when it has one (W15-35: "The monthly cap must be more
-   * than CHF 0.00: …" for budget.set with 0 for the month; before, every client that is not
+   * than $0.00: …" for budget.set with 0 for the month; before, every client that is not
    * chat read "budget.set: invalid parameters" with the words hidden in `details.issues`), else
    * the command and each field's issue.
    */
   validate(name: string, params: unknown): unknown {
     const def = this.mustGet(name);
+    if (namesFrancs(params)) throw new ForerunnerError("validation", FRANCS_REFUSED);
     const parsed = def.params.safeParse(params ?? {});
     if (!parsed.success) {
       const issues = parsed.error.issues.map((i) => ({

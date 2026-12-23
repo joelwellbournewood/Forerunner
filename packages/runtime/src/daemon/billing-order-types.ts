@@ -8,7 +8,7 @@ import { z } from "zod";
 export const BillingOrderKind = z.enum(["subscription", "api_key", "plan_credits"]);
 export type BillingOrderKind = z.infer<typeof BillingOrderKind>;
 
-const MoneyMicro = z.object({ usdMicro: z.number(), chfMicro: z.number() });
+const MoneyMicro = z.object({ usdMicro: z.number() });
 
 export const BillingOrderSourceView = z.object({
   id: z.string(),
@@ -38,7 +38,7 @@ export const BillingOrderSourceView = z.object({
   planShare: z.number().nullable(),
   /** The share at which subscription work stops (the row's `planShareCap`); null otherwise. */
   planShareCap: z.number().nullable(),
-  /** This UTC month's spend on it (API-equivalent for the subscription), USD and CHF. */
+  /** This UTC month's spend on it (API-equivalent for the subscription). */
   monthSpent: MoneyMicro,
   /** An API-style source's monthly cap (`limits.monthlyUsdMicro`); null when it has none. */
   monthlyCap: MoneyMicro.nullable(),

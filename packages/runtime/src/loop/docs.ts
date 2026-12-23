@@ -1512,7 +1512,7 @@ export class ProjectDocs implements ProjectDocsPort {
     // w8-status-write (the owner's design: "No docs/status.md in repositories"; amendment 2):
     // a repository project's status is the app's, together or not; GitHub's copy is the status
     // issue (`status-board.ts`), which the runner tells separately. The status pull request on
-    // `fr/status` went: before, with it on, the session's note ("... Spent CHF x.") was pushed
+    // `fr/status` went: before, with it on, the session's note ("... Spent $x.") was pushed
     // to GitHub (R11) and a second project could write into the first one's pull request.
     return this.statusInApp(project, update);
   }

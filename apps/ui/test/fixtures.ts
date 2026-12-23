@@ -52,13 +52,11 @@ import type {
 
 /**
  * Fixtures shared by the unit tests and the fake daemon. Names are placeholders (Alice/Bob
- * from the spec); nothing refers to a real org, host or person. Money is USD micro-units with
- * CHF at a fixed 0.80 rate so the expected CHF strings in tests are easy to read.
+ * from the spec); nothing refers to a real org, host or person. Money is whole micro-dollars.
  */
 
-export const RATE = 0.8;
-export function money(usdMicro: number): { usdMicro: number; chfMicro: number } {
-  return { usdMicro, chfMicro: Math.round(usdMicro * RATE) };
+export function money(usdMicro: number): { usdMicro: number } {
+  return { usdMicro };
 }
 
 export const ME: HumanView = {
@@ -67,7 +65,7 @@ export const ME: HumanView = {
   email: "alice@example.test",
   timezone: "Europe/Zurich",
   defaultAutonomy: 2,
-  monthlyCap: money(187_500_000),
+  monthlyCap: money(150_000_000),
   // The daemon's own `desktop` device row (ADR 0030): what a high-risk confirmation names.
   desktopDeviceId: "device_this_pc",
 };
@@ -107,8 +105,8 @@ export const PROJECTS: ProjectCard[] = [
     autonomyLevel: 2,
     nextMilestone: { id: "ms_search", name: "Search works", targetDate: "2026-11-05" },
     health: "attention",
-    spend: money(31_250_000),
-    budget: money(125_000_000),
+    spend: money(25_000_000),
+    budget: money(100_000_000),
     waitingOnYou: 1,
     latestCriticGrade: 82,
     lastSessionAt: "2026-10-19T21:10:00.000Z",
@@ -127,7 +125,7 @@ export const PROJECTS: ProjectCard[] = [
     nextMilestone: null,
     health: "good",
     spend: money(0),
-    budget: money(62_500_000),
+    budget: money(50_000_000),
     waitingOnYou: 0,
     latestCriticGrade: null,
     lastSessionAt: null,
@@ -203,7 +201,7 @@ export const SUMMARIES: Record<string, ProjectSummary> = {
     },
     nextSteps: ["Review PR #12", "Decide on the versioning scheme", "Plan the deploy"],
     openQuestions: 1,
-    spend: money(31_250_000),
+    spend: money(25_000_000),
     spoken:
       "Atlas is in the build stage. The last session indexed the docs and opened a pull request for the search box. One question waits for you.",
   },
@@ -232,12 +230,12 @@ export const TASKS: TaskView[] = [
     claimedBy: null,
     claimExpires: null,
     dependsOn: [],
-    budget: money(5_000_000),
-    estimate: money(3_000_000),
+    budget: money(4_000_000),
+    estimate: money(2_400_000),
     // d1116-budget-all (BA-10): one figure, its work and its reviews, as the ledger books it.
-    actual: money(2_750_000),
-    spent: money(2_750_000),
-    cap: money(2_250_000),
+    actual: money(2_200_000),
+    spent: money(2_200_000),
+    cap: money(1_800_000),
     capSource: "task_budget",
     specialist: "coder",
     attempt: 1,
@@ -260,11 +258,11 @@ export const TASKS: TaskView[] = [
     claimedBy: "agent_alice",
     claimExpires: "2026-10-21T00:00:00.000Z",
     dependsOn: ["task_1"],
-    budget: money(6_000_000),
-    estimate: money(4_000_000),
-    actual: money(4_500_000),
-    spent: money(4_500_000),
-    cap: money(1_500_000),
+    budget: money(4_800_000),
+    estimate: money(3_200_000),
+    actual: money(3_600_000),
+    spent: money(3_600_000),
+    cap: money(1_200_000),
     capSource: "task_budget",
     specialist: "coder",
     attempt: 2,
@@ -290,7 +288,7 @@ export const TASKS: TaskView[] = [
     budget: money(0),
     estimate: money(0),
     actual: money(0),
-    cap: money(2_500_000),
+    cap: money(2_000_000),
     capSource: "specialist_limit",
     specialist: "researcher",
     attempt: 0,
@@ -342,7 +340,7 @@ export const RUNS: RunView[] = [
     billingSourceId: "bill_api",
     tokensIn: 42_000,
     tokensOut: 6_000,
-    cost: money(2_750_000),
+    cost: money(2_200_000),
     ttftMs: 820,
     durationMs: 184_000,
     outcome: "pr_opened",
@@ -364,7 +362,7 @@ export const RUNS: RunView[] = [
     billingSourceId: "bill_api",
     tokensIn: 61_000,
     tokensOut: 9_000,
-    cost: money(4_500_000),
+    cost: money(3_600_000),
     ttftMs: 910,
     durationMs: 240_000,
     outcome: "pr_opened",
@@ -385,8 +383,8 @@ export const SESSIONS: SessionView[] = [
     status: "completed",
     startedAt: "2026-10-19T19:00:00.000Z",
     endedAt: "2026-10-19T21:10:00.000Z",
-    budgetCap: money(6_250_000),
-    spent: money(7_250_000),
+    budgetCap: money(5_000_000),
+    spent: money(5_800_000),
     stepCap: 200,
     steps: 57,
     currentTask: null,
@@ -402,8 +400,8 @@ export const EVENTS: EventView[] = [
     sessionId: "sess_1",
     seq: 1,
     type: "session.started",
-    text: "Session started with a cap of CHF 5.00",
-    payload: { budgetCap: 6_250_000 },
+    text: "Session started with a cap of $5.00",
+    payload: { budgetCap: 5_000_000 },
     cost: money(0),
     at: "2026-10-19T19:00:00.000Z",
     level: "info",
@@ -427,7 +425,7 @@ export const EVENTS: EventView[] = [
     seq: 3,
     type: "budget.warning",
     text: "Session spend at 80% of the cap",
-    payload: { spent: 5_000_000, cap: 6_250_000 },
+    payload: { spent: 4_000_000, cap: 5_000_000 },
     cost: money(0),
     at: "2026-10-19T20:30:00.000Z",
     level: "warning",
@@ -452,7 +450,7 @@ export const EVENTS: EventView[] = [
     type: "run.finished",
     text: "coder finished task_2 (revise)",
     payload: { runId: "run_2", verdict: "revise" },
-    cost: money(4_500_000),
+    cost: money(3_600_000),
     at: "2026-10-19T21:09:00.000Z",
     level: "info",
     audience: "person",
@@ -487,7 +485,7 @@ export const REQUESTS: HumanRequestView[] = [
     taskTitle: "Add the search box to the header",
     sessionId: "sess_1",
     kind: "approval",
-    why: "Deploy the search preview to staging. This costs about CHF 0.40 of runner time.",
+    why: "Deploy the search preview to staging. This costs about $0.40 of runner time.",
     steps: ["Build the preview", "Deploy to staging", "Run the smoke test"],
     options: ["Approve", "Reject", "Ask me later"],
     blocking: true,
@@ -537,22 +535,22 @@ export const MESSAGES: MessageView[] = [
 
 export const COSTS: Record<string, CostView> = {
   proj_atlas: {
-    totals: money(31_250_000),
+    totals: money(25_000_000),
     planUsageShare: null,
     // CS-9, as the daemon's costView: the spend by the credential that paid it, adding up to the
     // total (a subscription's row is an estimate with its share of the allowance).
     byCredential: [
       {
         kind: "api_key",
-        cost: money(28_000_000),
+        cost: money(22_400_000),
         share: null,
-        words: "Your API key: CHF 22.40",
+        words: "Your API key: $22.40",
       },
       {
         kind: "subscription",
-        cost: money(3_250_000),
+        cost: money(2_600_000),
         share: 0.12,
-        words: "Your Claude subscription: CHF 2.60 (estimate, 12% of its allowance)",
+        words: "Your Claude subscription: $2.60 (estimate, 12% of its allowance)",
       },
     ],
     // L4-money-301, as the daemon's costView: a work bucket carries its tries (a run that paused
@@ -563,23 +561,23 @@ export const COSTS: Record<string, CostView> = {
       {
         key: "sonnet-5.5",
         label: "Sonnet 5.5",
-        cost: money(28_000_000),
+        cost: money(22_400_000),
         runs: 10,
         accepted: 7,
         tries: 9,
       },
-      { key: "haiku-5.5", label: "Haiku 5.5", cost: money(3_250_000), runs: 21, accepted: null },
+      { key: "haiku-5.5", label: "Haiku 5.5", cost: money(2_600_000), runs: 21, accepted: null },
     ],
     bySpecialist: [
-      { key: "coder", label: "coder", cost: money(22_000_000), runs: 7, accepted: 5, tries: 6 },
-      { key: "tester", label: "tester", cost: money(6_000_000), runs: 3, accepted: 2, tries: 3 },
-      { key: "pm", label: "principal", cost: money(3_250_000), runs: 21, accepted: null },
+      { key: "coder", label: "coder", cost: money(17_600_000), runs: 7, accepted: 5, tries: 6 },
+      { key: "tester", label: "tester", cost: money(4_800_000), runs: 3, accepted: 2, tries: 3 },
+      { key: "pm", label: "principal", cost: money(2_600_000), runs: 21, accepted: null },
     ],
     byTask: [
       {
         key: "task_1",
         label: "Index the documentation pages",
-        cost: money(2_750_000),
+        cost: money(2_200_000),
         runs: 1,
         accepted: 1,
         tries: 1,
@@ -587,7 +585,7 @@ export const COSTS: Record<string, CostView> = {
       {
         key: "task_2",
         label: "Add the search box to the header",
-        cost: money(4_500_000),
+        cost: money(3_600_000),
         runs: 2,
         accepted: 0,
         tries: 2,
@@ -595,7 +593,7 @@ export const COSTS: Record<string, CostView> = {
       {
         key: "task_guide",
         label: "Write the members guide",
-        cost: money(360_000),
+        cost: money(288_000),
         runs: 2,
         accepted: 1,
         tries: 1,
@@ -605,7 +603,7 @@ export const COSTS: Record<string, CostView> = {
       {
         key: "task_faq",
         label: "Write the FAQ page",
-        cost: money(120_000),
+        cost: money(96_000),
         runs: 1,
         accepted: 0,
         tries: 0,
@@ -613,13 +611,13 @@ export const COSTS: Record<string, CostView> = {
       },
     ],
     byProject: [
-      { key: "proj_atlas", label: "Atlas", cost: money(31_250_000), runs: 30, accepted: 7 },
+      { key: "proj_atlas", label: "Atlas", cost: money(25_000_000), runs: 30, accepted: 7 },
     ],
     savings: {
       compressionTokens: 410_000,
       cacheTokens: 1_200_000,
-      compression: money(1_230_000),
-      cache: money(2_880_000),
+      compression: money(984_000),
+      cache: money(2_304_000),
     },
     from: "2026-10-01T00:00:00.000Z",
     to: "2026-10-20T00:00:00.000Z",
@@ -645,12 +643,12 @@ export const SETTINGS: SettingView[] = [
     label: "Monthly spending cap",
     scope: "human",
     scopeId: "human_alice",
-    value: money(187_500_000),
+    value: money(150_000_000),
     description:
       "The most all your work may spend in a month; nothing runs beyond it. It cannot be 0, and raising it needs this computer's OK",
     risk: "medium",
   },
-  // d1109-chat-depth: the amount above which one chat answer asks first, in CHF.
+  // d1109-chat-depth: the amount above which one chat answer asks first, in dollars.
   {
     key: "human.chat_ask_above",
     label: "Chat asks first",
@@ -729,7 +727,7 @@ export const SETTINGS: SettingView[] = [
     scopeId: "human_alice",
     value: null,
     description:
-      "Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 8.00, grading the light review",
+      "Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about $8.00, grading the light review",
     risk: "medium",
   },
   {
@@ -773,8 +771,8 @@ export const SETTINGS: SettingView[] = [
     label: "Budget per session",
     scope: "project",
     scopeId: "proj_atlas",
-    value: money(6_250_000),
-    description: "The most one session on Atlas may spend (CHF 5.00 unless set)",
+    value: money(5_000_000),
+    description: "The most one session on Atlas may spend ($5.00 unless set)",
     risk: "medium",
   },
   {
@@ -943,7 +941,7 @@ export const EXTENSIONS: ExtensionView[] = [
     confirmIn: null,
     managedIn: null,
     review: null,
-    cost: money(1_250_000),
+    cost: money(1_000_000),
     version: "1.4.0",
     source: "catalog:github",
     installedAt: "2026-10-01T09:00:00.000Z",
@@ -1030,7 +1028,7 @@ export const EXTENSIONS: ExtensionView[] = [
     confirmIn: null,
     managedIn: null,
     review: null,
-    cost: money(6_000_000),
+    cost: money(4_800_000),
     version: "1.2.0",
     source: "catalog:researcher",
     installedAt: "2026-10-01T09:00:00.000Z",
@@ -1365,8 +1363,8 @@ export const ESTIMATES: EstimateAccuracyView = {
       task_id: "task_2",
       specialist: "coder",
       kind: "feature",
-      estimate_usd_micro: 4_000_000,
-      actual_usd_micro: 4_500_000,
+      estimate_usd_micro: 3_200_000,
+      actual_usd_micro: 3_600_000,
       error_pct: 12.5,
       estimate_wall_ms: 200_000,
       actual_wall_ms: 240_000,
@@ -1655,21 +1653,20 @@ export const CHANGES: ChangeLogView[] = [
     id: "chg_2",
     humanId: "human_alice",
     agentId: "agent_alice",
-    wordsUsed: "give Atlas 20 francs tonight",
+    wordsUsed: "give Atlas 20 dollars tonight",
     commands: [
-      { name: "budget.set", params: { scope: "session", amountChf: 20, project: "proj_atlas" } },
+      { name: "budget.set", params: { scope: "session", amountUsd: 20, project: "proj_atlas" } },
     ],
-    before: { sessionBudgetChf: 5 },
-    after: { sessionBudgetChf: 20 },
+    before: { sessionBudgetUsd: 5 },
+    after: { sessionBudgetUsd: 20 },
     scope: "session",
     projectId: "proj_atlas",
     expiresAt: "2099-10-21T06:00:00.000Z",
     undoState: "undoable",
     undoneAt: null,
     source: "voice",
-    // w8i-redo-minor-b (W8h-wr7-mobilechf): CHF with two decimals, as the daemon's budget.set says it.
-    sentence:
-      "Raised tonight's session budget for Atlas from CHF 5.00 to CHF 20.00, until 06:00. Undo.",
+    // w8i-redo-minor-b (W8h-wr7-mobilechf): amounts with two decimals, as the daemon's budget.set says them.
+    sentence: "Raised tonight's session budget for Atlas from $5.00 to $20.00, until 06:00. Undo.",
     undoable: true,
     createdAt: "2026-10-20T07:30:00.000Z",
     version: 1,
@@ -1707,14 +1704,14 @@ export const COMMAND_DEFS: CommandDefView[] = [
   },
   {
     name: "budget.set",
-    description: "Set a session, project or monthly budget in CHF.",
+    description: "Set a session, project or monthly budget in dollars.",
     risk: "high",
     reversible: true,
     undoStrategy: "restore the previous amount",
     limit: true,
     schema: {
       type: "object",
-      properties: { scope: { type: "string" }, amountChf: { type: "number" } },
+      properties: { scope: { type: "string" }, amountUsd: { type: "number" } },
     },
   },
   {
@@ -2484,8 +2481,7 @@ export const EMAIL_SETTINGS: Record<string, EmailSettingsView> = {
       registeredHumanAddress: "alice@example.test",
       marker: "[FR-7k2q]",
       pollIntervalMs: 300_000,
-      perEmailCapChfMicro: 5_000_000,
-      perEmailCapUsdMicro: null,
+      perEmailCapUsdMicro: 5_000_000,
       dailyTaskCap: 10,
       autonomyLevel: 2,
     },
@@ -2509,8 +2505,7 @@ export const EMAIL_SETTINGS: Record<string, EmailSettingsView> = {
       registeredHumanAddress: null,
       marker: "[FR-c3rt]",
       pollIntervalMs: 300_000,
-      perEmailCapChfMicro: 5_000_000,
-      perEmailCapUsdMicro: null,
+      perEmailCapUsdMicro: 5_000_000,
       dailyTaskCap: 10,
       autonomyLevel: 2,
     },

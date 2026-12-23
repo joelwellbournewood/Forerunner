@@ -86,8 +86,8 @@ test("docs: the standard set with drift, and a document opens", async ({ page })
 
 test("costs: savings apart from spend and the cost per accepted task", async ({ page }) => {
   await page.goto("/projects/proj_atlas/costs");
-  await expect(page.getByTestId("cost-total")).toHaveText("CHF 25.00");
+  await expect(page.getByTestId("cost-total")).toHaveText("$25.00");
   await expect(page.getByTestId("cost-savings")).toContainText("Savings (not spend)");
-  await expect(page.getByTestId("cost-savings")).toContainText("CHF 2.30");
+  await expect(page.getByTestId("cost-savings")).toContainText("$2.30");
   await expect(page.getByTestId("cost-by-model")).toContainText("7 / 9 (78%)");
 });

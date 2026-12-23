@@ -26,15 +26,7 @@ import {
   Loading,
   Money,
 } from "../../components/ui.tsx";
-import {
-  chfInputProblem,
-  chfToMicro,
-  formatAmount,
-  formatMoney,
-  type MoneyLike,
-  rateOf,
-  usdMicroToChfMicro,
-} from "../../lib/money.ts";
+import { amountProblem, formatAmount, formatMoney, parseUsd } from "../../lib/money.ts";
 import { displayNow, useRunKnown } from "../../lib/run-known.ts";
 import { taskStepsFromLog, useSessionLog } from "../../lib/session-steps.ts";
 import {
@@ -67,7 +59,6 @@ export function TaskDrawer({
   taskId,
   tasks,
   latestRun,
-  reference,
   onClose,
   onAction,
   onChanged,
@@ -76,7 +67,6 @@ export function TaskDrawer({
   tasks: readonly TaskView[];
   /** The task's latest run as the Tasks tab last read the project's runs (its cost moves per call). */
   latestRun?: Pick<RunView, "id" | "cost"> | undefined;
-  reference?: MoneyLike;
   onClose: () => void;
   onAction: (task: TaskView, action: TaskActionKey) => void;
   onChanged: (r: TaskTransitionView) => void;
@@ -117,7 +107,6 @@ export function TaskDrawer({
         editing ? (
           <EditTaskForm
             task={task}
-            reference={reference}
             onCancel={() => setEditing(false)}
             onSaved={(r) => {
               onChanged(r);
@@ -159,7 +148,7 @@ function DrawerBody({
           {reviewLevelName(reviewLevelValue(task.riskTier, task.specialist))} ·{" "}
           {PRIORITY_LABELS[task.priority]} priority · {whoName(task.specialist)}
           {/* fixup-w8-l4-leftovers (L4i-left-64, design section 5 rule 5): nothing spent shows no
-              amount (before, "spent CHF 0.00"); a budget of its own is named alone. */}
+              amount (before, "spent $0.00"); a budget of its own is named alone. */}
           {(task.spent ?? task.actual).usdMicro > 0 ? (
             <>
               {" "}
@@ -762,12 +751,10 @@ function EvidenceShot({ taskId, file, label }: { taskId: string; file: string; l
 /** Edit (design §3.5): the wording, criteria, priority, budget, review level and who does it. */
 function EditTaskForm({
   task,
-  reference,
   onCancel,
   onSaved,
 }: {
   task: TaskView;
-  reference?: MoneyLike;
   onCancel: () => void;
   onSaved: (r: TaskTransitionView) => void;
 }) {
@@ -787,23 +774,11 @@ function EditTaskForm({
   const [priority, setPriority] = useState<string>(task.priority ?? DEFAULT_TASK_PRIORITY);
   // The level the person chose; null while they leave it as it is.
   const [tier, setTier] = useState<string | null>(null);
-  // W8h-st2-typedbudget: the field reads the daemon's own CHF figure of the task's budget, and
-  // Save sends the typed CHF at the daemon's rate (the page's `rate`, else the task's own pair).
-  // Before, both went at the rate of the project's budget, which a project with no budget of its
-  // own (Money 0/0) does not carry, so the UI's 0.80 turned CHF 1.00 at 1.25 into 0.64 and back.
-  const rate = rateOf(reference, task.budget);
   // w8f-words-fake (W8h-st5-drawerresend, never cut): the field as it opened, so Save sends the
-  // budget only when the person changed it. Before, Save always sent the field's CHF (rounded to
-  // cents) back in USD: a planner's USD 1.50 at 1.25 read 1.88 and came back as USD 1.504, so a
-  // title change also changed the budget and the line said "budget to CHF 1.88".
+  // budget only when the person changed it. Before, Save always sent the field, rounded to
+  // cents, so a title change also changed the budget.
   const [openedBudget] = useState(() =>
-    task.budget.usdMicro > 0
-      ? formatAmount(
-          task.budget.chfMicro > 0
-            ? task.budget.chfMicro
-            : usdMicroToChfMicro(task.budget.usdMicro, rate),
-        )
-      : "",
+    task.budget.usdMicro > 0 ? formatAmount(task.budget.usdMicro) : "",
   );
   const [budget, setBudget] = useState(openedBudget);
   const [specialist, setSpecialist] = useState(task.specialist ?? WHO_AGENT);
@@ -823,10 +798,10 @@ function EditTaskForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const chf = budget.trim() ? chfToMicro(budget) : 0;
-    if (chf === null) {
+    const usd = budget.trim() ? parseUsd(budget) : 0;
+    if (usd === null) {
       // A01 (W8j-lce-budgetround): more than two decimals is refused as such.
-      setError(chfInputProblem(budget) ?? "The budget is an amount in CHF, like 2.40 or 2,40.");
+      setError(amountProblem(budget) ?? "The budget is an amount in dollars, like 2.40.");
       return;
     }
     const body: UpdateTaskInput = {
@@ -839,10 +814,7 @@ function EditTaskForm({
         .filter(Boolean),
       priority: priority as UpdateTaskInput["priority"],
       riskTier: sentTier,
-      // w8j-chf-budgets (W8j-chf-task): the CHF typed is the budget; the daemon keeps it and builds
-      // the USD it allows at the day's rate (before: the USD at this page's rate, read back in CHF
-      // at a later rate).
-      ...(budget.trim() !== openedBudget.trim() ? { budgetChfMicro: chf > 0 ? chf : 0 } : {}),
+      ...(budget.trim() !== openedBudget.trim() ? { budgetUsdMicro: usd > 0 ? usd : 0 } : {}),
       specialist: specialist === WHO_AGENT ? null : specialist,
       ...(note.trim() ? { note: note.trim() } : {}),
     };
@@ -919,7 +891,7 @@ function EditTaskForm({
             ))}
           </select>
         </Field>
-        <Field label="Budget (CHF, optional)" hint={TASK_BUDGET_HINT}>
+        <Field label="Budget ($, optional)" hint={TASK_BUDGET_HINT}>
           <input
             className={INPUT_CLASS}
             value={budget}

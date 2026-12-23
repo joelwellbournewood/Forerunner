@@ -5,7 +5,6 @@ import { Link, Navigate, NavLink, useLocation, useParams } from "react-router";
 import { ProjectStatus } from "../components/ProjectState.tsx";
 import { Button, buttonClassName, ErrorBanner, Loading } from "../components/ui.tsx";
 import { closedChatOf } from "../lib/closed-chat.ts";
-import { rateOf } from "../lib/money.ts";
 import { openSessionLabel, useRunKnown } from "../lib/run-known.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState, useUiStore } from "../store/context.tsx";
@@ -158,10 +157,6 @@ export function ProjectPage() {
       : null;
   // l4-chat-carried (C4-left-9): the same line as Talk's on this page (`closedChatOf`).
   const closedChat = closedChatOf(view);
-  // W8h-st2-typedbudget: the pair a typed CHF amount goes at, the daemon's rate (`rate`). The
-  // project's budget carries none when the project has no budget of its own (Money 0/0), and the
-  // dialogs then used the UI's 0.80 whatever the daemon's rate.
-  const reference = rateOf(view.rate, view.budget) ?? view.budget;
   // The plan banner says "Drafting the plan…" / "Waiting for you: approve the plan" itself.
   // L4c-left-4 (l4-github-carried): a plan waiting for approval is the status sentence's first
   // case ("Waiting for you: approve the plan" with Open), so while the banner says it the status
@@ -311,12 +306,7 @@ export function ProjectPage() {
         {tab === "sessions" ? <SessionsTab projectId={id} project={view} /> : null}
         {tab === "plan" ? <PlanTab projectId={id} project={view} /> : null}
         {tab === "tasks" ? (
-          <TasksTab
-            projectId={id}
-            reference={reference}
-            defaultRiskTier={view.defaultRiskTier}
-            closed={closedTasks}
-          />
+          <TasksTab projectId={id} defaultRiskTier={view.defaultRiskTier} closed={closedTasks} />
         ) : null}
         {tab === "files" ? <FilesTab projectId={id} repository={view?.repository ?? null} /> : null}
         {tab === "docs" ? <DocsTab projectId={id} project={view} /> : null}

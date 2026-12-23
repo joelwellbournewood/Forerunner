@@ -66,9 +66,7 @@ describe("d1109-cred-screens, run C: Which Claude does the work (CS-1)", () => {
     expect(within(key).getByTestId("credential-row-role")).toHaveTextContent(
       "Only for a task your subscription cannot do",
     );
-    expect(within(key).getByTestId("credential-row-month")).toHaveTextContent(
-      "CHF 0.00 this month",
-    );
+    expect(within(key).getByTestId("credential-row-month")).toHaveTextContent("$0.00 this month");
     expect(within(section).getByTestId("credential-policy-now")).toHaveTextContent(
       "If your subscription runs out, the work waits for it.",
     );
@@ -254,7 +252,7 @@ describe("d1109-cred-screens, run C: Which Claude does the work (CS-1)", () => {
             restingUntil: until,
             planShare: 0.34,
           },
-          { kind: "api_key", monthSpent: { usdMicro: 2_625_000, chfMicro: 2_100_000 } },
+          { kind: "api_key", monthSpent: { usdMicro: 2_100_000 } },
         ],
       },
       credentialPolicy: { stored: "subscription_then_ask", grant: true },
@@ -272,7 +270,7 @@ describe("d1109-cred-screens, run C: Which Claude does the work (CS-1)", () => {
       "34% of this month's allowance used",
     );
     expect(within(section).getByTestId("credential-row-api_key")).toHaveTextContent(
-      "CHF 2.10 this month",
+      "$2.10 this month",
     );
     // What the button does, beside it (design §3).
     expect(within(section).getByTestId("credential-policy-end-grant-explain")).toHaveTextContent(

@@ -79,26 +79,24 @@ describe("the run indicator's words (V-1)", () => {
       "Forerunner · the critic's monthly check on known examples",
     );
     expect(CALIBRATION_WHAT).toBe("the critic's monthly check on known examples");
-    expect(calibrationExplain({ budgetChfMicro: 8_000_000, onPlan: false })).toBe(
-      "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it spends at most CHF 8.00 a month of its own budget.",
+    expect(calibrationExplain({ budgetUsdMicro: 8_000_000, onPlan: false })).toBe(
+      "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it spends at most $8.00 a month of its own budget.",
     );
-    expect(calibrationExplain({ budgetChfMicro: 8_000_000, onPlan: true })).toBe(
-      "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it runs on your Claude plan, within CHF 8.00 a month at API prices.",
+    expect(calibrationExplain({ budgetUsdMicro: 8_000_000, onPlan: true })).toBe(
+      "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it runs on your Claude plan, within $8.00 a month at API prices.",
     );
     for (const onPlan of [true, false]) {
-      const s = calibrationExplain({ budgetChfMicro: 8_000_000, onPlan });
-      expect(s).not.toMatch(/verdict|USD|\$/i);
+      const s = calibrationExplain({ budgetUsdMicro: 8_000_000, onPlan });
+      expect(s).not.toMatch(/verdict|USD|CHF/i);
     }
   });
 
-  // A01 fixup1 (W8j-lce-leftcent, never cut: money; ADR 0008 amendment of 2026-12-09): a run cap
-  // stored at CHF 4.375 (written before the two-decimal refusal) is said as CHF 4.37, the whole
-  // centimes it holds; before, `toFixed(2)` said CHF 4.38, more than the run may spend.
-  it("says a stored run cap of CHF 4.375 as CHF 4.37 on either credential", () => {
+  // A01 fixup1 (W8j-lce-leftcent, never cut: money; ADR 0128): a run cap stored at $4.375 (written
+  // before the two-decimal refusal) is said to the nearest cent, as every figure is.
+  it("says a stored run cap of $4.375 as $4.38 on either credential", () => {
     for (const onPlan of [true, false]) {
-      const s = calibrationExplain({ budgetChfMicro: 4_375_000, onPlan });
-      expect(s).toContain("CHF 4.37 a month");
-      expect(s).not.toContain("4.38");
+      const s = calibrationExplain({ budgetUsdMicro: 4_375_000, onPlan });
+      expect(s).toContain("$4.38 a month");
     }
   });
 
@@ -278,7 +276,7 @@ describe("runViews (V-1)", () => {
     folds: new Map(),
     pendingPersonStarts: () => [],
     waitingContinuations: async () => [],
-    calibration: async () => ({ budgetChfMicro: 8_000_000, onPlan: false }),
+    calibration: async () => ({ budgetUsdMicro: 8_000_000, onPlan: false }),
     ...over,
   });
 
@@ -351,7 +349,7 @@ describe("runViews (V-1)", () => {
       plan: { items: [], summary: "critic calibration over 12 eval task(s)" },
     });
     const [v] = await runViews(
-      deps({ calibration: async () => ({ budgetChfMicro: 8_000_000, onPlan: true }) }),
+      deps({ calibration: async () => ({ budgetUsdMicro: 8_000_000, onPlan: true }) }),
     );
     expect(v).toMatchObject({
       key: s.id,
@@ -363,7 +361,7 @@ describe("runViews (V-1)", () => {
       stop: ["now", "all"],
       cancel: false,
       explain:
-        "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it runs on your Claude plan, within CHF 8.00 a month at API prices.",
+        "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it runs on your Claude plan, within $8.00 a month at API prices.",
     });
   });
 
@@ -408,7 +406,7 @@ describe("runViews (V-1)", () => {
     );
     for (const v of await runViews(deps())) {
       expect(v.text).not.toContain(s.id);
-      expect(v.text).not.toMatch(/USD|\$/);
+      expect(v.text).not.toMatch(/USD|CHF/);
     }
   });
 
@@ -444,7 +442,7 @@ describe("runViews (V-1)", () => {
     await store.event.append(
       s.id,
       "task.step",
-      { taskId: "t1", text: "Told the coder to wrap up: it spent CHF 0.40 of CHF 0.50." } as never,
+      { taskId: "t1", text: "Told the coder to wrap up: it spent $0.40 of $0.50." } as never,
       0,
     );
     for (let i = 0; i < 60; i += 1)
@@ -745,7 +743,7 @@ describe("d1109-cred-screens, run C: the indicator's credential words (CS-7)", (
       folds: new Map(),
       pendingPersonStarts: () => [],
       waitingContinuations: async () => [],
-      calibration: async () => ({ budgetChfMicro: 8_000_000, onPlan: false }),
+      calibration: async () => ({ budgetUsdMicro: 8_000_000, onPlan: false }),
       ...over,
     });
     const running = async () => {

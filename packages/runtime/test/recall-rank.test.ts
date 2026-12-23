@@ -302,10 +302,10 @@ describe("w8f-chat-tail, wave 8: a three-question card's hit holds all three ans
     const why = "Questions about the delivery service";
     const steps = [
       "Which streets does the delivery service reach on weekdays and on weekends?",
-      "What does a delivery cost for an order below CHF 30?",
+      "What does a delivery cost for an order below $30?",
       "Until what time can a customer order a delivery for the same day?",
     ];
-    const answers = ["Old town and the station quarter", "CHF 5.00", "Until 14:00"];
+    const answers = ["Old town and the station quarter", "$5.00", "Until 14:00"];
     const card = await store.humanRequest.insert({
       human_id: human,
       project_id: home.quote,

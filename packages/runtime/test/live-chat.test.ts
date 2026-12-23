@@ -109,7 +109,6 @@ async function setup(replies: ScriptedReply[] = []): Promise<World> {
     store,
     clock: h.clock,
     ports: {
-      chfPerUsd: async () => 0.8,
       startSession: async () => ({ sessionId: "s-1" }),
       kill: async (scope, reason) => {
         kills.push({ scope, reason });
@@ -303,7 +302,7 @@ describe("what you say during a live session (design §3.9)", () => {
     expect((await w.store.queue.pending(w.game)).map((q) => q.text)).toEqual([
       "try the new renderer",
     ]);
-    const card = await w.chat("give it 20 francs tonight");
+    const card = await w.chat("give it 20 dollars tonight");
     expect(card.pendingConfirmation).not.toBeNull();
     const yes = await w.chat("yes");
     expect(yes.actions[0]?.kind).toBe("budget.set");
@@ -370,7 +369,7 @@ describe("what you say during a live session (design §3.9)", () => {
     const { executor, gate } = gatedExecutor(w);
     const running = w.start(w.runner(executor));
     await until(() => gate.release !== null, "the first task to be in flight");
-    const card = await w.chat("give it 20 francs tonight");
+    const card = await w.chat("give it 20 dollars tonight");
     expect(card.pendingConfirmation).not.toBeNull();
     const r = await w.chat("stop", { source: "voice" });
     // The stop, not a "no" to the card: the registry's stop ran, the card is gone and its
@@ -399,7 +398,7 @@ describe("what you say during a live session (design §3.9)", () => {
 
   it("with nothing running a 'stop' stays the no to the card it was", async () => {
     const w = await setup([textReply("should not be called")]);
-    const card = await w.chat("give it 20 francs tonight");
+    const card = await w.chat("give it 20 dollars tonight");
     expect(card.pendingConfirmation).not.toBeNull();
     const r = await w.chat("stop");
     expect(r.reply).toBe("Cancelled; nothing was changed.");

@@ -1,5 +1,3 @@
-import { DEFAULT_CHF_PER_USD } from "@forerunner/billing";
-import { monthlyCapAt } from "@forerunner/commands";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type { MessageRow, StateStore, TaskRow } from "@forerunner/state";
 import type { BriefTask, StateBrief } from "./brief.ts";
@@ -27,11 +25,6 @@ export interface ChecklistInput {
   projectId?: string;
   appVersion: string;
   sessionCapUsdMicro: number;
-  /**
-   * W8i-chf-anchor: the day's CHF per USD the monthly cap's CHF figure is built at
-   * (`monthlyCapAt`); 0.80 (the documented default) when the caller has none.
-   */
-  chfPerUsd?: number;
   git?: GitPort;
   sync?: SyncPort;
   repoDirs?: string[];
@@ -177,14 +170,14 @@ export async function runStartupChecklist(input: ChecklistInput): Promise<StateB
   });
   const projectSpent = project
     ? await store.costLedger.sum({ projectId: project.id })
-    : { usd_micro: 0, chf_micro: 0 };
+    : { usd_micro: 0 };
   let planUsageShare: number | null = null;
   try {
     planUsageShare = (await input.planUsageShare?.()) ?? null;
   } catch (e) {
     warnings.push(`plan usage unknown: ${errorMessage(e)}`);
   }
-  const monthCap = monthlyCapAt(human, input.chfPerUsd ?? DEFAULT_CHF_PER_USD).usdMicro;
+  const monthCap = human.monthly_cap_usd_micro;
   if (monthCap > 0 && monthSpent.usd_micro >= monthCap * 0.8)
     warnings.push("monthly cap at 80% or more");
 

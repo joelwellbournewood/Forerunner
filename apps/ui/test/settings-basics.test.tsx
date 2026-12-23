@@ -92,14 +92,14 @@ describe("Settings Basics (design §6)", () => {
     expect(within(advanced).queryByRole("columnheader", { name: "Risk" })).toBeNull();
   });
 
-  it("budget per session takes any amount in CHF, with a point or a comma (design §6)", async () => {
+  it("budget per session takes any amount in dollars, with a point or a comma (design §6)", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     renderApp("/settings", harness);
     const cap = (await basicRows()).find(
       (r) => r.dataset.key === "project.session_cap",
     ) as HTMLElement;
-    expect(within(cap).getByTestId("setting-value-cell")).toHaveTextContent("CHF 5.00");
+    expect(within(cap).getByTestId("setting-value-cell")).toHaveTextContent("$5.00");
     await user.click(within(cap).getByTestId("setting-change"));
     const dialog = await screen.findByTestId("setting-dialog");
     const input = within(dialog).getByTestId("setting-value");
@@ -114,8 +114,8 @@ describe("Settings Basics (design §6)", () => {
     await user.type(input, "0");
     // later #43: 0 is refused with why, here (a session plans within its budget).
     expect(within(dialog).getByTestId("setting-value-problem")).toHaveTextContent(
-      // W15B-16 (w15-words): CHF 0.00 and what to do, as the daemon's ZERO_REFUSED.session.
-      "The budget per session must be more than CHF 0.00: a session plans its work within it. Enter the most a session may spend.",
+      // W15B-16 (w15-words): $0.00 and what to do, as the daemon's ZERO_REFUSED.session.
+      "The budget per session must be more than $0.00: a session plans its work within it. Enter the most a session may spend.",
     );
     expect(within(dialog).getByTestId("setting-apply")).toBeDisabled();
     await user.clear(input);
@@ -126,7 +126,7 @@ describe("Settings Basics (design §6)", () => {
       commands: [
         {
           name: "budget.set",
-          params: { scope: "session", amountChf: 12.3, project: "proj_atlas" },
+          params: { scope: "session", amountUsd: 12.3, project: "proj_atlas" },
         },
       ],
     });
@@ -235,7 +235,7 @@ describe("Settings Basics (design §6)", () => {
 });
 
 describe("d1109-chat-depth, run C: Settings, Basics, Chat asks first", () => {
-  it("reads 'Chat asks first before a stronger model or an answer over CHF 0.10', with what happens below it; any amount with a point or a comma, 0 taken, sent through settings.set", async () => {
+  it("reads 'Chat asks first before a stronger model or an answer over $0.10', with what happens below it; any amount with a point or a comma, 0 taken, sent through settings.set", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     renderApp("/settings", harness);
@@ -245,7 +245,7 @@ describe("d1109-chat-depth, run C: Settings, Basics, Chat asks first", () => {
     // The row reads as one sentence: its label, then its value in words.
     expect(within(row).getByTestId("setting-label")).toHaveTextContent("Chat asks first");
     expect(within(row).getByTestId("setting-value-cell")).toHaveTextContent(
-      /^before a stronger model or an answer over CHF 0\.10$/,
+      /^before a stronger model or an answer over \$0\.10$/,
     );
     expect(within(row).getByTestId("setting-explain")).toHaveTextContent(
       "Below that it thinks longer when it helps, on the same model.",
@@ -272,10 +272,10 @@ describe("d1109-chat-depth, run C: Settings, Basics, Chat asks first", () => {
   });
 });
 
-// l4-chat-depth (L4-chat-211, live check 4): the Changes row read "from CHF 0.00, so chat asks
-// before every longer answer to CHF 0.10": the setting's meaning sat inside its value.
+// l4-chat-depth (L4-chat-211, live check 4): the Changes row read "from $0.00, so chat asks
+// before every longer answer to $0.10": the setting's meaning sat inside its value.
 describe("l4-chat-depth, run L4: Chat asks first on the Changes page (L4-chat-211)", () => {
-  it("0 from the dialog reads 'from CHF 0.10 to CHF 0.00: chat asks before every longer answer.' on Changes; no value carries the meaning", async () => {
+  it("0 from the dialog reads 'from $0.10 to $0.00: chat asks before every longer answer.' on Changes; no value carries the meaning", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     const view = renderApp("/settings", harness);
@@ -294,7 +294,7 @@ describe("l4-chat-depth, run L4: Chat asks first on the Changes page (L4-chat-21
     await waitFor(() =>
       expect(screen.getAllByTestId("change-sentence").map((s) => s.textContent ?? "")).toContain(
         // The page shows Undo as its own button, so the sentence ends at the period.
-        "Set the amount above which chat asks first from CHF 0.10 to CHF 0.00: chat asks before every longer answer.",
+        "Set the amount above which chat asks first from $0.10 to $0.00: chat asks before every longer answer.",
       ),
     );
     expect(

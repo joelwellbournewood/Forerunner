@@ -306,24 +306,22 @@ describe("controller", () => {
     h.controller.close();
   });
 
-  it("takes the monthly cap and the CHF rate from the service, never from constants", async () => {
+  it("takes the monthly cap from the service, never from a constant", async () => {
     const h = await createMobileHarness();
     await h.controller.bootstrap();
     await until(() => h.controller.state.projectsLoaded, 3000, "projects");
     const ctx = h.controller.cardContext();
     // The fake's /me carries no monthly cap (the real service does not send one yet): unknown.
-    expect(ctx.monthlyCeilingChfMicro).toBeNull();
-    // The rate comes from the project cards' USD/CHF pairs (the fake applies 0.8).
-    expect(ctx.chfPerUsd).toBeCloseTo(0.8, 5);
+    expect(ctx.monthlyCeilingUsdMicro).toBeNull();
     const unknown = h.controller.planCard([
-      { name: "budget.set", params: { scope: "month", amountChf: 250 } },
+      { name: "budget.set", params: { scope: "month", amountUsd: 250 } },
     ]);
     expect(unknown).toMatchObject({ oldValue: "the current cap", impact: { risk: "high" } });
-    expect(unknown.impact.costChfMicro).toBeUndefined();
-    const usd = h.controller.planCard([
+    expect(unknown.impact.costUsdMicro).toBeUndefined();
+    const project = h.controller.planCard([
       { name: "budget.set", params: { scope: "project", amountUsdMicro: 50_000_000 } },
     ]);
-    expect(usd.newValue).toBe("CHF 40.00");
+    expect(project.newValue).toBe("$50.00");
 
     // Once /me carries the cap, the card uses it: old value, risk and the undo amount.
     const realFetch = h.env.fetch as NonNullable<typeof h.env.fetch>;
@@ -331,50 +329,22 @@ describe("controller", () => {
       const res = await realFetch(input, init);
       if (!/\/me$/.test(input) || !res.ok) return res;
       const json = (await res.json()) as Record<string, unknown>;
-      return new Response(
-        JSON.stringify({ ...json, monthlyCap: { usdMicro: 250_000_000, chfMicro: 200_000_000 } }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
+      return new Response(JSON.stringify({ ...json, monthlyCap: { usdMicro: 200_000_000 } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     };
     const ctrl = new MobileController(h.env);
     await ctrl.bootstrap();
-    await until(() => ctrl.state.session?.monthlyCapChfMicro === 200_000_000, 3000, "cap");
-    expect(ctrl.cardContext().monthlyCeilingChfMicro).toBe(200_000_000);
+    await until(() => ctrl.state.session?.monthlyCapUsdMicro === 200_000_000, 3000, "cap");
+    expect(ctrl.cardContext().monthlyCeilingUsdMicro).toBe(200_000_000);
     expect(h.env.storage.get("forerunner.mobile.test.session")).toContain("200000000");
     const lower = ctrl.planCard([
-      { name: "budget.set", params: { scope: "month", amountChf: 150 } },
+      { name: "budget.set", params: { scope: "month", amountUsd: 150 } },
     ]);
-    expect(lower).toMatchObject({ oldValue: "CHF 200.00", impact: { risk: "medium" } });
-    expect(lower.impact.costChfMicro).toBe(-50_000_000);
+    expect(lower).toMatchObject({ oldValue: "$200.00", impact: { risk: "medium" } });
+    expect(lower.impact.costUsdMicro).toBe(-50_000_000);
     ctrl.close();
-    h.controller.close();
-  });
-});
-
-/**
- * w8f-words-fake, wave 8 (W8h-st5-mobilerate, never cut: a money figure; the sibling of
- * W8h-st2-typedbudget). The phone turned a USD amount into CHF at the rate its project cards'
- * budget and spend pairs implied, and with none (no budgets yet) at the UI's 0.80, whatever the
- * service's rate (FORERUNNER_CHF_PER_USD=1.25). The service's cards carry `rate` (one US dollar
- * in CHF), as the daemon's do, and the phone uses it first.
- */
-describe("w8f-words-fake, wave 8: the phone converts at the service's rate (W8h-st5-mobilerate)", () => {
-  it("rate 1.25 and no project with a budget: a USD 50 budget reads CHF 62.50 on the card, at 375 px too", async () => {
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
-    const h = await createMobileHarness();
-    const atRate = (usdMicro: number) => ({ usdMicro, chfMicro: Math.round(usdMicro * 1.25) });
-    for (const p of h.service.state.projects) {
-      p.budget = { usdMicro: 0, chfMicro: 0 };
-      p.spend = { usdMicro: 0, chfMicro: 0 };
-      p.rate = atRate(1_000_000);
-    }
-    await h.controller.bootstrap();
-    await until(() => h.controller.state.projectsLoaded, 3000, "projects");
-    expect(h.controller.cardContext().chfPerUsd).toBeCloseTo(1.25, 5);
-    const usd = h.controller.planCard([
-      { name: "budget.set", params: { scope: "project", amountUsdMicro: 50_000_000 } },
-    ]);
-    expect(usd.newValue).toBe("CHF 62.50");
     h.controller.close();
   });
 });

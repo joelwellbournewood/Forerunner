@@ -23,7 +23,7 @@ import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
-import { formatChf } from "../src/lib/money.ts";
+import { formatUsd } from "../src/lib/money.ts";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { shownCost } from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
@@ -383,7 +383,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
 
   /**
    * fixup2 of helpers-visible (item E): money with helpers on by default (no composition choice,
-   * HL-22). A coder task with a budget of USD 0.04 asks for a helper again and again
+   * HL-22). A coder task with a budget of $0.04 asks for a helper again and again
    * (`FORERUNNER_BENCH_HELPER_ASKS`) until the room for one is gone. Every figure is the app's:
    * the run's line from its own `budget_line` event, the parent's calls from its
    * `model_call_end` events, each helper's cap from its `helper.started` line, each helper's
@@ -508,14 +508,11 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     const afterHelpers = asks.at(-1) ?? Number.NaN;
     expect(line.capUsdMicro - afterHelpers).toBeGreaterThanOrEqual(line.reserveUsdMicro);
     // Each helper's line names its cap as the person reads money.
-    const rate = session.spent.chfMicro / session.spent.usdMicro;
     for (const [k, e] of started.entries()) {
       const cap = (e.payload as { capUsdMicro: number }).capUsdMicro;
-      // A01 (the helper cap figure, ADR 0008 amendment of 2026-12-09): cut to whole centimes,
-      // and a cap under a centime is "less than CHF 0.01" without "up to" (before: "up to less
-      // than CHF 0.01").
-      const shown = formatChf(Math.round(cap * rate));
-      const words = shown === "CHF 0.00" ? "less than CHF 0.01" : `up to ${shown}`;
+      // To the nearest cent; a cap under a cent is "less than $0.01" without "up to" (before:
+      // "up to less than $0.01").
+      const words = cap < 10_000 ? "less than $0.01" : `up to ${formatUsd(cap)}`;
       expect(e.text, `helper ${k + 1}`).toContain(`; it may spend ${words} of this task's budget.`);
     }
   }, 120_000);
@@ -528,20 +525,18 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
    * run's own figures: its `budget_line`, each call's `model_call_end`). There the helper's room
    * is what is left below the line, not its share: a helper with that room starts with exactly
    * it as its cap, and below one helper call the ask is refused with the line's own reason. Two
-   * task budgets put the ask on each side of one call: USD 0.29 starts a helper, USD 0.304 is
-   * refused (USD 0.30 until U-104 part A: the coder's prompt grew by one line, so each call costs
-   * a little more, and at USD 0.30 the last call it could ask in came before its share reached
-   * past the line; USD 0.301 until U-114, whose brief line says git in the task folder reads
-   * only: each call costs a little more again, and at USD 0.301 the ask came one call earlier,
-   * with room for a helper. Measured at U-114: USD 0.3029 starts one, at USD 0.303 the coder
-   * asks for none, USD 0.3033 to USD 0.3045 are refused, USD 0.3047 starts one again). Either
+   * task budgets put the ask on each side of one call: $0.29 starts a helper, $0.22 is
+   * refused (whole cents, as a person can type them; before that rule, $0.304). When the coder's
+   * prompt grows, each call costs a little more and the refused budget has to be measured again:
+   * now, of the whole cents from $0.20 to $0.43, only $0.22 is refused, at $0.23 the coder asks
+   * for none, and all others start one. Either
    * way the parent, with its helper, reaches its wrap-up with the reserve its start line names
    * whole. Each figure is the app's; no usage is inflated (each call bills
    * what it was sent, at most its worst case).
    */
   it("a coder that asks for a helper close to its wrap-up line: the helper's cap is what is left below the line, or the ask is refused there when that is less than one call; the reserve is whole at the wrap-up and the lines add up", async () => {
     const seenBranches: string[] = [];
-    for (const budget of [290_000, 304_000]) {
+    for (const budget of [290_000, 220_000]) {
       const w = await composeWithRolePlayer({ FORERUNNER_BENCH_LONG: TITLE });
       rt = w.rt;
       homes.push(dirname(w.rt.dirs.data));
@@ -594,13 +589,13 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
         created.id,
       );
       const at = spentAtAsk as number | null;
-      if (at === null) throw new Error(`USD ${budget / 1e6}: the coder never asked for a helper`);
+      if (at === null) throw new Error(`$${budget / 1e6}: the coder never asked for a helper`);
       const belowLine = run.line - at;
       const share = Math.floor(0.25 * (run.cap - at));
       // Where it asked, its share alone reaches past its line: the line decides the room.
-      expect(belowLine, `USD ${budget / 1e6}`).toBeGreaterThanOrEqual(0);
-      expect(share, `USD ${budget / 1e6}`).toBeGreaterThan(belowLine);
-      // The session's work budget is far from binding (CHF 5).
+      expect(belowLine, `$${budget / 1e6}`).toBeGreaterThanOrEqual(0);
+      expect(share, `$${budget / 1e6}`).toBeGreaterThan(belowLine);
+      // The session's work budget is far from binding ($5).
       expect(session.budgetCap.usdMicro).toBeGreaterThan(10 * share);
       const parent = runs.find((r) => r.specialist === "coder" && !r.parent_run_id);
       if (!parent) throw new Error("no coder run");
@@ -613,18 +608,15 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
         expect(helpers).toHaveLength(1);
         expect(refused).toEqual([]);
         const cap = (started[0]?.payload as { capUsdMicro?: number } | undefined)?.capUsdMicro;
-        expect(cap, `USD ${budget / 1e6}`).toBe(belowLine);
+        expect(cap, `$${budget / 1e6}`).toBe(belowLine);
         const h = helpers[0];
         if (!h) throw new Error("no helper row");
         expect(h.cost_usd_micro).toBeLessThanOrEqual(belowLine);
         // The coder with its helper is at or below its line when it hears its wrap-up.
         expect(at + h.cost_usd_micro).toBeLessThanOrEqual(run.line);
-        // The person reads that cap, in CHF at the session's rate.
-        const rate = session.spent.chfMicro / session.spent.usdMicro;
-        const shown = formatChf(Math.round(belowLine * rate));
-        // A01: under a centime, "less than CHF 0.01" without "up to".
+        // The person reads that cap: under a cent, "less than $0.01" without "up to".
         expect(started[0]?.text).toContain(
-          `; it may spend ${shown === "CHF 0.00" ? "less than CHF 0.01" : `up to ${shown}`} of this task's budget.`,
+          `; it may spend ${belowLine < 10_000 ? "less than $0.01" : `up to ${formatUsd(belowLine)}`} of this task's budget.`,
         );
       } else {
         seenBranches.push("refused");
@@ -649,7 +641,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
       }
       // The coder heard its wrap-up with its reserve whole, and the task stayed in its budget.
       const wrapped = events.find((e) => e.type === "task.finished");
-      expect(wrapped?.text).toMatch(/paused before its budget of CHF [\d.]+ ran out/);
+      expect(wrapped?.text).toMatch(/paused before its budget of \$[\d.]+ ran out/);
       const helperSpend = helpers.reduce((n, h) => n + h.cost_usd_micro, 0);
       expect(parent.cost_usd_micro + helperSpend).toBeLessThanOrEqual(run.cap);
       expect(task.actual.usdMicro).toBeLessThanOrEqual(budget);
@@ -665,11 +657,11 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
   /**
    * fixup3 of helpers-visible (item E, the critic together; the owner's rule of 2026-11-16: a
    * task's figure is its work, its helpers and its reviews): a coder task with a budget of
-   * USD 0.045 whose coder hands its test to a helper and finishes. Its review runs inside that
+   * $0.05 whose coder hands its test to a helper and finishes. Its review runs inside that
    * budget: the critic's review is booked to the task, and the task's figure is its coder's run,
-   * its helper's run and the critic's review, at or below USD 0.045, read through the UI's client.
-   * USD 0.045 since F7 (U-103), USD 0.04 before: the reserve kept to finish is now at least two
-   * steps at the run's size, so at USD 0.04 the coder hears its wrap-up before its last step
+   * its helper's run and the critic's review, at or below $0.05, read through the UI's client.
+   * $0.05 since F7 (U-103), $0.04 before: the reserve kept to finish is now at least two
+   * steps at the run's size, so at $0.04 the coder hears its wrap-up before its last step
    * (17,235 spent, a step of 8,280: past the line at 23,440, below the old one at 25,708).
    */
   it("a coder task with a budget whose coder has a helper and finishes: its review runs inside the budget, and the task's figure is the coder's run, the helper's and the critic's review together, at or below the budget", async () => {
@@ -682,7 +674,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     const workspace = projectWorkspaceDir(w.rt.data.assets.projectsRoot, project.id);
     mkdirSync(join(workspace, "src"), { recursive: true });
     writeFileSync(join(workspace, "src", "sum.js"), SUM_JS);
-    const budget = 45_000;
+    const budget = 50_000;
     const created = await client.createTask(project.id, {
       title: TITLE,
       outcome: OUTCOME,

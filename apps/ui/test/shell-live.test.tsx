@@ -201,12 +201,12 @@ describe("leftovers7-tailrun, wave 13: Continue keeps a credential wait (TR-2)",
  * fixup-w8f-start-money, wave 8 (W8e-left-8; the session lead's decision (b) of 2026-11-30, ADR
  * 0118 amended 2026-11-30): Continue where it stopped starts its sessions with no budget, so the
  * month's cap does not refuse them; it pauses their work at what is left. The stopped bar says so
- * before the press. Before, the bar said nothing and a session started with a CHF 5.00 budget
- * while CHF 1.60 was left (the review of w8f-start-money, bench walk step 2).
+ * before the press. Before, the bar said nothing and a session started with a $5.00 budget
+ * while $1.60 was left (the review of w8f-start-money, bench walk step 2).
  */
 describe("fixup-w8f-start-money, wave 8: the stopped bar says the month's cap before Continue where it stopped (W8e-left-8)", () => {
   const PAUSE =
-    "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.";
+    "This month's cap has $1.60 left: the work pauses there until you raise the cap or the month ends.";
 
   const stopAll = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(
@@ -219,8 +219,8 @@ describe("fixup-w8f-start-money, wave 8: the stopped bar says the month's cap be
 
   it("with less left of the month's cap than the stopped project's session budget, the bar says the cap pauses the work before the press; Continue still starts it, naming no budget", async () => {
     const user = userEvent.setup();
-    // USD 2.00 left (CHF 1.60); the project's session budget is CHF 5.00.
-    const harness = createHarness({ monthLeftUsdMicro: 2_000_000 });
+    // $1.60 left; the project's session budget is $5.00.
+    const harness = createHarness({ monthLeftUsdMicro: 1_600_000 });
     running(harness);
     renderApp("/", harness, { pollIntervalMs: 40 });
     const bar = await stopAll(user);
@@ -247,7 +247,7 @@ describe("fixup-w8f-start-money, wave 8: the stopped bar says the month's cap be
     expect(within(bar).queryByTestId("kill-month-pause")).toBeNull();
     first.unmount();
     // Stopped, but Stop all stopped no project: Continue starts nothing, so nothing is said.
-    const none = createHarness({ monthLeftUsdMicro: 2_000_000 });
+    const none = createHarness({ monthLeftUsdMicro: 1_600_000 });
     none.daemon.state.killActive = true;
     renderApp("/", none);
     const stopped = await screen.findByTestId("kill-banner");

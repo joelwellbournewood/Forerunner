@@ -1,6 +1,6 @@
 // Redo-then-start journey (w8i-redo-tests, W8i-tc-refreshcase): a task runs and is done, Redo
 // is pressed, and the next start comes straight through POST /sessions with no Start dialog read
-// first. The session's log line "It promised 1 task, about CHF x." should name the figure of a
+// first. The session's log line "It promised 1 task, about $X." should name the figure of a
 // task with no sample (the Redo takes the run's own sample out), the same as the Start dialog
 // read before anything ran.
 //   node scripts/bench/start.mjs --name rp --daemon-port 47950 --ui-port 1550 --fresh --provider bench
@@ -90,14 +90,14 @@ const spec = {
     result.secondPromise = secondPromise;
     await open(page, `/sessions/${enc(secondId)}`);
     const text = await step(page, "second session log with its figure");
-    const chf = cold ? `CHF ${(cold.chfMicro / 1e6).toFixed(2)}` : "?";
+    const usd = cold ? `${(cold.usdMicro / 1e6).toFixed(2)}` : "?";
     check(
       "the start right after Redo promises the figure of a task with no sample",
-      secondPromise.some((t) => t.includes(`It promised 1 task, about ${chf}.`)),
-      `${secondPromise.join(" | ")} (cold ${chf})`,
+      secondPromise.some((t) => t.includes(`It promised 1 task, about ${usd}.`)),
+      `${secondPromise.join(" | ")} (cold ${usd})`,
     );
     // The session page says the promise per task, on the line its specialist starts it.
-    const line = `The coder started "${spec.title}" (about ${chf}).`;
+    const line = `The coder started "${spec.title}" (about ${usd}).`;
     check(
       "the session page says the same figure where the task starts",
       (text ?? "").includes(line),

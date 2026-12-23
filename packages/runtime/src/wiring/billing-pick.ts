@@ -20,7 +20,6 @@ import {
 import type { Clock } from "@forerunner/platform";
 import { errorMessage, ForerunnerError, log, redact } from "@forerunner/platform";
 import type { BillingSourceRow, JsonObject, StateStore } from "@forerunner/state";
-import { BUDGET_FILL_CHF_PER_USD, budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import type { Vault } from "@forerunner/vault";
 import { restUntil } from "../provider/usage-limit.ts";
 import {
@@ -43,8 +42,6 @@ import {
 } from "../session/credential-wait.ts";
 import { refusalCategoryOf } from "../session/credential-words.ts";
 import {
-  chfPerUsdOfEnv,
-  isEarlierDefault,
   PLAN_USD_MONTHLY_ENV,
   type PlanAllowance,
   resolvePlanAllowance,
@@ -89,10 +86,7 @@ export async function seedBillingSources(
   const { store, vault, humanId } = opts;
   const allowance =
     opts.planAllowance ??
-    resolvePlanAllowance(
-      [{ value: opts.env?.[PLAN_USD_MONTHLY_ENV], origin: "env" }],
-      chfPerUsdOfEnv(opts.env ?? {}),
-    );
+    resolvePlanAllowance([{ value: opts.env?.[PLAN_USD_MONTHLY_ENV], origin: "env" }]);
   const existing = await store.billingSource.list({ human_id: humanId }, { limit: 100 });
   const byRef = (ref: string) => existing.find((r) => r.credential_ref === ref);
   const hasOauth = await vault.has(SECRET_NAMES.anthropicOauth);
@@ -109,8 +103,6 @@ export async function seedBillingSources(
         limits: {
           planShareCap: SEEDED_PLAN_SHARE_CAP,
           planUsdMicro: allowance.usdMicro,
-          // w8j-chf-budgets: the CHF set in Settings is the value kept (the store builds the USD).
-          ...(allowance.chfMicro ? { planChfMicro: allowance.chfMicro } : {}),
         },
         enabled: true,
         priority: 1,
@@ -120,26 +112,10 @@ export async function seedBillingSources(
     // A human-set allowance wins over the row; the default only fills a row that has none
     // (a value edited on the row itself stands).
     const current = subscription.limits.planUsdMicro;
-    const currentChf = subscription.limits.planChfMicro;
-    // sk-carried-nc (W8j-rvcr-allowdefault): an earlier version's default (USD 50 with no CHF)
-    // is not a value of the row's own: the CHF default replaces it, its USD at the day's rate.
-    const hasOwn =
-      typeof current === "number" && current > 0 && !isEarlierDefault(subscription.limits);
-    const set = allowance.origin !== "default" || !hasOwn;
-    // w8j-chf-budgets: an allowance set in CHF keeps its CHF on the row; one given in USD (a
-    // flag, the environment, the default) drops a CHF an earlier Settings save left, so the
-    // USD given is the one in force.
-    if (
-      set &&
-      (allowance.usdMicro !== current || (allowance.chfMicro ?? null) !== (currentChf ?? null))
-    ) {
-      const { planChfMicro: _chf, ...rest } = subscription.limits;
+    const hasOwn = typeof current === "number" && current > 0;
+    if ((allowance.origin !== "default" || !hasOwn) && allowance.usdMicro !== current) {
       const patched = await store.billingSource.patch(subscription.id, {
-        limits: {
-          ...rest,
-          planUsdMicro: allowance.usdMicro,
-          ...(allowance.chfMicro ? { planChfMicro: allowance.chfMicro } : {}),
-        },
+        limits: { ...subscription.limits, planUsdMicro: allowance.usdMicro },
       });
       existing[existing.indexOf(subscription)] = patched;
     }
@@ -520,9 +496,6 @@ export async function planUsageOf(
   return {
     share,
     monthUsdMicro: sum.usd_micro,
-    ...(sum.entries > 0 && (sum.chf_micro > 0 || sum.usd_micro === 0)
-      ? { monthChfMicro: sum.chf_micro }
-      : {}),
     allowanceUsdMicro: allowance,
     cap: source.limits.planShareCap ?? policy.planShareCap,
   };
@@ -1374,12 +1347,10 @@ export interface KeptStart {
   /** The session it goes on with. */
   continues?: string;
   /**
-   * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the budget as the
-   * person typed it (a continuation's: the CHF its session had left), in micro-CHF. The session
-   * runs on the USD it allows at the rate of the moment it starts. A start an earlier version
-   * kept with USD only (`budgetUsdMicro`) reads as that USD at 0.80 (`BUDGET_FILL_CHF_PER_USD`).
+   * The budget as the person typed it (a continuation's: the amount its session had left), in
+   * micro-dollars.
    */
-  budgetChfMicro?: number;
+  budgetUsdMicro?: number;
   /** When it was kept (ISO). */
   at: string;
   /** A kept person start: the note the person gave the Start dialog (for every task's brief). */
@@ -1412,16 +1383,12 @@ function keptOf(v: unknown): KeptStart | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
   const k = v as Record<string, unknown>;
   if (k.by !== "continuation" && k.by !== "person") return undefined;
-  const chf =
-    typeof k.budgetChfMicro === "number" && k.budgetChfMicro > 0
-      ? Math.round(k.budgetChfMicro)
-      : typeof k.budgetUsdMicro === "number" && k.budgetUsdMicro > 0
-        ? budgetChfOfUsd(k.budgetUsdMicro, BUDGET_FILL_CHF_PER_USD)
-        : 0;
+  const usd =
+    typeof k.budgetUsdMicro === "number" && k.budgetUsdMicro > 0 ? Math.round(k.budgetUsdMicro) : 0;
   return {
     by: k.by,
     ...(typeof k.continues === "string" ? { continues: k.continues } : {}),
-    ...(chf > 0 ? { budgetChfMicro: chf } : {}),
+    ...(usd > 0 ? { budgetUsdMicro: usd } : {}),
     at: typeof k.at === "string" ? k.at : "",
     ...(typeof k.note === "string" && k.note.trim() ? { note: k.note } : {}),
     ...(typeof k.id === "string" && k.id ? { id: k.id } : {}),

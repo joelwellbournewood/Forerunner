@@ -471,7 +471,7 @@ describe("standard doc set at project creation (G.5)", () => {
     for (const text of [issue.body, comment]) {
       expect(text).not.toContain(deviceId);
       expect(text).not.toContain(result.sessionId);
-      expect(text).not.toMatch(/CHF|USD|Spent/);
+      expect(text).not.toMatch(/\$\d|USD|Spent/);
     }
     // Settings shows where it is.
     const settings = (await json(await req("/settings"))) as unknown as {

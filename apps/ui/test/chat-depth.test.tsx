@@ -53,7 +53,7 @@ describe("d1109-chat-depth, run C: the waiting line and Stop", () => {
     await user.click(stop);
     await waitFor(() =>
       expect(screen.getByTestId("chat-footer")).toHaveTextContent(
-        "You stopped this answer: under CHF 0.01 spent.",
+        "You stopped this answer: under $0.01 spent.",
       ),
     );
     // Stop sent the turn's own route, once.
@@ -107,26 +107,26 @@ describe("d1109-chat-depth, run C: the waiting line and Stop", () => {
       steps: [
         { text: "Going through the tasks…" },
         {
-          text: "Thinking it through with Sonnet: about 30 seconds, at most CHF 0.30.",
+          text: "Thinking it through with Sonnet: about 30 seconds, at most $0.30.",
           reset: true,
         },
       ],
       hold: true,
       depth: "stronger",
-      footer: "Thought it through with Sonnet · 34 s · CHF 0.06",
+      footer: "Thought it through with Sonnet · 34 s · $0.06",
     };
     await user.type(input, 'why does "Style the page" keep failing?');
     await user.click(screen.getByTestId("chat-send"));
     await waitFor(() =>
       expect(screen.getByTestId("chat-waiting")).toHaveTextContent(
-        "Thinking it through with Sonnet: about 30 seconds, at most CHF 0.30.",
+        "Thinking it through with Sonnet: about 30 seconds, at most $0.30.",
       ),
     );
     const now = await screen.findByTestId("chat-answer-now");
     await user.click(now);
     await waitFor(() =>
       expect(screen.getByTestId("chat-footer")).toHaveTextContent(
-        "Thought it through with Sonnet · 34 s · CHF 0.06",
+        "Thought it through with Sonnet · 34 s · $0.06",
       ),
     );
     expect(
@@ -213,7 +213,7 @@ describe("d1109-chat-depth, run C: under the answer", () => {
   it("an ask line with Go ahead: Go ahead sends 'Go ahead.' with the offer's turn", async () => {
     const { user, harness, input } = await openChat();
     const line =
-      "This needs a stronger model: about CHF 0.15 (at most CHF 0.30) and 30 seconds. Go ahead?";
+      "This needs a stronger model: about $0.15 (at most $0.30) and 30 seconds. Go ahead?";
     harness.daemon.state.nextChatReply = "The stylesheet link looks wrong.";
     harness.daemon.state.nextChatTurn = { offer: { line, action: "go_ahead", explain: null } };
     await user.type(input, 'why does "Style the page" keep failing?');
@@ -232,7 +232,7 @@ describe("d1109-chat-depth, run C: under the answer", () => {
 
   it("Think it through under a quick answer, with its consequence line, sends depth longer", async () => {
     const { user, harness, input } = await openChat();
-    const explain = "Thinks longer on this model: about 30 seconds, at most CHF 0.04.";
+    const explain = "Thinks longer on this model: about 30 seconds, at most $0.04.";
     harness.daemon.state.nextChatTurn = { offer: { line: null, action: "think", explain } };
     await user.type(input, "what is left?");
     await user.click(screen.getByTestId("chat-send"));
@@ -265,7 +265,7 @@ describe("d1109-chat-depth, run C: under the answer", () => {
       offer: {
         line: null,
         action: "think",
-        explain: "Thinks longer on this model: about 30 seconds, at most CHF 0.04.",
+        explain: "Thinks longer on this model: about 30 seconds, at most $0.04.",
       },
     };
     await user.type(input, "what is left?");
@@ -350,8 +350,7 @@ describe("d1109-chat-depth, run C: under the answer", () => {
 // l4-chat-depth (L4-chat-212, C3L-8): once another line followed an ask line, the old line kept
 // "Go ahead?" with no button, a question the person could no longer answer.
 describe("l4-chat-depth, run L4: an older ask line reads in the past (L4-chat-212)", () => {
-  const ASK =
-    "This needs a stronger model: about CHF 0.15 (at most CHF 0.30) and 30 seconds. Go ahead?";
+  const ASK = "This needs a stronger model: about $0.15 (at most $0.30) and 30 seconds. Go ahead?";
   const texts = () =>
     [...screen.queryAllByTestId("chat-offer"), ...screen.queryAllByTestId("chat-agent")].map(
       (e) => e.textContent ?? "",
@@ -373,7 +372,7 @@ describe("l4-chat-depth, run L4: an older ask line reads in the past (L4-chat-21
       expect(screen.getAllByTestId("chat-agent").at(-1)).toHaveTextContent("Two tasks are left."),
     );
     expect(screen.getByTestId("chat-offer")).toHaveTextContent(
-      /^Offered: a stronger model, about CHF 0\.15 \(at most CHF 0\.30\)\. Not taken\.$/,
+      /^Offered: a stronger model, about \$0\.15 \(at most \$0\.30\)\. Not taken\.$/,
     );
     expect(texts().some((t) => /Go ahead\?\s*$/.test(t))).toBe(false);
     expect(screen.queryByTestId("chat-go-ahead")).toBeNull();
@@ -389,7 +388,7 @@ describe("l4-chat-depth, run L4: an older ask line reads in the past (L4-chat-21
     await user.click(screen.getByTestId("chat-send"));
     expect(await screen.findByTestId("chat-go-ahead")).toBeInTheDocument();
     const newer =
-      "This needs the strongest model: about CHF 0.40 (at most CHF 0.80) and a minute. Go ahead?";
+      "This needs the strongest model: about $0.40 (at most $0.80) and a minute. Go ahead?";
     harness.daemon.state.nextChatReply = "Both plans can work.";
     harness.daemon.state.nextChatTurn = {
       offer: { line: newer, action: "go_ahead", explain: null },
@@ -399,7 +398,7 @@ describe("l4-chat-depth, run L4: an older ask line reads in the past (L4-chat-21
     await waitFor(() => expect(screen.getAllByTestId("chat-offer")).toHaveLength(2));
     const [older, newest] = screen.getAllByTestId("chat-offer");
     expect(older).toHaveTextContent(
-      "Offered: a stronger model, about CHF 0.15 (at most CHF 0.30). Not taken.",
+      "Offered: a stronger model, about $0.15 (at most $0.30). Not taken.",
     );
     expect(newest).toHaveTextContent(newer);
     expect(screen.getAllByTestId("chat-go-ahead")).toHaveLength(1);
@@ -422,22 +421,22 @@ describe("l4-chat-depth, run L4: an older ask line reads in the past (L4-chat-21
       ),
     );
     expect(screen.getByTestId("chat-offer")).toHaveTextContent(
-      "Offered: a stronger model, about CHF 0.15 (at most CHF 0.30). You went ahead.",
+      "Offered: a stronger model, about $0.15 (at most $0.30). You went ahead.",
     );
     expect(screen.queryByTestId("chat-go-ahead")).toBeNull();
   });
 
   it("pastOfferLine: the two ask shapes in the past; any other line is no ask", () => {
     expect(pastOfferLine(ASK, false)).toBe(
-      "Offered: a stronger model, about CHF 0.15 (at most CHF 0.30). Not taken.",
+      "Offered: a stronger model, about $0.15 (at most $0.30). Not taken.",
     );
     expect(
       pastOfferLine(
-        "This needs a closer look: about 30 seconds on your Claude plan (about CHF 0.05 at API prices). Go ahead?",
+        "This needs a closer look: about 30 seconds on your Claude plan (about $0.05 at API prices). Go ahead?",
         true,
       ),
     ).toBe(
-      "Offered: a closer look, about 30 seconds on your Claude plan (about CHF 0.05 at API prices). You went ahead.",
+      "Offered: a closer look, about 30 seconds on your Claude plan (about $0.05 at API prices). You went ahead.",
     );
     expect(
       pastOfferLine(

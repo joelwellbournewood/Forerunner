@@ -261,11 +261,9 @@ describe("syncPlanApprovals", () => {
         // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the reason.
         reason: "plan approved",
         planApproved: planId,
-        // The cap of the session that filed the plan: the follow-up cuts it as the human saw.
+        // w8j-carried-rest (W8j-rvst-planapproval): the cap of the session that filed the plan,
+        // the budget as set.
         budgetUsdMicro: 1_000_000,
-        // w8j-carried-rest (W8j-rvst-planapproval): and its CHF figure, the budget as set
-        // (this store has no rate: the USD 1.00 written alone took its CHF at 0.80).
-        budgetChfMicro: 800_000,
       },
     ]);
     const applied = await w.store.humanRequest.mustGet(req.id);

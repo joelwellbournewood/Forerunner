@@ -42,8 +42,6 @@ describe("CapChecker", () => {
       billing_source_id: "alice-api",
       kind: "api",
       usd_micro: usd,
-      chf_micro: Math.round(usd * 0.8),
-      rate_chf_per_usd: 0.8,
       model: "claude-haiku-4-5",
       tokens_in: 0,
       tokens_out: 0,
@@ -69,6 +67,17 @@ describe("CapChecker", () => {
     }
   });
 
+  // A person with no monthly limit, and a session whose own cap is kept elsewhere, reach the checker
+  // as the largest whole amount there is ("no cap"): the check must allow, never fail on the words.
+  it("allows a run when the levels hold the largest amount there is, which means no cap", async () => {
+    const none = Number.MAX_SAFE_INTEGER;
+    const c = await checker.check({ humanId: "alice", sessionId: "s1" }, 799_000, {
+      phase: "work",
+      caps: { monthUsdMicro: none, sessionUsdMicro: none },
+    });
+    expect(c.decision).toBe("allow");
+  });
+
   it("finishes the current task at exactly 80%", async () => {
     const c = await checker.check({ humanId: "alice", sessionId: "s1" }, 800_000, {
       phase: "review",
@@ -79,7 +88,7 @@ describe("CapChecker", () => {
     expect(c.cap).toBe(1_000_000);
     expect(c.remaining).toBe(1_000_000);
     expect(c.message).toBe(
-      "session cap USD 0.80 of USD 1.00 after this run (80%): finish the current task, start no new work",
+      "session cap $0.80 of $1.00 after this run (80%): finish the current task, start no new work",
     );
   });
 

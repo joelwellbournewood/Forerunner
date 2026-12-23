@@ -185,7 +185,7 @@ export const ENTITIES: Record<string, EntityDef> = {
       bool("active", "False when archived or paused for scheduling purposes.", { default: true }),
       money(
         "budget_chf_micro",
-        "The project budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget.",
+        "No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only. An amount above 0 is a limit still to convert, which the app does once as it starts.",
         { default: 0 },
       ),
     ],
@@ -248,7 +248,7 @@ export const ENTITIES: Record<string, EntityDef> = {
       ),
       money(
         "budget_chf_micro",
-        "The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own.",
+        "No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only. An amount above 0 is a limit still to convert, which the app does once as it starts.",
         { default: 0 },
       ),
       json(
@@ -305,7 +305,7 @@ export const ENTITIES: Record<string, EntityDef> = {
       }),
       money(
         "budget_cap_chf_micro",
-        "The session's budget as the person set it, in micro-CHF: the stored value (migration 0013, w8j-start-truth, ADR 0008's amendment of 2026-12-04). `budget_cap_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no cap.",
+        "No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only. An amount above 0 is a limit still to convert, which the app does once as it starts.",
         { default: 0 },
       ),
     ],
@@ -449,7 +449,11 @@ export const ENTITIES: Record<string, EntityDef> = {
       int("cache_read_tokens", "Prompt-cache read tokens.", { default: 0 }),
       int("cache_write_tokens", "Prompt-cache write tokens.", { default: 0 }),
       money("cost_usd_micro", "Cost in micro-USD.", { default: 0 }),
-      money("cost_chf_micro", "Cost in micro-CHF at the day's rate.", { default: 0 }),
+      money(
+        "cost_chf_micro",
+        "No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only.",
+        { default: 0 },
+      ),
       int("ttft_ms", "Time to first token.", { nullable: true }),
       int("duration_ms", "Wall-clock duration.", { nullable: true }),
       text("outcome", "Outcome label (success, failed, timeout, ...).", { default: "" }),
@@ -631,7 +635,7 @@ export const ENTITIES: Record<string, EntityDef> = {
   cost_ledger: {
     table: "cost_ledger",
     description:
-      "Every charge: USD and CHF, tokens, and what it was for. The ledger is the truth for caps.",
+      "Every charge: US dollars, tokens, and what it was for. The ledger is the truth for caps.",
     envelope: true,
     columns: [
       text("human_id", "Human whose billing paid."),
@@ -643,8 +647,14 @@ export const ENTITIES: Record<string, EntityDef> = {
       text("billing_source_id", "Billing source charged.", { nullable: true }),
       text("kind", "Charge kind.", { enum: COST_KINDS }),
       money("usd_micro", "Amount in micro-USD."),
-      money("chf_micro", "Amount in micro-CHF at the day's rate.", { default: 0 }),
-      real("rate_chf_per_usd", "Exchange rate used.", { default: 0 }),
+      money(
+        "chf_micro",
+        "No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only.",
+        { default: 0 },
+      ),
+      real("rate_chf_per_usd", "No longer written or read (ADR 0128): the exchange rate used.", {
+        default: 0,
+      }),
       real("plan_usage_share", "Share of the plan limit consumed (subscriptions).", {
         nullable: true,
       }),

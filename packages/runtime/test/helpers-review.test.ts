@@ -228,7 +228,7 @@ describe("helpers-visible: which hunks the Helpers block names (HL-16)", () => {
     ]);
   });
 
-  it("a helper stopped at its own cap says the cap in USD, as the block's cost line (before: 'its cap of ' and no figure)", () => {
+  it("a helper stopped at its own cap says the cap's figure (before: 'its cap of ' and no figure)", () => {
     const row = helperRow(patch);
     const stopped = {
       ...row,
@@ -238,7 +238,7 @@ describe("helpers-visible: which hunks the Helpers block names (HL-16)", () => {
       ],
     };
     const block = helpersReviewSection([stopped], () => "completed", diffWith("x")) as string;
-    expect(block).toContain("- Ended: Stopped at its cap of USD 0.1000");
+    expect(block).toContain("- Ended: Stopped at its cap of $0.10");
   });
 });
 

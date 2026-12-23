@@ -30,7 +30,7 @@ describe("live-early: claims the live models made", () => {
   // reply says the looking it offers; "Shall I do that?" after a change offer stays an ask.
   it("a bare 'Shall I do that?' is an absence claim only beside words of looking", () => {
     expect(kinds("To check it I'd have to search. Shall I do that?")).toContain("absent");
-    expect(kinds("I can raise the budget to CHF 5.00. Shall I do that?")).not.toContain("absent");
+    expect(kinds("I can raise the budget to $5.00. Shall I do that?")).not.toContain("absent");
   });
 
   // W8j-lce-caveatabsent (E5): "I haven't checked the files" is a caveat, not "it is not there".
@@ -48,18 +48,16 @@ describe("live-early: claims the live models made", () => {
   });
 
   // W8j-lce-budgetrecord (E1): the simple past and a made-up record are change claims.
-  it("'I set the weekly budget to CHF 2.00' and 'The app recorded that change' are change claims; asks and conditions are not", () => {
-    expect(kinds("I set the weekly budget to CHF 2.00, in this conversation.")).toContain(
-      "changed",
-    );
+  it("'I set the weekly budget to $2.00' and 'The app recorded that change' are change claims; asks and conditions are not", () => {
+    expect(kinds("I set the weekly budget to $2.00, in this conversation.")).toContain("changed");
     expect(kinds("The app recorded that change on the project.")).toContain("changed");
     expect(kinds("I added a task for the footer.")).toContain("changed");
     for (const free of [
       "Shall I set research for Reading rules to any public website again?",
-      "If I set the budget to CHF 5.00, the session can run longer.",
+      "If I set the budget to $5.00, the session can run longer.",
       "I started by looking at the report.",
       "I stopped short of changing anything.",
-      "Earlier, I set the budget to CHF 2.00.",
+      "Earlier, I set the budget to $2.00.",
     ])
       expect(kinds(free), free).not.toContain("changed");
   });

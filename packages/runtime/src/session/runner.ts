@@ -1,4 +1,4 @@
-import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
+import { aboutUsd } from "@forerunner/billing";
 import { reviseCause } from "@forerunner/critic";
 import {
   type Clock,
@@ -124,8 +124,8 @@ import {
   statusReadLine,
   waitsForMergeLine,
 } from "../loop/status-read.ts";
-import { chfWordsAt } from "../money-words.ts";
 import { isSandboxNotReady } from "../sandbox/readiness.ts";
+import { usdWords } from "../session/money-words.ts";
 import { isSkillName } from "../skills/name.ts";
 import {
   isUseSkillToolName,
@@ -211,7 +211,6 @@ import { describeRejectedLessons, type RejectedLesson, screenLessons } from "./l
 import { type HeardDelivery, type HeardLine, heardLineOf } from "./live-chat.ts";
 import { LiveClaims } from "./live-claims.ts";
 import type { AdmitHandle, AdmitOutcome, LiveSessions } from "./live-sessions.ts";
-import { moneyWords } from "./money-words.ts";
 import {
   firstSessionPlan,
   isFirstSessionItem,
@@ -404,7 +403,7 @@ export interface PlanItem {
   again?: boolean;
   /**
    * w8-l4-leftovers (L4i-left-58, L4-money-110): the run again goes on from where its pause in
-   * this session left it (no retry the critic sent back): its finish line keeps its CHF for the
+   * this session left it (no retry the critic sent back): its finish line keeps its amount for the
    * person (`continued` on `task.finished`, `eventAudience`).
    */
   continuesPause?: boolean;
@@ -978,7 +977,7 @@ export type TaskStep =
    * `model` steps while it ran; this step books nothing and adds no step to the session's count.
    * helpers-visible: the runner writes `helper.finished` with the helper's cost as its event cost
    * (its own person line), and the asker's `task.finished` carries only its own run's, so each
-   * CHF is on one line.
+   * amount is on one line.
    */
   | HelperFinished
   /** helpers-visible (HL-11): a helper started; its line says who asked, on which model, its cap. */
@@ -1029,13 +1028,6 @@ export interface SessionStartOptions {
    */
   handoverTest?: { seedTaskId: string };
   budgetCapUsdMicro: number;
-  /**
-   * w8j-start-truth (W8j-rvchf-sessioncap; ADR 0008's amendment of 2026-12-04): the cap as the
-   * person typed it, in micro-CHF (`budgetCapUsdMicro` is what it allows at the rate of now). The
-   * session's row keeps it as the stored value; absent, the store keeps the USD's CHF at the day's
-   * rate.
-   */
-  budgetCapChfMicro?: number;
   stepCap?: number;
   wallClockMs?: number;
   reserveShare?: number;
@@ -1149,8 +1141,6 @@ export interface SessionResult {
   promotions: PromotionTally | null;
   sessionReview: SessionReviewOutcome | null;
   spentUsdMicro: number;
-  /** The spend in CHF as the cost ledger converted it (what a person reads, U-074). */
-  spentChfMicro?: number;
   steps: number;
   summary: string;
   /**
@@ -1163,9 +1153,9 @@ export interface SessionResult {
   stopReason: string;
   /**
    * The amount of the outer limit a task's pause ended the session at (this month's cap, the
-   * project's budget: ADR 0112), in CHF; the budget-stop notification names it.
+   * project's budget: ADR 0112), in dollars; the budget-stop notification names it.
    */
-  stopCapChfMicro?: number;
+  stopCapUsdMicro?: number;
   /** What the human said during the session and the task each line reached (spec O.9). */
   heard: HeardDelivery[];
   /**
@@ -1219,7 +1209,7 @@ export interface SessionRunnerDeps {
   continuation?: {
     keep(
       projectId: string,
-      kept: { continues: string; budgetChfMicro: number; at: string },
+      kept: { continues: string; budgetUsdMicro: number; at: string },
     ): Promise<boolean>;
   };
   /**
@@ -1232,12 +1222,6 @@ export interface SessionRunnerDeps {
   peersOf?: (agentId: string, projectId: string | undefined) => Promise<string[]>;
   /** Called after every `task.finished` event; failures are logged, never fatal. */
   onTaskFinished?: (info: TaskFinishedInfo) => void | Promise<void>;
-  /**
-   * The day's CHF per USD for amounts a person reads before they are spent (the plan's
-   * estimates on its approval card, U-074); `DEFAULT_CHF_PER_USD` without it. Spent amounts
-   * come from the cost ledger's own CHF.
-   */
-  chfPerUsd?: () => number;
   /**
    * Called once the plan is written (`session.planned`); failures are logged, never fatal. The
    * daemon proposes a repository here for a project without one whose plan holds code work
@@ -1833,7 +1817,7 @@ export class SessionRunner {
     });
     let session: SessionRow;
     // helpers-core (HL-4): what the runs a stop ended spent. Their own lines are details (the
-    // stop's line tells them, `eventAudience`), so the stop's person line shows their CHF
+    // stop's line tells them, `eventAudience`), so the stop's person line shows their amount
     // (`runCostUsdMicro`, `lineCostUsdMicro`) and the person's lines add up to the session's
     // spend (a helper's is on its own `helper.finished` line). Before, a stopped session's person lines showed none of it.
     let killedRunsUsdMicro = 0;
@@ -1852,7 +1836,6 @@ export class SessionRunner {
         // A row born with a plan says why (spec B.5): who asked for the session.
         ...(startedBy ? { reason: "who asked for the session" } : {}),
         budget_cap_usd_micro: opts.budgetCapUsdMicro,
-        ...(opts.budgetCapChfMicro ? { budget_cap_chf_micro: opts.budgetCapChfMicro } : {}),
         step_cap: stepCap,
         spent_usd_micro: 0,
         steps: 0,
@@ -1881,9 +1864,6 @@ export class SessionRunner {
         ...(startedBy ? { by: startedBy.by } : {}),
         ...(opts.continues ? { continues: opts.continues } : {}),
         budgetCapUsdMicro: opts.budgetCapUsdMicro,
-        // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the cap was set in, so its line reads
-        // the same figure at any later rate (the row's, which the store filled at the day's rate).
-        budgetCapChfMicro: session.budget_cap_chf_micro,
         stepCap,
         autonomy,
       });
@@ -2385,7 +2365,6 @@ export class SessionRunner {
         projectId: project?.id,
         appVersion: opts.appVersion ?? "0.0.0",
         sessionCapUsdMicro: opts.budgetCapUsdMicro,
-        chfPerUsd: this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
         signal: controller.signal,
         ...opts.checklist,
       });
@@ -2714,11 +2693,11 @@ export class SessionRunner {
         { agentId: agent.id },
       );
       // With a larger task, `items` and `estimateUsdMicro` count what runs before it (the
-      // Details line: 'Plan: 1 task, about CHF 0.03, then "X" (about CHF 6.40), ...').
+      // Details line: 'Plan: 1 task, about $0.03, then "X" (about $6.40), ...').
       const plannedBefore = plan.oversized ? beforeLarger(plan) : plan.items;
       // l4-money-pause, run L4 (L4-github-110): when the promise's line follows, the session's
-      // size is said there, once (live check 4: "Plan: 1 task, about CHF 0.09" beside "It
-      // promised 3 tasks, about CHF 0.34"); the Plan line then says only how the tasks were
+      // size is said there, once (live check 4: "Plan: 1 task, about $0.09" beside "It
+      // promised 3 tasks, about $0.34"); the Plan line then says only how the tasks were
       // chosen.
       const promised = promise && promise.taskIds.length > 0 ? promise.taskIds.length : 0;
       await emit("session.planned", {
@@ -2869,12 +2848,7 @@ export class SessionRunner {
               : []),
           ].join(" "),
           steps: approvalItems.map(
-            (i) =>
-              `${i.title} (${i.specialist}, ${chfWordsAt(
-                i.estimateUsdMicro,
-                this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
-                "about",
-              )})`,
+            (i) => `${i.title} (${i.specialist}, ${aboutUsd(i.estimateUsdMicro)})`,
           ),
           options: [...PLAN_APPROVAL_OPTIONS],
           blocking: true,
@@ -3045,7 +3019,7 @@ export class SessionRunner {
                   asked.set(row.id, { title: row.title, estimateUsdMicro: est });
                   // L4-money-203: a task above the whole work budget never fits here, so its
                   // line never says it may join (live check 4's "It joins this session if
-                  // budget is left ..." for a CHF 1.10 task in a CHF 1.00 session).
+                  // budget is left ..." for a $1.10 task in a $1.00 session).
                   out.set(row.id, est > workBudgetUsdMicro ? "too_large" : "no_room");
                   // D7: a step added before a promised task that does not fit takes that task
                   // out of the promise with it; both wait for the next Start.
@@ -3199,8 +3173,8 @@ export class SessionRunner {
          * for them (the session ends with no budget stop: its spend is under the work budget);
          * "end" once it takes no new work (a call was refused at its cap, or its spend reached the
          * work line). Before, every such pause ended the session as "the budget is used": a
-         * larger task's clean wrap-up at CHF 0.23 of a CHF 0.32 work budget left the tagline task
-         * after it (about CHF 0.06) for the next session (live check 4, LC-C7). A pause at an
+         * larger task's clean wrap-up at $0.23 of a $0.32 work budget left the tagline task
+         * after it (about $0.06) for the next session (live check 4, LC-C7). A pause at an
          * outer limit always ends it.
          */
         const roomAfterPause = (
@@ -3335,7 +3309,7 @@ export class SessionRunner {
           const current = plan as SessionPlan;
           // L4-money-102: a task that waited behind a larger one and still does not fit what
           // that task left stays behind it (`after_large`), so the result says what it left
-          // ('"B" (about CHF 0.30) waits for your next session: "Build the shop" left CHF 0.04
+          // ('"B" (about $0.30) waits for your next session: "Build the shop" left $0.04
           // of this one.'), not that this session's budget was used.
           const wasBehind = new Map(
             (current.leftOutForBudget ?? [])
@@ -3364,7 +3338,7 @@ export class SessionRunner {
           // item is kept, marked `again`, so the row records what ran, and the plan's figure
           // stays the one the person was shown on the plan line and the Start dialog. Before,
           // each retry's estimate was added to it, and the session review set the work against
-          // "an estimate of CHF 0.21" where every screen had said about CHF 0.11.
+          // "an estimate of $0.21" where every screen had said about $0.11.
           const taken = cut.items.map((i) =>
             current.items.some((c) => c.taskId === i.taskId) ? { ...i, again: true } : i,
           );
@@ -3443,7 +3417,6 @@ export class SessionRunner {
             level: autonomy,
             addedThisSession: addedByChecks,
             after,
-            chfPerUsd: this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
           }).catch((e: unknown) => {
             this.logger.warn("the task check failed", {
               sessionId: session.id,
@@ -3452,7 +3425,7 @@ export class SessionRunner {
             return null;
           });
           // l4-selftasks-108 (ADR 0119 point 9, dated note of 2026-11-22): the check's cost is
-          // booked on its line's row, so the line gets its CHF like a task's and the person-level
+          // booked on its line's row, so the line gets its amount like a task's and the person-level
           // lines add up to the session's spend; `called` keeps a check with no call a detail.
           if (!done || done.keep) {
             taskListNotes.unshift(...notes);
@@ -3562,7 +3535,6 @@ export class SessionRunner {
                 text: outerLineLogText(
                   line,
                   [item, ...queue].map((i) => i.title),
-                  this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
                 ),
               });
             }
@@ -4007,7 +3979,7 @@ export class SessionRunner {
           // Steps are recorded in order, one after the other, and all before the task ends.
           let steps: Promise<void> = Promise.resolve();
           // W15-21 (design §4.14): each model call's cost reaches the task while it runs, not
-          // only when the run returns (the drawer and the Tasks row read CHF 0.00 until then);
+          // only when the run returns (the drawer and the Tasks row read $0.00 until then);
           // what was booked live is not added again at the end.
           let bookedLive = 0;
           // helpers-visible (HL-11): what this run's helpers spent, each on its own line; the
@@ -4058,10 +4030,6 @@ export class SessionRunner {
                   // fixup2 of helpers-visible (item C): the stopping limit's cap, for its line.
                   ...(step.stoppedByCapUsdMicro !== null
                     ? { stoppedByCapUsdMicro: step.stoppedByCapUsdMicro }
-                    : {}),
-                  // Its CHF at the day's rate, as the person set it (the line says this one).
-                  ...(typeof step.stoppedByCapChfMicro === "number"
-                    ? { stoppedByCapChfMicro: step.stoppedByCapChfMicro }
                     : {}),
                   ...(step.noChecks ? { noChecks: step.noChecks } : {}),
                   capUsdMicro: step.capUsdMicro,
@@ -4460,7 +4428,7 @@ export class SessionRunner {
                 ...(couldNot !== null ? { couldNot } : {}),
                 ...(again ? { again: true } : {}),
                 // w8-l4-leftovers (L4i-left-58, L4-money-110): the run that goes on in this
-                // session from where its pause left it keeps its own person line with its CHF
+                // session from where its pause left it keeps its own person line with its amount
                 // (`eventAudience`), so the person-level lines add up to the session's spend.
                 ...(again && item.continuesPause === true ? { continued: true } : {}),
               },
@@ -4848,7 +4816,6 @@ export class SessionRunner {
               // session. The next session reviews the kept result without running the specialist
               // again when the attempt and the changed files are unchanged (W15-27,
               // `keepForReview` / `reviewOnlyResult`), else it runs the task again first.
-              const rate = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
               const source = reviewStopSource(refusal.level, reviewed.capSource);
               const stop: BudgetStop = {
                 capUsdMicro:
@@ -4863,7 +4830,7 @@ export class SessionRunner {
                 stoppedBy: "budget",
               };
               // L4-money-111: the work is done; the title says only the review waits.
-              const title = budgetStopTitle(now, stop, rate, { reviewWaits: true });
+              const title = budgetStopTitle(now, stop, { reviewWaits: true });
               const waiting = await store.task.transition(
                 now.id,
                 now.version,
@@ -4885,7 +4852,6 @@ export class SessionRunner {
                   // TR-14: the specialist finished; only the review waits for room.
                   reviewWaits: true,
                   now: clock.nowIso(),
-                  chfPerUsd: rate,
                   // d1116-budget-all (BA-5): one Continue gives the review what its calls need.
                   ...(source === "task_budget"
                     ? {
@@ -4908,11 +4874,11 @@ export class SessionRunner {
                 title: task.title,
                 source,
                 // live-early (W8j-lce-retrylogcost): the run that could not do the work is told
-                // by no line of its own; this line shows its CHF.
+                // by no line of its own; this line shows its amount.
                 ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
                   ? { couldNot, runCostUsdMicro: ownUsdMicro(result) }
                   : {}),
-                text: reviewPausedWords(task.title, stop, (n) => chfWordsAt(n, rate)),
+                text: reviewPausedWords(task.title, stop),
               });
               if (stopEndsSession(source)) {
                 stopReason = budgetStopReasonOf(source);
@@ -5149,11 +5115,10 @@ export class SessionRunner {
             // ADR 0112 (amended by budget-resume): a paused run (a budget of any level, or a
             // wrap-up with work left) is no work for the critic and no failed try: it waits on
             // one card, filed at the first stop of any kind, which names the limit and offers
-            // Continue (CHF N more) where a bigger budget helps. A stop at the session's budget,
+            // Continue ($N more) where a bigger budget helps. A stop at the session's budget,
             // the project's budget, the month's cap or the subscription's share ends the
             // session after it: nothing else of it can run there. Before, a stop at the
             // session's budget filed nothing the first time (C-36: a card at the second).
-            const rate = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
             // d1109-oversize-pause (OP-2, OP-4): what the pause kept, checked and compared with
             // the task's last pause, kept on its Run row; and whether it got further.
             const pause =
@@ -5196,11 +5161,11 @@ export class SessionRunner {
               task.id,
               task.version,
               "needs_human",
-              // Live walk 2 (B2): a stop at the task's own budget names it in CHF, as its card.
+              // Live walk 2 (B2): a stop at the task's own budget names it in dollars, as its card.
               // Live walk 4: any other reason in whole sentences, without tool names (it was
               // cut at 200 characters mid-word).
               result.budgetStop
-                ? `${budgetStopTitle(task, result.budgetStop, rate)}.`
+                ? `${budgetStopTitle(task, result.budgetStop)}.`
                 : plainStopReason(result.summary, 200, 1),
               { agentId: agent.id },
               { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
@@ -5223,7 +5188,6 @@ export class SessionRunner {
                   stop: result.budgetStop,
                   handoff: result.handoff ?? null,
                   now: clock.nowIso(),
-                  chfPerUsd: rate,
                   // OP-8: one place per fact: the card stores what every screen reads of it.
                   ...(pause
                     ? {
@@ -5280,7 +5244,7 @@ export class SessionRunner {
               if (after === "end") {
                 stopReason = budgetStopReasonOf(result.budgetStop.source);
                 // The subscription's share is a fraction (0..1), not money: no amount is kept
-                // (the leftovers of wave 7: it was stored converted as if it were USD).
+                // (the leftovers of wave 7: it was stored as if it were money).
                 stopCapUsdMicro =
                   result.budgetStop.source === "plan" ? null : result.budgetStop.capUsdMicro;
               }
@@ -5413,28 +5377,23 @@ export class SessionRunner {
         !handover && (who === "person" || who === "continuation" || opts.personSchedule === true);
       const row = await store.session.get(session.id).catch(() => undefined);
       const stopping = row?.status === "paused" || personStop !== null || budget.noNewWork;
-      // w8j-start-truth (W8j-chf-queuedstart): kept as the CHF left, so it goes on with that CHF
-      // whatever the rate at the reset (before: the USD left, which read another CHF figure after
-      // a restart at another rate). A01 (SK-hv-2, ADR 0008's amendment of 2026-12-09): the figure
-      // its page's wait block names (`sessionLeftOf`): the CHF set less the CHF its ledger booked,
-      // cut to whole centimes. Before, the CHF set less the row's live USD counter at the rate of
-      // now, and that counter misses the critic's review the ledger booked: at 1.25 it went on
-      // with CHF 7.98 of a CHF 8.00 budget that had CHF 0.16 booked, under a page saying CHF 7.83.
-      // None with nothing of its budget left: a continuation kept with CHF 0 would go on with
+      // A01 (SK-hv-2, ADR 0008's amendment of 2026-12-09): kept with the figure its page's wait
+      // block names (`sessionLeftOf`): the amount set less what its ledger booked, cut to whole
+      // cents. Before, the amount set less the row's live counter, which misses the critic's review
+      // the ledger booked: it went on with more than its page said was left.
+      // None with nothing of its budget left: a continuation kept with $0 would go on with
       // the project's default budget, as a start without a budget does.
-      const rateNow = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
       const booked = await store.costLedger.sum({ sessionId: session.id }).catch(() => null);
-      const leftChf = sessionLeftOf(
+      const leftUsd = sessionLeftOf(
         row ?? {
           budget_cap_usd_micro: opts.budgetCapUsdMicro,
           spent_usd_micro: budget.snapshot().sessionSpentUsdMicro,
         },
         booked,
-        rateNow,
-      ).chfMicro;
-      if (persons && !stopping && leftChf > 0)
+      ).usdMicro;
+      if (persons && !stopping && leftUsd > 0)
         goesOn = await this.deps.continuation
-          .keep(project.id, { continues: session.id, budgetChfMicro: leftChf, at: clock.nowIso() })
+          .keep(project.id, { continues: session.id, budgetUsdMicro: leftUsd, at: clock.nowIso() })
           .catch((e: unknown) => {
             this.logger.warn("the continuation of a session was not kept", {
               sessionId: session.id,
@@ -5535,10 +5494,7 @@ export class SessionRunner {
     }
     const spentTotals = await store.costLedger.sum({ sessionId: session.id });
     const spent = spentTotals.usd_micro;
-    // What the person reads is CHF, from the ledger's own conversion (U-074).
-    const spentChf = spentTotals.chf_micro;
     // The result (design §5): read from the tasks as they stand now, at most three lines.
-    const rate = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
     // d1109-selftasks-run (ADR 0119 point 9): evidence no check handled (its cap, the wrap-up
     // line, three checks done, the session's end) is kept on the project for the next session's
     // first boundary and chat's "fix the tasks"; notes it took from the project and did not
@@ -5675,7 +5631,6 @@ export class SessionRunner {
                 limit: limitWords(
                   source,
                   typeof card.cap_usd_micro === "number" ? card.cap_usd_micro : 0,
-                  (n) => chfWordsAt(n, rate),
                   typeof card.specialist === "string" ? card.specialist : "specialist",
                 ),
                 // A limit no Continue lifts: it goes on by itself once raised or reset.
@@ -5749,7 +5704,7 @@ export class SessionRunner {
       // The outer limit's amount, while the session still ends there (ADR 0112).
       ...(stopCapUsdMicro !== null &&
       (stopLimitWords(stopReason) !== null || lineLevelOf(stopReason) !== null)
-        ? { stopCapChfMicro: usdToChfMicro(stopCapUsdMicro, rate) }
+        ? { stopCapUsdMicro: stopCapUsdMicro }
         : {}),
       ...(credentialWait
         ? {
@@ -5764,7 +5719,7 @@ export class SessionRunner {
             }),
           }
         : {}),
-      spentChfMicro: spentChf,
+      spentUsdMicro: spent,
     };
     const readyAtEnd = (id: string) =>
       readyForResult.some((r) => r.id === id) && !completed.includes(id);
@@ -5795,7 +5750,7 @@ export class SessionRunner {
         .map((i) => ({
           id: i.taskId,
           title: i.title,
-          estimateChfMicro: usdToChfMicro(Math.max(0, Math.round(i.estimateUsdMicro)), rate),
+          estimateUsdMicro: Math.max(0, Math.round(i.estimateUsdMicro)),
           // D4: why it waits (after a task larger than the session, or too little left).
           ...(i.reason ? { reason: i.reason } : {}),
           ...(i.reason === "after_large" && i.after ? { after: i.after } : {}),
@@ -5806,23 +5761,23 @@ export class SessionRunner {
             leftForNextStart: leftForNext.map((t) => ({
               id: t.id,
               title: t.title,
-              estimateChfMicro: usdToChfMicro(Math.max(0, Math.round(t.estimateUsdMicro)), rate),
+              estimateUsdMicro: Math.max(0, Math.round(t.estimateUsdMicro)),
               ...(t.waitsFor ? { waitsFor: t.waitsFor } : {}),
             })),
           }
         : {}),
       // d1109-selftasks-run: what the agent changed in its own task list.
       ...(tasksChanged.length ? { tasksChanged } : {}),
-      sessionCapChfMicro: opts.budgetCapChfMicro ?? usdToChfMicro(opts.budgetCapUsdMicro, rate),
+      sessionCapUsdMicro: opts.budgetCapUsdMicro,
       ...(plan?.workBudgetUsdMicro !== undefined
         ? {
-            // w8j-plain-words (W8j-fxst-floorfirst): the CHF set less the reserve's CHF, as the
-            // Start dialog said it (never the floored USD turned back, a micro short).
-            workBudgetChfMicro: opts.budgetCapChfMicro
-              ? opts.budgetCapChfMicro - Math.round(opts.budgetCapChfMicro * reserveShare)
-              : usdToChfMicro(plan.workBudgetUsdMicro, rate),
+            // w8j-plain-words (W8j-fxst-floorfirst): the amount set less the reserve, as the Start
+            // dialog said it.
+            workBudgetUsdMicro: opts.budgetCapUsdMicro
+              ? opts.budgetCapUsdMicro - Math.round(opts.budgetCapUsdMicro * reserveShare)
+              : plan.workBudgetUsdMicro,
             // L4-money-102: what was left of it at the end, as the session's budget counts it.
-            workLeftChfMicro: usdToChfMicro(budget.workRemainingUsdMicro(), rate),
+            workLeftUsdMicro: budget.workRemainingUsdMicro(),
           }
         : {}),
       openTasks: endState.openTasks,
@@ -5889,7 +5844,7 @@ export class SessionRunner {
         const items = plan.items;
         const titleOf = (id: string) => items.find((i) => i.taskId === id)?.title ?? id;
         // How it ended, as the Sessions list says it (the handoff's blocked and paused), never
-        // the raw stop reason (L3-github-6: "Note: stop reason completed; spent CHF 0.09").
+        // the raw stop reason (L3-github-6: "Note: stop reason completed; spent $0.09").
         const pausedIds = new Set((outcome.paused ?? []).map((t) => t.id));
         const reviewIds = new Set(
           (outcome.paused ?? []).filter((t) => t.reviewWaits).map((t) => t.id),
@@ -5898,7 +5853,7 @@ export class SessionRunner {
         // before, the note said "Ended: 1 task needs you." for their own Stop.
         const waits = uniq([...needsHuman, ...failed]).filter((id) => !pausedByYou(id));
         // L4g-left-3 (l4-starts-carried): one money wording everywhere (W14-6): an amount above
-        // zero never reads "CHF 0.00" (the result beside it says "Less than CHF 0.01.").
+        // zero never reads "$0.00" (the result beside it says "Less than $0.01.").
         const endedNote = `${endedStatusText(
           status,
           // w8h-words-redo (W8g-sm2-badge): "Ended" for a Start that only waited for GitHub.
@@ -5909,7 +5864,7 @@ export class SessionRunner {
             reviewWaits: waits.filter((id) => reviewIds.has(id)).length,
           },
           outerLimitPassed(outcome),
-        )}. Spent ${moneyWords(formatChf(spentChf), spentChf)}.`;
+        )}. Spent ${usdWords(spent)}.`;
         try {
           docsOutcome = await this.deps.docs.writeSessionStatus({
             project,
@@ -6240,7 +6195,7 @@ export class SessionRunner {
       !inReviewNow.length;
     const passedLevel = lineLevelOf(stopReason);
     const lineSentences = passedLevel
-      ? [lineSentence(passedLevel, outcome.stopCapChfMicro, true)]
+      ? [lineSentence(passedLevel, outcome.stopCapUsdMicro, true)]
       : [];
     const update = sessionUpdateLine(
       project?.name ?? null,
@@ -6412,7 +6367,7 @@ export class SessionRunner {
       stopReason,
       // The person's stop was said by its own line (`session.stopped`): the end line after it
       // says only what it adds (phase E, C-42: "Stopped by you during …" then "Stopped by you:
-      // nothing done. CHF 0.00.").
+      // nothing done. $0.00.").
       ...(personStop ? { stopSaid: true } : {}),
       spentUsdMicro: spent,
       completed: completed.length,
@@ -6482,14 +6437,13 @@ export class SessionRunner {
       promotions,
       sessionReview,
       spentUsdMicro: spent,
-      spentChfMicro: spentChf,
       steps: budget.snapshot().steps,
       summary,
       news,
       handoff,
       stopReason,
-      ...(outcome.stopCapChfMicro !== undefined
-        ? { stopCapChfMicro: outcome.stopCapChfMicro }
+      ...(outcome.stopCapUsdMicro !== undefined
+        ? { stopCapUsdMicro: outcome.stopCapUsdMicro }
         : {}),
       heard,
     };
@@ -7039,7 +6993,7 @@ export class SessionRunner {
     // first model call under way, `onStarted`), or just before a verdict reached without one;
     // a review a limit refused before it ran says only that it paused. Before, the line came
     // first whatever happened: "The critic started a light review (attempt 1)." and then
-    // '"X" is done; its review waits for room in the project's budget of CHF 0.01.'
+    // '"X" is done; its review waits for room in the project's budget of $0.01.'
     let started: Promise<void> | null = null;
     const sayStarted = () => {
       started ??= emit("critic.review_started", {
@@ -7093,7 +7047,7 @@ export class SessionRunner {
     // sized to what is left of that limit too (its calls fit the room, as under the task's own
     // budget). Before, a task without a budget of its own asked the hooks for its first call's
     // worst case, so a project budget whose remainder held the review's estimate and its smallest
-    // first call made it wait (CHF 0.06: CHF 0.05 left, a CHF 0.02 review, "its review waits for
+    // first call made it wait ($0.06: $0.05 left, a $0.02 review, "its review waits for
     // room in the project's budget").
     const outer = await this.deps
       .outerRemainder?.(
@@ -7188,7 +7142,7 @@ export class SessionRunner {
         specialist: ranBy,
         ...(couldNot !== null ? { couldNot } : {}),
         // live-early (W8j-lce-retrylogcost): this line tells the run, whose own line is a detail,
-        // so it shows the run's CHF too (`lineCostUsdMicro`); a review-only pass ran no work here.
+        // so it shows the run's cost too (`lineCostUsdMicro`); a review-only pass ran no work here.
         ...(couldNot !== null && !request.result.reviewOnly && ownUsdMicro(request.result) > 0
           ? { runCostUsdMicro: ownUsdMicro(request.result) }
           : {}),

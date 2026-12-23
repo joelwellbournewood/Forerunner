@@ -1,10 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { formatChf } from "@forerunner/billing";
 import { join } from "@forerunner/platform";
 import { afterEach, describe, expect, it } from "vitest";
 import { eventAudience, PERSON_EVENT_TYPES } from "../src/daemon/event-audience.ts";
-import { chfOf, helperEventLine } from "../src/daemon/event-lines.ts";
+import { helperEventLine } from "../src/daemon/event-lines.ts";
 import { describeEvent } from "../src/daemon/views.ts";
 import { helperEntry } from "../src/helpers/entry.ts";
 import {
@@ -30,7 +29,7 @@ import {
 
 /**
  * helpers-visible (HL-11, HL-12; ADR 0125): the person's lines for a helper, the measure of what
- * its asker kept, and its entry in the task drawer. Words follow design §5: one sentence, CHF
+ * its asker kept, and its entry in the task drawer. Words follow design §5: one sentence, dollars
  * only, names not ids, no raw states, no markdown.
  */
 
@@ -38,10 +37,6 @@ const roots: string[] = [];
 afterEach(() => {
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 });
-
-/** The CHF of a USD figure at the rate the session booked, as `formatChf` says it. */
-const RATE = 0.8;
-const chf = (usdMicro: number) => formatChf(Math.round(usdMicro * RATE));
 
 /** No raw state, no id, no markdown, one sentence that ends with a stop. */
 function plain(line: string): void {
@@ -56,10 +51,10 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
       asker: "coder",
       model: "claude-haiku-4-5",
       goal: "Draft unit tests for parseDate in src/date.ts.",
-      cap: "CHF 0.30",
+      cap: "$0.30",
     });
     expect(line).toBe(
-      "The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend up to CHF 0.30 of this task's budget.",
+      "The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend up to $0.30 of this task's budget.",
     );
     plain(line);
     // A goal in markdown or several sentences is one plain clause; "to" is not doubled.
@@ -68,10 +63,10 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
         asker: "researcher",
         model: "claude-sonnet-5-5",
         goal: "To **find** which `semver` rules apply. Then list them.",
-        cap: "CHF 1.20",
+        cap: "$1.20",
       }),
     ).toBe(
-      "The researcher asked a helper (Sonnet) to find which semver rules apply; it may spend up to CHF 1.20 of this task's budget.",
+      "The researcher asked a helper (Sonnet) to find which semver rules apply; it may spend up to $1.20 of this task's budget.",
     );
   });
 
@@ -79,45 +74,45 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
     const base = {
       asker: "coder",
       stoppedBy: null,
-      cap: "CHF 0.30",
+      cap: "$0.30",
       durationMs: 120_000,
-      spent: "CHF 0.07",
+      spent: "$0.07",
       addedLines: 41,
       answerLines: 0,
       noChecks: null,
       commands: null,
     };
     const ends: [HelperEnded, HelperStop | null, string][] = [
-      ["finished", null, "The coder's helper finished in 2 min for CHF 0.07: a draft of 41 lines."],
+      ["finished", null, "The coder's helper finished in 2 min for $0.07: a draft of 41 lines."],
       [
         "stopped_at_cap",
         "helper_share",
-        "The coder's helper stopped at its cap of CHF 0.30 after 2 min for CHF 0.07; its partial draft went back to the coder.",
+        "The coder's helper stopped at its cap of $0.30 after 2 min for $0.07; its partial draft went back to the coder.",
       ],
       [
         "stopped_at_cap",
         "task_budget",
-        "The coder's helper stopped at the task's budget after 2 min for CHF 0.07; its partial draft went back to the coder.",
+        "The coder's helper stopped at the task's budget after 2 min for $0.07; its partial draft went back to the coder.",
       ],
       [
         "stopped_at_cap",
         "month",
-        "The coder's helper stopped at this month's cap after 2 min for CHF 0.07; its partial draft went back to the coder.",
+        "The coder's helper stopped at this month's cap after 2 min for $0.07; its partial draft went back to the coder.",
       ],
       [
         "stopped",
         null,
-        "The coder's helper was stopped with the coder's run after 2 min for CHF 0.07.",
+        "The coder's helper was stopped with the coder's run after 2 min for $0.07.",
       ],
       [
         "timed_out",
         null,
-        "The coder's helper ran out of time after 2 min for CHF 0.07; what it had went back to the coder.",
+        "The coder's helper ran out of time after 2 min for $0.07; what it had went back to the coder.",
       ],
       [
         "failed",
         null,
-        "The coder's helper failed after 2 min for CHF 0.07; the coder was told and goes on without it.",
+        "The coder's helper failed after 2 min for $0.07; the coder was told and goes on without it.",
       ],
     ];
     const said = ends.map(([ended, stoppedBy, want]) => {
@@ -135,12 +130,12 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
         noChecks: "could not run checks here: no container sandbox",
       }),
     ).toBe(
-      "The coder's helper finished in 2 min for CHF 0.07: a draft of 41 lines; it could not run checks here: no container sandbox.",
+      "The coder's helper finished in 2 min for $0.07: a draft of 41 lines; it could not run checks here: no container sandbox.",
     );
     expect(
       helperFinishedLine({ ...base, ended: "finished", commands: { ran: 3, failed: 1 } }),
     ).toBe(
-      "The coder's helper finished in 2 min for CHF 0.07: a draft of 41 lines, checked in its own copy: 1 of 3 commands failed.",
+      "The coder's helper finished in 2 min for $0.07: a draft of 41 lines, checked in its own copy: 1 of 3 commands failed.",
     );
     expect(
       helperFinishedLine({
@@ -152,7 +147,7 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
         answerLines: 6,
       }),
     ).toBe(
-      "The researcher's helper finished in less than a minute for CHF 0.07: an answer of 6 lines.",
+      "The researcher's helper finished in less than a minute for $0.07: an answer of 6 lines.",
     );
     expect(helperFinishedLine({ ...base, ended: "finished", addedLines: 0, spent: null })).toBe(
       "The coder's helper finished in 2 min: nothing to hand back.",
@@ -225,90 +220,80 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
       expect(PERSON_EVENT_TYPES.has(t), t).toBe(true);
   });
 
-  it("the log's line of each helper event, with its CHF at the session's rate; every reader says the same", () => {
-    const start = helperEventLine(
-      HELPER_STARTED_EVENT,
-      {
-        specialist: "coder-helper",
-        model: "claude-haiku-4-5",
-        goal: "Draft unit tests for parseDate in src/date.ts",
-        capUsdMicro: 375_000,
-      },
-      chf,
-    );
+  it("the log's line of each helper event, with its amount; every reader says the same", () => {
+    const start = helperEventLine(HELPER_STARTED_EVENT, {
+      specialist: "coder-helper",
+      model: "claude-haiku-4-5",
+      goal: "Draft unit tests for parseDate in src/date.ts",
+      capUsdMicro: 300_000,
+    });
     expect(start).toBe(
-      `The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend up to ${chf(375_000)} of this task's budget.`,
+      `The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend up to $0.30 of this task's budget.`,
     );
-    expect(chf(375_000)).toBe("CHF 0.30");
     const end = {
       specialist: "coder-helper",
       ended: "finished",
-      costUsdMicro: 87_500,
-      capUsdMicro: 375_000,
+      costUsdMicro: 70_000,
+      capUsdMicro: 300_000,
       durationMs: 120_000,
       addedLines: 41,
       answerLines: 0,
     };
-    expect(helperEventLine(HELPER_FINISHED_EVENT, end, chf)).toBe(
-      "The coder's helper finished in 2 min for CHF 0.07: a draft of 41 lines.",
+    expect(helperEventLine(HELPER_FINISHED_EVENT, end)).toBe(
+      "The coder's helper finished in 2 min for $0.07: a draft of 41 lines.",
     );
-    // A cost under a centime is never "CHF 0.00".
-    expect(helperEventLine(HELPER_FINISHED_EVENT, { ...end, costUsdMicro: 900 }, chf)).toBe(
-      "The coder's helper finished in 2 min for less than CHF 0.01: a draft of 41 lines.",
+    // A cost under a cent is never "$0.00".
+    expect(helperEventLine(HELPER_FINISHED_EVENT, { ...end, costUsdMicro: 900 })).toBe(
+      "The coder's helper finished in 2 min for less than $0.01: a draft of 41 lines.",
     );
     // An unknown ending reads as failed, never as a raw state.
-    expect(helperEventLine(HELPER_FINISHED_EVENT, { ...end, ended: "exploded" }, chf)).toMatch(
+    expect(helperEventLine(HELPER_FINISHED_EVENT, { ...end, ended: "exploded" })).toMatch(
       /^The coder's helper failed after 2 min/,
     );
     expect(
-      helperEventLine(
-        HELPER_USED_EVENT,
-        {
-          specialist: "coder",
-          addedLines: 41,
-          keptLines: 34,
-          said: "partly used",
-          ordinal: 1,
-          of: 1,
-        },
-        chf,
-      ),
+      helperEventLine(HELPER_USED_EVENT, {
+        specialist: "coder",
+        addedLines: 41,
+        keptLines: 34,
+        said: "partly used",
+        ordinal: 1,
+        of: 1,
+      }),
     ).toBe("The coder used the helper's draft (34 of 41 lines kept).");
-    expect(
-      helperEventLine(HELPER_REFUSED_EVENT, { specialist: "coder", code: "nonsense" }, chf),
-    ).toBe("The coder asked for a helper, but none started.");
+    expect(helperEventLine(HELPER_REFUSED_EVENT, { specialist: "coder", code: "nonsense" })).toBe(
+      "The coder asked for a helper, but none started.",
+    );
     // describeEvent (approvals-web, the phone) says the same words.
-    expect(describeEvent(HELPER_FINISHED_EVENT, end, RATE)).toBe(
-      "The coder's helper finished in 2 min for CHF 0.07: a draft of 41 lines.",
+    expect(describeEvent(HELPER_FINISHED_EVENT, end)).toBe(
+      "The coder's helper finished in 2 min for $0.07: a draft of 41 lines.",
     );
   });
 
   // fixup2 of helpers-visible (item C): a helper stopped by one of the person's limits names that
-  // limit with its CHF figure, as the session's own end does ("this month's cap of CHF 0.10");
+  // limit with its dollar figure, as the session's own end does ("this month's cap of $0.10");
   // its own share and the subscription's share say no figure of a limit; no payload figure, no
   // figure (an event written before this change reads as it did).
-  it("a helper stopped by a limit of the person's names that limit with its CHF figure, on every reader", () => {
+  it("a helper stopped by a limit of the person's names that limit with its dollar figure, on every reader", () => {
     const stopped = {
       specialist: "coder-helper",
       ended: "stopped_at_cap",
-      costUsdMicro: 87_500,
-      capUsdMicro: 375_000,
+      costUsdMicro: 70_000,
+      capUsdMicro: 300_000,
       durationMs: 120_000,
       addedLines: 41,
       answerLines: 0,
     };
-    const tail = "after 2 min for CHF 0.07; its partial draft went back to the coder.";
+    const tail = "after 2 min for $0.07; its partial draft went back to the coder.";
     const cases: [string, number | undefined, string][] = [
-      ["month", 125_000, `this month's cap of ${chf(125_000)}`],
-      ["project", 2_500_000, `the project's budget of ${chf(2_500_000)}`],
-      ["session", 1_250_000, `this session's budget of ${chf(1_250_000)}`],
-      ["task_budget", 625_000, `the task's budget of ${chf(625_000)}`],
-      ["month", 900, "this month's cap of less than CHF 0.01"],
+      ["month", 100_000, `this month's cap of $0.10`],
+      ["project", 2_000_000, `the project's budget of $2.00`],
+      ["session", 1_000_000, `this session's budget of $1.00`],
+      ["task_budget", 500_000, `the task's budget of $0.50`],
+      ["month", 900, "this month's cap of less than $0.01"],
       ["month", undefined, "this month's cap"],
-      ["helper_share", 125_000, `its cap of ${chf(375_000)}`],
-      ["plan", 125_000, "the subscription's share for Forerunner"],
+      ["helper_share", 100_000, `its cap of $0.30`],
+      ["plan", 100_000, "the subscription's share for Forerunner"],
     ];
-    expect(chf(125_000)).toBe("CHF 0.10");
     for (const [stoppedBy, capOfLimit, words] of cases) {
       const p = {
         ...stopped,
@@ -316,9 +301,9 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
         ...(capOfLimit === undefined ? {} : { stoppedByCapUsdMicro: capOfLimit }),
       };
       const want = `The coder's helper stopped at ${words} ${tail}`;
-      expect(helperEventLine(HELPER_FINISHED_EVENT, p, chf)).toBe(want);
+      expect(helperEventLine(HELPER_FINISHED_EVENT, p)).toBe(want);
       // approvals-web and the phone read the same words.
-      expect(describeEvent(HELPER_FINISHED_EVENT, p, RATE)).toBe(want);
+      expect(describeEvent(HELPER_FINISHED_EVENT, p)).toBe(want);
       // The drawer, from the helper's own row.
       expect(
         helperEntry(
@@ -328,9 +313,9 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
             model: "claude-haiku-4-5",
             duration_ms: 120_000,
             outcome: "completed",
-            cost_usd_micro: 87_500,
+            cost_usd_micro: 70_000,
             artifacts: [
-              { helper_brief: { goal: "Draft tests", capUsdMicro: 375_000 } },
+              { helper_brief: { goal: "Draft tests", capUsdMicro: 300_000 } },
               {
                 helper_result: {
                   ended: "stopped_at_cap",
@@ -343,29 +328,21 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
             ],
           },
           "completed",
-          { usdMicro: 87_500, chfMicro: 70_000 },
-          chf,
+          { usdMicro: 70_000 },
         ).ended,
       ).toBe(`Stopped at ${words}`);
     }
   });
 
-  // U-104 part A's suite run found it: the session log and the drawer read a session's money at
-  // the rate it was booked at (its ledger's CHF over its USD, each entry rounded), a hair under
-  // the day's rate. The month's cap the person set at CHF 0.01 (USD 0.0125 at 0.8), read back at
-  // 0.7996, came to CHF 0.009995 and was cut to "less than CHF 0.01" while Settings said CHF
-  // 0.01. The helper keeps the limit's CHF as it measured it, at the day's rate, as the session's
-  // end keeps its stop's (`stopCapChfMicro`), and every reader says that figure.
-  it("a limit of the person's that stopped a helper reads as Settings shows it, at any booked rate", () => {
-    const booked = 0.7996;
-    const atBooked = (usdMicro: number) => chfOf(usdMicro, booked);
-    expect(atBooked(12_500)).toBe("CHF 0.00");
+  // U-104 part A's suite run found it: a month's cap the person set at $0.01 read "less than $0.01"
+  // on the session log and in the drawer while Settings said $0.01. The helper keeps the limit as it
+  // measured it, as the session's end keeps its stop's (`stopCapUsdMicro`), and every reader says it.
+  it("a limit of the person's that stopped a helper reads as Settings shows it, down to one cent", () => {
     const p = {
       specialist: "coder-helper",
       ended: "stopped_at_cap",
       stoppedBy: "month",
-      stoppedByCapUsdMicro: 12_500,
-      stoppedByCapChfMicro: 10_000,
+      stoppedByCapUsdMicro: 10_000,
       costUsdMicro: 1_020,
       capUsdMicro: 748_432,
       durationMs: 14,
@@ -373,9 +350,9 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
       answerLines: 1,
     };
     const want =
-      "The coder's helper stopped at this month's cap of CHF 0.01 after less than a minute for less than CHF 0.01; its partial answer went back to the coder.";
-    expect(helperEventLine(HELPER_FINISHED_EVENT, p, atBooked)).toBe(want);
-    expect(describeEvent(HELPER_FINISHED_EVENT, p, booked)).toBe(want);
+      "The coder's helper stopped at this month's cap of $0.01 after less than a minute for less than $0.01; its partial answer went back to the coder.";
+    expect(helperEventLine(HELPER_FINISHED_EVENT, p)).toBe(want);
+    expect(describeEvent(HELPER_FINISHED_EVENT, p)).toBe(want);
     expect(
       helperEntry(
         {
@@ -391,8 +368,7 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
               helper_result: {
                 ended: "stopped_at_cap",
                 stoppedBy: "month",
-                stoppedByCapUsdMicro: 12_500,
-                stoppedByCapChfMicro: 10_000,
+                stoppedByCapUsdMicro: 10_000,
                 addedLines: 0,
                 answerLines: 1,
               },
@@ -400,10 +376,9 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
           ],
         },
         "completed",
-        { usdMicro: 1_020, chfMicro: 816 },
-        atBooked,
+        { usdMicro: 1_020 },
       ).ended,
-    ).toBe("Stopped at this month's cap of CHF 0.01");
+    ).toBe("Stopped at this month's cap of $0.01");
   });
 });
 
@@ -493,14 +468,14 @@ describe("helpers-visible: a helper's entry in the task drawer (HL-11, HL-12)", 
     model: "claude-haiku-4-5",
     duration_ms: 120_000,
     outcome: "completed",
-    cost_usd_micro: 87_500,
+    cost_usd_micro: 70_000,
     artifacts,
     ...over,
   });
   const brief = {
-    helper_brief: { goal: "Draft unit tests for parseDate in src/date.ts.", capUsdMicro: 375_000 },
+    helper_brief: { goal: "Draft unit tests for parseDate in src/date.ts.", capUsdMicro: 300_000 },
   };
-  const cost = { usdMicro: 87_500, chfMicro: 70_000 };
+  const cost = { usdMicro: 70_000 };
 
   it("says who asked, for what, on which model, how it ended, what it checked and what was kept", () => {
     const e = helperEntry(
@@ -527,7 +502,6 @@ describe("helpers-visible: a helper's entry in the task drawer (HL-11, HL-12)", 
       ]),
       "completed",
       cost,
-      chf,
     );
     expect(e).toEqual({
       runId: "run-1-h1",
@@ -549,11 +523,10 @@ describe("helpers-visible: a helper's entry in the task drawer (HL-11, HL-12)", 
         row({ outcome }, result ? [brief, { helper_result: result }] : [brief]),
         "completed",
         cost,
-        chf,
       ).ended;
     expect(ended(null, "running")).toBe("Working");
     expect(ended({ ended: "stopped_at_cap", stoppedBy: "helper_share" })).toBe(
-      `Stopped at its cap of ${chf(375_000)}`,
+      `Stopped at its cap of $0.30`,
     );
     expect(ended({ ended: "stopped_at_cap", stoppedBy: "session" })).toBe(
       "Stopped at this session's budget",
@@ -562,7 +535,7 @@ describe("helpers-visible: a helper's entry in the task drawer (HL-11, HL-12)", 
     expect(ended({ ended: "timed_out" })).toBe("Ran out of time");
     expect(ended({ ended: "failed" })).toBe("Failed");
     const used = (parentOutcome: string | null, artifacts: unknown[]) =>
-      helperEntry(row({}, [brief, ...artifacts]), parentOutcome, cost, chf).used;
+      helperEntry(row({}, [brief, ...artifacts]), parentOutcome, cost).used;
     const result = { helper_result: { ended: "finished", addedLines: 0, answerLines: 4 } };
     expect(used("running", [result])).toBe("Not known yet");
     expect(used("failed", [result])).toBe("Not known: its asker's run ended before it said");
@@ -594,74 +567,64 @@ describe("helpers-visible: a helper's entry in the task drawer (HL-11, HL-12)", 
       ]),
       "completed",
       cost,
-      chf,
     );
     expect(noChecks.checks).toBe("Could not run checks here: no container sandbox");
   });
 });
 
-// A01 (the helper cap figure, SK-hv-16's money half; never cut: money). A helper's cap was said
-// with `formatChf` alone, half-up, while its spend and limit beside it went through `moneyWords`:
-// a cap of CHF 0.296 read CHF 0.30, above the cap, and a cap under a centime read "CHF 0.00". One
-// floor rule: whole centimes toward zero, and "less than CHF 0.01" under a centime, in the log's
-// line, the drawer's entry and the words the phone and approvals-web read (`describeEvent`).
-describe("A01: a helper's cap is never said above the cap (the helper cap figure)", () => {
-  for (const rate of [0.7, 0.8, 1.25]) {
-    const at = (usdMicro: number) => formatChf(Math.round(usdMicro * rate));
-    it(`at ${rate}: a cap of CHF 0.296 reads CHF 0.29, one under a centime "less than CHF 0.01"`, () => {
-      const capOf = (chfMicro: number) => Math.round(chfMicro / rate);
-      const started = (capChfMicro: number) => ({
-        specialist: "coder-helper",
-        model: "claude-haiku-4-5",
-        goal: "Draft unit tests for parseDate in src/date.ts",
-        capUsdMicro: capOf(capChfMicro),
-      });
-      expect(helperEventLine(HELPER_STARTED_EVENT, started(296_000), at)).toBe(
-        "The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend up to CHF 0.29 of this task's budget.",
-      );
-      expect(describeEvent(HELPER_STARTED_EVENT, started(296_000), rate)).toContain(
-        "up to CHF 0.29 of",
-      );
-      expect(helperEventLine(HELPER_STARTED_EVENT, started(8_000), at)).toBe(
-        "The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend less than CHF 0.01 of this task's budget.",
-      );
-      const stopped = (capChfMicro: number) => ({
-        specialist: "coder-helper",
-        ended: "stopped_at_cap",
-        costUsdMicro: capOf(5_000),
-        capUsdMicro: capOf(capChfMicro),
-        durationMs: 120_000,
-        addedLines: 41,
-        answerLines: 0,
-      });
-      expect(helperEventLine(HELPER_FINISHED_EVENT, stopped(296_000), at)).toContain(
-        "stopped at its cap of CHF 0.29 after 2 min",
-      );
-      expect(helperEventLine(HELPER_FINISHED_EVENT, stopped(5_000), at)).toContain(
-        "stopped at its cap of less than CHF 0.01 after 2 min",
-      );
-      // The drawer's entry says the cap as the log does.
-      const entry = (capChfMicro: number) =>
-        helperEntry(
-          {
-            id: "run-1-h1",
-            specialist: "coder-helper",
-            model: "claude-haiku-4-5",
-            duration_ms: 120_000,
-            outcome: "completed",
-            cost_usd_micro: capOf(5_000),
-            artifacts: [
-              { helper_brief: { goal: "Draft unit tests.", capUsdMicro: capOf(capChfMicro) } },
-              { helper_result: { ended: "stopped_at_cap", text: "", addedLines: 41 } },
-            ],
-          } as never,
-          null,
-          { usdMicro: capOf(5_000), chfMicro: 5_000 },
-          at,
-        );
-      expect(JSON.stringify(entry(296_000))).toContain("its cap of CHF 0.29");
-      expect(JSON.stringify(entry(296_000))).not.toContain("CHF 0.30");
-      expect(JSON.stringify(entry(5_000))).toContain("its cap of less than CHF 0.01");
+// A01 (the helper cap figure, SK-hv-16's money half; never cut: money; ADR 0128). A helper's cap was
+// said by another rule than its spend and limit beside it, and a cap under a cent read "$0.00". One
+// rule: the nearest cent, and "less than $0.01" under a cent, in the log's line, the drawer's entry
+// and the words the phone and approvals-web read (`describeEvent`).
+describe("A01: a helper's cap is said by the one rule for money (the helper cap figure)", () => {
+  it('a cap of $0.296 reads $0.30, one under a cent "less than $0.01"', () => {
+    const started = (capUsdMicro: number) => ({
+      specialist: "coder-helper",
+      model: "claude-haiku-4-5",
+      goal: "Draft unit tests for parseDate in src/date.ts",
+      capUsdMicro,
     });
-  }
+    expect(helperEventLine(HELPER_STARTED_EVENT, started(296_000))).toBe(
+      "The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend up to $0.30 of this task's budget.",
+    );
+    expect(describeEvent(HELPER_STARTED_EVENT, started(296_000))).toContain("up to $0.30 of");
+    expect(helperEventLine(HELPER_STARTED_EVENT, started(8_000))).toBe(
+      "The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend less than $0.01 of this task's budget.",
+    );
+    const stopped = (capUsdMicro: number) => ({
+      specialist: "coder-helper",
+      ended: "stopped_at_cap",
+      costUsdMicro: 5_000,
+      capUsdMicro,
+      durationMs: 120_000,
+      addedLines: 41,
+      answerLines: 0,
+    });
+    expect(helperEventLine(HELPER_FINISHED_EVENT, stopped(296_000))).toContain(
+      "stopped at its cap of $0.30 after 2 min",
+    );
+    expect(helperEventLine(HELPER_FINISHED_EVENT, stopped(5_000))).toContain(
+      "stopped at its cap of less than $0.01 after 2 min",
+    );
+    // The drawer's entry says the cap as the log does.
+    const entry = (capUsdMicro: number) =>
+      helperEntry(
+        {
+          id: "run-1-h1",
+          specialist: "coder-helper",
+          model: "claude-haiku-4-5",
+          duration_ms: 120_000,
+          outcome: "completed",
+          cost_usd_micro: 5_000,
+          artifacts: [
+            { helper_brief: { goal: "Draft unit tests.", capUsdMicro } },
+            { helper_result: { ended: "stopped_at_cap", text: "", addedLines: 41 } },
+          ],
+        } as never,
+        null,
+        { usdMicro: 5_000 },
+      );
+    expect(JSON.stringify(entry(296_000))).toContain("its cap of $0.30");
+    expect(JSON.stringify(entry(5_000))).toContain("its cap of less than $0.01");
+  });
 });

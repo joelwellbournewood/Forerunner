@@ -150,7 +150,6 @@ async function setup(
     store,
     clock: h.clock,
     ports: {
-      chfPerUsd: async () => 0.8,
       startSession: async () => ({ startId: "start-1" }),
       kill: async () => ({ stoppedRuns: 0, killedProcesses: 0 }),
     },
@@ -174,7 +173,6 @@ async function setup(
     hooksDriver: new LoopAgentDriver({ hooks: h.hooks, kill: h.kill, clock: h.clock }),
     modelId: "fake-haiku",
     commands,
-    chfPerUsd: () => 0.8,
     ...(ROLE?.prompt ? { prompt: ROLE.prompt } : {}),
     ...(memory ? { memory } : {}),
     ...opts.agentDeps,
@@ -274,7 +272,7 @@ async function session(
         needsYou: [],
         paused: [],
         cancelled: [],
-        spentChfMicro: Math.round(usdMicro * 0.8),
+        spentUsdMicro: usdMicro,
       },
     },
     runner: "pc",
@@ -286,8 +284,6 @@ async function session(
     session_id: row.id,
     kind: "api",
     usd_micro: usdMicro,
-    chf_micro: Math.round(usdMicro * 0.8),
-    rate_chf_per_usd: 0.8,
     model: "fake-sonnet",
   } as never);
   await w.clock.advance(40 * 60_000);
@@ -616,7 +612,8 @@ describe("d1109-chat-recall, run C: CR-9 the prompt and the turn's room", () => 
     // d1109-chat-depth (C3) bumped it to 1.4.0 ('Thinking longer'); the lookup lines stay.
     // l4-chat-depth (L4b) made 1.5.0 ('Thinking longer': who writes the ask); l4-chat-answers (L4c)
     // made 1.5.1: it looks a record up in the turn instead of offering to (L4-chat-101).
-    expect(ROLE?.version).toBe("1.5.5");
+    // ADR 0128 made 1.5.6: money is in US dollars.
+    expect(ROLE?.version).toBe("1.5.6");
     expect(ROLE?.prompt).toContain("## What you look up");
     expect(ROLE?.prompt).not.toContain("I don't have that here");
     expect(ROLE?.prompt).toContain(
@@ -772,7 +769,7 @@ function inner(result: string | undefined): string {
 }
 
 describe("d1109-chat-recall, run C: CR-2 sessions and tasks", () => {
-  it("last week's sessions are listed, newest first, each with its local date, what it did, how it ended and its CHF; one opens in full", async () => {
+  it("last week's sessions are listed, newest first, each with its local date, what it did, how it ended and its amount; one opens in full", async () => {
     const w = await setup();
     const [search, open] = await lookups(w, [
       { tool: "recall", input: { kinds: ["sessions"], from: "2026-11-02", to: "2026-11-08" } },
@@ -780,8 +777,8 @@ describe("d1109-chat-recall, run C: CR-2 sessions and tasks", () => {
     ]);
     expect(inner(search)).toBe(
       [
-        'r1 [session, Fri 6 Nov, Quote Page, strong] The session of Fri 6 Nov: "Style the page" failed. How it ended: 1 task needs you. It cost CHF 0.20.',
-        'r2 [session, Tue 3 Nov, Quote Page, strong] The session of Tue 3 Nov: Did 1 task: "Write the guide". How it ended: Done. It cost CHF 0.32.',
+        'r1 [session, Fri 6 Nov, Quote Page, strong] The session of Fri 6 Nov: "Style the page" failed. How it ended: 1 task needs you. It cost $0.25.',
+        'r2 [session, Tue 3 Nov, Quote Page, strong] The session of Tue 3 Nov: Did 1 task: "Write the guide". How it ended: Done. It cost $0.40.',
         "Looked through: sessions of Quote Page, 2 to 8 Nov.",
       ].join("\n"),
     );
@@ -791,7 +788,7 @@ describe("d1109-chat-recall, run C: CR-2 sessions and tasks", () => {
         'What it did: Did 1 task: "Write the guide".',
         "Tasks: 1 done.",
         "How it ended: Done.",
-        "It cost CHF 0.32.",
+        "It cost $0.40.",
         "Its result:",
         'Did "Write the guide".',
       ].join("\n"),
@@ -1083,7 +1080,7 @@ describe("d1109-chat-recall, run C: CR-4 the conversation, across a restart", ()
       });
     const LOOKUPS = [
       toolReply("recall", { words: "logo", also: ["Logo", "dunkelblau"], kinds: ["conversation"] }),
-      toolReply("recall", { words: "budget to CHF 2.00", kinds: ["conversation"] }),
+      toolReply("recall", { words: "budget to $2.00", kinds: ["conversation"] }),
       toolReply("recall_open", { ref: "r1" }),
       textReply("You said on 2 Nov the logo stays dark blue."),
     ];
@@ -1138,7 +1135,7 @@ describe("d1109-chat-recall, run C: CR-4 the conversation, across a restart", ()
         await clock.advance(60_000);
       };
       await line(0, "Das Logo bleibt dunkelblau", "Noted: the logo stays dark blue.");
-      await line(1, "set the budget for this week", "I set the budget to CHF 2.00.");
+      await line(1, "set the budget for this week", "I set the budget to $2.00.");
       for (let n = 2; n < 32; n++) await line(n, `question number ${n}`, `answer number ${n}`);
       await clock.set("2026-11-11T09:00:00.000Z");
       before = await ask(a, project.id, first);
@@ -1154,7 +1151,7 @@ describe("d1109-chat-recall, run C: CR-4 the conversation, across a restart", ()
           "r1 [conversation, Mon 2 Nov, Quote Page, strong] Das Logo bleibt dunkelblau (you)",
         );
         expect(results[1]?.split("\n")[0]).toBe(
-          "r1 [conversation, Mon 2 Nov, Quote Page, strong] I set the budget to CHF 2.00. (chat)",
+          "r1 [conversation, Mon 2 Nov, Quote Page, strong] I set the budget to $2.00. (chat)",
         );
         expect(results[2]).toBe(
           [
@@ -1162,7 +1159,7 @@ describe("d1109-chat-recall, run C: CR-4 the conversation, across a restart", ()
             "09:00 You: Das Logo bleibt dunkelblau",
             "09:00 Chat: Noted: the logo stays dark blue.",
             "09:01 You: set the budget for this week",
-            "> 09:01 Chat: I set the budget to CHF 2.00.",
+            "> 09:01 Chat: I set the budget to $2.00.",
             "09:02 You: question number 2",
             "09:02 Chat: answer number 2",
             "09:03 You: question number 3",
@@ -1282,7 +1279,7 @@ describe("d1109-chat-recall, run C: CR-5 lessons and documents", () => {
 });
 
 describe("d1109-chat-recall, run C: CR-6 changes and spending", () => {
-  it("changes read as the Changes page words its rows; spending is the ledger's sum in CHF, the work and the chat apart, by day when opened", async () => {
+  it("changes read as the Changes page words its rows; spending is the ledger's sum in dollars, the work and the chat apart, by day when opened", async () => {
     const w = await setup();
     const [changes, spending, byDay] = await lookups(w, [
       { tool: "recall", input: { kinds: ["changes"], from: "2026-11-02" } },
@@ -1301,19 +1298,19 @@ describe("d1109-chat-recall, run C: CR-6 changes and spending", () => {
       from: "2026-11-01T23:00:00.000Z",
       to: "2026-11-08T23:00:00.000Z",
     });
-    expect(sum.chf_micro).toBe(520_000);
+    expect(sum.usd_micro).toBe(650_000);
     expect(inner(spending)).toBe(
       [
-        "r1 [spending, Sun 8 Nov, Quote Page, strong] What it cost: CHF 0.52 from 2 to 8 Nov, all of it for the work.",
+        "r1 [spending, Sun 8 Nov, Quote Page, strong] What it cost: $0.65 from 2 to 8 Nov, all of it for the work.",
         "Looked through: spending of Quote Page, 2 to 8 Nov.",
       ].join("\n"),
     );
     expect(inner(byDay)).toBe(
       [
-        "Quote Page cost CHF 0.52 from 2 to 8 Nov, all of it for the work.",
+        "Quote Page cost $0.65 from 2 to 8 Nov, all of it for the work.",
         "By day:",
-        "Tue 3 Nov: CHF 0.32",
-        "Fri 6 Nov: CHF 0.20",
+        "Tue 3 Nov: $0.40",
+        "Fri 6 Nov: $0.25",
       ].join("\n"),
     );
     await w.store.close();
@@ -1719,7 +1716,7 @@ describe("l4-chat-answers, run L4", () => {
       { tool: "recall_open", input: { ref: "r1" } },
     ]);
     expect(inner(search).split("\n")[0]).toBe(
-      'r1 [session, Mon 9 Nov, Quote Page, strong] The session of Mon 9 Nov: Did 1 task: "Make the events calendar"; "Write the welcome page" failed. How it ended: 1 task needs you. It cost CHF 0.24.',
+      'r1 [session, Mon 9 Nov, Quote Page, strong] The session of Mon 9 Nov: Did 1 task: "Make the events calendar"; "Write the welcome page" failed. How it ended: 1 task needs you. It cost $0.30.',
     );
     const opened = inner(open).split("\n");
     expect(opened).toContain(
@@ -1738,8 +1735,8 @@ describe("l4-chat-answers, run L4", () => {
       { tool: "recall", input: { kinds: ["sessions"], from: "2026-11-06" } },
     ]);
     expect(inner(again).split("\n").slice(0, 2)).toEqual([
-      'r1 [session, Mon 9 Nov, Quote Page, strong] The session of Mon 9 Nov: Did 1 task: "Make the events calendar"; "Write the welcome page" failed. It cost CHF 0.24.',
-      'r2 [session, Fri 6 Nov, Quote Page, strong] The session of Fri 6 Nov: "Style the page" failed. It cost CHF 0.20.',
+      'r1 [session, Mon 9 Nov, Quote Page, strong] The session of Mon 9 Nov: Did 1 task: "Make the events calendar"; "Write the welcome page" failed. It cost $0.30.',
+      'r2 [session, Fri 6 Nov, Quote Page, strong] The session of Fri 6 Nov: "Style the page" failed. It cost $0.25.',
     ]);
     expect(inner(again)).not.toContain("How it ended: Done");
     await w.store.close();
@@ -2212,11 +2209,11 @@ describe("w8-status-read, wave 8: the repository guide as a recall document (W8a
   });
 });
 
-// w8i-words-nc, wave 8 (W8e-left-73; design section 5 rule 5): recall said "It cost CHF 0.00." of
+// w8i-words-nc, wave 8 (W8e-left-73; design section 5 rule 5): recall said "It cost $0.00." of
 // a session that spent nothing, beside a Sessions row that names no amount. The text the model
 // receives names no amount for it; a session that spent keeps its figure.
 describe("w8i-words-nc, wave 8: recall of a session that spent nothing (W8e-left-73)", () => {
-  it("the list and the full record say 'It spent nothing.', never 'CHF 0.00'", async () => {
+  it("the list and the full record say 'It spent nothing.', never '$0.00'", async () => {
     const w = await setup();
     await session(w, "2026-11-12T09:00:00.000Z", {}, 0, "Nothing ran.");
     const [search, open] = await lookups(w, [
@@ -2229,12 +2226,12 @@ describe("w8i-words-nc, wave 8: recall of a session that spent nothing (W8e-left
     );
     expect(hit.endsWith(" It spent nothing.")).toBe(true);
     expect(inner(open).split("\n")).toContain("It spent nothing.");
-    expect(`${inner(search)}\n${inner(open)}`).not.toContain("CHF 0.00");
+    expect(`${inner(search)}\n${inner(open)}`).not.toContain("$0.00");
     // One that spent keeps its figure (the sessions of 3 and 6 Nov).
     const [week] = await lookups(w, [
       { tool: "recall", input: { kinds: ["sessions"], from: "2026-11-02", to: "2026-11-08" } },
     ]);
-    expect(inner(week)).toContain("It cost CHF 0.32.");
+    expect(inner(week)).toContain("It cost $0.40.");
     await w.store.close();
   });
 });

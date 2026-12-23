@@ -1,10 +1,9 @@
-import { formatChf } from "@forerunner/billing";
+import { usdWords } from "@forerunner/billing";
 import { SimulatedClock } from "@forerunner/platform";
 import { afterAll, describe, expect, it } from "vitest";
 import type { CostView, EventView, SessionView, TaskDetailView } from "../src/daemon/api-types.ts";
 import type { RuntimeApp } from "../src/daemon/compose.ts";
 import { grantForStart } from "../src/session/credential-ask.ts";
-import { moneyWords } from "../src/session/money-words.ts";
 import { credWorld, type Req, seedProject, setPolicy, startSession, until } from "./cred-world.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
 
@@ -109,21 +108,21 @@ describe("d1109-cred-screens, run C: the switch's data and its session log line 
       ),
     ).toBe(true);
 
-    // The task drawer's run line (CS-6), its CHF the Run row's; none for the third task's runs.
-    // A01 fix-up 2 (ADR 0008 amendment of 2026-12-09, point 1): the run's CHF 0.00x reads "less
-    // than CHF 0.01", as the session log says it (before, the drawer said "· CHF 0.00").
+    // The task drawer's run line (CS-6), its amount the Run row's; none for the third task's runs.
+    // A01 fix-up 2 (ADR 0008 amendment of 2026-12-09, point 1): the run's $0.00x reads "less
+    // than $0.01", as the session log says it (before, the drawer said "· $0.00").
     const drawer = async (taskId: string) =>
       (await req<TaskDetailView>(`/tasks/${taskId}`)).body.runs;
     const styleRuns = await drawer(tasks[0]?.id ?? "");
     const keyRun = styleRuns.find((r) => r.switchLine);
-    const runChf = keyRun?.cost.chfMicro ?? -1;
-    expect(runChf).toBeGreaterThan(0);
-    expect(runChf).toBeLessThan(10_000);
+    const runUsd = keyRun?.cost.usdMicro ?? -1;
+    expect(runUsd).toBeGreaterThan(0);
+    expect(runUsd).toBeLessThan(10_000);
     expect(keyRun?.switchLine).toBe(
-      "On your API key after your subscription's limit · less than CHF 0.01",
+      "On your API key after your subscription's limit · less than $0.01",
     );
     expect(keyRun?.switchLine).toBe(
-      `On your API key after your subscription's limit · ${moneyWords(formatChf(runChf), runChf)}`,
+      `On your API key after your subscription's limit · ${usdWords(runUsd)}`,
     );
     expect((await drawer(third)).some((r) => r.switchLine)).toBe(false);
 
@@ -162,7 +161,7 @@ describe("d1109-cred-screens, run C: the switch's data and its session log line 
     const total = await rt.store.costLedger.sum({ sessionId: result.sessionId });
     const line = await page(req);
     expect(line).toBe(
-      `Your API key took over at 14:00 (your subscription's limit): ${moneyWords(formatChf(onKey.chf_micro), onKey.chf_micro)} of ${moneyWords(formatChf(total.chf_micro), total.chf_micro)}.`,
+      `Your API key took over at 14:00 (your subscription's limit): ${usdWords(onKey.usd_micro)} of ${usdWords(total.usd_micro)}.`,
     );
 
     // CS-9: Costs by credential, from the ledger: the key's row and the subscription's, adding
@@ -172,11 +171,11 @@ describe("d1109-cred-screens, run C: the switch's data and its session log line 
     expect(rows.map((r) => r.kind).sort()).toEqual(["api_key", "subscription"]);
     expect(rows.reduce((a, r) => a + r.cost.usdMicro, 0)).toBe(cost.totals.usdMicro);
     const keyRow = rows.find((r) => r.kind === "api_key");
-    // l4-cred-screens (L4-creds-25): the money rule, never "CHF 0.00" above zero.
-    const keyChf = keyRow?.cost.chfMicro ?? -1;
-    expect(keyRow?.words).toBe(`Your API key: ${moneyWords(formatChf(keyChf), keyChf)}`);
+    // l4-cred-screens (L4-creds-25): the money rule, never "$0.00" above zero.
+    const keyUsd = keyRow?.cost.usdMicro ?? -1;
+    expect(keyRow?.words).toBe(`Your API key: ${usdWords(keyUsd)}`);
     expect(rows.find((r) => r.kind === "subscription")?.words).toMatch(
-      /^Your Claude subscription: (CHF \d+\.\d\d|less than CHF 0\.01) \(estimate(, \d+% of its allowance)?\)$/,
+      /^Your Claude subscription: (\$\d+\.\d\d|less than \$0\.01) \(estimate(, \d+% of its allowance)?\)$/,
     );
 
     // Composed again on the same home: the log, the Run rows and the page's line are as they
@@ -260,7 +259,7 @@ describe("d1109-cred-screens, run C: the switch notification (C5-left-2)", () =>
     const n = sent[0]?.notification;
     expect(n?.title).toBe("Quote page: work goes on with your API key");
     expect(n?.body).toMatch(
-      /^Your Claude subscription is at its limit until 16:00\. Your API key costs money: (about CHF \d+\.\d\d|less than CHF 0\.01) for what is left\.$/,
+      /^Your Claude subscription is at its limit until 16:00\. Your API key costs money: (about \$\d+\.\d\d|less than \$0\.01) for what is left\.$/,
     );
     expect(n?.title.length).toBeLessThanOrEqual(60);
     expect(n?.body.length).toBeLessThanOrEqual(140);

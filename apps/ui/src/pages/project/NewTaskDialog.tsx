@@ -10,7 +10,7 @@ import { Link } from "react-router";
 import { type CreateTaskInput, describeError, type TaskTransitionView } from "../../api/client.ts";
 import { Dialog } from "../../components/Dialog.tsx";
 import { Button, ErrorBanner, Field, INPUT_CLASS } from "../../components/ui.tsx";
-import { chfInputProblem, chfToMicro } from "../../lib/money.ts";
+import { amountProblem, parseUsd } from "../../lib/money.ts";
 import {
   FULL_REVIEW_SPECIALISTS,
   FULL_REVIEW_TIER,
@@ -205,10 +205,10 @@ export function NewTaskDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const chf = budget.trim() ? chfToMicro(budget) : null;
-    if (budget.trim() && chf === null) {
+    const usd = budget.trim() ? parseUsd(budget) : null;
+    if (budget.trim() && usd === null) {
       // A01 (W8j-lce-budgetround): more than two decimals is refused as such.
-      setError(chfInputProblem(budget) ?? "The budget is an amount in CHF, like 2.40 or 2,40.");
+      setError(amountProblem(budget) ?? "The budget is an amount in dollars, like 2.40.");
       return;
     }
     setBusy(true);
@@ -230,9 +230,7 @@ export function NewTaskDialog({
       priority,
       status: seed?.status ?? "ready",
       dependsOn,
-      // w8j-chf-budgets (W8j-chf-task): the CHF typed, kept as the budget; the daemon builds the
-      // USD it allows at the day's rate.
-      budgetChfMicro: chf !== null ? chf : 0,
+      budgetUsdMicro: usd !== null ? usd : 0,
       ...(who === WHO_AGENT ? {} : { specialist: who }),
     };
     try {
@@ -352,7 +350,7 @@ export function NewTaskDialog({
               ))}
             </select>
           </Field>
-          <Field label="Budget (CHF, optional)" hint={TASK_BUDGET_HINT}>
+          <Field label="Budget ($, optional)" hint={TASK_BUDGET_HINT}>
             <input
               className={INPUT_CLASS}
               value={budget}

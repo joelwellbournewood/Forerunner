@@ -654,7 +654,7 @@ function opensIf(lifts: readonly (string | null | undefined)[], n: number): stri
  * session runs, when the session also opens the pull requests of accepted work kept on this
  * computer while GitHub did not answer (`StartCheck.pullRequestsWaiting`, which the session's
  * start opens before its plan). Before, the dialog named them only when nothing else ran, so
- * 'This session runs "X" (about CHF 0.02).' stood alone while the Start also opened another
+ * 'This session runs "X" (about $0.02).' stood alone while the Start also opened another
  * task's kept pull request, which the header and Next said. At most three named.
  */
 export function opensAlsoSentence(

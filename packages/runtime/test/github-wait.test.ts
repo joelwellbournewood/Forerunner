@@ -82,11 +82,11 @@ describe("w8g-github-work, wave 8: the words of a task that waits for GitHub (W8
         waiting: [],
         waitingForDocker: [],
         stopReason: "completed",
-        spentChfMicro: 0,
+        spentUsdMicro: 0,
       },
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 5_000_000,
+      sessionCapUsdMicro: 5_000_000,
       openTasks: 1,
     }).join("\n");
     expect(text).toContain(githubWaitLine(title));
@@ -202,17 +202,17 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
         waiting: [],
         waitingForDocker: [],
         stopReason: "completed",
-        spentChfMicro: 0,
+        spentUsdMicro: 0,
         ...outcome,
       },
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 5_000_000,
+      sessionCapUsdMicro: 5_000_000,
       openTasks: 0,
     });
 
   it("five done tasks whose pull requests wait: one sentence, three names and '2 more'", () => {
-    const lines = resultOf({ done: named(5), prWaits: named(5), spentChfMicro: 50_000 });
+    const lines = resultOf({ done: named(5), prWaits: named(5), spentUsdMicro: 50_000 });
     expect(lines[0]).toBe(
       'Did 5 tasks: "Write a.md", "Write b.md", "Write c.md" and 2 more. "Write a.md", "Write b.md", "Write c.md" and 2 more: their pull requests open at your next Start once GitHub answers.',
     );
@@ -287,10 +287,10 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
       done: [a],
       prWaits: [a],
       pullRequestsWaiting: [{ ...a, limit: clause }],
-      spentChfMicro: 10_000,
+      spentUsdMicro: 10_000,
     }).join("\n");
     expect(one).toBe(
-      `Did 1 task: "Write a.md". ${clause}, so the pull request of "Write a.md" did not open: it opens at your next Start once the limit lifts.\nCHF 0.01.`,
+      `Did 1 task: "Write a.md". ${clause}, so the pull request of "Write a.md" did not open: it opens at your next Start once the limit lifts.\n$0.01.`,
     );
     const both = resultOf({
       done: [a, b],
@@ -328,16 +328,16 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
           waiting: [],
           waitingForDocker: [],
           stopReason: "completed",
-          spentChfMicro: 10_000,
+          spentUsdMicro: 10_000,
         },
         inReview: [],
         leftOutForBudget: [],
-        sessionCapChfMicro: 5_000_000,
+        sessionCapUsdMicro: 5_000_000,
         openTasks: 0,
         prsWaitingToOpen,
       }).join("\n");
-    expect(lines(1)).toBe('Did 1 task: "Write a.md".\nCHF 0.01.');
-    expect(lines(0)).toBe('Did 1 task: "Write a.md".\nNothing left. CHF 0.01.');
+    expect(lines(1)).toBe('Did 1 task: "Write a.md".\n$0.01.');
+    expect(lines(0)).toBe('Did 1 task: "Write a.md".\nNothing left. $0.01.');
   });
 
   // live-early fixup 4, the sweep (W8j-stf-sourcewords): a stored limit sentence read when shown
@@ -389,14 +389,14 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
       done: [a],
       prWaits: [a],
       pullRequestsWaiting: [{ ...a, limit: clause }],
-      spentChfMicro: 10_000,
+      spentUsdMicro: 10_000,
     }).join("\n");
     expect(lastResultBesideNext(one, [prLimitNext(a.title, lifts)])).toBe(
-      `Did 1 task: "Write a.md". Its pull request waits for GitHub's limit to lift.\nCHF 0.01.`,
+      `Did 1 task: "Write a.md". Its pull request waits for GitHub's limit to lift.\n$0.01.`,
     );
     // On the computer that did not keep the work, Next says so; the short form is true there too.
     expect(lastResultBesideNext(one, [prLimitThereNext(a.title, lifts)])).toBe(
-      `Did 1 task: "Write a.md". Its pull request waits for GitHub's limit to lift.\nCHF 0.01.`,
+      `Did 1 task: "Write a.md". Its pull request waits for GitHub's limit to lift.\n$0.01.`,
     );
     // Next does not say this task's wait for the limit: the result keeps its whole sentence.
     expect(lastResultBesideNext(one, [prWaitsNext(a.title)])).toBe(one);
@@ -454,17 +454,17 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
       `"Write a.md", "Write b.md", "Write c.md" and 2 more: their pull requests wait for GitHub's limit to lift.`,
     );
     const did = 'Did 5 tasks: "Write a.md", "Write b.md", "Write c.md" and 2 more. ';
-    expect(lastResultBesideNext(`${did}${grouped}\nCHF 0.05.`, next)).toBe(
-      `${did}Their pull requests wait for GitHub's limit to lift.\nCHF 0.05.`,
+    expect(lastResultBesideNext(`${did}${grouped}\n$0.05.`, next)).toBe(
+      `${did}Their pull requests wait for GitHub's limit to lift.\n$0.05.`,
     );
     // The result's own builder says it so: the same text as `prLimitResultLines`, read the same.
     const result = resultOf({
       done: five,
       prWaits: five,
       pullRequestsWaiting: five.map((t) => ({ ...t, limit: clause })),
-      spentChfMicro: 50_000,
+      spentUsdMicro: 50_000,
     }).join("\n");
-    expect(result).toBe(`${did}${grouped}\nCHF 0.05.`);
+    expect(result).toBe(`${did}${grouped}\n$0.05.`);
     // On the computer that did not keep the work, Next says so; the short form is true there too.
     const there = [...five.slice(0, 3).map((t) => prLimitThereNext(t.title, lifts)), "and 2 more"];
     expect(lastResultBesideNext(grouped, there)).toBe(lastResultBesideNext(grouped, next));

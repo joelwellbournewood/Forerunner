@@ -21,13 +21,11 @@ test("quick chat streams a reply, confirms an action with Yes and turns a messag
   await input.fill("please start a session");
   await page.getByTestId("chat-send").click();
   const confirmation = page.getByTestId("pending-confirmation");
-  await expect(confirmation).toContainText(
-    "You want to start a session with a budget of CHF 4.00.",
-  );
+  await expect(confirmation).toContainText("You want to start a session with a budget of $4.00.");
   await confirmation.getByTestId("confirm-yes").click();
   await expect(page.getByTestId("pending-confirmation")).toHaveCount(0);
   await expect(page.getByTestId("chat-agent").nth(2)).toContainText(
-    "Started a session on Atlas (up to CHF 5.00).",
+    "Started a session on Atlas (up to $5.00).",
   );
   // The turn links the session the start began (phase E), as the daemon's conversation does.
   await expect(page.getByTestId("chat-session-link")).toHaveText("Open the session");
@@ -75,7 +73,7 @@ test("the waiting line names the step, Send becomes Stop, and Stop ends the answ
   await expect(page.getByTestId("chat-waiting")).toContainText(/ · \d+ s$/, { timeout: 10_000 });
   await stop.click();
   await expect(page.getByTestId("chat-footer")).toHaveText(
-    "You stopped this answer: under CHF 0.01 spent.",
+    "You stopped this answer: under $0.01 spent.",
   );
   await expect(page.getByTestId("chat-send")).toBeVisible();
   const stops = (await recordedCalls(request)).filter((c) =>

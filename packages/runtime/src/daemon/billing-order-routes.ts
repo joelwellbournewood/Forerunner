@@ -3,7 +3,6 @@ import {
   type CredentialPolicyId,
   credentialPolicyOf,
   ORDERABLE_KINDS,
-  usdToChfMicro,
   type WhenStopped,
 } from "@forerunner/billing";
 import type { Clock } from "@forerunner/platform";
@@ -38,7 +37,6 @@ export interface BillingOrderRoutesDeps {
   vault: Pick<Vault, "has"> & Partial<Pick<Vault, "get">>;
   clock: Clock;
   humanId: string;
-  chfPerUsd: () => number;
   /**
    * d1109-cred-screens (CS-2, C5-left-4): stores the preset an order maps onto through
    * `settings.set credential_policy` (the change log's row): the order changed, the person's
@@ -98,8 +96,7 @@ export async function billingOrderView(deps: BillingOrderRoutesDeps): Promise<Bi
   const enabled = new Set(
     (await stateSources(deps.store as StateStore)(deps.humanId)).map((s) => s.id),
   );
-  const rate = deps.chfPerUsd();
-  const money = (usd: number) => ({ usdMicro: usd, chfMicro: usdToChfMicro(usd, rate) });
+  const money = (usd: number) => ({ usdMicro: usd });
   const rank = (k: BillingOrderKind) => {
     const i = order.indexOf(k);
     return i >= 0 ? i : order.length;
@@ -149,10 +146,9 @@ export async function billingOrderView(deps: BillingOrderRoutesDeps): Promise<Bi
       restingUntil: blocked === "resting" ? resting : null,
       planShare: kind === "subscription" ? usage.share : null,
       planShareCap: kind === "subscription" ? usage.cap : null,
-      // sk-carried-nc (W8j-mg4-loglines): the month's CHF as booked, never at today's rate.
       monthSpent:
-        usage.monthChfMicro !== undefined
-          ? { usdMicro: usage.monthUsdMicro, chfMicro: usage.monthChfMicro }
+        usage.monthUsdMicro !== undefined
+          ? { usdMicro: usage.monthUsdMicro }
           : money(usage.monthUsdMicro),
       monthlyCap: monthlyCap !== null ? money(monthlyCap) : null,
     });

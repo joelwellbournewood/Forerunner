@@ -1,4 +1,3 @@
-import { DEFAULT_CHF_PER_USD, usdToChfMicro } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type { MessageRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { holdsTask } from "../daemon/task-words.ts";
@@ -281,8 +280,6 @@ export interface RecoveryDeps {
    * (the cloud runner) belongs to a run this install never had.
    */
   claimDeviceId?: string | null;
-  /** The day's CHF per USD, the rate the session page converts with (else the built-in one). */
-  chfPerUsd?: () => number;
 }
 
 export interface RecoveredSession {
@@ -304,7 +301,7 @@ export function isIntakeSession(s: Pick<SessionRow, "plan">): boolean {
  * the tasks put back. Safe to call on a row that ended meanwhile (it is left as it is).
  */
 export async function endDeadSession(
-  deps: Pick<RecoveryDeps, "store" | "clock" | "chfPerUsd">,
+  deps: Pick<RecoveryDeps, "store" | "clock">,
   row: SessionRow,
   opts: {
     stopReason: string;
@@ -398,7 +395,7 @@ export async function endDeadSession(
   const summary = kept.length ? `${said} ${keptHereSentence(kept)}` : said;
   // What the session did before it died (the leftovers of wave 7): the tasks its runs worked on
   // that are done now, and what it spent (the cost ledger's rows for it, else the row's own
-  // count). Before, its end said "nothing done. CHF 0.00." whatever it had finished.
+  // count). Before, its end said "nothing done. $0.00." whatever it had finished.
   const done: TaskRow[] = [];
   for (const id of runTaskIds) {
     const t = await store.task.get(id).catch(() => undefined);
@@ -406,14 +403,6 @@ export async function endDeadSession(
   }
   const booked = await store.costLedger.sum({ sessionId: fresh.id }).catch(() => null);
   const spentUsdMicro = booked && booked.entries > 0 ? booked.usd_micro : fresh.spent_usd_micro;
-  const spentChfMicro =
-    booked && booked.entries > 0
-      ? booked.chf_micro
-      : // No ledger rows: the row's count at the day's rate, the one the session page uses.
-        usdToChfMicro(
-          Math.max(0, Math.round(spentUsdMicro)),
-          deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
-        );
   // What it did, named, on its own row (d1109-sessions, ADR 0116), and the last moment it
   // worked: the last line it logged before this end. A session that died on Friday and is ended
   // on Monday worked until Friday; its length is not the time Forerunner was closed.
@@ -421,7 +410,7 @@ export async function endDeadSession(
     stopReason: opts.stopReason,
     done,
     released: tasks,
-    spentChfMicro,
+    spentUsdMicro,
   });
   const lastEvent = (await store.event.list(fresh.id, 0, 100_000).catch(() => [])).at(-1);
   const lastWorkedAt = lastEvent?.created_at ?? fresh.started_at ?? fresh.created_at;
@@ -439,7 +428,7 @@ export async function endDeadSession(
   // The row's spend is the ledger's too, as the runner's own end writes it: the live counter
   // misses what only the ledger books (the critic's review), and the session page's "Spent of
   // this session's budget" and the session lists read the row (the fix-up of R-recovery: the
-  // page read CHF 0.00 above an end line of CHF 0.01).
+  // page read $0.00 above an end line of $0.01).
   const settled =
     booked && booked.entries > 0 && booked.usd_micro !== fresh.spent_usd_micro
       ? await store.session.update(fresh.id, fresh.version, { spent_usd_micro: booked.usd_micro })
@@ -483,7 +472,7 @@ function endedOutcome(facts: {
   stopReason: string;
   done: readonly TaskRow[];
   released: readonly TaskRow[];
-  spentChfMicro: number;
+  spentUsdMicro: number;
 }): LastSessionOutcome {
   const named = (t: TaskRow) => ({ id: t.id, title: t.title });
   return {
@@ -494,7 +483,7 @@ function endedOutcome(facts: {
     waiting: [],
     waitingForDocker: [],
     stopReason: facts.stopReason,
-    spentChfMicro: facts.spentChfMicro,
+    spentUsdMicro: facts.spentUsdMicro,
   };
 }
 

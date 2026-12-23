@@ -54,7 +54,7 @@ const apkRoot = join(mobileDir, "src-tauri", "gen", "android", "app", "build", "
 const APP_ID = "app.forerunner.mobile";
 const ACTIVITY = `${APP_ID}/.MainActivity`;
 const SENTENCE =
-  "switch to the game, give it 15 francs until tomorrow and start a session on my PC";
+  "switch to the game, give it 15 dollars until tomorrow and start a session on my PC";
 // Per click, fill or CDP request (the waits in smoke() carry --timeout); Playwright's default was the same.
 const ACTION_TIMEOUT_MS = 30_000;
 

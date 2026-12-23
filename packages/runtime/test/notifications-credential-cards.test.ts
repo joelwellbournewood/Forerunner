@@ -44,7 +44,6 @@ describe("l4-cred-engine, run L4: a notification about a credential card says wh
         credential_kind: "subscription",
         until: "2026-11-17T07:26:00.000Z",
         estimate_usd_micro: 120_000,
-        chf_per_usd: 0.8,
         filed_at: "2026-11-17T06:00:00.000Z",
       } as never,
     });

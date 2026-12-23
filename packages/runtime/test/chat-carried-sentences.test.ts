@@ -22,7 +22,7 @@ import { proposalOutcome } from "../src/daemon/task-proposal-words.ts";
 
 /**
  * l4-chat-carried, run L4 (SC-10, a test run C left): every sentence "fix the tasks" says in chat,
- * word for word (design section 5: one sentence, names in quotes, CHF only, no ids, no raw
+ * word for word (design section 5: one sentence, names in quotes, dollars only, no ids, no raw
  * states), so a rewording is a decision this file shows. The composed and real-daemon cases
  * assert where each appears; this file asserts what each says.
  */
@@ -57,7 +57,7 @@ describe("l4-chat-carried, run L4: the chat fix sentences, word for word (SC-10)
     expect(fixUnreadableReply("Quote page")).toBe(
       "The agent's answer about the tasks of Quote page could not be read; nothing changed.",
     );
-    expect(fixCostFooter("CHF 0.03")).toBe("Checking the tasks cost CHF 0.03.");
+    expect(fixCostFooter("$0.03")).toBe("Checking the tasks cost $0.03.");
   });
 
   it("the project question and the read-back of one change and of several", () => {
@@ -100,7 +100,7 @@ describe("l4-chat-carried, run L4: the chat fix sentences, word for word (SC-10)
 
 /**
  * l4-chat-carried, run L4 (L4c-left-5, L4-money-111's sibling): the chat's `# Last session` block,
- * which the model reads, said 'Paused: "X" at its budget of CHF 0.40' for a task whose work is
+ * which the model reads, said 'Paused: "X" at its budget of $0.40' for a task whose work is
  * done and only its review waits for room; the Result line and the card say it is done.
  */
 describe("l4-chat-carried, run L4: the chat's last-session block for a review that waits (L4c-left-5)", () => {
@@ -108,8 +108,7 @@ describe("l4-chat-carried, run L4: the chat's last-session block for a review th
     ({
       summary_cache: {
         last_session: {
-          summary:
-            '"Write the guide" is done; its review waits for room in its budget of CHF 0.40.',
+          summary: '"Write the guide" is done; its review waits for room in its budget of $0.40.',
           outcome: { done: [], paused },
         },
       },
@@ -118,11 +117,11 @@ describe("l4-chat-carried, run L4: the chat's last-session block for a review th
   it("a review that waits reads as done with its review waiting, never as paused at its budget", () => {
     const block = lastSessionBlock(
       project([
-        { id: "t1", title: "Write the guide", limit: "its budget of CHF 0.40", reviewWaits: true },
+        { id: "t1", title: "Write the guide", limit: "its budget of $0.40", reviewWaits: true },
       ]),
     );
     expect(block.split("\n")).toContain(
-      'Review waits: "Write the guide" is done; its review waits for room in its budget of CHF 0.40',
+      'Review waits: "Write the guide" is done; its review waits for room in its budget of $0.40',
     );
     expect(block).not.toContain('Paused: "Write the guide"');
   });
@@ -130,14 +129,14 @@ describe("l4-chat-carried, run L4: the chat's last-session block for a review th
   it("a pause at a budget and one before it ran out keep their lines", () => {
     const block = lastSessionBlock(
       project([
-        { id: "t1", title: "Write the guide", limit: "its budget of CHF 0.40" },
-        { id: "t2", title: "Write the notes", limit: "its budget of CHF 0.10", before: true },
+        { id: "t1", title: "Write the guide", limit: "its budget of $0.40" },
+        { id: "t2", title: "Write the notes", limit: "its budget of $0.10", before: true },
       ]),
     );
     expect(block.split("\n")).toEqual(
       expect.arrayContaining([
-        'Paused: "Write the guide" at its budget of CHF 0.40',
-        'Paused: "Write the notes" before its budget of CHF 0.10 ran out',
+        'Paused: "Write the guide" at its budget of $0.40',
+        'Paused: "Write the notes" before its budget of $0.10 ran out',
       ]),
     );
   });

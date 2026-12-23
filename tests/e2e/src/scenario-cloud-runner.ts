@@ -259,7 +259,6 @@ export async function scenarioCloudRunner(
     pricing: flatPricing,
     estimateModel: workingModel,
     classifierModel: modelIdFor("haiku", provider.name),
-    rates: { chfPerUsd: async () => 0.8 },
     dataDir,
     pollIntervalMs: opts.pollIntervalMs ?? 30_000,
     push: true,

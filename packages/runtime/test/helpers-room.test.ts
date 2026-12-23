@@ -26,7 +26,7 @@ import {
  * ..." only when one of the coder's tasks there has room for a helper. A helper may spend at most
  * a quarter of what its parent's run has left when it asks (HL-4); the parent's first call comes
  * before any ask; below the least a helper's first call can cost, `ask_helper` is refused
- * `helper_no_room` whatever the brief says. The review saw a CHF 0.02 task refused while the
+ * `helper_no_room` whatever the brief says. The review saw a $0.02 task refused while the
  * dialog promised helpers.
  *
  * Both boundaries are found through the runtime itself, never from its own arithmetic: the
@@ -213,8 +213,8 @@ describe("fixup2 of helpers-visible (item G): the Start dialog promises a helper
     expect(at.helpers[0]?.cost_usd_micro ?? 0).toBeLessThanOrEqual(Math.floor(runHi / 4));
     expect(at.task.budget_usd_micro).toBe(runHi);
 
-    // The sentence is never said for a budget at which no helper can start (the review's CHF
-    // 0.02 task among them): its boundary is at or above the helpers' ...
+    // The sentence is never said for a budget at which no helper can start (the review's
+    // $0.02 task among them): its boundary is at or above the helpers' ...
     expect(hi).toBeGreaterThanOrEqual(runHi);
     expect((await helperStarts(probe, lo)).started).toBe(runHi <= lo);
     // ... and close to it: it leaves the sentence out only where the run's first message may
@@ -242,7 +242,7 @@ describe("fixup2 of helpers-visible (item G): the Start dialog promises a helper
     const a = await view(on);
     const b = await view(off);
     expect(a.rest).toEqual(b.rest);
-    // The task of CHF 0.02 or so has no room, the others do: one sentence; none without helpers.
+    // The task of $0.02 or so has no room, the others do: one sentence; none without helpers.
     expect(a.helpers).toEqual(["The coder may use helpers, paid from each task's budget."]);
     expect(b.helpers).toEqual([]);
   }, 120_000);
@@ -363,21 +363,17 @@ describe("fixup2 of helpers-visible (item G): the Start dialog promises a helper
     expect(await saysAt(6_000_000)).toBe(true);
     const said = await smallest(1, 6_000_000, saysAt);
     await w.rt.store.task.patch(task.id, { status: "cancelled" });
-    const check = await w.call<{ workBudget: { usdMicro: number; chfMicro: number } }>(
-      `/projects/${w.projectId}/start-check?budgetUsdMicro=6000000`,
-    );
-    const rate = check.json.workBudget.chfMicro / check.json.workBudget.usdMicro;
     // The project's session budget, as Settings, Budgets sends it, and its yes when asked.
-    // A01 (W8j-lce-budgetround): Settings sends whole centimes, so the CHF is cut to the centime
+    // A01 (W8j-lce-budgetround): Settings sends whole cents, so the amount is cut to the cent
     // on the side of the boundary the case is on (below it down, above it up).
     const sessionBudget = async (usdMicro: number, above: boolean) => {
-      const cents = (above ? Math.ceil : Math.floor)((usdMicro * rate) / 10_000);
-      const amountChf = cents / 100;
+      const cents = (above ? Math.ceil : Math.floor)(usdMicro / 10_000);
+      const amountUsd = cents / 100;
       const set = await w.call<Record<string, unknown>>("/commands/execute", {
         method: "POST",
         body: JSON.stringify({
           commands: [
-            { name: "budget.set", params: { scope: "session", amountChf, project: w.projectId } },
+            { name: "budget.set", params: { scope: "session", amountUsd, project: w.projectId } },
           ],
           source: "ui",
           projectId: w.projectId,

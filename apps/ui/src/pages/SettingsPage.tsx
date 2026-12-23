@@ -16,11 +16,12 @@ import {
   Money,
 } from "../components/ui.tsx";
 import {
-  chfInputProblem,
-  chfToMicro,
-  floorToCents,
+  amountProblem,
   formatAmount,
+  formatUsd,
   type MoneyLike,
+  parseUsd,
+  roundToCents,
 } from "../lib/money.ts";
 import { formatDuration } from "../lib/time.ts";
 import { useAsync } from "../lib/use-async.ts";
@@ -77,17 +78,14 @@ export function scopeName(
 
 export function isMoney(value: unknown): value is MoneyLike {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as MoneyLike).usdMicro === "number" &&
-    typeof (value as MoneyLike).chfMicro === "number"
+    typeof value === "object" && value !== null && typeof (value as MoneyLike).usdMicro === "number"
   );
 }
 
 function renderValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "string") return value;
-  if (isMoney(value)) return `CHF ${formatAmount(value.chfMicro)}`;
+  if (isMoney(value)) return formatUsd(value.usdMicro);
   return JSON.stringify(value);
 }
 
@@ -202,7 +200,7 @@ export const CHAT_ASK_ABOVE_ZERO = {
 export const MONTHLY_CAP_ZERO = {
   allowed: false,
   refused:
-    "The monthly cap must be more than CHF 0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you want to spend in a month.",
+    "The monthly cap must be more than $0.00: it is the limit that stops all spending, so it cannot be turned off. Enter the most you want to spend in a month.",
 } as const;
 
 const asInt = (value: string): number | null => {
@@ -210,12 +208,12 @@ const asInt = (value: string): number | null => {
   return Number.isInteger(n) ? n : null;
 };
 /**
- * An amount in CHF as typed (design §6): any amount with a point or a comma ("12.30",
- * "150.40", "1,50", "CHF 5"), never only steps of 0.50 or whole francs, which the number
+ * An amount in dollars as typed (design §6): any amount with a point or a comma ("12.30",
+ * "150.40", "1,50", "$5"), never only steps of 0.50 or whole dollars, which the number
  * input's `step` enforced (walk lifecycle: the default cap it showed, 150.40, was refused).
  */
-export const asChf = (value: string): number | null => {
-  const micro = chfToMicro(value);
+export const asUsd = (value: string): number | null => {
+  const micro = parseUsd(value);
   return micro === null || micro <= 0 ? null : micro / 1_000_000;
 };
 
@@ -225,19 +223,19 @@ export const asChf = (value: string): number | null => {
  */
 export function moneyProblem(value: string, zero?: SettingCommand["zero"]): string | null {
   if (!value.trim()) return null;
-  // A01 (W8j-lce-budgetround): a CHF amount has at most two decimals, said as such.
-  const decimals = chfInputProblem(value);
+  // A01 (W8j-lce-budgetround): a dollar amount has at most two decimals, said as such.
+  const decimals = amountProblem(value);
   if (decimals) return decimals;
-  const micro = chfToMicro(value);
+  const micro = parseUsd(value);
   if (micro === null)
     return value.trim().startsWith("-")
-      ? "The amount must be CHF 0.00 or more."
-      : "Type an amount in CHF, like 12.30 or 12,30.";
-  // W15B-16: CHF with its two decimals (design §5 rule 7), never "CHF 0".
-  if (micro < 0) return "The amount must be CHF 0.00 or more.";
+      ? "The amount must be $0.00 or more."
+      : "Type an amount in dollars, like 12.30.";
+  // W15B-16: dollars with two decimals (design §5 rule 7), never "$0".
+  if (micro < 0) return "The amount must be $0.00 or more.";
   if (micro === 0) {
     if (zero?.allowed) return null;
-    return zero && !zero.allowed ? zero.refused : "The amount must be more than CHF 0.00.";
+    return zero && !zero.allowed ? zero.refused : "The amount must be more than $0.00.";
   }
   return null;
 }
@@ -259,7 +257,7 @@ const parseLoose = (value: string): unknown => {
 };
 const initialPlain = (current: unknown) =>
   isMoney(current)
-    ? formatAmount(current.chfMicro).replace(/'/g, "")
+    ? formatAmount(current.usdMicro).replace(/,/g, "")
     : current === null || current === undefined
       ? ""
       : typeof current === "string"
@@ -290,20 +288,20 @@ export function commandForSetting(s: SettingView): SettingCommand | null {
     };
   }
   if (key === "human.chat_ask_above") {
-    // d1109-chat-depth: any amount in CHF with a point or a comma; 0 is taken (chat asks before
+    // d1109-chat-depth: any amount in dollars with a point or a comma; 0 is taken (chat asks before
     // every longer answer). A lower amount acts at once, a higher one is read back (settings.set).
     return {
       name: "settings.set",
       inputType: "money",
-      unit: "CHF",
+      unit: "$",
       zero: CHAT_ASK_ABOVE_ZERO,
-      // A01 (ADR 0008): a stored amount in whole centimes toward zero (before: `toFixed(2)`).
+      // The field opens at the amount as the row reads it.
       initial: (current) =>
         typeof current === "number"
-          ? (floorToCents(Math.round(Math.max(0, current) * 1_000_000)) / 1_000_000).toFixed(2)
+          ? (roundToCents(Math.max(0, current) * 1_000_000) / 1_000_000).toFixed(2)
           : "0.10",
       params: (v) => {
-        const micro = v.trim() ? chfToMicro(v) : null;
+        const micro = v.trim() ? parseUsd(v) : null;
         if (micro === null || micro < 0) return null;
         return { key: "chat_ask_above", value: micro / 1_000_000 };
       },
@@ -313,28 +311,28 @@ export function commandForSetting(s: SettingView): SettingCommand | null {
     return {
       name: "budget.set",
       inputType: "money",
-      unit: "CHF",
+      unit: "$",
       zero: PROJECT_BUDGET_ZERO,
       initial: initialPlain,
       params: (v) => {
         // later #43: 0 is taken here, as no budget.
-        const micro = v.trim() ? chfToMicro(v) : null;
+        const micro = v.trim() ? parseUsd(v) : null;
         if (micro === null || micro < 0) return null;
-        return { scope: "project", amountChf: micro / 1_000_000, ...projectParam };
+        return { scope: "project", amountUsd: micro / 1_000_000, ...projectParam };
       },
-      display: (v) => (chfToMicro(v) === 0 ? "no budget" : v),
+      display: (v) => (parseUsd(v) === 0 ? "no budget" : v),
     };
   }
-  if (key === "human.monthly_cap" || key === "budget.monthly_cap_chf") {
+  if (key === "human.monthly_cap" || key === "budget.monthly_cap_usd") {
     return {
       name: "budget.set",
       inputType: "money",
-      unit: "CHF",
+      unit: "$",
       zero: MONTHLY_CAP_ZERO,
       initial: initialPlain,
       params: (v) => {
-        const amountChf = asChf(v);
-        return amountChf === null ? null : { scope: "month", amountChf };
+        const amountUsd = asUsd(v);
+        return amountUsd === null ? null : { scope: "month", amountUsd };
       },
     };
   }
@@ -801,9 +799,9 @@ const BASIC_EXPLAIN: Partial<Record<string, string>> = {
     "New projects start at this level; each project's own level is under Advanced.",
 };
 
-/** A setting's value as a row shows it: money in CHF, the slider's stop, else in words. */
+/** A setting's value as a row shows it: money in dollars, the slider's stop, else in words. */
 function SettingValue({ setting }: { setting: SettingView }) {
-  // later #43: a project's budget of 0 reads "no budget", never "CHF 0.00".
+  // later #43: a project's budget of 0 reads "no budget", never "$0.00".
   const words = describeSetting(setting);
   if (isMoney(setting.value)) return <>{words || <Money value={setting.value} />}</>;
   if (isSlider(setting.key)) return <>{speedQualityLabel(setting.value)}</>;

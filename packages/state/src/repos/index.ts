@@ -22,7 +22,7 @@ import {
   SourceRepo,
 } from "./misc.ts";
 import { AgentRepo, HumanRepo } from "./people.ts";
-import { MilestoneRepo, ProjectRepo, type StoreRate } from "./project.ts";
+import { MilestoneRepo, ProjectRepo } from "./project.ts";
 import { QueueRepo, RemoteCommandRepo } from "./remote.ts";
 import { FindingRepo, ReviewRepo } from "./review.ts";
 import { SecretGrantRepo } from "./secret-grant.ts";
@@ -85,21 +85,17 @@ export interface Repos {
   mergeRecord: MergeRecordRepo;
 }
 
-/**
- * Every repository on `db`. `chfPerUsd` (w8j-chf-budgets) is the day's rate the project, task, session and
- * billing-source repositories read budgets and limits at: each builds the USD a budget or a
- * limit allows from its CHF figure.
- */
-export function createRepos(db: Database, clock: Clock, chfPerUsd: StoreRate = () => null): Repos {
+/** Every repository on `db`. */
+export function createRepos(db: Database, clock: Clock): Repos {
   const finding = new FindingRepo(db, clock);
   return {
     human: new HumanRepo(db, clock),
     agent: new AgentRepo(db, clock),
-    project: new ProjectRepo(db, clock, chfPerUsd),
+    project: new ProjectRepo(db, clock),
     milestone: new MilestoneRepo(db, clock),
-    task: new TaskRepo(db, clock, finding, chfPerUsd),
+    task: new TaskRepo(db, clock, finding),
     run: new RunRepo(db, clock),
-    session: new SessionRepo(db, clock, chfPerUsd),
+    session: new SessionRepo(db, clock),
     event: new EventRepo(db, clock),
     message: new MessageRepo(db, clock),
     decision: new DecisionRepo(db, clock),
@@ -121,7 +117,7 @@ export function createRepos(db: Database, clock: Clock, chfPerUsd: StoreRate = (
     auditLog: new AuditLogRepo(db, clock),
     queue: new QueueRepo(db, clock),
     remoteCommand: new RemoteCommandRepo(db, clock),
-    billingSource: new BillingSourceRepo(db, clock, chfPerUsd),
+    billingSource: new BillingSourceRepo(db, clock),
     budgetWindow: new BudgetWindowRepo(db, clock),
     mergeRecord: new MergeRecordRepo(db, clock),
   };

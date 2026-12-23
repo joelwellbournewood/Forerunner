@@ -28,7 +28,6 @@ import {
   EmailPolicy,
   EmailSettingsStore,
   FakeCloudSessions,
-  FixedRate,
   HumanRequestApprovalPort,
   type InboundEmail,
   MemoryEventSink,
@@ -47,7 +46,6 @@ export const MARKER = "[FR-test]";
 export const OWNER_PASSWORD = ["owner", "pass", "word", "1"].join("-"); // not-a-secret
 export const AGENT_PASSWORD = ["agent", "pass", "word", "2"].join("-"); // not-a-secret
 export const OTHER_PASSWORD = ["other", "pass", "word", "3"].join("-"); // not-a-secret
-export const RATE_CHF_PER_USD = 0.8;
 
 /** 1 micro-USD per input token, 5 per output token: a tiny, exact fake price. */
 export const fakeEstimate: CostEstimatePort = (est) =>
@@ -66,13 +64,8 @@ export interface WorldOptions {
   perRecipientDailyCap?: number;
   signature?: boolean;
   dailyTaskCap?: number;
-  perEmailCapChfMicro?: number;
+  perEmailCapUsdMicro?: number;
   autonomyLevel?: number;
-  /**
-   * A01 (SK-hv-17): the day's rate the handler reads and the store's budgets are read at (one
-   * rate, as the cloud runner gives both); `RATE_CHF_PER_USD` and a store without one otherwise.
-   */
-  rate?: number;
 }
 
 export interface World {
@@ -104,11 +97,9 @@ export interface World {
 
 export async function emailWorld(opts: WorldOptions = {}): Promise<World> {
   const clock = new SimulatedClock(opts.start ?? "2026-03-02T10:00:00.000Z");
-  const rate = opts.rate;
   const store = await openStore({
     url: "sqlite::memory:",
     clock,
-    ...(rate !== undefined ? { chfPerUsd: () => rate } : {}),
   });
   const human = await store.human.insert({
     name: "J",
@@ -153,8 +144,8 @@ export async function emailWorld(opts: WorldOptions = {}): Promise<World> {
       registeredHumanAddress: OWNER,
       marker: MARKER,
       ...(opts.dailyTaskCap !== undefined ? { dailyTaskCap: opts.dailyTaskCap } : {}),
-      ...(opts.perEmailCapChfMicro !== undefined
-        ? { perEmailCapChfMicro: opts.perEmailCapChfMicro }
+      ...(opts.perEmailCapUsdMicro !== undefined
+        ? { perEmailCapUsdMicro: opts.perEmailCapUsdMicro }
         : {}),
       ...(opts.autonomyLevel !== undefined ? { autonomyLevel: opts.autonomyLevel } : {}),
     },
@@ -199,7 +190,6 @@ export async function emailWorld(opts: WorldOptions = {}): Promise<World> {
     cloud,
     estimateUsdMicro: fakeEstimate,
     estimateModel: "fake-haiku",
-    rates: new FixedRate(opts.rate ?? RATE_CHF_PER_USD),
     clock,
     projectDataDir: (projectId) => join(dataRoot, projectId),
     events,

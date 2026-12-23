@@ -1,4 +1,3 @@
-import { chfToUsdMicro } from "@forerunner/billing";
 import {
   type Actor,
   activeProjectOf,
@@ -18,7 +17,6 @@ import {
   KEPT_START_GONE_REASON,
   type ModelIntentPort,
   type PendingConfirmation,
-  SESSION_CAP_CHF_KEY,
   SESSION_CAP_KEY,
   SESSION_OVERRIDE_KEY,
   type StoredCardContext,
@@ -251,9 +249,9 @@ export class CommandLoop implements ConversationCommands {
         base.startBlocked?.(projectId, budgetUsdMicro, { ...opts, evenStopped: true }) ??
         Promise.resolve(null);
     if (base.keepStart)
-      ports.keepStart = async (projectId, budgetUsdMicro, budgetChfMicro) => {
+      ports.keepStart = async (projectId, budgetUsdMicro) => {
         lift();
-        return (await base.keepStart?.(projectId, budgetUsdMicro, budgetChfMicro)) ?? null;
+        return (await base.keepStart?.(projectId, budgetUsdMicro)) ?? null;
       };
     if (base.startSession)
       ports.startSession = async (req) => {
@@ -1020,8 +1018,6 @@ export function sessionCommandPorts(deps: {
           by: "person",
           reason: req.reason,
           ...(req.budgetUsdMicro ? { budgetUsdMicro: req.budgetUsdMicro } : {}),
-          // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set, which the session runs on.
-          ...(req.budgetChfMicro ? { budgetChfMicro: req.budgetChfMicro } : {}),
         } as StartRequest);
         let sessionId: string | undefined;
         if (wait && entry.result === "started") {
@@ -1085,7 +1081,7 @@ export function sessionCommandPorts(deps: {
 
 /**
  * The session cap a project's settings hold, as the command registry writes it (spec Q, I):
- * a temporary override ("give it 20 francs tonight") while its window is open, else the
+ * a temporary override ("give it 20 dollars tonight") while its window is open, else the
  * permanent `session_cap_usd_micro`, else the given default. The scheduler-started session
  * and the settings screen therefore read the same cap.
  */
@@ -1093,30 +1089,11 @@ export function sessionCapFromSettings(
   settings: JsonObject | null | undefined,
   nowMs: number,
   fallback: number,
-  /**
-   * w8i-fake-drift (W8i-chf-anchor's sibling, ADR 0008 point 2): the day's CHF per USD. With it, a
-   * budget the person set in CHF is that figure at this rate (as the monthly cap, `monthlyCapAt`),
-   * so CHF 5.00 set at 0.80 never lets a session spend more than CHF 5.00 at 1.25. Without it (a
-   * caller with no rate), the USD amount stored beside it.
-   */
-  chfPerUsd?: number,
 ): {
   usdMicro: number;
-  /**
-   * w8j-plain-words (W8j-fxst-floorfirst): the CHF the person set, when the settings hold one
-   * (an override's or the setting's `*_chf_micro`); null for the default and for a store an
-   * earlier version wrote with USD only (the caller knows its default's CHF).
-   */
-  chfMicro: number | null;
   origin: "override" | "setting" | "default";
   expiresAt: string | null;
 } {
-  const chfOf = (chf: unknown): number | null =>
-    typeof chf === "number" && Number.isInteger(chf) && chf > 0 ? chf : null;
-  const atRate = (usd: number, chf: unknown): number => {
-    const set = chfOf(chf);
-    return chfPerUsd && set !== null ? chfToUsdMicro(set, chfPerUsd) : usd;
-  };
   const override = settings?.[SESSION_OVERRIDE_KEY];
   if (override && typeof override === "object" && !Array.isArray(override)) {
     const o = override as JsonObject;
@@ -1130,8 +1107,7 @@ export function sessionCapFromSettings(
       Date.parse(expires) > nowMs
     )
       return {
-        usdMicro: atRate(cap, o.cap_chf_micro),
-        chfMicro: chfOf(o.cap_chf_micro),
+        usdMicro: cap,
         origin: "override",
         expiresAt: expires,
       };
@@ -1139,10 +1115,9 @@ export function sessionCapFromSettings(
   const cap = settings?.[SESSION_CAP_KEY];
   if (typeof cap === "number" && Number.isInteger(cap) && cap > 0)
     return {
-      usdMicro: atRate(cap, settings?.[SESSION_CAP_CHF_KEY]),
-      chfMicro: chfOf(settings?.[SESSION_CAP_CHF_KEY]),
+      usdMicro: cap,
       origin: "setting",
       expiresAt: null,
     };
-  return { usdMicro: fallback, chfMicro: null, origin: "default", expiresAt: null };
+  return { usdMicro: fallback, origin: "default", expiresAt: null };
 }

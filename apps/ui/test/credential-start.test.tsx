@@ -13,7 +13,7 @@ import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 const USE = {
   label: "Use API key",
   explain:
-    "Runs now on your API key until 15:40, about CHF 0.90; nothing passes this session's budget.",
+    "Runs now on your API key until 15:40, about $0.90; nothing passes this session's budget.",
 };
 const LATER = {
   label: "Start at 15:40",
@@ -155,12 +155,12 @@ describe("d1109-cred-screens, run C: the Start dialog's credential line and butt
   it("with a yes standing: one line and the usual Start, no buttons", async () => {
     const harness = createHarness();
     harness.daemon.state.startCredential.proj_atlas = {
-      line: "You said yes to your API key until 15:40, so this runs on it (about CHF 0.90).",
+      line: "You said yes to your API key until 15:40, so this runs on it (about $0.90).",
       runOut: null,
     };
     const { dialog } = await openDialog(harness);
     expect(await within(dialog).findByTestId("start-session-credential")).toHaveTextContent(
-      "You said yes to your API key until 15:40, so this runs on it (about CHF 0.90).",
+      "You said yes to your API key until 15:40, so this runs on it (about $0.90).",
     );
     await waitFor(() =>
       expect(within(dialog).getByTestId("confirm-start-session")).toHaveTextContent("Start"),
@@ -168,8 +168,8 @@ describe("d1109-cred-screens, run C: the Start dialog's credential line and butt
     expect(within(dialog).queryByTestId("start-session-run-out")).toBeNull();
   });
 
-  // The review of the fix-up: with nothing to run the dialog offered "Use API key" ("about CHF
-  // 0.00"), and pressing it wrote the person's yes before the start was refused.
+  // The review of the fix-up: with nothing to run the dialog offered "Use API key" ("about
+  // $0.00"), and pressing it wrote the person's yes before the start was refused.
   const STOPPED = {
     line: null,
     runOut: {
@@ -342,7 +342,7 @@ describe("l4-cred-screens, run L4: the plan sentence stays beside the stop line 
     const { dialog } = await openDialog(harness);
     await within(dialog).findByTestId("start-session-run-out");
     expect(within(dialog).getByTestId("start-session-plan")).toHaveTextContent(
-      /^This session runs ".+" \(about CHF \d+\.\d\d\)/,
+      /^This session runs ".+" \(about \$\d+\.\d\d\)/,
     );
     expect(within(dialog).getByTestId("start-session-blocked")).toHaveTextContent(
       /^Your subscription is at its limit until 15:40\.$/,
@@ -376,12 +376,12 @@ describe("l4-cred-screens, run L4: the key-first direction in the Start dialog (
   it("shows 'Your API key is at its limit until 11:40, so this runs on your subscription (...)' under the plan, with Start", async () => {
     const harness = createHarness();
     harness.daemon.state.startCredential.proj_atlas = {
-      line: "Your API key is at its limit until 11:40, so this runs on your subscription (about CHF 0.07).",
+      line: "Your API key is at its limit until 11:40, so this runs on your subscription (about $0.07).",
       runOut: null,
     };
     const { dialog } = await openDialog(harness);
     expect(await within(dialog).findByTestId("start-session-credential")).toHaveTextContent(
-      /^Your API key is at its limit until 11:40, so this runs on your subscription \(about CHF 0\.07\)\.$/,
+      /^Your API key is at its limit until 11:40, so this runs on your subscription \(about \$0\.07\)\.$/,
     );
     expect(within(dialog).getByTestId("start-session-plan")).toBeInTheDocument();
     expect(within(dialog).getByTestId("confirm-start-session")).toHaveTextContent(/^Start$/);
@@ -413,7 +413,7 @@ describe("l4-cred-screens, run L4: a kept person Start in the Start dialog (L4-c
 
   // fixup-l4-cred-screens (the review's non-blocking note on L4-creds-15): with a Start kept and
   // "Use API key" still offered, the plan sentence names the tasks its figure is for, as it does
-  // beside "Start at 04:28". Before, the kept state dropped it and "about CHF 0.14" named no task.
+  // beside "Start at 04:28". Before, the kept state dropped it and "about $0.14" named no task.
   it("with a Start kept and Use API key offered, the plan sentence names the tasks beside the figure", async () => {
     const harness = createHarness();
     harness.daemon.state.credentialWaitNow.proj_atlas = {

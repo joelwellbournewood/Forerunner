@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { createClient } from "../src/api/client.ts";
+import { usdWords } from "../src/lib/money.ts";
 import { SessionPage } from "../src/pages/SessionPage.tsx";
 import { AppProvider } from "../src/store/context.tsx";
 import { createHarness, fetchFromApp, postedCalls, renderApp, testConfig } from "./helpers.tsx";
@@ -19,7 +20,7 @@ describe("Live session view", () => {
     expect(screen.getByRole("heading", { level: 1 })).not.toHaveTextContent("sess_1");
     expect(within(header).getByTestId("session-status")).toHaveTextContent("completed");
     expect(within(header).getByTestId("steps")).toHaveTextContent("57");
-    expect(within(header).getByTestId("session-spend")).toHaveTextContent("CHF 5.80 of CHF 5.00");
+    expect(within(header).getByTestId("session-spend")).toHaveTextContent("$5.80 of $5.00");
     // An ended session has no task in flight and nothing to stop (wave 1 handoff: a faded
     // Stop now stayed on ended sessions).
     expect(within(header).queryByTestId("current-task")).toBeNull();
@@ -54,7 +55,7 @@ describe("Live session view", () => {
       type: "memory.loaded",
       text: "Memory: 3 lessons, 429 of 1500 tokens.",
       payload: { lessons: 3, tokens: 429, budget: 1500 },
-      cost: { usdMicro: 0, chfMicro: 0 },
+      cost: { usdMicro: 0 },
       at: "2026-10-19T21:10:00.000Z",
       level: "info",
       audience: "detail",
@@ -387,7 +388,7 @@ describe("an ended session with nothing a person follows (later #86)", () => {
 
 /**
  * l3-small, run L3 (live check 3, L3-run-12): Details showed '#47 critic.session_review' and a
- * JSON block with "reviewId": "01a1ddb9-…", "verdict", usdMicro and chfMicro, and 'session.ended'
+ * JSON block with "reviewId": "01a1ddb9-…", "verdict", usdMicro and usdMicro, and 'session.ended'
  * with {"status": "completed", "stopReason": …}. Details is in words (design §3.7, §5.3, §5.6):
  * the internal events' own lines; the types and payloads only behind "Show the raw events".
  */
@@ -407,10 +408,9 @@ describe("l3-small, run L3: Details in words, the raw events behind their own sw
         grade: 95,
         verdict: "accept",
         findings: 1,
-        usdMicro: 75_233,
-        chfMicro: 60_186,
+        usdMicro: 60_186,
       },
-      cost: { usdMicro: 0, chfMicro: 0 },
+      cost: { usdMicro: 0 },
       at: "2026-10-19T21:10:00.000Z",
       level: "info",
       audience: "detail",
@@ -517,7 +517,7 @@ describe("d1109-selftasks-chat, run C: each change line has its Undo where it is
 });
 
 describe("l4-selftasks-check, run L4: the task check's line is a person line (L4-selftasks-108)", () => {
-  it("with Details off the session page shows the check's line and its CHF beside it", async () => {
+  it("with Details off the session page shows the check's line and its amount beside it", async () => {
     const harness = createHarness();
     const base = harness.daemon.state.events[0];
     if (!base) throw new Error("no fixture");
@@ -526,9 +526,9 @@ describe("l4-selftasks-check, run L4: the task check's line is a person line (L4
       id: "ev_checked",
       seq: 300,
       type: "session.task_checked",
-      text: 'Checked the task list after "Create the page": no change (CHF 0.03).',
-      payload: { called: true, costUsdMicro: 37_500 },
-      cost: { usdMicro: 37_500, chfMicro: 30_000 },
+      text: 'Checked the task list after "Create the page": no change ($0.03).',
+      payload: { called: true, costUsdMicro: 30_000 },
+      cost: { usdMicro: 30_000 },
       audience: "person",
       level: "info",
     });
@@ -536,27 +536,27 @@ describe("l4-selftasks-check, run L4: the task check's line is a person line (L4
     const log = await screen.findByTestId("event-log");
     await waitFor(() =>
       expect(log).toHaveTextContent(
-        'Checked the task list after "Create the page": no change (CHF 0.03).',
+        'Checked the task list after "Create the page": no change ($0.03).',
       ),
     );
     const row = screen
       .getAllByTestId("event-row")
       .find((r) => r.textContent?.includes("Checked the task list"));
-    expect(row?.textContent).toContain("CHF 0.03");
+    expect(row?.textContent).toContain("$0.03");
   });
 });
 
 /**
  * live-early (W8j-lce-retrylogcost): the critic's line that tells a run that could not do the work
- * shows that run's CHF with the review's (the run's own line is under Details), so the person's
+ * shows that run's amount with the review's (the run's own line is under Details), so the person's
  * lines add up to the session's spend; Details shows each line's own figure. The real daemon's
  * lines and sums: real-daemon-session-log-money.test.ts.
  */
-describe("live-early: the CHF beside a critic's line that tells a run that could not do the work (W8j-lce-retrylogcost)", () => {
-  // fixup live-early (B2): under Details the review's CHF is on its own "Critic review" line and
+describe("live-early: the amount beside a critic's line that tells a run that could not do the work (W8j-lce-retrylogcost)", () => {
+  // fixup live-early (B2): under Details the review's amount is on its own "Critic review" line and
   // the run's on the run's line, so the critic's line shows neither (the daemon's `detailCost`);
-  // before, it showed the review's CHF a second time and Details added up to more than was spent.
-  it("shows the run's and the review's CHF with Details off, and each figure once under Details", async () => {
+  // before, it showed the review's amount a second time and Details added up to more than was spent.
+  it("shows the run's and the review's amount with Details off, and each figure once under Details", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     const base = harness.daemon.state.events[0];
@@ -569,8 +569,8 @@ describe("live-early: the CHF beside a critic's line that tells a run that could
         seq: 301,
         type: "task.finished",
         text: 'The coder could not do "Write the scope": "The work needs something I do not have here".',
-        payload: { taskId: "t1", review: true, couldNot, costUsdMicro: 20_000 },
-        cost: { usdMicro: 20_000, chfMicro: 16_000 },
+        payload: { taskId: "t1", review: true, couldNot, costUsdMicro: 16_000 },
+        cost: { usdMicro: 16_000 },
         audience: "detail",
         level: "info",
       },
@@ -579,9 +579,9 @@ describe("live-early: the CHF beside a critic's line that tells a run that could
         id: "ev_review",
         seq: 302,
         type: "critic.review",
-        text: "Critic review of the work (a light review): sent back for changes, grade 35, 2 findings, CHF 0.03.",
-        payload: { reviewId: "rev_1", costUsdMicro: 37_500 },
-        cost: { usdMicro: 37_500, chfMicro: 30_000 },
+        text: "Critic review of the work (a light review): sent back for changes, grade 35, 2 findings, $0.03.",
+        payload: { reviewId: "rev_1", costUsdMicro: 30_000 },
+        cost: { usdMicro: 30_000 },
         audience: "detail",
         level: "info",
       },
@@ -596,11 +596,11 @@ describe("live-early: the CHF beside a critic's line that tells a run that could
           reviewId: "rev_1",
           couldNot,
           decision: "retry",
-          runCostUsdMicro: 20_000,
+          runCostUsdMicro: 16_000,
         },
-        cost: { usdMicro: 37_500, chfMicro: 30_000 },
-        lineCost: { usdMicro: 57_500, chfMicro: 46_000 },
-        detailCost: { usdMicro: 0, chfMicro: 0 },
+        cost: { usdMicro: 30_000 },
+        lineCost: { usdMicro: 46_000 },
+        detailCost: { usdMicro: 0 },
         audience: "person",
         level: "info",
       },
@@ -610,9 +610,8 @@ describe("live-early: the CHF beside a critic's line that tells a run that could
     await waitFor(() => expect(log).toHaveTextContent("Trying again."));
     const told = () =>
       screen.getAllByTestId("event-row").find((r) => r.textContent?.includes("Trying again."));
-    // A01 (ADR 0008 amendment of 2026-12-09): the run's and the review's CHF 0.046 is cut to whole
-    // centimes, CHF 0.04 (before: CHF 0.05, half-up).
-    expect(told()?.textContent).toContain("CHF 0.04");
+    // The run's and the review's $0.046, to the nearest cent.
+    expect(told()?.textContent).toContain("$0.05");
     expect(
       screen.getAllByTestId("event-row").some((r) => r.getAttribute("data-seq") === "301"),
     ).toBe(false);
@@ -623,34 +622,33 @@ describe("live-early: the CHF beside a critic's line that tells a run that could
         screen.getAllByTestId("event-row").some((r) => r.getAttribute("data-seq") === "301"),
       ).toBe(true),
     );
-    expect(told()?.textContent).not.toContain("CHF");
+    expect(told()?.textContent).not.toContain("$");
     const rowAt = (seq: string) =>
       screen.getAllByTestId("event-row").find((r) => r.getAttribute("data-seq") === seq);
-    // A01: the run's CHF 0.016 and the review's CHF 0.03 as parts of the CHF 0.04 read with Details
-    // off (before, half-up: CHF 0.02 and CHF 0.03 of CHF 0.05).
-    expect(rowAt("301")?.textContent).toContain("CHF 0.01");
-    expect(rowAt("302")?.textContent).toContain("CHF 0.03");
+    // The run's $0.016 and the review's $0.03 as parts of the $0.05 read with Details off.
+    expect(rowAt("301")?.textContent).toContain("$0.02");
+    expect(rowAt("302")?.textContent).toContain("$0.03");
   });
 });
 
 /**
- * fixup2 live-early (N5, W8j-lce-retrylogcost): the CHF figures the session page shows add up,
- * at the centimes shown, to the spend it shows ("Spent of this session's budget"). Each line's
- * own figure, rounded alone, did not: three steps of CHF 0.015 each (18 750 µUSD at 0.80) read
- * CHF 0.02 three times, CHF 0.06, beside the session's CHF 0.05 (45 000 µCHF). Each line now shows
+ * fixup2 live-early (N5, W8j-lce-retrylogcost): the dollar figures the session page shows add up,
+ * at the cents shown, to the spend it shows ("Spent of this session's budget"). Each line's
+ * own figure, rounded alone, did not: three steps of $0.015 each read
+ * $0.02 three times, $0.06, beside the session's $0.05 ($0.045). Each line now shows
  * its part of the rounded running total, and a line whose text says its own figure says that
  * part. The daemon's figures and words: real-daemon-session-log-money.test.ts; many random
  * sessions at real prices: session-log-figures.test.ts.
  */
-describe("fixup2 live-early: the session page's CHF figures add up to its spend as read (W8j-lce-retrylogcost)", () => {
-  /** "CHF 0.05" as centimes; "less than CHF 0.01" as none. */
-  const centimes = (words: string) => {
-    const m = /CHF (\d+)\.(\d\d)/.exec(words);
-    return m && !/less than CHF 0\.01/.test(words) ? Number(m[1]) * 100 + Number(m[2]) : 0;
+describe("fixup2 live-early: the session page's dollar figures add up to its spend as read (W8j-lce-retrylogcost)", () => {
+  /** "$0.05" as cents; "less than $0.01" as none. */
+  const cents = (words: string) => {
+    const m = /\$(\d+)\.(\d\d)/.exec(words);
+    return m && !/less than \$0\.01/.test(words) ? Number(m[1]) * 100 + Number(m[2]) : 0;
   };
   /** The figure a row shows at its end, after its text. */
   const rowFigure = (row: HTMLElement) => {
-    const all = [...(row.textContent ?? "").matchAll(/(?:less than )?CHF \d+\.\d\d/g)];
+    const all = [...(row.textContent ?? "").matchAll(/(?:less than )?\$\d+\.\d\d/g)];
     return all.length > 0 ? (all[all.length - 1]?.[0] ?? "") : "";
   };
 
@@ -660,8 +658,8 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
     const base = harness.daemon.state.events.find((e) => e.sessionId === "sess_1");
     const session = harness.daemon.state.sessions.find((x) => x.id === "sess_1");
     if (!base || !session) throw new Error("no fixture");
-    session.spent = { usdMicro: 56_250, chfMicro: 45_000 };
-    const step = { usdMicro: 18_750, chfMicro: 15_000 };
+    session.spent = { usdMicro: 45_000 };
+    const step = { usdMicro: 15_000 };
     harness.daemon.state.events = harness.daemon.state.events.filter(
       (e) => e.sessionId !== "sess_1",
     );
@@ -671,11 +669,11 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
         id: "ev_a",
         seq: 1,
         type: "task.finished",
-        text: 'The coder finished "Write the scope" (CHF 0.01).',
-        payload: { taskId: "t1", title: "Write the scope", costUsdMicro: 18_750 },
+        text: 'The coder finished "Write the scope" ($0.02).',
+        payload: { taskId: "t1", title: "Write the scope", costUsdMicro: 15_000 },
         cost: step,
         // Where the daemon says it starts (A01: the page says a part only there).
-        costQuote: "CHF 0.01",
+        costQuote: "$0.02",
         costQuoteAt: 'The coder finished "Write the scope" ('.length,
         audience: "person",
         level: "info",
@@ -685,10 +683,10 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
         id: "ev_review",
         seq: 2,
         type: "critic.review",
-        text: "Critic review of the work (a light review): approved, grade 90, 0 findings, CHF 0.01.",
-        payload: { reviewId: "rev_9", costUsdMicro: 18_750 },
+        text: "Critic review of the work (a light review): approved, grade 90, 0 findings, $0.02.",
+        payload: { reviewId: "rev_9", costUsdMicro: 15_000 },
         cost: step,
-        costQuote: "CHF 0.01",
+        costQuote: "$0.02",
         costQuoteAt: "Critic review of the work (a light review): approved, grade 90, 0 findings, "
           .length,
         audience: "detail",
@@ -702,7 +700,7 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
         text: 'The critic approved "Write the scope".',
         payload: { taskId: "t1", reviewId: "rev_9", decision: "approve" },
         cost: step,
-        detailCost: { usdMicro: 0, chfMicro: 0 },
+        detailCost: { usdMicro: 0 },
         audience: "person",
         level: "info",
       },
@@ -711,10 +709,10 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
         id: "ev_b",
         seq: 4,
         type: "task.finished",
-        text: 'The coder finished "Add the index" (CHF 0.01).',
-        payload: { taskId: "t2", title: "Add the index", costUsdMicro: 18_750 },
+        text: 'The coder finished "Add the index" ($0.02).',
+        payload: { taskId: "t2", title: "Add the index", costUsdMicro: 15_000 },
         cost: step,
-        costQuote: "CHF 0.01",
+        costQuote: "$0.02",
         costQuoteAt: 'The coder finished "Add the index" ('.length,
         audience: "person",
         level: "info",
@@ -725,19 +723,18 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
     await waitFor(() => expect(log).toHaveTextContent("Add the index"));
     const spentShown = () => {
       const header = screen.getByTestId("session-spend").textContent ?? "";
-      return centimes(/CHF \d+\.\d\d/.exec(header)?.[0] ?? "");
+      return cents(/\$\d+\.\d\d/.exec(header)?.[0] ?? "");
     };
-    // A01 (ADR 0008 amendment of 2026-12-09): the session's CHF 0.045 reads CHF 0.04, cut to whole
-    // centimes, and the lines' parts of it (CHF 0.01, 0.02 and 0.01) add up to it (before: CHF
-    // 0.05, half-up, and each step's own words said CHF 0.02).
-    expect(spentShown()).toBe(4);
+    // The session's $0.045 reads $0.05, and the lines' parts of it ($0.02, 0.01 and 0.02) add
+    // up to it, where each step's own words say $0.02.
+    expect(spentShown()).toBe(5);
     const read = () => {
       const rows = screen.getAllByTestId("event-row");
       const figures = rows.map(rowFigure).filter(Boolean);
       for (const row of rows) {
         // A line says one figure: its text's own figure is the one beside it.
         const said = new Set(
-          [...(row.textContent ?? "").matchAll(/(?:less than )?CHF \d+\.\d\d/g)].map((m) => m[0]),
+          [...(row.textContent ?? "").matchAll(/(?:less than )?\$\d+\.\d\d/g)].map((m) => m[0]),
         );
         expect(said.size, row.textContent ?? "").toBeLessThanOrEqual(1);
       }
@@ -746,7 +743,7 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
     const personFigures = read();
     expect(personFigures, personFigures.join(" + ")).toHaveLength(3);
     expect(
-      personFigures.reduce((sum, f) => sum + centimes(f), 0),
+      personFigures.reduce((sum, f) => sum + cents(f), 0),
       personFigures.join(" + "),
     ).toBe(spentShown());
 
@@ -755,7 +752,7 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
     const detailFigures = read();
     expect(detailFigures, detailFigures.join(" + ")).toHaveLength(3);
     expect(
-      detailFigures.reduce((sum, f) => sum + centimes(f), 0),
+      detailFigures.reduce((sum, f) => sum + cents(f), 0),
       detailFigures.join(" + "),
     ).toBe(spentShown());
   });
@@ -763,21 +760,21 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
 
 /**
  * fixup3 live-early (R3; review2 live-early): a run paused at its budget says what it spent
- * inside its sentence, before the room kept for its review, which here reads the same CHF 0.03.
- * After a priced task (CHF 0.0475 of the session), the guide's CHF 0.0252 is CHF 0.02 of the
- * session's CHF 0.07: its line read "it spent CHF 0.03" beside that CHF 0.02, and "Tasks in this
- * session" said CHF 0.03 for it, the tasks adding up to CHF 0.08. The line's words now say the
+ * inside its sentence, before the room kept for its review, which here reads the same $0.03.
+ * After a priced task ($0.0475 of the session), the guide's $0.0252 is $0.02 of the
+ * session's $0.07: its line read "it spent $0.03" beside that $0.02, and "Tasks in this
+ * session" said $0.03 for it, the tasks adding up to $0.08. The line's words now say the
  * figure beside it (the daemon's `costQuote` and `costQuoteAt`, from `costQuoteOf`), the room
  * kept for its review keeps its own figure, and the task's row says what its lines say. The
  * daemon's figures from a real run: real-daemon-session-log-money.test.ts.
  */
 describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say the figure beside the line (R3)", () => {
-  const centimes = (words: string) => {
-    const m = /CHF (\d+)\.(\d\d)/.exec(words);
-    return m && !/less than CHF 0\.01/.test(words) ? Number(m[1]) * 100 + Number(m[2]) : 0;
+  const cents = (words: string) => {
+    const m = /\$(\d+)\.(\d\d)/.exec(words);
+    return m && !/less than \$0\.01/.test(words) ? Number(m[1]) * 100 + Number(m[2]) : 0;
   };
   const rowFigure = (row: HTMLElement) => {
-    const all = [...(row.textContent ?? "").matchAll(/(?:less than )?CHF \d+\.\d\d/g)];
+    const all = [...(row.textContent ?? "").matchAll(/(?:less than )?\$\d+\.\d\d/g)];
     return all.length > 0 ? (all[all.length - 1]?.[0] ?? "") : "";
   };
 
@@ -787,14 +784,14 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
     const base = harness.daemon.state.events.find((e) => e.sessionId === "sess_1");
     const session = harness.daemon.state.sessions.find((x) => x.id === "sess_1");
     if (!base || !session) throw new Error("no fixture");
-    // At 0.80: CHF 0.028768 for Alpha's run, CHF 0.018732 for its review, CHF 0.025243 for the
-    // guide's run (the review2 run's figures): CHF 0.072743 in all.
-    session.spent = { usdMicro: 90_929, chfMicro: 72_743 };
-    const run = { usdMicro: 35_960, chfMicro: 28_768 };
-    const review = { usdMicro: 23_415, chfMicro: 18_732 };
-    const guide = { usdMicro: 31_554, chfMicro: 25_243 };
+    // $0.028768 for Alpha's run, $0.018732 for its review, $0.025243 for the
+    // guide's run (the review2 run's figures): $0.072743 in all.
+    session.spent = { usdMicro: 72_743 };
+    const run = { usdMicro: 28_768 };
+    const review = { usdMicro: 18_732 };
+    const guide = { usdMicro: 25_243 };
     const pausedText =
-      '"Write the guide" paused before its budget of CHF 0.06 ran out: it spent CHF 0.02 and listed 2 things left to do; CHF 0.03 is kept for its review.';
+      '"Write the guide" paused before its budget of $0.06 ran out: it spent $0.03 and listed 2 things left to do; $0.03 is kept for its review.';
     const pausedPayload = {
       taskId: "task_g",
       title: "Write the guide",
@@ -810,10 +807,10 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
         id: "ev_alpha",
         seq: 1,
         type: "task.finished",
-        text: 'The coder finished "Alpha page" (CHF 0.02).',
+        text: 'The coder finished "Alpha page" ($0.03).',
         payload: { taskId: "task_a", title: "Alpha page", costUsdMicro: run.usdMicro },
         cost: run,
-        costQuote: "CHF 0.02",
+        costQuote: "$0.03",
         costQuoteAt: 'The coder finished "Alpha page" ('.length,
         audience: "person",
         level: "info",
@@ -823,10 +820,10 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
         id: "ev_review",
         seq: 2,
         type: "critic.review",
-        text: "Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.",
+        text: "Critic review of the work (a light review): accepted, grade 86, 0 findings, $0.02.",
         payload: { reviewId: "rev_a", costUsdMicro: review.usdMicro },
         cost: review,
-        costQuote: "CHF 0.01",
+        costQuote: "$0.02",
         costQuoteAt: "Critic review of the work (a light review): accepted, grade 86, 0 findings, "
           .length,
         audience: "detail",
@@ -839,7 +836,7 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
         type: "critic.verdict",
         text: 'The critic accepted "Alpha page".',
         payload: { taskId: "task_a", reviewId: "rev_a", decision: "accept" },
-        cost: { usdMicro: 0, chfMicro: 0 },
+        cost: { usdMicro: 0 },
         lineCost: review,
         audience: "person",
         level: "info",
@@ -853,8 +850,7 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
         payload: pausedPayload,
         cost: guide,
         // The daemon's words for where the line says its own spend (`eventView`).
-        ...(costQuoteOf("task.finished", pausedPayload, guide.usdMicro, "CHF 0.02", pausedText) ??
-          {}),
+        ...(costQuoteOf("task.finished", pausedPayload, guide.usdMicro, "$0.03", pausedText) ?? {}),
         audience: "person",
         level: "warning",
       },
@@ -866,8 +862,8 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
         projectId: "proj_atlas",
         here: "Done",
         now: null,
-        spent: { usdMicro: run.usdMicro + review.usdMicro, chfMicro: 47_500 },
-        spentWords: "CHF 0.04",
+        spent: { usdMicro: 47_500 },
+        spentWords: "$0.05",
       },
       {
         id: "task_g",
@@ -876,16 +872,14 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
         here: "Paused at its budget",
         now: null,
         spent: guide,
-        spentWords: "CHF 0.02",
+        spentWords: "$0.03",
       },
     ];
     renderApp("/sessions/sess_1", harness);
     const log = await screen.findByTestId("event-log");
     await waitFor(() => expect(log).toHaveTextContent("Write the guide"));
     const header = () =>
-      centimes(
-        /CHF \d+\.\d\d/.exec(screen.getByTestId("session-spend").textContent ?? "")?.[0] ?? "",
-      );
+      cents(/\$\d+\.\d\d/.exec(screen.getByTestId("session-spend").textContent ?? "")?.[0] ?? "");
     expect(header()).toBe(7);
     const guideRow = () => {
       const row = screen
@@ -906,30 +900,26 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
       }
       const row = guideRow();
       const beside = rowFigure(row);
-      // A01 (ADR 0008 amendment of 2026-12-09): the running total cut to whole centimes (CHF 0.04
-      // after Alpha's run and review, CHF 0.07 after the guide), so the guide's part is CHF 0.03
-      // where its own figure reads CHF 0.02 (before, half-up: CHF 0.05 and 0.07, its part CHF
-      // 0.02 where its own figure read CHF 0.03). Either way its sentence says its part.
-      expect(beside, row.textContent ?? "").toBe("CHF 0.03");
+      // The running total reads $0.05 after Alpha's run and review and $0.07 after the guide, so
+      // the guide's part is $0.02 where its own figure reads $0.03: its sentence says its part.
+      expect(beside, row.textContent ?? "").toBe("$0.02");
       // What its sentence says it spent is the figure beside it ...
       expect(row.textContent, row.textContent ?? "").toContain(
         `: it spent ${beside} and listed 2 things left to do`,
       );
       // ... and the room kept for its review and its budget keep their own figures.
-      expect(row.textContent).toContain("; CHF 0.03 is kept for its review.");
-      expect(row.textContent).toContain("its budget of CHF 0.06 ran out");
+      expect(row.textContent).toContain("; $0.03 is kept for its review.");
+      expect(row.textContent).toContain("its budget of $0.06 ran out");
       const figures = screen.getAllByTestId("event-row").map(rowFigure).filter(Boolean);
       expect(
-        figures.reduce((s, f) => s + centimes(f), 0),
+        figures.reduce((s, f) => s + cents(f), 0),
         figures.join(" + "),
       ).toBe(header());
       // "Tasks in this session": each task says what its lines say, and the tasks add up to the
       // session's spend (no line here is of no task).
       expect(taskSpent("Write the guide")).toBe(beside);
-      expect(taskSpent("Alpha page")).toBe("CHF 0.04");
-      expect(centimes(taskSpent("Write the guide")) + centimes(taskSpent("Alpha page"))).toBe(
-        header(),
-      );
+      expect(taskSpent("Alpha page")).toBe("$0.05");
+      expect(cents(taskSpent("Write the guide")) + cents(taskSpent("Alpha page"))).toBe(header());
     }
   });
 });
@@ -1016,11 +1006,10 @@ describe("w8h-own-devices-rest, wave 8: the page of a session on your other comp
 /**
  * A01 (W8j-lce-quotematch, W8j-lce-stopquote; ADR 0008 amendment of 2026-12-09): the session page
  * says each line's part of the spend where the line's own sentence says its figure, and nowhere
- * else. At 0.80, a pause line of an older wording whose only figure is its task's title ('"Fix:
- * it spent CHF 9.99" paused at a budget.'), a failed run whose words end with a figure ('...
- * (CHF 0.03).'), and a run that says "this run spent CHF 0.12, CHF 0.13 in all" whose part is
- * CHF 0.13. Before: the title read "Fix: it spent less than CHF 0.01", the model's words "(CHF
- * 0.04)", and the run "this run spent CHF 0.13, CHF 0.13 in all". The daemon's view of each line
+ * else: a pause line of an older wording whose only figure is its task's title ('"Fix:
+ * it spent $9.99" paused at a budget.'), a failed run whose words end with a figure ('...
+ * ($0.03).'), and a run that says "this run spent $0.12, $0.13 in all" whose part is
+ * $0.13. Before: the title read "Fix: it spent less than $0.01", the model's words "($0.04)", and the run "this run spent $0.13, $0.13 in all". The daemon's view of each line
  * is its own `costQuoteOf`, as `eventView` serves it (packages/runtime/test/quote-anchor.test.ts).
  */
 describe("A01: the page says a line's part only where its own sentence says its figure (W8j-lce-quotematch, W8j-lce-stopquote)", () => {
@@ -1029,16 +1018,16 @@ describe("A01: the page says a line's part only where its own sentence says its 
     const base = harness.daemon.state.events.find((e) => e.sessionId === "sess_1");
     const session = harness.daemon.state.sessions.find((x) => x.id === "sess_1");
     if (!base || !session) throw new Error("no fixture");
-    // At 0.80: CHF 0.0095, CHF 0.0380 and CHF 0.1255; CHF 0.1730 in all.
-    session.spent = { usdMicro: 216_250, chfMicro: 173_000 };
-    const fix = { usdMicro: 11_875, chfMicro: 9_500 };
-    const price = { usdMicro: 47_500, chfMicro: 38_000 };
-    const guide = { usdMicro: 156_875, chfMicro: 125_500 };
+    // $0.0095, $0.0340 and $0.1225; $0.1660 in all.
+    session.spent = { usdMicro: 166_000 };
+    const fix = { usdMicro: 9_500 };
+    const price = { usdMicro: 34_000 };
+    const guide = { usdMicro: 122_500 };
     const line = (
       id: string,
       seq: number,
       payload: Record<string, unknown>,
-      cost: { usdMicro: number; chfMicro: number },
+      cost: { usdMicro: number },
       text: string,
     ) => ({
       ...base,
@@ -1048,13 +1037,8 @@ describe("A01: the page says a line's part only where its own sentence says its 
       text,
       payload,
       cost,
-      ...(costQuoteOf(
-        "task.finished",
-        payload,
-        cost.usdMicro,
-        `CHF 0.${String(Math.floor(cost.chfMicro / 10_000)).padStart(2, "0")}`,
-        text,
-      ) ?? {}),
+      ...(costQuoteOf("task.finished", payload, cost.usdMicro, usdWords(cost.usdMicro), text) ??
+        {}),
       audience: "person" as const,
       level: "info" as const,
     });
@@ -1067,13 +1051,13 @@ describe("A01: the page says a line's part only where its own sentence says its 
         1,
         {
           taskId: "task_f",
-          title: "Fix: it spent CHF 9.99",
+          title: "Fix: it spent $9.99",
           outcome: "paused",
           summary: "The run paused at a budget.",
           costUsdMicro: fix.usdMicro,
         },
         fix,
-        '"Fix: it spent CHF 9.99" paused at a budget.',
+        '"Fix: it spent $9.99" paused at a budget.',
       ),
       line(
         "ev_price",
@@ -1083,11 +1067,11 @@ describe("A01: the page says a line's part only where its own sentence says its 
           title: "Price list",
           specialist: "coder",
           outcome: "failed",
-          summary: 'The coder finished "Price list" (CHF 0.03).',
+          summary: 'The coder finished "Price list" ($0.03).',
           costUsdMicro: price.usdMicro,
         },
         price,
-        '"Price list" failed: The coder finished "Price list" (CHF 0.03).',
+        '"Price list" failed: The coder finished "Price list" ($0.03).',
       ),
       line(
         "ev_guide",
@@ -1098,17 +1082,17 @@ describe("A01: the page says a line's part only where its own sentence says its 
           specialist: "coder",
           outcome: "paused",
           summary:
-            "The run paused before its budget of CHF 0.30 ran out: this run spent CHF 0.12, CHF 0.13 in all, and listed 2 things left to do.",
+            "The run paused before its budget of $0.30 ran out: this run spent $0.12, $0.13 in all, and listed 2 things left to do.",
           costUsdMicro: guide.usdMicro,
         },
         guide,
-        '"Write the guide" paused before its budget of CHF 0.30 ran out: this run spent CHF 0.12, CHF 0.13 in all, and listed 2 things left to do.',
+        '"Write the guide" paused before its budget of $0.30 ran out: this run spent $0.12, $0.13 in all, and listed 2 things left to do.',
       ),
     );
     renderApp("/sessions/sess_1", harness);
     const log = await screen.findByTestId("event-log");
     await waitFor(() => expect(log).toHaveTextContent("Write the guide"));
-    expect(screen.getByTestId("session-spend")).toHaveTextContent("CHF 0.17");
+    expect(screen.getByTestId("session-spend")).toHaveTextContent("$0.17");
     const row = (words: string) => {
       const found = screen
         .getAllByTestId("event-row")
@@ -1117,14 +1101,14 @@ describe("A01: the page says a line's part only where its own sentence says its 
       return found.textContent ?? "";
     };
     // The title the person wrote, whole.
-    expect(row("paused at a budget")).toContain('"Fix: it spent CHF 9.99" paused at a budget.');
-    // The model's words as it wrote them, beside the run's part of the spend (CHF 0.04).
-    expect(row("Price list")).toContain('failed: The coder finished "Price list" (CHF 0.03).');
-    expect(row("Price list")).toContain("CHF 0.04");
-    // The run's part reaches the task's in all: one figure, never "CHF 0.13, CHF 0.13 in all".
+    expect(row("paused at a budget")).toContain('"Fix: it spent $9.99" paused at a budget.');
+    // The model's words as it wrote them, beside the run's part of the spend ($0.04).
+    expect(row("Price list")).toContain('failed: The coder finished "Price list" ($0.03).');
+    expect(row("Price list")).toContain("$0.04");
+    // The run's part reaches the task's in all: one figure, never "$0.13, $0.13 in all".
     const guideText = row("Write the guide");
     expect(guideText).toContain(
-      '"Write the guide" paused before its budget of CHF 0.30 ran out: it spent CHF 0.13 and listed 2 things left to do.',
+      '"Write the guide" paused before its budget of $0.30 ran out: it spent $0.13 and listed 2 things left to do.',
     );
     expect(guideText).not.toContain("in all");
   });

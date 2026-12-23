@@ -75,7 +75,7 @@ describe("estimate model: the calibrated starting estimates (cost, L-22)", () =>
       expect(STARTING_ESTIMATES_USD_MICRO[s], s).toBeLessThanOrEqual(100_000);
     expect(STARTING_ESTIMATES_USD_MICRO.researcher).toBeGreaterThan(300_000);
     // Before, a coder task a person made started at half the registry's cap: USD 1.50, and the
-    // Start dialog said a CHF 0.50 session could run nothing.
+    // Start dialog said a $0.50 session could run nothing.
     expect(m.estimate({ specialist: "coder", risk_tier: 1 }).usdMicro).toBeLessThan(100_000);
     // A specialist the table does not name starts at the typical figure, not at a cap.
     const other = m.estimate({ specialist: "illustrator", risk_tier: 0 });
@@ -560,7 +560,7 @@ describe("estimate model: learning from run rows and the cost ledger", () => {
     const port: EstimatePort = await EstimateModel.fromStore(w.store, { defaults });
     const capped = await finishedTask(w, { estimate: 1_000_000, actual: 0, status: "ready" });
     // A task's own budget (USD 2 here) caps its runs (U-042), so it is never planned above it
-    // (live walk 2, phase C: the Start dialog counted CHF 1.00 for a task with CHF 0.80).
+    // (live walk 2, phase C: the Start dialog counted $1.00 for a task with $0.80).
     expect(planEstimateUsdMicro(port, capped)).toBe(2_000_000);
     // Without a budget of its own, the learned figure is what the planner gets.
     const ready = await w.store.task.patch(capped.id, { budget_usd_micro: 0 });
@@ -954,7 +954,7 @@ describe("w15-run, wave 15: a stopped run teaches the estimates nothing (W15-19)
 /**
  * w15-run, wave 15 (W15-18, live check 2's RUN-16): estimates knew only the specialist and the
  * tier, so "Write the Swiss pairing tool with tests" (four files and their tests, USD 0.21 of
- * work) was "about CHF 0.03" like a one-line footer.
+ * work) was "about $0.03" like a one-line footer.
  */
 describe("w15-run, wave 15: an estimate grows with the task's size (W15-18)", () => {
   const swiss = {
@@ -1052,9 +1052,9 @@ describe("w15-run, wave 15: an estimate grows with the task's size (W15-18)", ()
 
 /**
  * d1109-oversize-start (OS-1, the owner's D4 of 2026-11-09): a task that resumes from the work
- * its paused runs kept is planned at what is left of its estimate, so a CHF 6.00 task that kept
- * CHF 4.00 of work reads "about CHF 2.00 more" in the Start dialog and the plan, not the whole
- * CHF 6.00 again. A task that starts over (a Redo from main, a review that sent it back, a Try
+ * its paused runs kept is planned at what is left of its estimate, so a $6.00 task that kept
+ * $4.00 of work reads "about $2.00 more" in the Start dialog and the plan, not the whole
+ * $6.00 again. A task that starts over (a Redo from main, a review that sent it back, a Try
  * again after a failure) starts from nothing: the whole estimate is the honest figure for it.
  * Before, only a task's own budget lowered the figure (`withinTaskBudget`), and spend alone
  * cannot tell the two apart.

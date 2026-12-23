@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Billing sources (subscription, plan credits, API key), routing, cost ledger, CHF rates, plan-usage view.",
+  "description": "Billing sources (subscription, plan credits, API key), routing, cost ledger, plan-usage view.",
   "exports": {
     ".": "./src/index.ts",
     "./*": "./src/*.ts"

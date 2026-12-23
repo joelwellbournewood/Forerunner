@@ -254,7 +254,7 @@ function nothingStarted(w: World, code: string): void {
 const signal = () => new AbortController().signal;
 
 describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, HL-4)", () => {
-  it("the centime edge: a share of exactly one first call starts a helper, one micro-dollar less refuses it before its copy", async () => {
+  it("the cent edge: a share of exactly one first call starts a helper, one micro-dollar less refuses it before its copy", async () => {
     // A quarter of 16,000 is 4,000: exactly one first call at its worst.
     const at = world({ runCapUsdMicro: 16_000 });
     const ok = await at.runs.ask(BRIEF, signal());

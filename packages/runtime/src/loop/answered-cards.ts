@@ -216,7 +216,7 @@ export function lapsedCardUpdate(what: string, change?: string | null): string {
   return `The change you asked for was not made: ${changeWords(what, change)}. Its card closed after 10 minutes without your yes; ask again if you still want it.`;
 }
 
-/** What a card would have changed, with its values when it changes one ("... (CHF 5.00 to CHF 20.00)"). */
+/** What a card would have changed, with its values when it changes one ("... ($5.00 to $20.00)"). */
 function changeWords(what: string, change?: string | null): string {
   const words = what.trim().replace(/[.\s]+$/, "");
   return change ? `${words} (${change})` : words;

@@ -4,7 +4,7 @@ import {
   type TaskPriority,
 } from "@forerunner/runtime/priority";
 import type { HumanRequestView } from "../api/client.ts";
-import { aboutChf, chfWords, rowsTotal, usdMicroToChfMicro } from "./money.ts";
+import { aboutUsd, rowsTotal, usdWords } from "./money.ts";
 import { decisionLine, planTotalWords } from "./plan-card.ts";
 
 /*
@@ -152,71 +152,59 @@ export function planTaskOf(planTasks: HumanRequestView["planTasks"], t: IntakeCa
 /**
  * The plan card's money as the person reads it: each task's figure (the daemon's, as the Start
  * dialog will price the task once written: the learned estimate; else the plan's own) and the
- * total line ("About CHF 1.04 for the 3 tasks."). W15-72: the total is the sum of the figures
- * the rows show (each rounded to the centime), so they add up as read; under a centime in all it
- * reads "less than CHF 0.01". Exported so the real-daemon case reads the card's figure as shown
+ * total line ("About $1.04 for the 3 tasks."). W15-72: the total is the sum of the figures
+ * the rows show (each rounded to the cent), so they add up as read; under a cent in all it
+ * reads "less than $0.01". Exported so the real-daemon case reads the card's figure as shown
  * (w8g-start-money, W8f-left-24: Approve and start's start line says the same figure).
  *
- * w8g-start-tail (W8g-sm2-rate): each figure is in CHF at the daemon's rate, the one the start
- * line says the plan's figure at: the daemon's Money per plan task (`planTasks[].estimate`), and
- * a figure the daemon sent in USD only (the plan's own, from an older service) at the rate those
- * Money pairs carry. Before, the card converted at the UI's default (0.80) whatever the daemon's
- * rate was (FORERUNNER_CHF_PER_USD), so the card and the start line said two figures.
+ * w8g-start-tail (W8g-sm2-rate): each figure is the daemon's per plan task
+ * (`planTasks[].estimate`), else the plan's own (an older service).
  */
 export function intakeCardTotal(
   card: IntakeCardView,
   planTasks: HumanRequestView["planTasks"],
 ): {
   costOf: (t: IntakeCardTask) => number | undefined;
-  /** The task's figure in CHF micro-units at the daemon's rate; undefined when not known. */
-  chfOf: (t: IntakeCardTask) => number | undefined;
-  /** The row's figure as the card shows it ("about CHF 0.20"); null when not known. */
+  /** The task's figure in micro-dollars; undefined when not known. */
+  usdOf: (t: IntakeCardTask) => number | undefined;
+  /** The row's figure as the card shows it ("about $0.20"); null when not known. */
   rowWords: (t: IntakeCardTask) => string | null;
   /** The tasks a specialist does (the person's left out). */
   agentTasks: number;
-  /** The total as the card shows it, in CHF micro-units (the rows' rounded figures). */
-  shownChfMicro: number;
+  /** The total as the card shows it, in micro-dollars (the rows' rounded figures). */
+  shownUsdMicro: number;
   totalWords: string;
 } {
   const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
   const isPerson = (t: IntakeCardTask) => t.specialist === "person";
   const estimate = new Map(card.firstSession.items.map((i) => [i.key, i.estimateUsdMicro]));
-  // The daemon's rate, as its Money pairs carry it (the largest figure, so rounding is least).
-  const rate =
-    (planTasks ?? [])
-      .map((p) => p.estimate)
-      .filter((m): m is NonNullable<typeof m> => !!m && m.usdMicro > 0 && m.chfMicro > 0)
-      .sort((a, b) => b.usdMicro - a.usdMicro)[0] ?? undefined;
   const costOf = (t: IntakeCardTask) => {
     const now = planTaskOf(planTasks, t)?.estimateUsdMicro;
     if (typeof now === "number") return now;
     return t.key !== null ? estimate.get(t.key) : undefined;
   };
-  const chfOf = (t: IntakeCardTask) => {
-    const money = planTaskOf(planTasks, t)?.estimate;
-    if (money) return money.chfMicro;
-    const usd = costOf(t);
-    return usd === undefined ? undefined : usdMicroToChfMicro(usd, rate);
+  const usdOf = (t: IntakeCardTask) => {
+    return planTaskOf(planTasks, t)?.estimate?.usdMicro ?? costOf(t);
   };
   const agentTasks = tasks.filter((t) => !isPerson(t));
-  const estimated = agentTasks.filter((t) => chfOf(t) !== undefined);
-  // A01 (ADR 0008): each row says its figure in whole centimes toward zero, so the total adds
+  const estimated = agentTasks.filter((t) => usdOf(t) !== undefined);
+  // A01 (ADR 0008): each row says its figure in whole cents toward zero, so the total adds
   // the same cut figures (before: half-up, as the rows said them then); `rowsTotal` is the one
   // rule the session's start line and its review's estimate say the same total with.
-  const shownChfMicro = rowsTotal(estimated.map((t) => chfOf(t) ?? 0));
+  const shownUsdMicro = rowsTotal(estimated.map((t) => usdOf(t) ?? 0));
   return {
     costOf,
-    chfOf,
+    usdOf,
     rowWords: (t) => {
-      const chf = chfOf(t);
-      return chf === undefined ? null : aboutChf(chf);
+      const usd = usdOf(t);
+      return usd === undefined ? null : aboutUsd(usd);
     },
     agentTasks: agentTasks.length,
-    shownChfMicro,
+    shownUsdMicro,
     totalWords: planTotalWords({
       agentTasks: agentTasks.length,
       estimated: estimated.length,
-      total: chfWords(shownChfMicro),
+      total: usdWords(shownUsdMicro),
       personTasks: agentTasks.length < tasks.length,
     }),
   };

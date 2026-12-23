@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ZERO_REFUSED } from "../../../packages/commands/src/commands/budget.ts";
-import { aboutChf, chfWords, formatMoney } from "../src/lib/money.ts";
+import { aboutUsd, formatMoney, usdWords } from "../src/lib/money.ts";
 import { inAppText } from "../src/lib/plain-words.ts";
 import { money, TASKS } from "./fixtures.ts";
 import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.tsx";
@@ -65,16 +65,15 @@ describe("w15-words, wave 15 run B", () => {
         {
           key: "task:budget_stop",
           task_id: "t_empty",
-          title: '"Write the guide for members" paused at its budget of CHF 0.01',
+          title: '"Write the guide for members" paused at its budget of $0.01',
           source: "task_budget",
           continue_usd_micro: 12_500,
-          chf_per_usd: 0.8,
           done: "",
           left: [],
         },
         {
-          why: '"Write the guide for members" paused at its budget of CHF 0.01.',
-          options: ["Continue (CHF 0.01 more)", "Cancel task"],
+          why: '"Write the guide for members" paused at its budget of $0.01.',
+          options: ["Continue ($0.01 more)", "Cancel task"],
         },
       );
       return harness;
@@ -110,59 +109,59 @@ describe("w15-words, wave 15 run B", () => {
           .getAllByTestId("option-explain")
           .map((e) => e.textContent),
       ).toEqual([
-        "Adds CHF 0.01 to its budget and starts a session that goes on from where it stopped.",
+        "Adds $0.01 to its budget and starts a session that goes on from where it stopped.",
         "Drops it.",
       ]);
       expect(postedCalls(harness, "/requests/req_empty/answer")).toEqual([]);
     });
   });
 
-  describe("W15-74 (W15B-18): money under a centime never reads CHF 0.00 on screen", () => {
-    it("chfWords and aboutChf: 'less than CHF 0.01' above zero, 'CHF 0.00' for nothing", () => {
-      expect(chfWords(3_200)).toBe("less than CHF 0.01");
-      expect(chfWords(0)).toBe("CHF 0.00");
-      // A01 (ADR 0008 amendment of 2026-12-09): half a centime is under a centime, cut toward
-      // zero (before: CHF 0.01, half-up); a whole centime reads CHF 0.01.
-      expect(chfWords(5_000)).toBe("less than CHF 0.01");
-      expect(chfWords(10_000)).toBe("CHF 0.01");
-      expect(aboutChf(3_200)).toBe("less than CHF 0.01");
-      expect(aboutChf(400_000)).toBe("about CHF 0.40");
-      expect(formatMoney(money(4_000))).toBe("less than CHF 0.01");
-      expect(formatMoney(money(0))).toBe("CHF 0.00");
+  describe("W15-74 (W15B-18): money under a cent never reads $0.00 on screen", () => {
+    it("usdWords and aboutUsd: 'less than $0.01' above zero, '$0.00' for nothing", () => {
+      expect(usdWords(3_200)).toBe("less than $0.01");
+      expect(usdWords(0)).toBe("$0.00");
+      // A01 (ADR 0008 amendment of 2026-12-09): half a cent is under a cent, cut toward
+      // zero (before: $0.01, half-up); a whole cent reads $0.01.
+      expect(usdWords(5_000)).toBe("less than $0.01");
+      expect(usdWords(10_000)).toBe("$0.01");
+      expect(aboutUsd(3_200)).toBe("less than $0.01");
+      expect(aboutUsd(400_000)).toBe("about $0.40");
+      expect(formatMoney(money(3_200))).toBe("less than $0.01");
+      expect(formatMoney(money(0))).toBe("$0.00");
     });
 
     it("a running task's spend on its Tasks row and in its drawer", async () => {
       const harness = createHarness();
       addTask(harness, "t_run", "Write the note", {
         status: "in_progress",
-        spent: money(4_000),
-        actual: money(4_000),
+        spent: money(3_200),
+        actual: money(3_200),
       });
       renderApp("/projects/proj_atlas/tasks?task=t_run", harness);
       const row = await rowOf("t_run");
-      expect(row).toHaveTextContent("less than CHF 0.01");
-      expect(row).not.toHaveTextContent("CHF 0.00");
+      expect(row).toHaveTextContent("less than $0.01");
+      expect(row).not.toHaveTextContent("$0.00");
       const drawer = await screen.findByTestId("task-drawer");
-      expect(drawer).toHaveTextContent("spent less than CHF 0.01");
+      expect(drawer).toHaveTextContent("spent less than $0.01");
     });
 
     it("the session's budget meter and the log's cost column", async () => {
       const harness = createHarness();
       const session = harness.daemon.state.sessions[0];
-      if (session) session.spent = money(4_000);
+      if (session) session.spent = money(3_200);
       const event = harness.daemon.state.events.find((e) => e.id === "ev_5");
-      if (event) event.cost = money(4_000);
+      if (event) event.cost = money(3_200);
       renderApp("/sessions/sess_1", harness);
       const header = await screen.findByTestId("session-header");
       await waitFor(() =>
         expect(within(header).getByTestId("session-spend")).toHaveTextContent(
-          "less than CHF 0.01 of CHF 5.00",
+          "less than $0.01 of $5.00",
         ),
       );
       const rows = await screen.findAllByTestId("event-row");
       const finished = rows.find((r) => r.getAttribute("data-seq") === "5") as HTMLElement;
-      expect(finished).toHaveTextContent("less than CHF 0.01");
-      expect(finished).not.toHaveTextContent("CHF 0.00");
+      expect(finished).toHaveTextContent("less than $0.01");
+      expect(finished).not.toHaveTextContent("$0.00");
     });
   });
   describe("W15B-15: the session log shows no raw level word", () => {
@@ -257,14 +256,14 @@ describe("w15-words, wave 15 run B", () => {
       const harness = createHarness();
       harness.daemon.state.requests.unshift(
         planCard([
-          { key: "a", title: "Write the flyer", specialist: "writer-marketing", usd: 250_000 },
+          { key: "a", title: "Write the flyer", specialist: "writer-marketing", usd: 200_000 },
           { key: "b", title: "Build the page", specialist: "coder", usd: 400_000 },
         ]) as never,
       );
       renderApp("/inbox", harness);
       const card = await screen.findByTestId("intake-card");
       const tasks = within(card).getAllByTestId("intake-task");
-      expect(tasks[0]).toHaveTextContent("Write the flyer · writer · about CHF 0.20");
+      expect(tasks[0]).toHaveTextContent("Write the flyer · writer · about $0.20");
       expect(card).not.toHaveTextContent("writer-marketing");
     });
 
@@ -345,8 +344,8 @@ describe("w15-words, wave 15 run B", () => {
       });
     });
   });
-  describe("W15B-16: on and off; CHF 0.00 with what to do", () => {
-    it("Settings: the session budget's 0 says CHF 0.00 and what to do; a negative amount says CHF 0.00 too", async () => {
+  describe("W15B-16: on and off; $0.00 with what to do", () => {
+    it("Settings: the session budget's 0 says $0.00 and what to do; a negative amount says $0.00 too", async () => {
       const user = userEvent.setup();
       const harness = createHarness();
       renderApp("/settings", harness);
@@ -362,17 +361,17 @@ describe("w15-words, wave 15 run B", () => {
         ZERO_REFUSED.session,
       );
       expect(ZERO_REFUSED.session).toBe(
-        "The budget per session must be more than CHF 0.00: a session plans its work within it. Enter the most a session may spend.",
+        "The budget per session must be more than $0.00: a session plans its work within it. Enter the most a session may spend.",
       );
       await user.clear(input);
       await user.type(input, "-3");
       expect(within(dialog).getByTestId("setting-value-problem")).toHaveTextContent(
-        "The amount must be CHF 0.00 or more.",
+        "The amount must be $0.00 or more.",
       );
       expect(within(dialog).getByTestId("setting-apply")).toBeDisabled();
     });
 
-    it("the Start dialog's budget of 0 says CHF 0.00", async () => {
+    it("the Start dialog's budget of 0 says $0.00", async () => {
       const user = userEvent.setup();
       const harness = createHarness();
       renderApp("/projects/proj_atlas", harness);
@@ -384,7 +383,7 @@ describe("w15-words, wave 15 run B", () => {
         await user.clear(budget);
         await user.type(budget, typed);
         expect(within(dialog).getByTestId("start-session-budget-error")).toHaveTextContent(
-          "The budget must be more than CHF 0.00.",
+          "The budget must be more than $0.00.",
         );
       }
     });
@@ -398,17 +397,17 @@ describe("w15-words, wave 15 run B", () => {
           source: "ui",
           confirm: "tap",
         });
-      const zero = await run("budget.set", { scope: "session", amountChf: 0 });
+      const zero = await run("budget.set", { scope: "session", amountUsd: 0 });
       expect(zero.status).toBe("refused");
       expect(zero.reason).toBe(ZERO_REFUSED.session);
       // The same literals real-daemon-core.test.ts "w15-words, wave 15 run B" reads from the
       // daemon.
       expect(
-        (await run("budget.set", { scope: "session", amountChf: 8, project: "proj_atlas" }))
+        (await run("budget.set", { scope: "session", amountUsd: 8, project: "proj_atlas" }))
           .sentence,
-      ).toBe("Raised the session budget for Atlas from CHF 5.00 to CHF 8.00. Undo.");
-      expect((await run("budget.set", { scope: "month", amountChf: 3 })).sentence).toBe(
-        "Lowered the monthly cap from CHF 150.00 to CHF 3.00. Undo.",
+      ).toBe("Raised the session budget for Atlas from $5.00 to $8.00. Undo.");
+      expect((await run("budget.set", { scope: "month", amountUsd: 3 })).sentence).toBe(
+        "Lowered the monthly cap from $150.00 to $3.00. Undo.",
       );
       const fast = await run("settings.set", {
         key: "fast_mode",
@@ -443,34 +442,34 @@ describe("w15-words, wave 15 run B", () => {
       return dialog;
     };
 
-    // d1116-budget-all (BA-10): each task's price holds its review part (CHF 0.07 for these
-    // tier-2 tasks), so the session that runs the first and leaves the rest out is CHF 0.20
-    // (before: CHF 0.04, each task CHF 0.02).
-    it("CHF 0.20 with four tasks left out: one line, three named, then 'and 1 more'", async () => {
-      const harness = seed(["About page", "Contact page", "Menu", "Footer"], 25_000);
+    // d1116-budget-all (BA-10): each task's price holds its review part ($0.09 for these
+    // tier-2 tasks), so the session that runs the first and leaves the rest out is $0.20
+    // (before: $0.04, each task $0.02).
+    it("$0.20 with four tasks left out: one line, three named, then 'and 1 more'", async () => {
+      const harness = seed(["About page", "Contact page", "Menu", "Footer"], 20_000);
       const dialog = await openWithBudget(harness, "0.20");
       await waitFor(() =>
         expect(within(dialog).getAllByTestId("start-session-over-budget")).toHaveLength(1),
       );
       expect(within(dialog).getByTestId("start-session-over-budget")).toHaveTextContent(
-        '"About page" (about CHF 0.09), "Contact page" (about CHF 0.09), "Menu" (about CHF 0.09) and 1 more may be left for next time: the tasks that run first take about CHF 0.09 of this session\'s work budget of CHF 0.16 (the budget less a fifth kept for reviews). Give the session a larger budget to be sure they run.',
+        '"About page" (about $0.11), "Contact page" (about $0.11), "Menu" (about $0.11) and 1 more may be left for next time: the tasks that run first take about $0.11 of this session\'s work budget of $0.16 (the budget less a fifth kept for reviews). Give the session a larger budget to be sure they run.',
       );
       expect(within(dialog).queryByTestId("start-session-more")).toBeNull();
     });
 
-    it("CHF 0.20 with three tasks left out: one line names the three", async () => {
-      const harness = seed(["About page", "Contact page", "Menu"], 25_000);
+    it("$0.20 with three tasks left out: one line names the three", async () => {
+      const harness = seed(["About page", "Contact page", "Menu"], 20_000);
       const dialog = await openWithBudget(harness, "0.20");
       await waitFor(() =>
         expect(within(dialog).getAllByTestId("start-session-over-budget")).toHaveLength(1),
       );
       expect(within(dialog).getByTestId("start-session-over-budget")).toHaveTextContent(
-        /^"About page" \(about CHF 0\.09\), "Contact page" \(about CHF 0\.09\) and "Menu" \(about CHF 0\.09\) may be left for next time: /,
+        /^"About page" \(about \$0\.11\), "Contact page" \(about \$0\.11\) and "Menu" \(about \$0\.11\) may be left for next time: /,
       );
     });
 
     it("tasks each larger than the work budget: the first runs with the warning, the ones after it are named once, then 'and N more'", async () => {
-      const harness = seed(["About page", "Contact page", "Menu", "Footer"], 100_000);
+      const harness = seed(["About page", "Contact page", "Menu", "Footer"], 80_000);
       const dialog = await openWithBudget(harness, "0.04");
       // d1109-oversize-start (D4): the first runs with what the session has. d1109-oversize-pause
       // (OP-0, the owner's answer 5): the tasks after it come after it, in one line (before: a
@@ -478,7 +477,7 @@ describe("w15-words, wave 15 run B", () => {
       await waitFor(() =>
         expect(within(dialog).getByTestId("start-session-oversized")).toHaveTextContent(
           // d1116-budget-all (BA-10): with its review part (before: 0.08).
-          /^"Decide the versioning scheme" needs about CHF 0\.15, more than this session's work budget of CHF 0\.03: /,
+          /^"Decide the versioning scheme" needs about \$0\.17, more than this session's work budget of \$0\.03: /,
         ),
       );
       expect(within(dialog).getByTestId("start-session-comes-after")).toHaveTextContent(
@@ -571,26 +570,26 @@ describe("w15-words, wave 15 run B", () => {
       version: 1,
     });
 
-    it("three tasks of about CHF 0.44 each read About CHF 1.32, never CHF 1.33", async () => {
+    it("three tasks of about $0.44 each read About $1.32, never $1.33", async () => {
       const harness = createHarness();
-      // USD 555,000 micro is CHF 0.444 at 0.8: each row rounds to CHF 0.44, the sum to CHF 1.33.
+      // $0.444 each: each row rounds to $0.44, the sum of $1.332 alone to $1.33.
       harness.daemon.state.requests.unshift(
         planCard([
-          { key: "a", title: "Build the page", usd: 555_000 },
-          { key: "b", title: "Write the copy", usd: 555_000 },
-          { key: "c", title: "Test the page", usd: 555_000 },
+          { key: "a", title: "Build the page", usd: 444_000 },
+          { key: "b", title: "Write the copy", usd: 444_000 },
+          { key: "c", title: "Test the page", usd: 444_000 },
         ]) as never,
       );
       renderApp("/inbox", harness);
       const card = await screen.findByTestId("intake-card");
       for (const row of within(card).getAllByTestId("intake-task"))
-        expect(row).toHaveTextContent("about CHF 0.44");
+        expect(row).toHaveTextContent("about $0.44");
       expect(within(card).getByTestId("intake-total")).toHaveTextContent(
-        "About CHF 1.32 for the 3 tasks.",
+        "About $1.32 for the 3 tasks.",
       );
     });
 
-    it("tasks each under a centime still read less than CHF 0.01 in total", async () => {
+    it("tasks each under a cent still read less than $0.01 in total", async () => {
       const harness = createHarness();
       harness.daemon.state.requests.unshift(
         planCard([
@@ -601,7 +600,7 @@ describe("w15-words, wave 15 run B", () => {
       renderApp("/inbox", harness);
       const card = await screen.findByTestId("intake-card");
       expect(within(card).getByTestId("intake-total")).toHaveTextContent(
-        "Less than CHF 0.01 for the 2 tasks.",
+        "Less than $0.01 for the 2 tasks.",
       );
     });
   });
@@ -633,7 +632,7 @@ describe("w15-words, wave 15 run B", () => {
       const user = userEvent.setup();
       const harness = createHarness();
       const lowered = await harness.client.executeCommands({
-        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
+        commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 100 } }],
         source: "ui",
         confirm: "tap",
       });

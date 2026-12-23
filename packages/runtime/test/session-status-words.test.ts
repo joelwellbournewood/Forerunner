@@ -55,7 +55,6 @@ describe("session status words", () => {
         runner: "pc",
       } as never,
       "Alice",
-      0.8,
     );
     expect(view.statusText).toBe("Ended: 1 task needs you");
   });
@@ -90,11 +89,11 @@ describe("a session stopped at an outer limit names it (budget-stop)", () => {
     );
     expect(endedStatusText("stopped", "budget_exceeded", 0)).toBe("Stopped: the budget is used");
     expect(stopWords("budget_month", 230_000)).toBe(
-      "Ended before this month's cap of CHF 0.23 ran out.",
+      "Ended before this month's cap of $0.23 ran out.",
     );
     expect(stopWords("budget_month")).toBe("Ended before this month's cap ran out.");
     expect(stopWords("budget_project", 400_000)).toBe(
-      "Ended before the project's budget of CHF 0.40 ran out.",
+      "Ended before the project's budget of $0.40 ran out.",
     );
     expect(stopWords("budget_plan")).toBe(
       "Ended before the share of your Claude subscription that Forerunner may use ran out.",
@@ -112,17 +111,17 @@ describe("a session stopped at an outer limit names it (budget-stop)", () => {
         waiting: [],
         waitingForDocker: [],
         stopReason: "budget_month",
-        stopCapChfMicro: 230_000,
-        spentChfMicro: 40_000,
+        stopCapUsdMicro: 230_000,
+        spentUsdMicro: 40_000,
       },
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 5_000_000,
+      sessionCapUsdMicro: 5_000_000,
       openTasks: 1,
     });
     expect(lines).toEqual([
       '"Write the manual" needs your decision (Inbox).',
-      "Ended before this month's cap of CHF 0.23 ran out. CHF 0.04.",
+      "Ended before this month's cap of $0.23 ran out. $0.04.",
     ]);
     // News: the Update says it (it is not only money and a stop the person made).
     expect(isNewsLine(lines[1] ?? "")).toBe(true);
@@ -130,7 +129,7 @@ describe("a session stopped at an outer limit names it (budget-stop)", () => {
 });
 
 describe("w8-l4-leftovers, wave 8: no 'budget used' sentence while room is left (L4i-left-30)", () => {
-  const facts = (stopReason: string, workLeftChfMicro: number) => ({
+  const facts = (stopReason: string, workLeftUsdMicro: number) => ({
     outcome: {
       done: [],
       failed: [],
@@ -139,43 +138,43 @@ describe("w8-l4-leftovers, wave 8: no 'budget used' sentence while room is left 
       waiting: [],
       waitingForDocker: [],
       stopReason,
-      spentChfMicro: 300_000,
+      spentUsdMicro: 300_000,
     },
     inReview: [],
     leftOutForBudget: [
-      { id: "t4", title: "About page", estimateChfMicro: 430_000, reason: "after_others" as const },
+      { id: "t4", title: "About page", estimateUsdMicro: 430_000, reason: "after_others" as const },
     ],
-    sessionCapChfMicro: 5_000_000,
-    workBudgetChfMicro: 4_000_000,
-    workLeftChfMicro,
+    sessionCapUsdMicro: 5_000_000,
+    workBudgetUsdMicro: 4_000_000,
+    workLeftUsdMicro,
     openTasks: 2,
   });
 
   it("a larger task's pause that ended the session with room left never says the budget was used", () => {
     const text = sessionResultLines(facts("budget_project", 3_700_000)).join("\n");
     expect(text).toContain(
-      'Left for next time: "About page" (about CHF 0.43); it did not fit this session\'s work budget after the tasks before it.',
+      'Left for next time: "About page" (about $0.43); it did not fit this session\'s work budget after the tasks before it.',
     );
     expect(text).not.toMatch(/was used/);
   });
 
   it("a session its own budget ended still says so", () => {
     expect(sessionResultLines(facts("budget_exceeded", 3_700_000)).join("\n")).toContain(
-      'Left for next time: "About page" (about CHF 0.43); this session\'s CHF 5.00 was used.',
+      'Left for next time: "About page" (about $0.43); this session\'s $5.00 was used.',
     );
   });
 
   // w8-l4-leftovers-chat (W8b-left-9 (c)): a session that completed with room left goes through
   // the same condition: no 'was used' while room is left, and 'was used' once less than a
-  // centime of its work budget is left.
-  it("a session that completed with room left never says the budget was used; one with less than a centime left does", () => {
+  // cent of its work budget is left.
+  it("a session that completed with room left never says the budget was used; one with less than a cent left does", () => {
     const roomy = sessionResultLines(facts("completed", 3_700_000)).join("\n");
     expect(roomy).toContain(
-      'Left for next time: "About page" (about CHF 0.43); it did not fit this session\'s work budget after the tasks before it.',
+      'Left for next time: "About page" (about $0.43); it did not fit this session\'s work budget after the tasks before it.',
     );
     expect(roomy).not.toMatch(/was used/);
     expect(sessionResultLines(facts("completed", 4_000)).join("\n")).toContain(
-      'Left for next time: "About page" (about CHF 0.43); this session\'s CHF 5.00 was used.',
+      'Left for next time: "About page" (about $0.43); this session\'s $5.00 was used.',
     );
   });
 });
@@ -218,44 +217,44 @@ describe("w8-l4-leftovers, wave 8: one wording for a task whose review waits (L4
  * outer limit says "paused before it ran out" while some of it is left (what the task spent is
  * below it), wrap-up or hard stop alike, and "paused at it" only once the spend reached it; the
  * session's badge, end line and result follow the session's own spend the same way. Before, a
- * hard stop read '"X" paused at the project's budget of CHF 0.06' with half of it unspent, beside
- * "Ended before the project's budget of CHF 0.06 ran out.".
+ * hard stop read '"X" paused at the project's budget of $0.06' with half of it unspent, beside
+ * "Ended before the project's budget of $0.06 ran out.".
  */
 describe("w8-l4-leftovers, wave 8: one wording for a pause under an outer limit (L4i-left-28)", () => {
   const task = { title: "Write the heron page" };
   const stop = (spentUsdMicro: number) => ({
-    capUsdMicro: 75_000,
+    capUsdMicro: 60_000,
     spentUsdMicro,
     source: "project" as const,
     specialist: "coder",
     stoppedBy: "budget" as const,
   });
   it("the card's title and the task's row: before it ran out while some is left, at it once spent", () => {
-    expect(budgetStopTitle(task, stop(37_500), 0.8)).toBe(
+    expect(budgetStopTitle(task, stop(30_000))).toBe(
       '"Write the heron page" paused before the project\'s budget ran out',
     );
-    expect(budgetStopTitle(task, stop(84_000), 0.8)).toBe(
-      '"Write the heron page" paused at the project\'s budget of CHF 0.06',
+    expect(budgetStopTitle(task, stop(67_000))).toBe(
+      '"Write the heron page" paused at the project\'s budget of $0.06',
     );
-    expect(
-      budgetStopTitle(task, { ...stop(1_000), source: "month", capUsdMicro: 125_000 }, 0.8),
-    ).toBe('"Write the heron page" paused before this month\'s cap ran out');
-    expect(budgetStopTitle(task, { ...stop(1_000), source: "plan" }, 0.8)).toBe(
+    expect(budgetStopTitle(task, { ...stop(1_000), source: "month", capUsdMicro: 100_000 })).toBe(
+      '"Write the heron page" paused before this month\'s cap ran out',
+    );
+    expect(budgetStopTitle(task, { ...stop(1_000), source: "plan" })).toBe(
       '"Write the heron page" paused before your Claude subscription\'s share ran out',
     );
     // A limit Continue lifts keeps its own words (its budget, the session's budget).
-    expect(budgetStopTitle(task, { ...stop(1_000), source: "task_budget" }, 0.8)).toBe(
-      '"Write the heron page" paused at its budget of CHF 0.06',
+    expect(budgetStopTitle(task, { ...stop(1_000), source: "task_budget" })).toBe(
+      '"Write the heron page" paused at its budget of $0.06',
     );
     const card = (spent: number) => ({
       key: "task:budget_stop",
       source: "project",
       stopped_by: "budget",
-      cap_usd_micro: 75_000,
+      cap_usd_micro: 60_000,
       spent_usd_micro: spent,
     });
-    expect(budgetPauseLabelOf(card(37_500))).toBe("Paused before the project's budget ran out");
-    expect(budgetPauseLabelOf(card(84_000))).toBe("Paused at the project's budget");
+    expect(budgetPauseLabelOf(card(30_000))).toBe("Paused before the project's budget ran out");
+    expect(budgetPauseLabelOf(card(67_000))).toBe("Paused at the project's budget");
   });
   it("the session's badge and result line: ended before it ran out, stopped at it once spent", () => {
     expect(sessionStatusText("stopped", "budget_project")).toBe(
@@ -265,10 +264,10 @@ describe("w8-l4-leftovers, wave 8: one wording for a pause under an outer limit 
       "Stopped at the project's budget",
     );
     expect(stopWords("budget_project", 60_000, 30_000)).toBe(
-      "Ended before the project's budget of CHF 0.06 ran out.",
+      "Ended before the project's budget of $0.06 ran out.",
     );
     expect(stopWords("budget_project", 60_000, 67_000)).toBe(
-      "Stopped at the project's budget of CHF 0.06.",
+      "Stopped at the project's budget of $0.06.",
     );
   });
 });
@@ -325,10 +324,10 @@ describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
       "Stopped at 80% of your Claude subscription's share",
     );
     expect(lineSentence("month", 1_000_000)).toBe(
-      "No new task starts past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.",
+      "No new task starts past 80% of this month's cap of $1.00: raise it in Settings, or wait for next month.",
     );
     expect(lineSentence("project", 2_500_000, true)).toBe(
-      "No new task started past 80% of the project's budget of CHF 2.50: raise it in Settings.",
+      "No new task started past 80% of the project's budget of $2.50: raise it in Settings.",
     );
     // Past the subscription's line nothing goes on by itself (no card, no wake: the tasks are
     // plain ready rows), so the words say what the person does; "it goes on once ..." is the
@@ -344,19 +343,15 @@ describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
     for (const level of ["month", "project", "plan"] as const)
       expect(lineSentence(level, 40_000_000, true).length, level).toBeLessThanOrEqual(120);
     // The log names the tasks that did not start, at most three, then how many more.
-    expect(outerLineLogText({ level: "month", capUsdMicro: 1_250_000 }, ["A"], 0.8)).toBe(
-      '"A" did not start: no new task starts past 80% of this month\'s cap of CHF 1.00; raise it in Settings, or wait for next month.',
+    expect(outerLineLogText({ level: "month", capUsdMicro: 1_000_000 }, ["A"])).toBe(
+      '"A" did not start: no new task starts past 80% of this month\'s cap of $1.00; raise it in Settings, or wait for next month.',
     );
     expect(
-      outerLineLogText(
-        { level: "project", capUsdMicro: 1_250_000 },
-        ["A", "B", "C", "D", "E"],
-        0.8,
-      ),
+      outerLineLogText({ level: "project", capUsdMicro: 1_000_000 }, ["A", "B", "C", "D", "E"]),
     ).toBe(
-      '"A", "B", "C" and 2 more did not start: no new task starts past 80% of the project\'s budget of CHF 1.00; raise it in Settings.',
+      '"A", "B", "C" and 2 more did not start: no new task starts past 80% of the project\'s budget of $1.00; raise it in Settings.',
     );
-    expect(outerLineLogText({ level: "plan", capUsdMicro: 1 }, ["A", "B"], 0.8)).toBe(
+    expect(outerLineLogText({ level: "plan", capUsdMicro: 1 }, ["A", "B"])).toBe(
       '"A" and "B" did not start: no new task starts past 80% of your Claude subscription\'s share; press Start next month, or raise its allowance first.',
     );
   });

@@ -14,13 +14,13 @@ const TOKEN = ["ghp", "_", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].join(""); // 
 describe("w8-shared-repo, wave 8: the guide names the project as the board does (W8b-left-1)", () => {
   for (const [kind, name] of [
     ["an email address", "Team site ada@example.com"],
-    ["a CHF figure", "Team site CHF 120"],
+    ["a dollar figure", "Team site $120"],
     ["a token-like string", `Team site ${TOKEN}`],
   ] as const) {
     it(`a project name holding ${kind}: the guide's title, its lines and the status issue's title in it, and the docs pull request's words name it without that`, () => {
       expect(guideNameOf(name)).toBe("Team site");
       const facts = guideFactsOf(
-        { name, goal: `A site; mail ada@example.com about CHF 40`, settings: {} },
+        { name, goal: `A site; mail ada@example.com about $40`, settings: {} },
         { dir: null, defaultBranch: "main" },
       );
       expect(facts.name).toBe("Team site");

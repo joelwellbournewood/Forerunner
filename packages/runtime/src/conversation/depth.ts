@@ -1,5 +1,11 @@
 import type { ModelTier } from "../provider/types.ts";
-import { unitsDown } from "../session/money-words.ts";
+import {
+  ceilToCents,
+  floorToCents,
+  formatUsd,
+  MICRO_PER_CENT,
+  usdWords,
+} from "../session/money-words.ts";
 import { NO_MODEL_CHAT_LINK } from "../setup/no-model.ts";
 
 /**
@@ -230,90 +236,51 @@ export function modelName(tier: ModelTier): string {
   return tier.charAt(0).toUpperCase() + tier.slice(1);
 }
 
-/** Whole centimes of a USD micro amount at the day's rate, rounded up (an "at most" never rounds down). */
-export function centimesUp(usdMicro: number, chfPerUsd: number): number {
-  const chfMicro = Math.max(0, usdMicro) * chfPerUsd;
-  return Math.ceil(chfMicro / 10_000 - 1e-9);
+/** Whole cents of an amount, rounded up (an "at most" never rounds down). */
+export function centsUp(usdMicro: number): number {
+  return ceilToCents(Math.max(0, Math.round(usdMicro))) / MICRO_PER_CENT;
 }
 
-/** "CHF 0.15" for an amount, rounded up to the centime (CHF only, design §5 rule 7). */
-export function chfUp(usdMicro: number, chfPerUsd: number): string {
-  return `CHF ${(centimesUp(usdMicro, chfPerUsd) / 100).toFixed(2)}`;
+/** "$0.15" for an amount, rounded up to the cent. */
+export function usdUp(usdMicro: number): string {
+  return formatUsd(centsUp(usdMicro) * MICRO_PER_CENT);
 }
 
-/**
- * A spent amount in a footer: "CHF 0.06", or "under CHF 0.01" below a centime (w15-words), in
- * the whole centimes it holds (A01; ADR 0008): before, CHF 0.065 read CHF 0.07.
- */
-export function chfSpent(usdMicro: number, chfPerUsd: number): string {
-  const chfMicro = Math.round(Math.max(0, usdMicro) * chfPerUsd);
-  if (chfMicro < 10_000) return "under CHF 0.01";
-  return `CHF ${(unitsDown(chfMicro, 2) / 100).toFixed(2)}`;
+/** A spent amount in a footer: "$0.06", or "less than $0.01". */
+export function usdSpent(usdMicro: number): string {
+  return usdWords(Math.max(1, Math.round(usdMicro)));
 }
 
-/** USD micro of a CHF amount at the day's rate. */
-export function chfToUsdMicroAt(chf: number, chfPerUsd: number): number {
-  return Math.round((Math.max(0, chf) * 1_000_000) / (chfPerUsd > 0 ? chfPerUsd : 1));
+/** Micro-dollars of a dollar amount. */
+export function microOfUsd(usd: number): number {
+  return Math.round(Math.max(0, usd) * 1_000_000);
 }
 
 /**
- * The USD micro amount of whole centimes at the day's rate, never more than the centimes say
- * (its `centimesUp` is the same centimes): what a line that shows "CHF 0.21" covers.
- */
-export function usdMicroOfCentimes(centimes: number, chfPerUsd: number): number {
-  const at = chfToUsdMicroAt(Math.max(0, centimes) / 100, chfPerUsd);
-  return centimesUp(at, chfPerUsd) > centimes ? at - 1 : at;
-}
-
-/**
- * The "at most" a yes covers: twice the estimate, never below `floor`, rounded up to the centime
- * (l4-chat-depth, L4-chat-201): the stored amount is the CHF on the line. Before, a floor above
+ * The "at most" a yes covers: twice the estimate, never below `floor`, rounded up to the cent
+ * (l4-chat-depth, L4-chat-201): the stored amount is the amount on the line. Before, a floor above
  * twice the estimate was stored unrounded, so the Go ahead's own turn (whose context the offered
  * turn had grown) measured a floor above it and asked again, every time.
  */
-export function atMostOf(
-  estimateUsdMicro: number,
-  floorUsdMicro: number,
-  chfPerUsd: number,
-): number {
-  const centimes = Math.max(
-    centimesUp(2 * estimateUsdMicro, chfPerUsd),
-    centimesUp(floorUsdMicro, chfPerUsd),
-  );
-  return usdMicroOfCentimes(centimes, chfPerUsd);
+export function atMostOf(estimateUsdMicro: number, floorUsdMicro: number): number {
+  return Math.max(centsUp(2 * estimateUsdMicro), centsUp(floorUsdMicro)) * MICRO_PER_CENT;
 }
 
 /**
- * A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
- * own figure): the CHF an ask line says as its "at most" (`askLine`'s `chfUp`, the centimes it
- * holds rounded up), kept with the offer so a Go ahead on another day's rate budgets that CHF.
+ * What a yes covers: the amount its line said, in whole cents, so the pass's budget and its "at
+ * most" step say that figure. An offer an earlier version stored may hold part of a cent more.
  */
-export function atMostChfOf(atMostUsdMicro: number, chfPerUsd: number): number {
-  return centimesUp(atMostUsdMicro, chfPerUsd) * 10_000;
-}
-
-/**
- * What a yes covers, in USD at today's rate: the CHF its line said (`atMostChfMicro`), so the
- * pass's budget and its "at most" step say that figure and it spends no more CHF than the person
- * accepted. Before, the yes kept the USD of the offer's day, which at a higher rate spent more CHF
- * than the line said, and the step said another "at most". An offer stored before keeps its USD.
- */
-export function yesUsdMicro(
-  yes: { atMostUsdMicro: number; atMostChfMicro?: number },
-  chfPerUsd: number,
-): number {
-  return yes.atMostChfMicro !== undefined
-    ? usdMicroOfCentimes(Math.floor(yes.atMostChfMicro / 10_000), chfPerUsd)
-    : yes.atMostUsdMicro;
+export function yesUsdMicro(yes: { atMostUsdMicro: number }): number {
+  return floorToCents(yes.atMostUsdMicro);
 }
 
 /**
  * Whether a yes for `atMostUsdMicro` still covers a pass whose floor is `floorUsdMicro`, judged
- * as the person was shown it (L4-chat-201): in whole centimes, so a floor a few tokens larger on
+ * as the person was shown it (L4-chat-201): in whole cents, so a floor a few tokens larger on
  * the Go ahead's own turn is the same figure, and only a real change of price asks again.
  */
-export function yesCovers(atMostUsdMicro: number, floorUsdMicro: number, chfPerUsd: number) {
-  return centimesUp(floorUsdMicro, chfPerUsd) <= centimesUp(atMostUsdMicro, chfPerUsd);
+export function yesCovers(atMostUsdMicro: number, floorUsdMicro: number) {
+  return centsUp(floorUsdMicro) <= centsUp(atMostUsdMicro);
 }
 
 /** A longer answer's time when none was measured yet (the five-call estimate's partner). */
@@ -355,7 +322,6 @@ export interface PassFigures {
   estimateUsdMicro: number;
   atMostUsdMicro: number;
   seconds: number;
-  chfPerUsd: number;
   credential?: CredentialWords | null;
 }
 
@@ -372,11 +338,11 @@ export function askLine(f: PassFigures): string {
       : "a stronger model";
   const time = secondsWords(f.seconds);
   if (f.credential?.kind === "subscription" && !f.credential.notFirst)
-    return `This needs ${what}: about ${time} on your Claude plan (about ${chfUp(f.estimateUsdMicro, f.chfPerUsd)} at API prices). Go ahead?`;
+    return `This needs ${what}: about ${time} on your Claude plan (about ${usdUp(f.estimateUsdMicro)} at API prices). Go ahead?`;
   const on = f.credential?.notFirst
     ? ` on ${credentialName(f.credential.kind)} while ${credentialName(f.credential.notFirst.firstKind)} rests`
     : "";
-  return `This needs ${what}${on}: about ${chfUp(f.estimateUsdMicro, f.chfPerUsd)} (at most ${chfUp(f.atMostUsdMicro, f.chfPerUsd)}) and ${time}. Go ahead?`;
+  return `This needs ${what}${on}: about ${usdUp(f.estimateUsdMicro)} (at most ${usdUp(f.atMostUsdMicro)}) and ${time}. Go ahead?`;
 }
 
 /** The step when the pass starts: with which model, about how long, at most what (its budget). */
@@ -385,7 +351,7 @@ export function handOverStep(f: PassFigures & { budgetUsdMicro: number }): strin
   const time = secondsWords(f.seconds);
   if (f.credential?.kind === "subscription")
     return `Thinking it through ${who} on your Claude plan: about ${time}.`;
-  return `Thinking it through ${who}: about ${time}, at most ${chfUp(f.budgetUsdMicro, f.chfPerUsd)}.`;
+  return `Thinking it through ${who}: about ${time}, at most ${usdUp(f.budgetUsdMicro)}.`;
 }
 
 /** The step when the pass hears the wrap-up. */
@@ -405,25 +371,22 @@ export function footerWords(o: {
   sameModel: boolean;
   durationMs: number;
   costUsdMicro: number;
-  chfPerUsd: number;
   subscription?: boolean;
 }): string {
   const who = o.sameModel ? "more carefully" : `with ${modelName(o.tier)}`;
   const secs = Math.max(1, Math.round(o.durationMs / 1000));
-  const money = o.subscription ? "on your Claude plan" : chfSpent(o.costUsdMicro, o.chfPerUsd);
+  const money = o.subscription ? "on your Claude plan" : usdSpent(o.costUsdMicro);
   return `Thought it through ${who} · ${secs} s · ${money}`;
 }
 
 /** The line under an answer the person stopped. */
-export function stoppedWords(costUsdMicro: number, chfPerUsd: number): string {
-  return `You stopped this answer: ${chfSpent(costUsdMicro, chfPerUsd)} spent.`;
+export function stoppedWords(costUsdMicro: number): string {
+  return `You stopped this answer: ${usdSpent(costUsdMicro)} spent.`;
 }
 
 /** Under a quick answer whose hand-over was refused: what a closer look would take, with Think it through. */
-export function closerLookWords(
-  f: Pick<PassFigures, "seconds" | "estimateUsdMicro" | "chfPerUsd">,
-): string {
-  return `This needs a closer look: about ${secondsWords(f.seconds)}, about ${chfUp(f.estimateUsdMicro, f.chfPerUsd)}.`;
+export function closerLookWords(f: Pick<PassFigures, "seconds" | "estimateUsdMicro">): string {
+  return `This needs a closer look: about ${secondsWords(f.seconds)}, about ${usdUp(f.estimateUsdMicro)}.`;
 }
 
 /** Which outer cap leaves too little for a closer look. */
@@ -446,12 +409,12 @@ export function capWords(level: CapLevel): string {
  * "at most" the press allows (the press is the person's yes for it).
  */
 export function thinkItThroughExplain(
-  f: Pick<PassFigures, "seconds" | "atMostUsdMicro" | "chfPerUsd" | "credential">,
+  f: Pick<PassFigures, "seconds" | "atMostUsdMicro" | "credential">,
 ): string {
   const time = secondsWords(f.seconds);
   if (f.credential?.kind === "subscription" && !f.credential.notFirst)
-    return `Thinks longer on this model: about ${time} on your Claude plan, at most ${chfUp(f.atMostUsdMicro, f.chfPerUsd)} at API prices.`;
-  return `Thinks longer on this model: about ${time}, at most ${chfUp(f.atMostUsdMicro, f.chfPerUsd)}.`;
+    return `Thinks longer on this model: about ${time} on your Claude plan, at most ${usdUp(f.atMostUsdMicro)} at API prices.`;
+  return `Thinks longer on this model: about ${time}, at most ${usdUp(f.atMostUsdMicro)}.`;
 }
 
 /** A person's line Forerunner closed on before answering (a restart): with Ask again. */
@@ -609,7 +572,6 @@ export function thoroughFact(o: {
   /** `yes`: Go ahead, a typed yes or Think it through; `asked`: the person's own words; `handed`: the quick answer's hand-over. */
   by: "yes" | "asked" | "handed";
   budgetUsdMicro: number;
-  chfPerUsd: number;
 }): string {
   const what = o.sameModel
     ? "the longer look on this model"
@@ -620,7 +582,7 @@ export function thoroughFact(o: {
       : o.by === "asked"
         ? "that the person asked for"
         : "that the quick answer handed over";
-  return `${what} ${who} (at most ${chfUp(o.budgetUsdMicro, o.chfPerUsd)})`;
+  return `${what} ${who} (at most ${usdUp(o.budgetUsdMicro)})`;
 }
 
 /** The wrap-up a thorough pass hears once, through the loop's wrapUp option (ADR 0112's mechanism). */
@@ -635,12 +597,12 @@ export const CHAT_WRAP_UP =
  */
 export function thinkingLongerFact(
   o:
-    | { state: "goes_ahead"; amountUsdMicro: number; chfPerUsd: number }
+    | { state: "goes_ahead"; amountUsdMicro: number }
     | { state: "asks" | "spoken" | "room" | "none" },
 ): string {
   switch (o.state) {
     case "goes_ahead":
-      return `available: call answer_thoroughly; the app goes ahead up to ${chfUp(o.amountUsdMicro, o.chfPerUsd)} on this model`;
+      return `available: call answer_thoroughly; the app goes ahead up to ${usdUp(o.amountUsdMicro)} on this model`;
     case "asks":
       return "available: call answer_thoroughly; the app asks the person with the cost (never ask in your own words)";
     case "spoken":
@@ -652,5 +614,5 @@ export function thinkingLongerFact(
   }
 }
 
-/** The person's amount by default: CHF 0.10 (the session lead's reading of "expensive"). */
-export const DEFAULT_ASK_ABOVE_CHF = 0.1;
+/** The person's amount by default: $0.10 (the session lead's reading of "expensive"). */
+export const DEFAULT_ASK_ABOVE_USD = 0.1;

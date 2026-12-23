@@ -339,7 +339,7 @@ describe("voice routes on the composed daemon", () => {
       await json(
         await drive(
           clock,
-          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 20 francs tonight." }),
+          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 20 dollars tonight." }),
         ),
       ),
     );
@@ -347,7 +347,7 @@ describe("voice routes on the composed daemon", () => {
     expect(card).toMatchObject({ decision: "needs_yes", commands: ["budget.set"] });
     // One question and the words to answer it (design §3.9, §5).
     expect(card?.readback).toMatch(
-      /^Raise .+session budget for .+ to CHF 20\.00 until .+\? Say yes or no\.$/,
+      /^Raise .+session budget for .+ to \$20\.00 until .+\? Say yes or no\.$/,
     );
     // He heard the whole read-back, once, and nothing else; nothing ran.
     expect(ask.heard).toBe(card?.readback);
@@ -414,7 +414,7 @@ describe("voice routes on the composed daemon", () => {
     const changed = await rt.store.project.mustGet(projectId);
     expect(changed.settings[SESSION_OVERRIDE_KEY]).toBeDefined();
     const change = (await rt.store.changeLog.list()).find((c) => c.source === "voice");
-    expect(change?.words_used).toBe("Give it 20 francs tonight.");
+    expect(change?.words_used).toBe("Give it 20 dollars tonight.");
     // The transcript keeps the line and the outcome as the agent would have written them.
     expect((await eventRows("chat.human")).at(-1)).toMatchObject({
       text: "Yes, go ahead.",
@@ -469,7 +469,7 @@ describe("voice routes on the composed daemon", () => {
       await json(
         await drive(
           clock,
-          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 30 francs tonight." }),
+          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 30 dollars tonight." }),
         ),
       ),
     );
@@ -502,7 +502,7 @@ describe("voice routes on the composed daemon", () => {
     expect(await jsonList(await req("/commands/pending"))).toEqual([]);
     const changes = await rt.store.changeLog.list();
     expect(changes).toHaveLength(changesBefore + 1);
-    expect(changes.some((c) => c.words_used === "Give it 30 francs tonight.")).toBe(true);
+    expect(changes.some((c) => c.words_used === "Give it 30 dollars tonight.")).toBe(true);
     const audit = (await rt.store.auditLog.list({ tool: VOICE_APPROVAL_AUDIT_TOOL } as never)).at(
       -1,
     );
@@ -518,7 +518,7 @@ describe("voice routes on the composed daemon", () => {
       await json(
         await drive(
           clock,
-          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 35 francs tonight." }),
+          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 35 dollars tonight." }),
         ),
       ),
     );
@@ -555,7 +555,7 @@ describe("voice routes on the composed daemon", () => {
       await json(
         await drive(
           clock,
-          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 40 francs tonight." }),
+          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 40 dollars tonight." }),
         ),
       ),
     );
@@ -579,7 +579,7 @@ describe("voice routes on the composed daemon", () => {
       await json(
         await drive(
           clock,
-          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 25 francs tonight." }),
+          post(`/voice/sessions/${sessionId}/text`, { text: "Give it 25 dollars tonight." }),
         ),
       ),
     );
@@ -986,7 +986,7 @@ describe("voice routes on the composed daemon", () => {
       await json(
         await drive(
           clock,
-          post(`/voice/sessions/${id}/text`, { text: "Give it 20 francs tonight." }),
+          post(`/voice/sessions/${id}/text`, { text: "Give it 20 dollars tonight." }),
         ),
       ),
     );
@@ -1263,7 +1263,7 @@ describe("voice routes on the composed daemon", () => {
         await json(await drive(clock, post(`/voice/sessions/${started.id}/text`, { text }))),
       );
     // Nothing runs: "stop" answers the read-back as a plain no, through the registry, as before.
-    const ask = await turn("Give it 20 francs tonight.");
+    const ask = await turn("Give it 20 dollars tonight.");
     expect(ask.pending).toMatchObject({ commands: ["budget.set"] });
     const no = await turn("stop");
     expect(no.pending).toBeNull();
@@ -1282,7 +1282,7 @@ describe("voice routes on the composed daemon", () => {
       runner: "pc",
     });
     const live = await rt.store.session.start(row.id, row.version);
-    const ask2 = await turn("Give it 20 francs tonight.");
+    const ask2 = await turn("Give it 20 dollars tonight.");
     expect(ask2.pending).toMatchObject({ commands: ["budget.set"] });
     const stop = await turn("stop");
     expect(stop.approval).toBeNull();

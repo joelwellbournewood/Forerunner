@@ -5,7 +5,7 @@ import type { AppUpdateView, ModelWatchAnswerInput, UpdatesView } from "../api/c
 import { ExternalLink } from "../components/ExternalLink.tsx";
 import { Badge, Button, ErrorBanner, Loading, type Tone } from "../components/ui.tsx";
 import { formatBytes } from "../lib/format.ts";
-import { formatChf, rateOf, usdMicroToChfMicro } from "../lib/money.ts";
+import { formatUsd } from "../lib/money.ts";
 import { formatDateTime } from "../lib/time.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState } from "../store/context.tsx";
@@ -46,7 +46,7 @@ export function isInstallerArtifact(name: string | null): boolean {
  */
 export function UpdatesPage() {
   const client = useClient();
-  const { restart, connection, me, projects } = useUiState((s) => s);
+  const { restart, connection, me } = useUiState((s) => s);
   const loaded = useAsync<UpdatesView>((signal) => client.updates(signal), [client]);
   const [checked, setChecked] = useState<UpdatesView | null>(null);
   const [checking, setChecking] = useState(false);
@@ -130,19 +130,9 @@ export function UpdatesPage() {
   const health = watch.data?.health ?? null;
   const recommendations = report?.recommendations ?? [];
   const chosen = recommendations.filter((r) => adopt[r.id] ?? true).map((r) => r.id);
-  // What "Run evaluations" may spend, before it runs (U-076): the report's eval budget, in CHF
-  // at the rate the project cards carry. W8h-st2-typedbudget's sibling: the cards' `rate` first
-  // (the daemon's rate), since no project may have a budget of its own (Money 0/0 has no rate).
+  // What "Run evaluations" may spend, before it runs (U-076): the report's eval budget.
   const evalBudget = report?.eval_budget_usd_micro;
-  const evalCost =
-    typeof evalBudget === "number" && evalBudget > 0
-      ? formatChf(
-          usdMicroToChfMicro(
-            evalBudget,
-            rateOf(...projects.map((p) => p.rate), ...projects.map((p) => p.budget)),
-          ),
-        )
-      : null;
+  const evalCost = typeof evalBudget === "number" && evalBudget > 0 ? formatUsd(evalBudget) : null;
 
   // w8-two-homes (L4i-left-3): the answer names the person who gave it, so it waits for /me; a
   // press before /me answered went as "human", recorded for nobody. The buttons stay off until

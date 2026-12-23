@@ -130,14 +130,14 @@ describe("w8f-chat-tail, wave 8: recall ranks the record above the person's own 
   });
 
   it("a hit's snippet is centred on the word of the search the fewest records hold, not the first one found (exact text)", () => {
-    const long = `${"The page lists what the bakery sells and the page shows a photo of the shop. ".repeat(3)}The croissant costs CHF 2.20 and is baked each morning before seven.`;
+    const long = `${"The page lists what the bakery sells and the page shows a photo of the shop. ".repeat(3)}The croissant costs $2.20 and is baked each morning before seven.`;
     const records = [
       record("tasks", "Write the price page", long, "2026-11-04T10:00:00.000Z"),
       record("tasks", "Write the page header", "The page header.", "2026-11-04T09:00:00.000Z"),
       record("tasks", "Write the page footer", "The page footer.", "2026-11-04T08:00:00.000Z"),
     ];
     const line = snippetOf(long, "page croissant", 160, records);
-    expect(line).toContain("The croissant costs CHF 2.20 and is baked each morning before seven.");
+    expect(line).toContain("The croissant costs $2.20 and is baked each morning before seven.");
     expect(line.length).toBeLessThanOrEqual(160);
     expect(line.startsWith("…")).toBe(true);
     // Without the other records, the first word found still decides, as before.

@@ -6,17 +6,15 @@ import { createHarness, renderApp } from "./helpers.tsx";
 /**
  * helpers-visible (HL-11, HL-12; ADR 0125): what a helper did, where the person looks. The
  * session's log has a line when the researcher asked a helper, one when it ended with its own
- * CHF, one for what the researcher kept of it, and "What it returned" one click away; the task's
+ * amount, one for what the researcher kept of it, and "What it returned" one click away; the task's
  * drawer has a Helpers section below "Skills:" that says the same. The fake daemon words its
  * lines with the daemon's own `helperEventLine` and its entries with the daemon's `helperEntry`,
  * so these words are the daemon's.
  */
 
 const STARTED =
-  "The researcher asked a helper (Haiku) to find which versioning schemes the three largest libraries use and why; it may spend up to CHF 0.24 of this task's budget.";
-// A01 (ADR 0008 amendment of 2026-12-09): USD 0.07 at 0.80 is CHF 0.056, cut to CHF 0.05 (before:
-// CHF 0.06, half-up).
-const FINISHED = "The researcher's helper finished in 2 min for CHF 0.05: an answer of 6 lines.";
+  "The researcher asked a helper (Haiku) to find which versioning schemes the three largest libraries use and why; it may spend up to $0.30 of this task's budget.";
+const FINISHED = "The researcher's helper finished in 2 min for $0.06: an answer of 6 lines.";
 const USED =
   "The researcher says it used part of the helper's answer: kept the two libraries that use calendar versions.";
 const RETURNED =
@@ -34,7 +32,7 @@ async function sessionWithHelper(offered: boolean) {
 }
 
 describe("helpers-visible (HL-11): the session's log says what a helper did", () => {
-  it("three lines in order, the helper's CHF on its own line, and what it returned one click away", async () => {
+  it("three lines in order, the helper's amount on its own line, and what it returned one click away", async () => {
     const user = userEvent.setup();
     const { harness, sessionId } = await sessionWithHelper(true);
     renderApp(`/sessions/${sessionId}`, harness, { pollIntervalMs: 30 });
@@ -74,7 +72,7 @@ describe("helpers-visible (HL-11): the session's log says what a helper did", ()
 });
 
 describe("helpers-visible (HL-11, HL-12): the task's drawer has a Helpers section", () => {
-  it("below Skills: who asked for what, how it ended with its CHF and time, its checks, what was kept, what it returned", async () => {
+  it("below Skills: who asked for what, how it ended with its amount and time, its checks, what was kept, what it returned", async () => {
     const user = userEvent.setup();
     const { harness, sessionId } = await sessionWithHelper(true);
     // The helper's run is the task's once the session has run.
@@ -91,7 +89,7 @@ describe("helpers-visible (HL-11, HL-12): the task's drawer has a Helpers sectio
     expect(within(e).getByTestId("drawer-helper-ask")).toHaveTextContent(
       "The researcher asked a helper (Haiku): Find which versioning schemes the three largest libraries use and why",
     );
-    expect(e).toHaveTextContent("Finished · CHF 0.05 · 2 min");
+    expect(e).toHaveTextContent("Finished · $0.06 · 2 min");
     expect(within(e).getByTestId("drawer-helper-checks")).toHaveTextContent("Ran no checks");
     expect(within(e).getByTestId("drawer-helper-used")).toHaveTextContent(
       "Partly used, the researcher says: kept the two libraries that use calendar versions",

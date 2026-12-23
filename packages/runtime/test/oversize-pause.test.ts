@@ -138,7 +138,7 @@ describe("d1109-oversize-pause, run C: the pause keeps, checks and goes on (OP-2
         changedFiles,
         handoff,
         budgetStop: {
-          capUsdMicro: usd(0.5),
+          capUsdMicro: usd(0.4),
           spentUsdMicro: (task.actual_cost_usd_micro ?? 0) + cost,
           source: step.source ?? "specialist_limit",
           specialist: "coder",
@@ -239,7 +239,7 @@ describe("d1109-oversize-pause, run C: the pause keeps, checks and goes on (OP-2
     // Never the check's output on the card.
     expect(JSON.stringify(words)).not.toMatch(/checkout failed|REDACTED|Ignore your/);
     expect(r.summary).toContain(
-      '"Build the shop" paused before its budget of CHF 0.40 ran out, and the project\'s test fails on its work: continue or cancel it in the Inbox.',
+      '"Build the shop" paused before its budget of $0.40 ran out, and the project\'s test fails on its work: continue or cancel it in the Inbox.',
     );
     // The next brief: the next step first, the checks, their output as data.
     const brief = await taskContextBlock(store, await store.task.mustGet(shop.id));
@@ -279,7 +279,7 @@ describe("d1109-oversize-pause, run C: the pause keeps, checks and goes on (OP-2
 
   it("OP-6, OP-8: the card's estimate and what is left of it are the ones the next Start prices the task at (the learned estimate, not the task's first figure)", async () => {
     const shop = await add();
-    // The learned estimate differs from the task's own figure (CHF 0.80 there): the planner and
+    // The learned estimate differs from the task's own figure ($0.80 there): the planner and
     // the Start dialog price the task at it.
     const learned: EstimatePort = {
       estimate: () => ({ usdMicro: usd(2.4) }) as ReturnType<EstimatePort["estimate"]>,
@@ -314,7 +314,7 @@ describe("d1109-oversize-pause, run C: the pause keeps, checks and goes on (OP-2
   // w8-l4-leftovers, wave 8 (L4i-left-58, L4-money-110): the run that goes on in the session
   // after a pause is reviewed, and its own line was a detail (the critic's line says what came of
   // it), so the person-level lines showed no spend for it while the session's figure counted it.
-  it("w8-l4-leftovers: the run that goes on after a pause keeps its own person line with its CHF", async () => {
+  it("w8-l4-leftovers: the run that goes on after a pause keeps its own person line with its amount", async () => {
     const shop = await add();
     steps.push({ outcome: "paused", content: "one" }, { outcome: "done", content: "two" });
     const r = await start();
@@ -334,8 +334,8 @@ describe("d1109-oversize-pause, run C: the pause keeps, checks and goes on (OP-2
       "person",
     );
     // live-early (W8j-lce-retrylogcost; this case had kept the old rule for a retry the critic
-    // sent back, so the regression passed it): that retry keeps its own line with its CHF too.
-    // Only a run that could not do the work is told by the critic's line, with its CHF there.
+    // sent back, so the regression passed it): that retry keeps its own line with its amount too.
+    // Only a run that could not do the work is told by the critic's line, with its amount there.
     expect(eventAudience("task.finished", { review: true, again: true })).toBe("person");
     expect(eventAudience("task.finished", { review: true, again: true, couldNot: "x" })).toBe(
       "detail",
@@ -361,7 +361,7 @@ describe("d1109-oversize-pause, run C: the pause keeps, checks and goes on (OP-2
     );
     expect(words.choices[0]).toMatchObject({ input: "note" });
     expect(words.choices[0]?.explain).toMatch(
-      /^Starts a session of CHF \d+\.\d\d; your note goes into its next brief\.$/,
+      /^Starts a session of \$\d+\.\d\d; your note goes into its next brief\.$/,
     );
     expect(r.summary).toContain(
       '"Build the shop" paused again without getting further: answer its card in the Inbox.',
@@ -390,7 +390,7 @@ describe("d1109-oversize-pause, run C: the pause keeps, checks and goes on (OP-2
       { outcome: "paused", report: "Findings: two competitors.", left: ["Price the third"] },
       {
         outcome: "paused",
-        report: "Findings: two competitors; the third sells at CHF 9.",
+        report: "Findings: two competitors; the third sells at $9.",
         left: ["Write the summary"],
       },
       { outcome: "done" },
@@ -506,20 +506,24 @@ describe("d1109-oversize-pause, run C: Continue's floor, the question at an oute
     });
 
   it("OP-6: at the session's budget Continue asks for what the work left needs to fit the next session", () => {
-    const task = { est_cost_usd_micro: usd(7.5) };
+    const task = { est_cost_usd_micro: usd(6) };
     const stop = { capUsdMicro: usd(2), source: "session" as const };
-    const more = continueUsdMicro(task, stop, 0.8, { estimateLeftUsdMicro: usd(3) });
-    expect(more).toBeGreaterThanOrEqual(usd(3.75));
-    expect(continueLabel(more, 0.8)).toBe("Continue (CHF 3.00 more)");
-    // Before: the whole estimate again (CHF 6.00); a card without an estimate left as before.
-    expect(continueLabel(continueUsdMicro(task, stop, 0.8), 0.8)).toBe("Continue (CHF 6.00 more)");
+    const more = continueUsdMicro(task, stop, { estimateLeftUsdMicro: usd(2.4) });
+    expect(more).toBeGreaterThanOrEqual(usd(3));
+    expect(continueLabel(more)).toBe("Continue ($3.00 more)");
+    // Before: the whole estimate again ($6.00); a card without an estimate left as before.
+    expect(continueLabel(continueUsdMicro(task, stop))).toBe("Continue ($6.00 more)");
     // At its own budget or its specialist's limit, unchanged.
     for (const source of ["task_budget", "specialist_limit"] as const)
       expect(
-        continueUsdMicro(task, { capUsdMicro: usd(2), source }, 0.8, {
-          estimateLeftUsdMicro: usd(3),
-        }),
-      ).toBe(continueUsdMicro(task, { capUsdMicro: usd(2), source }, 0.8));
+        continueUsdMicro(
+          task,
+          { capUsdMicro: usd(2), source },
+          {
+            estimateLeftUsdMicro: usd(3),
+          },
+        ),
+      ).toBe(continueUsdMicro(task, { capUsdMicro: usd(2), source }));
   });
 
   it("OP-4: at the project's budget a pause that got no further is not woken when the budget is raised; one question card asks, nothing starts; Continue with a note moves it to ready", async () => {
@@ -622,7 +626,7 @@ describe("d1109-oversize-pause, run C: Continue's floor, the question at an oute
     expect(answered.change_card).toMatchObject({ outcome: "continue" });
     expect((answered.change_card as { start?: unknown }).start).toBeDefined();
     // Its Done line says it went on, and no amount: Continue at an outer limit adds no money (the
-    // fixup's walk: before, 'Gave "Build the shop" CHF 0.00 more: a session started.').
+    // fixup's walk: before, 'Gave "Build the shop" $0.00 more: a session started.').
     expect(requestWords(answered, { taskTitle: "Build the shop" }).outcome).toBe(
       'Went on with "Build the shop": a session started.',
     );
@@ -636,51 +640,45 @@ describe("d1109-oversize-pause, run C: Continue's floor, the question at an oute
       task_id: task.id,
       session_id: null,
       kind: "approval",
-      why: '"Old card task" paused at its budget of CHF 0.40.',
+      why: '"Old card task" paused at its budget of $0.40.',
       steps: [],
-      options: ["Continue (CHF 0.40 more)", "Cancel task"],
+      options: ["Continue ($0.40 more)", "Cancel task"],
       blocking: true,
       risk: "medium",
       change_card: {
         key: BUDGET_STOP_KEY,
         task_id: task.id,
         task_title: task.title,
-        title: '"Old card task" paused at its budget of CHF 0.40',
+        title: '"Old card task" paused at its budget of $0.40',
         source: "task_budget",
         specialist: "coder",
-        cap_usd_micro: usd(0.5),
-        spent_usd_micro: usd(0.5),
-        continue_usd_micro: usd(0.5),
+        cap_usd_micro: usd(0.4),
+        spent_usd_micro: usd(0.4),
+        continue_usd_micro: usd(0.4),
         stopped_by: "budget",
         done: "",
         left: [],
-        chf_per_usd: 0.8,
         applied_at: null,
       },
       author_agent: w.agent,
     } as never);
     const words = requestWords(row, { taskTitle: "Old card task" });
-    expect(words.title).toBe('"Old card task" paused at its budget of CHF 0.40');
+    expect(words.title).toBe('"Old card task" paused at its budget of $0.40');
     expect(words.choices.map((c) => [c.label, c.input])).toEqual([
-      ["Continue (CHF 0.40 more)", null],
+      ["Continue ($0.40 more)", null],
       ["Cancel task", null],
     ]);
     expect(budgetPauseLabelOf(row.change_card)).toBe("Paused at its budget");
     expect(
-      pausedSentences([{ id: "t", title: "Old card task", limit: "its budget of CHF 0.40" }]),
+      pausedSentences([{ id: "t", title: "Old card task", limit: "its budget of $0.40" }]),
     ).toEqual([
-      '"Old card task" paused at its budget of CHF 0.40: continue or cancel it in the Inbox.',
+      '"Old card task" paused at its budget of $0.40: continue or cancel it in the Inbox.',
     ]);
-    await store.humanRequest.answer(
-      row.id,
-      row.version,
-      "Continue (CHF 0.40 more)" as never,
-      w.human,
-    );
+    await store.humanRequest.answer(row.id, row.version, "Continue ($0.40 more)" as never, w.human);
     await syncBudgetStopAnswers({ store, clock, humanId: w.human, agentId: w.agent });
     const t = await store.task.mustGet(task.id);
     expect(t.status).toBe("ready");
-    expect(t.budget_usd_micro).toBe(Math.max(0, task.actual_cost_usd_micro) + usd(0.5));
+    expect(t.budget_usd_micro).toBe(Math.max(0, task.actual_cost_usd_micro) + usd(0.4));
   });
 
   it("OP-7: the result's words for a failing check and a pause that got no further; the card's spend past its estimate", () => {
@@ -689,16 +687,16 @@ describe("d1109-oversize-pause, run C: Continue's floor, the question at an oute
         {
           id: "t",
           title: "Build the shop",
-          limit: "this session's budget of CHF 2.00",
+          limit: "this session's budget of $2.00",
           checksFail: ["test"],
         },
       ]),
     ).toEqual([
-      "\"Build the shop\" paused at this session's budget of CHF 2.00, and the project's test fails on its work: continue or cancel it in the Inbox.",
+      "\"Build the shop\" paused at this session's budget of $2.00, and the project's test fails on its work: continue or cancel it in the Inbox.",
     ]);
     expect(
       pausedSentences([
-        { id: "t", title: "Build the shop", limit: "its budget of CHF 2.00", noProgress: true },
+        { id: "t", title: "Build the shop", limit: "its budget of $2.00", noProgress: true },
       ]),
     ).toEqual([
       '"Build the shop" paused again without getting further: answer its card in the Inbox.',
@@ -713,15 +711,14 @@ describe("d1109-oversize-pause, run C: Continue's floor, the question at an oute
         answer: null,
         change_card: {
           key: BUDGET_STOP_KEY,
-          title: '"Build the shop" paused at the project\'s budget of CHF 8.00',
+          title: '"Build the shop" paused at the project\'s budget of $8.00',
           source: "project",
-          cap_usd_micro: usd(10),
-          spent_usd_micro: usd(7.625),
-          estimate_usd_micro: usd(7.5),
+          cap_usd_micro: usd(8),
+          spent_usd_micro: usd(6.1),
+          estimate_usd_micro: usd(6),
           stopped_by: "budget",
           done: "",
           left: [],
-          chf_per_usd: 0.8,
         },
       } as never,
       { taskTitle: "Build the shop" },
@@ -733,29 +730,28 @@ describe("d1109-oversize-pause, run C: Continue's floor, the question at an oute
         kind: "approval",
         why: "x",
         steps: [],
-        options: ["Continue (CHF 2.00 more)", "Cancel task"],
+        options: ["Continue ($2.00 more)", "Cancel task"],
         status: "open",
         answer: null,
         change_card: {
           key: BUDGET_STOP_KEY,
-          title: '"Build the shop" paused at this session\'s budget of CHF 2.00',
+          title: '"Build the shop" paused at this session\'s budget of $2.00',
           source: "session",
-          cap_usd_micro: usd(2.5),
-          spent_usd_micro: usd(7.625),
-          estimate_usd_micro: usd(7.5),
-          continue_usd_micro: usd(2.5),
+          cap_usd_micro: usd(2),
+          spent_usd_micro: usd(6.1),
+          estimate_usd_micro: usd(6),
+          continue_usd_micro: usd(2),
           stopped_by: "budget",
           done: "",
           left: [],
-          chf_per_usd: 0.8,
         },
       } as never,
       { taskTitle: "Build the shop", heldWork: true },
     );
     expect(session.body).toBe(
-      "It stopped before it could say where it stood; its work so far is kept. It has spent CHF 6.10, more than its estimate of CHF 6.00.",
+      "It stopped before it could say where it stood; its work so far is kept. It has spent $6.10, more than its estimate of $6.00.",
     );
-    expect(session.body).not.toMatch(/USD|\$/);
+    expect(session.body).not.toMatch(/USD|CHF/);
   });
 });
 
@@ -764,18 +760,14 @@ describe("d1109-oversize-pause, run C: Continue's floor, the question at an oute
  * figure says what it counts, the line and the card agree, one label for a wrap-up pause.
  */
 describe("d1109-oversize-pause, run C: the pause's words agree (L3-left-1 to -3, OP-5's line)", () => {
-  const chf = (n: number) => `CHF ${((n * 0.8) / 1_000_000).toFixed(2)}`;
-
   it("L3-left-1: after a Continue the session line names this run's spend and the task's in all", () => {
     const handoff = { stopped: "x", leftToDo: ["a", "b"], stoppedBy: "wrap_up" as const };
-    expect(
-      pauseSentence(handoff, "its budget of CHF 0.30", usd(0.15), usd(0.375), chf, usd(0.3)),
-    ).toBe(
-      "The run paused before its budget of CHF 0.30 ran out: this run spent CHF 0.12, CHF 0.24 in all, and listed 2 things left to do.",
+    expect(pauseSentence(handoff, "its budget of $0.30", usd(0.12), usd(0.3), usd(0.24))).toBe(
+      "The run paused before its budget of $0.30 ran out: this run spent $0.12, $0.24 in all, and listed 2 things left to do.",
     );
     // A first run: its spend is the task's.
-    expect(pauseSentence(handoff, "its budget of CHF 0.30", usd(0.15), usd(0.375), chf)).toBe(
-      "The run paused before its budget of CHF 0.30 ran out: it spent CHF 0.12 and listed 2 things left to do.",
+    expect(pauseSentence(handoff, "its budget of $0.30", usd(0.12), usd(0.3))).toBe(
+      "The run paused before its budget of $0.30 ran out: it spent $0.12 and listed 2 things left to do.",
     );
   });
 
@@ -785,27 +777,26 @@ describe("d1109-oversize-pause, run C: the pause's words agree (L3-left-1 to -3,
         kind: "approval",
         why: "x",
         steps: [],
-        options: ["Continue (CHF 0.40 more)", "Cancel task"],
+        options: ["Continue ($0.40 more)", "Cancel task"],
         status: "open",
         answer: null,
         change_card: {
           key: BUDGET_STOP_KEY,
           title: '"Build the shop" paused before the coder\'s limit per run ran out',
           source: "specialist_limit",
-          cap_usd_micro: usd(0.5),
-          spent_usd_micro: usd(0.9),
-          run_spent_usd_micro: usd(0.475),
-          continue_usd_micro: usd(0.5),
+          cap_usd_micro: usd(0.4),
+          spent_usd_micro: usd(0.72),
+          run_spent_usd_micro: usd(0.38),
+          continue_usd_micro: usd(0.4),
           stopped_by: "wrap_up",
           done: "Half of it.",
           left: ["The rest"],
-          chf_per_usd: 0.8,
         },
       } as never,
       { taskTitle: "Build the shop" },
     );
     expect(words.body).toBe(
-      "It has no budget of its own: this run spent CHF 0.38 of the CHF 0.40 it may spend per run.",
+      "It has no budget of its own: this run spent $0.38 of the $0.40 it may spend per run.",
     );
   });
 
@@ -830,11 +821,11 @@ describe("d1109-oversize-pause, run C: the pause's words agree (L3-left-1 to -3,
 
   it("OP-5: the session log's line for a run again in the session", () => {
     expect(
-      describeEvent(
-        "session.task_continues",
-        { taskId: "t", title: "Build the shop", specialist: "coder" },
-        0.8,
-      ),
+      describeEvent("session.task_continues", {
+        taskId: "t",
+        title: "Build the shop",
+        specialist: "coder",
+      }),
     ).toBe('The coder goes on with "Build the shop" from where it stopped.');
   });
 });

@@ -57,8 +57,6 @@ describe("state service routes", () => {
       project_id: h.seed.project.id,
       kind: "api",
       usd_micro: 1_000_000,
-      chf_micro: 800_000,
-      rate_chf_per_usd: 0.8,
       model: "fake-haiku",
     });
     await h.store.humanRequest.insert({
@@ -72,15 +70,15 @@ describe("state service routes", () => {
     expect(body.projects).toHaveLength(1);
     const card = body.projects[0] as {
       name: string;
-      spend: { usdMicro: number; chfMicro: number };
-      budget: { usdMicro: number; chfMicro: number };
+      spend: { usdMicro: number };
+      budget: { usdMicro: number };
       waitingOnYou: number;
       health: string;
       nextMilestone: { name: string } | null;
     };
     expect(card.name).toBe("Demo");
-    expect(card.spend).toEqual({ usdMicro: 1_000_000, chfMicro: 800_000 });
-    expect(card.budget).toEqual({ usdMicro: 50_000_000, chfMicro: 40_000_000 });
+    expect(card.spend).toEqual({ usdMicro: 1_000_000 });
+    expect(card.budget).toEqual({ usdMicro: 50_000_000 });
     expect(card.waitingOnYou).toBe(1);
     expect(card.health).toBe("blocked");
     expect(card.nextMilestone?.name).toBe("First cut");
@@ -643,8 +641,6 @@ describe("state service routes", () => {
         project_id: h.seed.project.id,
         kind: "api",
         usd_micro: usd,
-        chf_micro: Math.round(usd * 0.8),
-        rate_chf_per_usd: 0.8,
         model: "fake-sonnet",
         specialist: "coder",
       });
@@ -960,13 +956,10 @@ describe("state service routes", () => {
 });
 
 /**
- * w8j-chf-budgets, wave 8 (W8j-chf-project, W8j-chf-task; ADR 0008's amendment of 2026-12-03):
- * the phone reads a project's and a task's budget from the state service. A budget is the CHF the
- * person set; what it allows in USD follows the rate. Before, the views converted the stored USD
- * at the service's rate: a project budget set as CHF 40.00 at 0.80 read CHF 62.50 once the
- * ledger's rate was 1.25, and a task budget of CHF 2.00 read CHF 3.13.
+ * w8j-chf-budgets, wave 8 (W8j-chf-project, W8j-chf-task; ADR 0128): the phone reads a project's
+ * and a task's budget from the state service: the amount the person set.
  */
-describe("w8j-chf-budgets, wave 8: the phone's budgets are the CHF set", () => {
+describe("w8j-chf-budgets, wave 8: the phone's budgets are the amount set", () => {
   let h: Harness;
   let phone: DeviceClient;
   beforeEach(async () => {
@@ -975,43 +968,38 @@ describe("w8j-chf-budgets, wave 8: the phone's budgets are the CHF set", () => {
   });
   afterEach(() => h.close());
 
-  it("at a ledger rate of 1.25, GET /projects and GET /tasks/:id say the CHF set and the USD it allows", async () => {
+  it("GET /projects and GET /tasks/:id say the amount set", async () => {
     await h.store.project.patch(h.seed.project.id, {
-      budget_chf_micro: 40_000_000,
-      budget_usd_micro: 50_000_000,
+      budget_usd_micro: 40_000_000,
     });
     const task = (await h.store.task.forProject(h.seed.project.id))[0];
     if (!task) throw new Error("the seed has a task");
-    await h.store.task.patch(task.id, { budget_chf_micro: 2_000_000, budget_usd_micro: 2_500_000 });
+    await h.store.task.patch(task.id, { budget_usd_micro: 2_000_000 });
     await h.store.costLedger.record({
       human_id: h.seed.ada.id,
       project_id: h.seed.project.id,
       kind: "api",
       usd_micro: 100_000,
-      chf_micro: 125_000,
-      rate_chf_per_usd: 1.25,
       model: "fake-haiku",
     });
     const card = (
-      await json<{ projects: { budget: { usdMicro: number; chfMicro: number } }[] }>(
-        await phone.get("/projects"),
-      )
+      await json<{ projects: { budget: { usdMicro: number } }[] }>(await phone.get("/projects"))
     ).projects[0];
-    expect(card?.budget).toEqual({ usdMicro: 32_000_000, chfMicro: 40_000_000 });
+    expect(card?.budget).toEqual({ usdMicro: 40_000_000 });
     const view = await json<{
-      budget: { usdMicro: number; chfMicro: number };
-      cap: { usdMicro: number; chfMicro: number };
+      budget: { usdMicro: number };
+      cap: { usdMicro: number };
       capSource: string;
     }>(await phone.get(`/tasks/${task.id}`));
-    expect(view.budget).toEqual({ usdMicro: 1_600_000, chfMicro: 2_000_000 });
+    expect(view.budget).toEqual({ usdMicro: 2_000_000 });
     expect({ cap: view.cap, capSource: view.capSource }).toEqual({
-      cap: { usdMicro: 1_600_000, chfMicro: 2_000_000 },
+      cap: { usdMicro: 2_000_000 },
       capSource: "task_budget",
     });
   });
 });
 
-describe("w8j-start-truth, wave 8: the phone's session cap is the CHF set (W8j-rvchf-sessioncap)", () => {
+describe("w8j-start-truth, wave 8: the phone's session cap is the amount set (W8j-rvchf-sessioncap)", () => {
   let h: Harness;
   let phone: DeviceClient;
   beforeEach(async () => {
@@ -1020,25 +1008,21 @@ describe("w8j-start-truth, wave 8: the phone's session cap is the CHF set (W8j-r
   });
   afterEach(() => h.close());
 
-  it("a session set to CHF 8.00 at 0.80, read at a ledger rate of 1.25: GET /sessions/:id says CHF 8.00 and USD 6.40", async () => {
+  it("GET /sessions/:id says the $8.00 a session was set to, whatever is on the ledger", async () => {
     await h.store.session.patch(h.seed.session.id, {
-      budget_cap_chf_micro: 8_000_000,
-      budget_cap_usd_micro: 10_000_000,
+      budget_cap_usd_micro: 8_000_000,
     });
     await h.store.costLedger.record({
       human_id: h.seed.ada.id,
       project_id: h.seed.project.id,
       kind: "api",
       usd_micro: 100_000,
-      chf_micro: 125_000,
-      rate_chf_per_usd: 1.25,
       model: "fake-haiku",
     });
-    const view = await json<{ budgetCap: { usdMicro: number; chfMicro: number } }>(
+    const view = await json<{ budgetCap: { usdMicro: number } }>(
       await phone.get(`/sessions/${h.seed.session.id}`),
     );
-    // Before: the stored USD 10.00 at 1.25, CHF 12.50.
-    expect(view.budgetCap).toEqual({ usdMicro: 6_400_000, chfMicro: 8_000_000 });
+    expect(view.budgetCap).toEqual({ usdMicro: 8_000_000 });
   });
 });
 
@@ -1250,8 +1234,6 @@ describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j
       session_id: h.seed.session.id,
       kind: "api",
       usd_micro: 1_000_000,
-      chf_micro: 800_000,
-      rate_chf_per_usd: 0.8,
       model: "fake-haiku",
     } as never);
     await h.store.session.patch(h.seed.session.id, {
@@ -1263,14 +1245,13 @@ describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j
     } as never);
     const crash = await update(`${INTERRUPTED_UPDATE_LEAD} "Write the parser" is ready again.`);
     const desktop = await crashContinueOf(h.store, crash, {
-      chfPerUsd: 0.8,
       projectWorks: async () => false,
     });
     expect(desktop).toMatchObject({ kind: "continue", label: "Continue" });
     const onPhone = await phoneUpdate(crash.id);
     expect(onPhone?.body).toBe(crash.body);
     expect(onPhone?.action).toEqual({ ...desktop, explain: PHONE_CONTINUE_LINE });
-    expect(onPhone?.action?.budgetLeft.chfMicro).toBeGreaterThan(0);
+    expect(onPhone?.action?.budgetLeft.usdMicro).toBeGreaterThan(0);
     // Design §5: one sentence, no raw ids or states.
     expect(PHONE_CONTINUE_LINE).toMatch(/^[A-Z][^.]*\.$/);
 
@@ -1287,210 +1268,144 @@ describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j
 });
 
 /**
- * A01 (W8j-mgsk-leftcent, never cut: money; ADR 0008's amendment of 2026-12-09). After a crash
- * with 4,986,712 micro-CHF left, the desktop's Update said "the CHF 4.99 left" (half-up) while the
- * phone's card said CHF 4.98 (floored on the phone): one figure is built by the daemon's
- * `leftMoney`, cut to whole centimes, and the phone's Continue carries it as it is.
+ * A01 (W8j-mgsk-leftcent, never cut: money; ADR 0128). After a crash with 4,986,712 micro-dollars
+ * left, the desktop's Update said "the $4.99 left" (rounded up, more than there is) while the
+ * phone's card said $4.98: one figure is built by the daemon's `leftMoney`, an amount a button
+ * offers to spend, so cut down to whole cents, and the phone's Continue carries it as it is.
  */
-describe("A01: the phone's Continue carries the CHF left cut to whole centimes (W8j-mgsk-leftcent)", () => {
-  for (const rate of [0.7, 0.8, 1.25]) {
-    it(`at ${rate}: 4,986,712 micro-CHF left after a long history booked at 0.80 is 4,980,000 on the phone and the desktop`, async () => {
-      const h = await harness({ chfPerUsd: rate });
-      try {
-        const phone = await h.pairDevice(h.seed.ada.id);
-        // 40 calls at real prices booked at 0.80 (a half-centime every third), CHF 5.013288 in all.
-        let booked = 0;
-        let spentUsd = 0;
-        for (let i = 0; i < 40; i++) {
-          const usd = i < 39 ? 100_000 + i * 2_011 + (i % 3 === 0 ? 6_250 : 0) : 0;
-          const chf = i < 39 ? Math.round(usd * 0.8) : 5_013_288 - booked;
-          const usdOf = i < 39 ? usd : Math.round(chf / 0.8);
-          booked += chf;
-          spentUsd += usdOf;
-          await h.store.costLedger.record({
-            human_id: h.seed.ada.id,
-            project_id: h.seed.project.id,
-            session_id: h.seed.session.id,
-            kind: "api",
-            usd_micro: usdOf,
-            chf_micro: chf,
-            rate_chf_per_usd: 0.8,
-            model: "fake-haiku",
-          } as never);
-        }
-        expect(booked).toBe(5_013_288);
-        // Today's call, elsewhere, booked at the day's rate: the service reads its rate from it.
-        h.clock.advance(60_000);
+describe("A01: the phone's Continue carries the amount left cut to whole cents (W8j-mgsk-leftcent)", () => {
+  it("4,986,712 micro-dollars left after a long history is 4,980,000 on the phone and the desktop", async () => {
+    const h = await harness({});
+    try {
+      const phone = await h.pairDevice(h.seed.ada.id);
+      // 40 calls (a half-cent every third), $5.013288 in all.
+      let booked = 0;
+      for (let i = 0; i < 40; i++) {
+        const usd = i < 39 ? 85_000 + i * 2_011 + (i % 3 === 0 ? 6_250 : 0) : 5_013_288 - booked;
+        expect(usd).toBeGreaterThan(0);
+        booked += usd;
         await h.store.costLedger.record({
           human_id: h.seed.ada.id,
+          project_id: h.seed.project.id,
+          session_id: h.seed.session.id,
           kind: "api",
-          usd_micro: 10_000,
-          chf_micro: Math.round(10_000 * rate),
-          rate_chf_per_usd: rate,
+          usd_micro: usd,
           model: "fake-haiku",
         } as never);
-        await h.store.session.patch(h.seed.session.id, {
-          status: "stopped",
-          ended_at: h.clock.nowIso(),
-          budget_cap_usd_micro: 12_500_000,
-          budget_cap_chf_micro: 10_000_000,
-          spent_usd_micro: spentUsd,
-          handoff: { stop_reason: INTERRUPTED_STOP_REASON, released: [h.seed.task1.id] },
-        } as never);
-        h.clock.advance(60_000);
-        const crash = await h.store.message.send({
-          from_agent_id: h.seed.alice.id,
-          to_human_id: h.seed.ada.id,
-          project_id: h.seed.project.id,
-          type: "info",
-          body: `${INTERRUPTED_UPDATE_LEAD} "Write the parser" is ready again.`,
-          requires_ack: false,
-          author_agent: h.seed.alice.id,
-        } as never);
-        const desktop = await crashContinueOf(h.store, crash, {
-          chfPerUsd: rate,
-          projectWorks: async () => false,
-        });
-        expect(desktop?.explain).toBe(
-          "Opens Start with the rest of your last session and the CHF 4.98 left of its budget.",
-        );
-        const onPhone = (
-          await json<{ messages: MessageView[] }>(await phone.get("/inbox"))
-        ).messages.find((m) => m.id === crash.id);
-        expect(onPhone?.action?.budgetLeft).toEqual({
-          chfMicro: 4_980_000,
-          usdMicro: Math.round(4_980_000 / rate),
-        });
-        expect(onPhone?.action?.budgetLeft).toEqual(desktop?.budgetLeft);
-      } finally {
-        await h.close();
       }
-    });
-  }
+      expect(booked).toBe(5_013_288);
+      await h.store.session.patch(h.seed.session.id, {
+        status: "stopped",
+        ended_at: h.clock.nowIso(),
+        budget_cap_usd_micro: 10_000_000,
+        spent_usd_micro: booked,
+        handoff: { stop_reason: INTERRUPTED_STOP_REASON, released: [h.seed.task1.id] },
+      } as never);
+      h.clock.advance(60_000);
+      const crash = await h.store.message.send({
+        from_agent_id: h.seed.alice.id,
+        to_human_id: h.seed.ada.id,
+        project_id: h.seed.project.id,
+        type: "info",
+        body: `${INTERRUPTED_UPDATE_LEAD} "Write the parser" is ready again.`,
+        requires_ack: false,
+        author_agent: h.seed.alice.id,
+      } as never);
+      const desktop = await crashContinueOf(h.store, crash, {
+        projectWorks: async () => false,
+      });
+      expect(desktop?.explain).toBe(
+        "Opens Start with the rest of your last session and the $4.98 left of its budget.",
+      );
+      const onPhone = (
+        await json<{ messages: MessageView[] }>(await phone.get("/inbox"))
+      ).messages.find((m) => m.id === crash.id);
+      expect(onPhone?.action?.budgetLeft).toEqual({ usdMicro: 4_980_000 });
+      expect(onPhone?.action?.budgetLeft).toEqual(desktop?.budgetLeft);
+    } finally {
+      await h.close();
+    }
+  });
 });
 
 /**
- * A01 (SK-hv-17, never cut: money): what a task and a session spent, on the phone, is the CHF the
- * ledger booked for it at each entry's own rate, as the desktop says it (`bookedMoney`). Before,
- * the service priced the task's USD and the session's counter at its own rate (the latest entry's),
- * so after a long history booked at 0.80 the phone said another CHF once the rate moved, and the
- * session page's log shares, which read at the session's spend, moved with it.
+ * A01 (SK-hv-17, never cut: money): what a task and a session spent, on the phone, is the amount
+ * the ledger booked for it, as the desktop says it (`bookedMoney`), never the counter the row
+ * itself keeps.
  */
-describe("A01: the phone's spent figures are the CHF the ledger booked (SK-hv-17)", () => {
-  for (const rate of [0.7, 1.25]) {
-    it(`at ${rate}: 40 calls booked at 0.80 read their booked CHF on the task and the session`, async () => {
-      const h = await harness({ chfPerUsd: rate });
-      try {
-        const phone = await h.pairDevice(h.seed.ada.id);
-        let bookedChf = 0;
-        let bookedUsd = 0;
-        for (let i = 0; i < 40; i++) {
-          // Real prices: a Sonnet call of 20k in and 1.2k out is USD 0.078; every third a
-          // half-centime more.
-          const usd = 78_000 + i * 1_013 + (i % 3 === 0 ? 6_250 : 0);
-          const chf = Math.round(usd * 0.8);
-          bookedChf += chf;
-          bookedUsd += usd;
-          await h.store.costLedger.record({
-            human_id: h.seed.ada.id,
-            project_id: h.seed.project.id,
-            session_id: h.seed.session.id,
-            task_id: h.seed.task1.id,
-            kind: "api",
-            usd_micro: usd,
-            chf_micro: chf,
-            rate_chf_per_usd: 0.8,
-            model: "fake-sonnet",
-          } as never);
-        }
-        await h.store.task.patch(h.seed.task1.id, { actual_cost_usd_micro: bookedUsd } as never);
-        await h.store.session.patch(h.seed.session.id, { spent_usd_micro: bookedUsd } as never);
-        // Today's call, elsewhere, at the day's rate: the service reads its rate from it.
-        h.clock.advance(60_000);
-        await h.store.costLedger.record({
-          human_id: h.seed.ada.id,
-          kind: "api",
-          usd_micro: 10_000,
-          chf_micro: Math.round(10_000 * rate),
-          rate_chf_per_usd: rate,
-          model: "fake-haiku",
-        } as never);
-        const want = { usdMicro: bookedUsd, chfMicro: bookedChf };
-        const tasks = await json<{ tasks: { id: string; spent?: unknown }[] }>(
-          await phone.get(`/projects/${h.seed.project.id}/tasks`),
-        );
-        expect(tasks.tasks.find((t) => t.id === h.seed.task1.id)?.spent).toEqual(want);
-        const one = await json<{ spent?: unknown }>(await phone.get(`/tasks/${h.seed.task1.id}`));
-        expect(one.spent).toEqual(want);
-        const session = await json<{ spent: unknown }>(
-          await phone.get(`/sessions/${h.seed.session.id}`),
-        );
-        expect(session.spent).toEqual(want);
-        // Never the USD at the service's rate (the figure before).
-        expect(bookedChf).not.toBe(Math.round(bookedUsd * rate));
-      } finally {
-        await h.close();
-      }
-    });
+describe("A01: the phone's spent figures are the amount the ledger booked (SK-hv-17)", () => {
+  const bookCalls = async (h: Harness): Promise<number> => {
+    let booked = 0;
+    for (let i = 0; i < 40; i++) {
+      // Real prices: a call of 20k in and 1.2k out is $0.078 and up; every third a half-cent more.
+      const usd = 78_000 + i * 1_013 + (i % 3 === 0 ? 6_250 : 0);
+      booked += usd;
+      await h.store.costLedger.record({
+        human_id: h.seed.ada.id,
+        project_id: h.seed.project.id,
+        session_id: h.seed.session.id,
+        task_id: h.seed.task1.id,
+        kind: "api",
+        usd_micro: usd,
+        model: "fake-sonnet",
+      } as never);
+    }
+    return booked;
+  };
 
-    // A01 part (b): the phone's session log read each line's USD at the service's rate while the
-    // desktop's reads it at the rate its session booked at (ADR 0008's amendment of 2026-12-04,
-    // point 2), so a review's cost said another CHF on the phone than beside the meter.
-    it(`at ${rate}: a session's log lines read at the rate it booked at, 0.80, as the desktop's do`, async () => {
-      const h = await harness({ chfPerUsd: rate });
-      try {
-        const phone = await h.pairDevice(h.seed.ada.id);
-        let bookedUsd = 0;
-        let bookedChf = 0;
-        for (let i = 0; i < 40; i++) {
-          const usd = 78_000 + i * 1_013 + (i % 3 === 0 ? 6_250 : 0);
-          bookedUsd += usd;
-          bookedChf += Math.round(usd * 0.8);
-          await h.store.costLedger.record({
-            human_id: h.seed.ada.id,
-            project_id: h.seed.project.id,
-            session_id: h.seed.session.id,
-            task_id: h.seed.task1.id,
-            kind: "api",
-            usd_micro: usd,
-            chf_micro: Math.round(usd * 0.8),
-            rate_chf_per_usd: 0.8,
-            model: "fake-sonnet",
-          } as never);
-        }
-        // A review of USD 0.066 (Sonnet at USD 2 in and 10 out per million: 18k in, 3k out):
-        // CHF 0.05 at 0.80, CHF 0.04 at 0.70, CHF 0.08 at 1.25.
-        const reviewUsd = 66_000;
-        await h.store.event.append(
-          h.seed.session.id,
-          "critic.verdict",
-          { text: "Critic review of the work" },
-          reviewUsd,
-        );
-        h.clock.advance(60_000);
-        await h.store.costLedger.record({
-          human_id: h.seed.ada.id,
-          kind: "api",
-          usd_micro: 10_000,
-          chf_micro: Math.round(10_000 * rate),
-          rate_chf_per_usd: rate,
-          model: "fake-haiku",
-        } as never);
-        const booked = bookedChf / bookedUsd;
-        const events = await json<{ events: { type: string; cost: { chfMicro: number } }[] }>(
-          await phone.get(`/sessions/${h.seed.session.id}/events`),
-        );
-        const review = events.events.find((e) => e.type === "critic.verdict");
-        expect(review?.cost.chfMicro).toBe(Math.round(reviewUsd * booked));
-        // The centime the phone shows differs from the one at the service's rate (the figure before).
-        const centimes = (micro: number) => Math.floor(micro / 10_000);
-        expect(centimes(Math.round(reviewUsd * booked))).toBe(5);
-        expect(centimes(Math.round(reviewUsd * rate))).not.toBe(5);
-      } finally {
-        await h.close();
-      }
-    });
-  }
+  it("40 calls read their booked amount on the task and the session, not the rows' own counters", async () => {
+    const h = await harness({});
+    try {
+      const phone = await h.pairDevice(h.seed.ada.id);
+      const booked = await bookCalls(h);
+      // The counters are behind the ledger by some calls.
+      await h.store.task.patch(h.seed.task1.id, { actual_cost_usd_micro: 78_000 } as never);
+      await h.store.session.patch(h.seed.session.id, { spent_usd_micro: 78_000 } as never);
+      // A call elsewhere counts for neither.
+      await h.store.costLedger.record({
+        human_id: h.seed.ada.id,
+        kind: "api",
+        usd_micro: 10_000,
+        model: "fake-haiku",
+      } as never);
+      const want = { usdMicro: booked };
+      const tasks = await json<{ tasks: { id: string; spent?: unknown }[] }>(
+        await phone.get(`/projects/${h.seed.project.id}/tasks`),
+      );
+      expect(tasks.tasks.find((t) => t.id === h.seed.task1.id)?.spent).toEqual(want);
+      const one = await json<{ spent?: unknown }>(await phone.get(`/tasks/${h.seed.task1.id}`));
+      expect(one.spent).toEqual(want);
+      const session = await json<{ spent: unknown }>(
+        await phone.get(`/sessions/${h.seed.session.id}`),
+      );
+      expect(session.spent).toEqual(want);
+    } finally {
+      await h.close();
+    }
+  });
+
+  // A01 part (b): a line of the phone's session log says the line's own cost, as the desktop's.
+  it("a session's log line carries what its call cost, as the desktop's does", async () => {
+    const h = await harness({});
+    try {
+      const phone = await h.pairDevice(h.seed.ada.id);
+      await bookCalls(h);
+      // A review of $0.066: 18k in at $2 and 3k out at $10 per million.
+      await h.store.event.append(
+        h.seed.session.id,
+        "critic.verdict",
+        { text: "Critic review of the work" },
+        66_000,
+      );
+      const events = await json<{ events: { type: string; cost: { usdMicro: number } }[] }>(
+        await phone.get(`/sessions/${h.seed.session.id}/events`),
+      );
+      const review = events.events.find((e) => e.type === "critic.verdict");
+      expect(review?.cost).toEqual({ usdMicro: 66_000 });
+    } finally {
+      await h.close();
+    }
+  });
 });
 
 /**
@@ -1498,7 +1413,7 @@ describe("A01: the phone's spent figures are the CHF the ledger booked (SK-hv-17
  * the button, with no task, no figure and no decision, because the service's view of a plan card
  * had empty details and no `planTasks` (the desktop draws the plan from the change card, with the
  * daemon's `planTasks`). The view now carries each task with the figure the daemon priced the card
- * at when it filed it (`change_card.plan_figures`), in CHF at the service's rate; never the plan's
+ * at when it filed it (`change_card.plan_figures`); never the plan's
  * own bounded guess (BA-6).
  */
 describe("sk-carried-nc: the state service's plan card carries each task's figure (W8j-pm5-phoneplan)", () => {
@@ -1537,14 +1452,12 @@ describe("sk-carried-nc: the state service's plan card carries each task's figur
     },
   });
 
-  it("GET /requests/:id and GET /inbox at a ledger rate of 1.25: each task's title and its figure in CHF at the rate; the person's costs nothing", async () => {
+  it("GET /requests/:id and GET /inbox: each task's title and its figure; the person's costs nothing", async () => {
     await h.store.costLedger.record({
       human_id: h.seed.ada.id,
       project_id: h.seed.project.id,
       kind: "api",
       usd_micro: 100_000,
-      chf_micro: 125_000,
-      rate_chf_per_usd: 1.25,
       model: "fake-haiku",
     });
     const row = await h.store.humanRequest.insert({
@@ -1559,9 +1472,9 @@ describe("sk-carried-nc: the state service's plan card carries each task's figur
       change_card: planCard({ check: 137_500, readme: 150_000 }) as never,
     });
     const expected = [
-      ["Check the page loads", { usdMicro: 137_500, chfMicro: 171_875 }],
-      ["Write the README", { usdMicro: 150_000, chfMicro: 187_500 }],
-      ["Answer the questions", { usdMicro: 0, chfMicro: 0 }],
+      ["Check the page loads", { usdMicro: 137_500 }],
+      ["Write the README", { usdMicro: 150_000 }],
+      ["Answer the questions", { usdMicro: 0 }],
     ];
     const one = await json<{ planTasks?: { title: string; estimate: unknown }[] }>(
       await phone.get(`/requests/${row.id}`),

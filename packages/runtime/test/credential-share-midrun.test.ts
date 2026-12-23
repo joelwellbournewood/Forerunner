@@ -70,8 +70,8 @@ async function world(policy: string, prefix: string) {
   const sub = (
     await composed.rt.store.billingSource.list({ human_id: composed.rt.human.id }, { limit: 10 })
   ).find((s) => s.kind === "subscription");
-  await updateSourceLimits(composed.rt.store, sub?.id ?? "", ({ planChfMicro: _chf, ...l }) => ({
-    // sk-carried-nc (W8j-rvcr-allowdefault): the default row keeps its CHF (CHF 40.00) and the
+  await updateSourceLimits(composed.rt.store, sub?.id ?? "", ({ planUsdMicro: _usd, ...l }) => ({
+    // sk-carried-nc (W8j-rvcr-allowdefault): the default row keeps its amount ($40.00) and the
     // store builds the USD from it, so a USD allowance set here drops it, as a USD one given to
     // `fr setup` does (`seedBillingSources`).
     ...l,
@@ -193,7 +193,7 @@ describe("l4-cred-engine, run L4: the subscription's share reached mid-run is a 
     w.setRunScript(null);
     await clock.advance(10 * 60_000);
     const raised = await req<{ changeLine?: string | null }>("/settings/plan-allowance", {
-      chfMonthly: 160,
+      usdMonthly: 160,
     });
     expect(raised.status, JSON.stringify(raised.body)).toBe(200);
     expect(raised.body.changeLine).toMatch(

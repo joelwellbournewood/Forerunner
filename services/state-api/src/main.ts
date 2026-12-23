@@ -255,7 +255,6 @@ export async function startService(
     idempotency,
     mirror,
     push,
-    chfPerUsd: env.FORERUNNER_CHF_PER_USD ? Number(env.FORERUNNER_CHF_PER_USD) : undefined,
   });
 
   let notifier: PostgresNotifier | undefined;

@@ -1958,8 +1958,8 @@ describe("d1109-onerepo-link, run C", () => {
         expect(shown).toMatchObject({ planOnly: true, docsTarget: null, docs: [] });
         // The total line the Inbox shows, from the daemon's own card: no documents.
         expect(
-          intakeTotalLine(shown as NonNullable<typeof shown>, "About CHF 0.40 for the task."),
-        ).toBe("About CHF 0.40 for the task.");
+          intakeTotalLine(shown as NonNullable<typeof shown>, "About $0.40 for the task."),
+        ).toBe("About $0.40 for the task.");
         return card;
       };
       await readCard();
@@ -2121,8 +2121,7 @@ describe("d1109-onerepo-join, run C", () => {
         human_id: rt.human.id,
         project_id: kite.id,
         kind: "api",
-        usd_micro: 4_000_000,
-        chf_micro: 3_200_000,
+        usd_micro: 3_200_000,
         model: "claude-sonnet",
       });
       // A change of Kite club's own before the join (its Undo says where its work went after).
@@ -2143,9 +2142,9 @@ describe("d1109-onerepo-join, run C", () => {
           together: false,
           lines: [
             "1 open task",
-            // w8-shared-repo (W8b-left-25): no zero figure ("Spent so far: CHF 0.00" before),
+            // w8-shared-repo (W8b-left-25): no zero figure ("Spent so far: $0.00" before),
             // and where the status is, from the board's place ("Status issue: On" before).
-            "Budget per session: CHF 5.00",
+            "Budget per session: $5.00",
             "Project budget: no project budget",
             "Who merges: Merge automatically after review",
             "Status: the status issue on GitHub",
@@ -2159,8 +2158,8 @@ describe("d1109-onerepo-join, run C", () => {
           lines: [
             "1 open task, 1 done",
             "1 open pull request",
-            "Spent so far: CHF 3.20",
-            "Budget per session: CHF 5.00",
+            "Spent so far: $3.20",
+            "Budget per session: $5.00",
             "Project budget: no project budget",
             "Who merges: You press Merge",
             "Status: the status issue on GitHub",
@@ -2230,7 +2229,7 @@ describe("d1109-onerepo-join, run C", () => {
         // Home lists Site only; Kite club's sessions, changes and costs routes still answer.
         expect((await c.projects()).map((p) => p.name)).not.toContain("Kite club");
         expect((await c.projectSessions(kite.id)).projectId).toBe(kite.id);
-        expect((await c.costs({ projectId: kite.id })).totals.usdMicro).toBe(4_000_000);
+        expect((await c.costs({ projectId: kite.id })).totals.usdMicro).toBe(3_200_000);
         // OJ-07: Site's Costs names what Kite club spent before it joined; its own total is its
         // own ledger's (no row moved).
         const siteCosts = await c.costs({ projectId: site.id });
@@ -2239,8 +2238,8 @@ describe("d1109-onerepo-join, run C", () => {
           {
             projectId: kite.id,
             name: "Kite club",
-            spent: { usdMicro: 4_000_000, chfMicro: 3_200_000 },
-            words: 'Spent in "Kite club" before it joined: CHF 3.20',
+            spent: { usdMicro: 3_200_000 },
+            words: 'Spent in "Kite club" before it joined: $3.20',
           },
         ]);
         // Site's creation is not undone while it includes Kite club's work.
@@ -2278,7 +2277,7 @@ describe("d1109-onerepo-join, run C", () => {
     }
   }, 120_000);
 
-  it("OJ-10: after the join Site's Sessions list ends with '\"Kite club\" had 3 sessions before it joined.' while Kite club's list keeps its 3 rows with their CHF; in Site's chat recall finds Kite club's answered card, named as Kite club's; the same after the daemon starts again", async () => {
+  it("OJ-10: after the join Site's Sessions list ends with '\"Kite club\" had 3 sessions before it joined.' while Kite club's list keeps its 3 rows with their amount; in Site's chat recall finds Kite club's answered card, named as Kite club's; the same after the daemon starts again", async () => {
     const host = new MemoryGitHost("alice");
     await host.createRepo({ owner: "o", name: "site", private: true });
     const { compose } = onHome(host);
@@ -2299,8 +2298,7 @@ describe("d1109-onerepo-join, run C", () => {
           project_id: kite.id,
           session_id: s.id,
           kind: "api",
-          usd_micro: 1_000_000,
-          chf_micro: 800_000,
+          usd_micro: 800_000,
           model: "claude-sonnet",
         });
       }
@@ -2339,11 +2337,11 @@ describe("d1109-onerepo-join, run C", () => {
         ]);
         const theirs = await c.projectSessions(kite.id);
         expect(theirs.rows).toHaveLength(3);
-        expect(theirs.rows.every((r) => r.spentWords.includes("CHF 0.80"))).toBe(true);
+        expect(theirs.rows.every((r) => r.spentWords.includes("$0.80"))).toBe(true);
         // No session or ledger row changed project.
         expect(await rt.store.session.count({ project_id: kite.id } as never)).toBe(3);
-        expect((await rt.store.costLedger.sum({ projectId: kite.id })).chf_micro).toBe(2_400_000);
-        expect((await rt.store.costLedger.sum({ projectId: site.id })).chf_micro).toBe(0);
+        expect((await rt.store.costLedger.sum({ projectId: kite.id })).usd_micro).toBe(2_400_000);
+        expect((await rt.store.costLedger.sum({ projectId: site.id })).usd_micro).toBe(0);
       };
       await check(client);
       await rt.close();
@@ -4894,13 +4892,13 @@ describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)"
       expect(host.writes.length).toBe(writes);
       // W8b-left-25: with write access the dialog's facts for "Site", whose repository's marker
       // names Kite club (so it writes no status issue), name no status issue and no zero spend
-      // (before: "Status issue: On" and "Spent so far: CHF 0.00").
+      // (before: "Status issue: On" and "Spent so far: $0.00").
       host.setCollaboratorRole(repo, "alice", "write");
       const preview = await client.togetherPreview(site.id);
       expect(preview.together?.refusal).toBeNull();
       expect(preview.projects.find((p) => p.id === site.id)?.lines).toEqual([
         "No tasks yet",
-        "Budget per session: CHF 5.00",
+        "Budget per session: $5.00",
         "Project budget: no project budget",
         "Who merges: You press Merge",
         "Research reads: any public website",
@@ -5931,7 +5929,7 @@ describe("U-115 (R0-15): a project linked to a folder on this computer is never 
       // The docs stay on this computer: no pull request on a repository named like the folder.
       expect(card.why).not.toContain("pull request");
       expect(shown.docsTarget).toBe("workspace");
-      expect(intakeTotalLine(shown, "Total CHF 1.00.")).toBe("Total CHF 1.00.");
+      expect(intakeTotalLine(shown, "Total $1.00.")).toBe("Total $1.00.");
       // The plan check reads the folder the tasks run in: index.html is there, so the sitemap
       // and the README wait for nothing.
       const tasks = [...shown.milestones.flatMap((m) => m.tasks), ...shown.looseTasks];

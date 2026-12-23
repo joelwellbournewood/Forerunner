@@ -7,7 +7,7 @@ import {
   type ExecuteResult,
   toToolSpecs,
 } from "../src/index.ts";
-import { RATE, type World, world } from "./helpers.ts";
+import { type World, world } from "./helpers.ts";
 
 /**
  * d1109-selftasks-run, run C (ADR 0119; D7, the owner, 2026-11-09: "if I say set this up and I
@@ -29,7 +29,7 @@ function refusedReason(r: ExecuteResult): string {
   return r.reason;
 }
 
-const usdOfChf = (chf: number) => Math.round((chf / RATE) * 1_000_000);
+const micro = (dollars: number) => Math.round(dollars * 1_000_000);
 
 /** A session of the project that runs now: its log receives the change lines. */
 async function runningSession(w: World) {
@@ -186,14 +186,14 @@ describe("d1109-selftasks-run, run C: the agent's own changes through the execut
 });
 
 describe("d1109-selftasks-run, run C: task.split (ST-2)", () => {
-  /** "Style the page" (a, b, c; own budget CHF 1.00, CHF 0.20 spent), "Publish" waits for it. */
+  /** "Style the page" (a, b, c; own budget $1.00, $0.20 spent), "Publish" waits for it. */
   async function splitWorld() {
     const w = await world();
     const s = await runningSession(w);
     const style = await seed(w, "Style the page", {
       acceptance_criteria: ["a", "b", "c"],
-      budget_usd_micro: usdOfChf(1),
-      actual_cost_usd_micro: usdOfChf(0.2),
+      budget_usd_micro: micro(1),
+      actual_cost_usd_micro: micro(0.2),
       est_cost_usd_micro: 600_000,
       branch: "fr/style-the-page",
       specialist: "coder",
@@ -242,10 +242,10 @@ describe("d1109-selftasks-run, run C: task.split (ST-2)", () => {
       [style.id, colours.id].sort(),
     );
     // The budget is shared, never raised: what the parts have left adds up to what the task had
-    // left (CHF 0.80), and their budgets to its CHF 1.00.
+    // left ($0.80), and their budgets to its $1.00.
     const left = (t: TaskRow) => t.budget_usd_micro - t.actual_cost_usd_micro;
-    expect(left(first) + left(colours)).toBe(usdOfChf(0.8));
-    expect(first.budget_usd_micro + colours.budget_usd_micro).toBe(usdOfChf(1));
+    expect(left(first) + left(colours)).toBe(micro(0.8));
+    expect(first.budget_usd_micro + colours.budget_usd_micro).toBe(micro(1));
     expect(first.est_cost_usd_micro + colours.est_cost_usd_micro).toBe(600_000);
     await w.store.close();
   });
@@ -311,7 +311,7 @@ describe("d1109-selftasks-run, run C: task.split (ST-2)", () => {
       title: "Style the page",
       outcome: "Style the page is done",
       acceptance_criteria: ["a", "b", "c"],
-      budget_usd_micro: usdOfChf(1),
+      budget_usd_micro: micro(1),
       est_cost_usd_micro: 600_000,
     });
     expect((await w.store.task.mustGet(publish.id)).depends_on).toEqual([style.id]);
@@ -487,8 +487,6 @@ describe("d1116-budget-all, run C: task.split after a review", () => {
         task_id: style.id,
         kind: "api",
         usd_micro: usd,
-        chf_micro: Math.round(usd * RATE),
-        rate_chf_per_usd: RATE,
         model: "fake-sonnet",
         specialist,
       });

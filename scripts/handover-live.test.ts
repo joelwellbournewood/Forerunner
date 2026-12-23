@@ -416,7 +416,7 @@ describe.skipIf(!gitBackend)("handover-live on the fake git host and the fake pr
     const m = /Project: (\S+) \(.*created from octo\/widget\)/.exec(text);
     expect(m, text).not.toBeNull();
     projectId = m?.[1] ?? "";
-    expect(text).toMatch(/Settings: handover enabled, budget USD 5 /);
+    expect(text).toMatch(/Settings: handover enabled, budget USD 4 /);
     expect(text).toMatch(/Autonomy: /);
     expect(text).toMatch(/the handover job was not run/);
     // Accepting the repository scaffolds the standard doc set: a pull request on the host.
@@ -455,9 +455,7 @@ describe.skipIf(!gitBackend)("handover-live on the fake git host and the fake pr
     expect(text).toMatch(/^Task: done$/m);
     const pr = /^PR: (http:\/\/127\.0\.0\.1:\d+\/octo\/widget\/pull\/(\d+))$/m.exec(text);
     expect(pr, text).not.toBeNull();
-    expect(text).toMatch(
-      /^Cost \(cost ledger\): session \S+ USD 0\.\d{4} \(CHF \d+\.\d{4}, [1-9]\d* entries\)/m,
-    );
+    expect(text).toMatch(/^Cost \(cost ledger\): session \S+ USD 0\.\d{4} \([1-9]\d* entries\)/m);
     // At autonomy 2 (the level the V.8 run uses) the session's merge step is refused by the
     // hooks after the critic accepts (ADR 0062: level 2 leaves the merge to a human). With the
     // change made and its PR there, that refusal is no stuck place (ADR 0060 amendment), so

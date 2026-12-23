@@ -16,10 +16,10 @@ const clientOf = (daemon: ReturnType<typeof createFakeDaemon>): DaemonClient =>
   createClient(testConfig("tok"), fetchFromApp(daemon.app));
 
 /** budget.set month as Settings sends it: a lowering with a tap, a raise confirmed on this PC. */
-async function setMonth(client: DaemonClient, amountChf: number): Promise<void> {
-  const raise = amountChf * 1_000_000 > (await client.me()).monthlyCap.chfMicro;
+async function setMonth(client: DaemonClient, amountUsd: number): Promise<void> {
+  const raise = amountUsd * 1_000_000 > (await client.me()).monthlyCap.usdMicro;
   const sent = await client.executeCommands({
-    commands: [{ name: "budget.set", params: { scope: "month", amountChf } }],
+    commands: [{ name: "budget.set", params: { scope: "month", amountUsd } }],
     source: "ui",
     ...(raise ? {} : { confirm: "tap" as const }),
   });
@@ -37,31 +37,21 @@ const refusal = (p: Promise<unknown>) =>
   );
 
 /**
- * W8i-chf-anchor and W8h-wf6-fakerate (money): the fake's monthly cap is the CHF figure the person
- * set, its USD at the daemon's rate (`state.chfPerUsd`), and every sentence about what is left of
- * it is said at that rate. Before, the fake kept the USD amount of 0.80 and said every figure at
- * 0.80 whatever the rate (real twin: 'w8i-fake-drift, wave 8: the fake's month figures at 1.25').
+ * Money: the fake's monthly cap is the figure the person set, and what is left of it (the cap less
+ * the $30.00 the fixture human spent this month) is the figure every screen and refusal says.
  */
-describe("w8i-fake-drift, wave 8: the fake's monthly cap and what is left of it at the daemon's rate (W8i-chf-anchor, W8h-wf6-fakerate)", () => {
-  it("CHF 100 set, then the rate moves to 1.25: GET /me says CHF 100.00 (USD 80), and a start above what is left is refused at 1.25 (CHF 70.00 left)", async () => {
+describe("w8i-fake-drift, wave 8: the fake's monthly cap and what is left of it", () => {
+  it("$100 set: GET /me says $100.00, and a start above what is left is refused ($70.00 left)", async () => {
     const daemon = createFakeDaemon({ token: "tok" });
     const client = clientOf(daemon);
     await setMonth(client, 100);
-    expect((await client.me()).monthlyCap).toEqual({
-      usdMicro: 125_000_000,
-      chfMicro: 100_000_000,
-    });
-    daemon.state.chfPerUsd = 1.25;
-    // Before: { usdMicro: 125_000_000, chfMicro: 100_000_000 } at any rate.
-    expect((await client.me()).monthlyCap).toEqual({ usdMicro: 80_000_000, chfMicro: 100_000_000 });
+    expect((await client.me()).monthlyCap).toEqual({ usdMicro: 100_000_000 });
     const [project] = await client.projects();
     const agentId = (await client.agents())[0]?.id ?? "";
-    // sk-carried-nc (W8j-mg4-loglines): CHF 100 less the CHF 30.00 booked with the month's
-    // USD 37.50 (spent at 0.80): CHF 70.00 left, USD 56 at 1.25. Before: USD 80 less USD 37.50
-    // spent, CHF 53.13 at 1.25: the spend read at today's rate.
+    // $100 less the $30.00 spent this month.
     const check = await client.startCheck(project?.id ?? "");
-    expect(check.monthLeft).toEqual({ usdMicro: 56_000_000, chfMicro: 70_000_000 });
-    // USD 56 (CHF 70.00) is what is left: it starts; a cent more is refused in the same CHF.
+    expect(check.monthLeft).toEqual({ usdMicro: 70_000_000 });
+    // $70.00 is what is left: it starts; a cent more is refused.
     const start = (budgetUsdMicro: number) =>
       refusal(
         client.startSession({
@@ -71,25 +61,22 @@ describe("w8i-fake-drift, wave 8: the fake's monthly cap and what is left of it 
           budgetUsdMicro,
         }),
       );
-    expect(await start(56_010_000)).toBe(
-      // Before: "(CHF 120.00)": USD 150 left at 0.80, whatever the rate.
-      "That is more than what is left of your monthly cap (CHF 70.00). Give the session less, or raise the cap in Settings.",
+    expect(await start(70_010_000)).toBe(
+      "That is more than what is left of your monthly cap ($70.00). Give the session less, or raise the cap in Settings.",
     );
-    expect(await start(56_000_000)).toBeNull();
+    expect(await start(70_000_000)).toBeNull();
   });
 
-  it("the Start dialog at 1.25 after the cap was set at CHF 100: 'Left this month: CHF 70.00.'", async () => {
+  it("the Start dialog after the cap was set at $100: 'Left this month: $70.00.'", async () => {
     const harness = createHarness();
     await setMonth(harness.client, 100);
-    harness.daemon.state.chfPerUsd = 1.25;
     const user = userEvent.setup();
     renderApp("/projects/proj_atlas", harness);
     await screen.findByTestId("summary");
     await user.click(screen.getByTestId("start-session"));
     const dialog = await screen.findByTestId("start-session-dialog");
-    // sk-carried-nc (W8j-mg4-loglines): the month's spend keeps the CHF booked at 0.80.
-    await waitFor(() => expect(dialog).toHaveTextContent("Left this month: CHF 70.00."));
-    expect(within(dialog).queryByText(/CHF 120\.00/)).toBeNull();
+    await waitFor(() => expect(dialog).toHaveTextContent("Left this month: $70.00."));
+    expect(within(dialog).queryByText(/\$120\.00/)).toBeNull();
   });
 });
 
@@ -120,21 +107,16 @@ function addTask(harness: Harness, id: string, title: string, extra: Partial<Tas
  * said "it runs at your next Start". Real twin: real-daemon-tasks.test.ts 'w8i-words-nc, wave 8: an
  * action's explain reads the task's own waits' ("a session starts for it by itself").
  */
-/**
- * W8i-chf-anchor's sibling (the session budget): the project's session budget is the CHF figure the
- * person set, its USD at the daemon's rate. Before, the fake kept the USD amount at 0.80 (USD 10
- * for CHF 8), so at 1.25 its Start dialog said CHF 12.50. Real twin: real-daemon-budgets.test.ts 'a
- * project's session budget set at CHF 8.00 at 0.80, started at 1.25'.
- */
-describe("w8i-fake-drift, wave 8: the fake's session budget is the CHF figure set, at the daemon's rate (W8i-chf-anchor)", () => {
-  it("CHF 8.00 set at 0.80, then the rate moves to 1.25: the start check's session budget is USD 6.40, CHF 8.00", async () => {
+/** The project's session budget is the figure the person set with budget.set. */
+describe("w8i-fake-drift, wave 8: the fake's session budget is the figure set", () => {
+  it("$8.00 set: the start check's session budget is $8.00", async () => {
     const daemon = createFakeDaemon({ token: "tok" });
     const client = clientOf(daemon);
     const [project] = await client.projects();
     const projectId = project?.id ?? "";
     const sent = await client.executeCommands({
       commands: [
-        { name: "budget.set", params: { scope: "session", amountChf: 8, project: projectId } },
+        { name: "budget.set", params: { scope: "session", amountUsd: 8, project: projectId } },
       ],
       source: "ui",
       confirm: "tap",
@@ -142,14 +124,7 @@ describe("w8i-fake-drift, wave 8: the fake's session budget is the CHF figure se
     });
     expect(sent.status, JSON.stringify(sent)).toBe("done");
     expect((await client.startCheck(projectId)).sessionBudget).toEqual({
-      usdMicro: 10_000_000,
-      chfMicro: 8_000_000,
-    });
-    daemon.state.chfPerUsd = 1.25;
-    // Before: { usdMicro: 10_000_000, chfMicro: 12_500_000 }.
-    expect((await client.startCheck(projectId)).sessionBudget).toEqual({
-      usdMicro: 6_400_000,
-      chfMicro: 8_000_000,
+      usdMicro: 8_000_000,
     });
   });
 });
@@ -299,13 +274,13 @@ describe("w8i-fake-drift, wave 8: raising a limit wakes its paused task, in the 
       changeCard: {
         key: "task:budget_stop",
         source: "month",
-        // The month's cap when it paused: CHF 150 at 0.80.
-        cap_usd_micro: 187_500_000,
+        // The month's cap when it paused: $150.
+        cap_usd_micro: 150_000_000,
       } as never,
     });
   }
 
-  it("Settings: the monthly cap raised to CHF 200: 'Raised the monthly cap from CHF 150.00 to CHF 200.00. 1 paused task is ready again: it runs at your next Start.'; the card closes and the task is ready", async () => {
+  it("Settings: the monthly cap raised to $200: 'Raised the monthly cap from $150.00 to $200.00. 1 paused task is ready again: it runs at your next Start.'; the card closes and the task is ready", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     harness.daemon.state.sessions.splice(0, Infinity);
@@ -322,7 +297,7 @@ describe("w8i-fake-drift, wave 8: raising a limit wakes its paused task, in the 
     const pending = await within(dialog).findByTestId("command-pending");
     await user.click(within(pending).getByTestId("command-yes"));
     expect((await within(dialog).findByTestId("command-sentence")).textContent).toContain(
-      "Raised the monthly cap from CHF 150.00 to CHF 200.00. 1 paused task is ready again: it runs at your next Start.",
+      "Raised the monthly cap from $150.00 to $200.00. 1 paused task is ready again: it runs at your next Start.",
     );
     expect(harness.daemon.state.tasks.find((t) => t.id === "t_paused")?.status).toBe("ready");
     expect(harness.daemon.state.requests.find((r) => r.id === "req_month")?.status).toBe(
@@ -333,21 +308,26 @@ describe("w8i-fake-drift, wave 8: raising a limit wakes its paused task, in the 
   it("the start check wakes it too once the limit is above the card's; the same limit leaves it paused", async () => {
     const daemon = createFakeDaemon({ token: "tok" });
     const client = clientOf(daemon);
+    const atlas = daemon.state.projects.find((p) => p.id === "proj_atlas");
+    if (!atlas) throw new Error("fixture changed");
     addTask({ daemon } as Harness, "t_paused", "Write the long guide", { status: "needs_human" });
     daemon.state.requests.push({
       ...(daemon.state.requests[0] as (typeof daemon.state.requests)[number]),
-      id: "req_month",
+      id: "req_project",
       taskId: "t_paused",
       projectId: "proj_atlas",
       status: "open",
       why: "seed",
-      changeCard: { key: "task:budget_stop", source: "month", cap_usd_micro: 187_500_000 } as never,
+      changeCard: {
+        key: "task:budget_stop",
+        source: "project",
+        cap_usd_micro: atlas.budget.usdMicro,
+      } as never,
     });
     await client.startCheck("proj_atlas");
     expect(daemon.state.tasks.find((t) => t.id === "t_paused")?.status).toBe("needs_human");
-    // The day's rate moved: CHF 150 is USD 214.29 at 0.70, above the card's USD 187.50 (as a
-    // cap raised on another screen would be): the next start check wakes it.
-    daemon.state.chfPerUsd = 0.7;
+    // The project's budget as another screen raised it: the next start check wakes the task.
+    atlas.budget = { usdMicro: atlas.budget.usdMicro + 10_000_000 };
     await client.startCheck("proj_atlas");
     expect(daemon.state.tasks.find((t) => t.id === "t_paused")?.status).toBe("ready");
   });
@@ -386,14 +366,14 @@ describe("w8i-fake-drift, wave 8: the fake's commands name their project as the 
     // By its words: "atlas" is Atlas.
     const set = await run(client, "budget.set", {
       scope: "project",
-      amountChf: 3,
+      amountUsd: 3,
       project: "atlas",
     });
     expect(set.status, JSON.stringify(set)).toBe("done");
     expect((set as { sentence?: string }).sentence).toMatch(/the project budget for Atlas/);
     // Several match: each command refuses naming them.
     for (const [name, params] of [
-      ["budget.set", { scope: "project", amountChf: 3, project: "Kite" }],
+      ["budget.set", { scope: "project", amountUsd: 3, project: "Kite" }],
       ["repo.create", { project: "Kite" }],
       ["repo.take_over", { project: "Kite" }],
       ["project.switch", { project: "Kite" }],
@@ -404,7 +384,7 @@ describe("w8i-fake-drift, wave 8: the fake's commands name their project as the 
     }
     // None open and none named.
     for (const p of daemon.state.projects) p.active = false;
-    const none = await run(client, "budget.set", { scope: "project", amountChf: 3 });
+    const none = await run(client, "budget.set", { scope: "project", amountUsd: 3 });
     expect(none.status).toBe("refused");
     expect((none as { reason?: string }).reason).toBe(
       "No project is open; say which project it is for.",

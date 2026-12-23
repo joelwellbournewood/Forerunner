@@ -1,6 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { CHF_TWO_DECIMALS } from "@forerunner/billing";
+import { TWO_DECIMALS } from "@forerunner/billing";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import type { HumanRequestRow, SessionRow } from "@forerunner/state";
 import { FakeProvider } from "@forerunner/testenv";
@@ -355,12 +355,10 @@ describe("plan approval from another device: the approvals poll", () => {
 /**
  * w8j-carried-rest, wave 8 (W8j-rvst-planapproval, never cut: money; ADR 0008's amendment of
  * 2026-12-04, point 2). The plan a person approves runs on the budget of the session that filed
- * it, and that budget is the CHF the person set. The approval started the plan with only the
- * filing session's USD at the day's rate, which `startBudgetAt` turned back into CHF: the same
- * CHF to within one micro, but not the CHF as set (CHF 7.500002 at 1.25 read back 7.500003).
- * It now carries the filing session's CHF figure, as the cloud runner's twin does.
+ * it, and that budget is the amount the person set, to the micro-dollar: the approval carries the
+ * filing session's figure, as the cloud runner's twin does.
  */
-describe("w8j-carried-rest, wave 8: the approved plan runs on the CHF the filing session was set to (W8j-rvst-planapproval)", () => {
+describe("w8j-carried-rest, wave 8: the approved plan runs on the amount the filing session was set to (W8j-rvst-planapproval)", () => {
   const clock = new SimulatedClock("2026-12-04T09:00:00Z");
   let rt: RuntimeApp;
   let app: ReturnType<typeof createDaemonApp>["app"];
@@ -376,9 +374,9 @@ describe("w8j-carried-rest, wave 8: the approved plan runs on the CHF the filing
     });
 
   beforeAll(async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-plan-approval-chf-"));
+    const home = mkdtempSync(join(tmpdir(), "fr-plan-approval-budget-"));
     rt = await composeRuntime({
-      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
       config: null,
       clock,
@@ -399,32 +397,29 @@ describe("w8j-carried-rest, wave 8: the approved plan runs on the CHF the filing
     await rt?.close();
   });
 
-  it("at 1.25 the follow-up session's cap is the filing session's CHF exactly, and its USD that CHF at the rate", async () => {
-    const projectId = await assistedProject(rt, "Francs");
+  it("the follow-up session's cap is the filing session's amount exactly", async () => {
+    const projectId = await assistedProject(rt, "Readme");
     const task = await readyTask(rt, projectId, "Write the readme");
-    // A01 (W8j-lce-budgetround): a start names whole centimes; an API caller's micro-CHF is
+    // A01 (W8j-lce-budgetround): a start names whole cents; an API caller's micro-dollars is
     // refused in the field's words and starts nothing.
-    const chf = 7_500_002;
+    const usd = 7_500_002;
     const refused = await req("/sessions", {
       method: "POST",
-      body: JSON.stringify({ agentId: rt.agent.id, projectId, budgetChfMicro: chf }),
+      body: JSON.stringify({ agentId: rt.agent.id, projectId, budgetUsdMicro: usd }),
     });
     expect(refused.status).toBe(409);
-    expect(await refused.text()).toContain(CHF_TWO_DECIMALS);
+    expect(await refused.text()).toContain(TWO_DECIMALS);
     expect(await sessionsOf(rt, projectId)).toEqual([]);
     const started = await req("/sessions", {
       method: "POST",
-      body: JSON.stringify({ agentId: rt.agent.id, projectId, budgetChfMicro: 7_500_000 }),
+      body: JSON.stringify({ agentId: rt.agent.id, projectId, budgetUsdMicro: 7_500_000 }),
     });
     expect(started.status).toBe(202);
     const { session: filed, request } = await planFiled(rt, projectId);
-    expect(filed.budget_cap_chf_micro).toBe(7_500_000);
-    // The filing session's CHF off a centime, as one started before the whole-centime rule (an
-    // API caller's micro-CHF) is stored: the plan runs on that CHF exactly.
-    await rt.store.session.patch(filed.id, {
-      budget_cap_chf_micro: chf,
-      budget_cap_usd_micro: 6_000_002,
-    });
+    expect(filed.budget_cap_usd_micro).toBe(7_500_000);
+    // The filing session's amount off a cent, as one started before the whole-cent rule (an
+    // API caller's micro-dollars) is stored: the plan runs on that amount exactly.
+    await rt.store.session.patch(filed.id, { budget_cap_usd_micro: usd });
     const answered = await req(`/requests/${request.id}/answer`, {
       method: "POST",
       body: JSON.stringify({ version: request.version, answer: "approve" }),
@@ -436,9 +431,7 @@ describe("w8j-carried-rest, wave 8: the approved plan runs on the CHF the filing
       ),
     );
     expect(follow.id).not.toBe(filed.id);
-    // Before: 7_500_003 (the USD 6.000002 turned back at 1.25).
-    expect(follow.budget_cap_chf_micro).toBe(chf);
-    expect(follow.budget_cap_usd_micro).toBe(6_000_002);
+    expect(follow.budget_cap_usd_micro).toBe(usd);
     expect((await rt.store.task.mustGet(task.id)).status).toBe("done");
     await waitFor(async () => (rt.scheduler.isActive(rt.agent.id) ? undefined : true));
   });

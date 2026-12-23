@@ -1,5 +1,5 @@
 import { type ButtonHTMLAttributes, type ReactNode, useId } from "react";
-import { aboutChf, formatMoney, type MoneyLike, percent, spendRatio } from "../lib/money.ts";
+import { aboutUsd, formatMoney, type MoneyLike, percent, spendRatio } from "../lib/money.ts";
 
 /** Small building blocks shared by every page. Tailwind only; no component library. */
 
@@ -161,8 +161,8 @@ export function statusTone(status: string): Tone {
 }
 
 /**
- * Spend against a cap: bar plus "CHF x of CHF y". w8i-redo-words (W8i-wnc-usdtip, design section
- * 5 rule 7): its tooltip is the same line in CHF; USD is never shown, a tooltip included.
+ * Spend against a cap: bar plus "$x of $y". w8i-redo-words (W8i-wnc-usdtip, design section
+ * 5 rule 7): its tooltip is the same line.
  */
 export function SpendBar({
   spent,
@@ -177,14 +177,14 @@ export function SpendBar({
   testId?: string;
   /**
    * w8i-words-nc (W8e-left-73): the meter's one line while nothing is spent, in place of
-   * "CHF 0.00 of CHF 5.00 (0%)" (design section 5 rule 5). Absent: the figures, as before.
+   * "$0.00 of $5.00 (0%)" (design section 5 rule 5). Absent: the figures, as before.
    */
   nothingSpent?: string;
 }) {
   const ratio = spendRatio(spent, cap);
   const tone = ratio >= 1 ? "bg-red-600" : ratio >= 0.8 ? "bg-amber-500" : "bg-emerald-600";
-  const none = nothingSpent && spent.chfMicro <= 0 ? nothingSpent : null;
-  const figures = `${formatMoney(spent)} of ${cap.chfMicro > 0 ? `${formatMoney(cap)} (${percent(ratio)})` : "no cap"}`;
+  const none = nothingSpent && spent.usdMicro <= 0 ? nothingSpent : null;
+  const figures = `${formatMoney(spent)} of ${cap.usdMicro > 0 ? `${formatMoney(cap)} (${percent(ratio)})` : "no cap"}`;
   return (
     <div data-testid={testId} title={none ?? `${label}: ${figures}`}>
       <div className="flex items-baseline justify-between text-xs text-neutral-600 dark:text-neutral-400">
@@ -197,8 +197,8 @@ export function SpendBar({
               <span className="font-medium text-neutral-900 dark:text-neutral-100">
                 {formatMoney(spent)}
               </span>{" "}
-              of {cap.chfMicro > 0 ? formatMoney(cap) : "no cap"}
-              {cap.chfMicro > 0 ? ` (${percent(ratio)})` : ""}
+              of {cap.usdMicro > 0 ? formatMoney(cap) : "no cap"}
+              {cap.usdMicro > 0 ? ` (${percent(ratio)})` : ""}
             </span>
           </>
         )}
@@ -217,14 +217,14 @@ export function SpendBar({
   );
 }
 
-/** A CHF figure. w8i-redo-words (W8i-wnc-usdtip): no USD tooltip (design section 5 rule 7). */
+/** A dollar figure. */
 export function Money({ value, className = "" }: { value: MoneyLike; className?: string }) {
   return <span className={className}>{formatMoney(value)}</span>;
 }
 
-/** An estimate: "about CHF 0.40", or "less than CHF 0.01" under a centime (W15-74). */
+/** An estimate: "about $0.40", or "less than $0.01" under a cent (W15-74). */
 export function AboutMoney({ value, className = "" }: { value: MoneyLike; className?: string }) {
-  return <span className={className}>{aboutChf(value.chfMicro)}</span>;
+  return <span className={className}>{aboutUsd(value.usdMicro)}</span>;
 }
 
 /** Never a silent spinner: every wait says what it waits for. */

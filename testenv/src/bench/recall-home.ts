@@ -108,7 +108,7 @@ const pullUrl = (n: number) => `https://github.test/o/quote/pull/${n}`;
 /** English and German lines of the conversation about Quote Page (60 turns). */
 const LINES: [string, string][] = [
   ["Das Logo bleibt dunkelblau", "Noted: the logo stays dark blue."],
-  ["set the budget for this week", "I set the budget to CHF 2.00."],
+  ["set the budget for this week", "I set the budget to $2.00."],
   ["the quotes should come from a local file", "The quotes are read from quotes.json."],
   [
     "Wir veröffentlichen die Seite erst im Dezember",
@@ -267,7 +267,7 @@ export async function seedRecallHome(o: RecallHomeOptions): Promise<RecallHome> 
             needsYou: [],
             paused: [],
             cancelled: [],
-            spentChfMicro: Math.round(usd * 0.8),
+            spentUsdMicro: usd,
           },
         },
         runner: "pc",
@@ -279,8 +279,6 @@ export async function seedRecallHome(o: RecallHomeOptions): Promise<RecallHome> 
         session_id: row.id,
         kind: "api",
         usd_micro: usd,
-        chf_micro: Math.round(usd * 0.8),
-        rate_chf_per_usd: 0.8,
         model: "fake-sonnet",
       });
     });
@@ -371,7 +369,7 @@ export async function seedRecallHome(o: RecallHomeOptions): Promise<RecallHome> 
       bakery,
       "What do the croissants cost?",
       [],
-      { answers: [{ question: "What do the croissants cost?", answer: "CHF 2.20 each" }] },
+      { answers: [{ question: "What do the croissants cost?", answer: "$2.20 each" }] },
     ],
     [
       "2026-11-10T10:00:00.000Z",
@@ -440,7 +438,7 @@ export async function seedRecallHome(o: RecallHomeOptions): Promise<RecallHome> 
       "The brand mark uses the dark blue of the logo sketch.",
       "Quotes are read from quotes.json, never from the network.",
       "The page is checked on a phone before it is called done.",
-      "Prices are always shown in CHF with two decimals.",
+      "Prices are always shown in dollars with two decimals.",
       "Headings use sentence case on every page.",
     ])
       await o.recordLesson(o.agentId, quote, text);
@@ -566,8 +564,8 @@ export const RECALL_GOLDEN: RecallGolden[] = [
   },
   {
     ask: "what did you set the budget to?",
-    input: { words: "budget to CHF 2.00", kinds: ["conversation"] },
-    expect: "I set the budget to CHF 2.00.",
+    input: { words: "budget to $2.00", kinds: ["conversation"] },
+    expect: "I set the budget to $2.00.",
   },
   {
     ask: "wann veröffentlichen wir?",
@@ -612,12 +610,12 @@ export const RECALL_GOLDEN: RecallGolden[] = [
   {
     ask: "what did the bakery work cost last week?",
     input: { kinds: ["spending"], from: "2026-11-02", to: "2026-11-08", project: "Bakery" },
-    expect: "CHF 0.21",
+    expect: "$0.26",
   },
   {
     ask: "what did the croissants cost?",
     input: { words: "croissants price", also: ["cost"], kinds: ["cards"], project: "Bakery" },
-    expect: "CHF 2.20 each",
+    expect: "$2.20 each",
   },
   {
     ask: "where does the map point?",

@@ -128,7 +128,7 @@ async function runSession(w: World, projectId: string): Promise<Json> {
     post({ agentId: w.rt.agent.id, projectId, trigger: "manual", budgetUsdMicro: 2_000_000 }),
   );
   const body = (await started.json()) as Json;
-  // Before: 409 "Nothing can run within this budget: "Build the shop" needs about CHF 6.40."
+  // Before: 409 "Nothing can run within this budget: "Build the shop" needs about $8.00."
   expect(started.status, JSON.stringify(body)).toBe(202);
   const sessionId = String((body.session as Json | null)?.id ?? "");
   expect(sessionId, JSON.stringify(body)).toBeTruthy();
@@ -192,11 +192,11 @@ describe("d1109-oversize-start", () => {
     const card = inbox.find((r) => r.taskId === shop && r.status === "open");
     // l3-handoff-checks (L3-research-2): a run that heard the wrap-up paused before the limit
     // ran out, and the card's first sentence names the amount (before: "paused at this
-    // session's budget of CHF 1.60").
+    // session's budget of $2.00").
     expect(card?.title).toBe(
       '"Build the shop in shop.md" paused before this session\'s budget ran out',
     );
-    expect(card?.body).toBe("This session's budget was CHF 1.60.");
+    expect(card?.body).toBe("This session's budget was $2.00.");
     // l4-money-pause (L4-money-102): its wrap-up left part of the work budget unspent, so the
     // session ended with no budget stop (before: /^budget_/, "Stopped: the budget is used").
     expect(String(ended.stopReason)).toBe("completed");
@@ -213,7 +213,7 @@ describe("d1109-oversize-start", () => {
     );
     const said = await personLines(w, sessionId);
     expect(said.filter((l) => l.startsWith("Took "))).toEqual([
-      'Took "Build the shop in shop.md", larger than this session\'s work budget, with about CHF 1.28 left.',
+      'Took "Build the shop in shop.md", larger than this session\'s work budget, with about $1.60 left.',
     ]);
     expect(String(ended.summary)).not.toContain("Nothing could run");
 
@@ -344,7 +344,7 @@ describe("d1109-oversize-pause", () => {
     const check = await checkOf(w, projectId);
     const over = check.oversized as Json;
     expect(String(over.sentence)).toMatch(
-      /^"Build the shop in shop\.md" needs about CHF 6\.42, more than this session's work budget of CHF 1\.28: after "Write the intro in intro\.md" it works with about CHF [\d.]+, keeps its work, and asks you to continue\.$/,
+      /^"Build the shop in shop\.md" needs about \$8\.03, more than this session's work budget of \$1\.60: after "Write the intro in intro\.md" it works with about \$[\d.]+, keeps its work, and asks you to continue\.$/,
     );
     expect(over.afterSentence).toBe(
       '"Write the notes in notes.md" comes after it: it runs if "Build the shop in shop.md" leaves budget, else in your next session.',
@@ -467,7 +467,7 @@ describe("d1109-oversize-pause: the next Start continues it", () => {
     expect(open, JSON.stringify(card.map((r) => r.title))).toBeDefined();
     const continueChoice = ((open?.choices ?? []) as Json[])[0];
     expect(continueChoice?.explain).toMatch(
-      /^Starts a session now with CHF [\d.]+; without it, your next Start takes it in its turn\.$/,
+      /^Starts a session now with \$[\d.]+; without it, your next Start takes it in its turn\.$/,
     );
     const budgetBefore = (await w.rt.store.task.mustGet(shop)).budget_usd_micro;
     const spentBefore = (await w.rt.store.task.mustGet(shop)).actual_cost_usd_micro;
@@ -543,8 +543,8 @@ describe("d1109-cred-screens, run C: the Start check says when a task's budget m
       0.05,
       "high",
     );
-    // Its estimate (USD 0.05 of work and its review part) and one review call's worst case are
-    // more than its USD 0.09: after the work, too little is left for the review.
+    // Its estimate ($0.05 of work and its review part) and one review call's worst case are
+    // more than its $0.09: after the work, too little is left for the review.
     await w.rt.store.task.patch(tight, { budget_usd_micro: 90_000 });
     const roomy = await addTask(w, projectId, "Write the about page", "about.html", 0.05);
     await w.rt.store.task.patch(roomy, { budget_usd_micro: 20_000_000 });
@@ -555,23 +555,20 @@ describe("d1109-cred-screens, run C: the Start check says when a task's budget m
       [
         tight,
         expect.stringMatching(
-          /^"Add a footer line with the club's name to index\.html": its budget of CHF \d+\.\d\d may leave too little for its review, which then waits for Continue\.$/,
+          /^"Add a footer line with the club's name to index\.html": its budget of \$\d+\.\d\d may leave too little for its review, which then waits for Continue\.$/,
         ),
       ],
     ]);
-    // The figure is the task's own budget in CHF at the daemon's rate, as every money line.
-    const budget = check.sessionBudget as Json;
-    const rate = Number(budget.chfMicro) / Number(budget.usdMicro);
-    const chf = (Math.round((90_000 * rate) / 10_000) / 100).toFixed(2);
-    expect(String(lines[0]?.[1])).toContain(`its budget of CHF ${chf} may`);
+    // The figure is the task's own budget.
+    expect(String(lines[0]?.[1])).toContain("its budget of $0.09 may");
   }, 60_000);
 });
 
 /**
  * l4-money-pause, run L4 (L4-money-102, live check 4's LC-C7; option C, the owner's "the session
  * keeps its promise and spare budget isn't wasted"): a larger task's clean wrap-up paused at the
- * session's work budget with CHF 0.09 of it left, the session ended at once ("Stopped: the budget
- * is used" beside "CHF 0.23 of CHF 0.40") and the tagline task after it (about CHF 0.06) waited
+ * session's work budget with $0.09 of it left, the session ended at once ("Stopped: the budget
+ * is used" beside "$0.23 of $0.40") and the tagline task after it (about $0.06) waited
  * for the next session, "used the rest of this one". A session ends at such a pause only when it
  * cannot take more work: the hooks refused a call at its cap, it takes no new work, or the room
  * left is less than the smallest task after the larger one.
@@ -647,7 +644,7 @@ describe("l4-money-pause, run L4: a larger task's wrap-up leaves the rest of the
     expect((await w.rt.store.task.mustGet(b)).status).toBe("ready");
     expect(ended.stopReason).not.toBe("budget_exceeded");
     expect(String(ended.summary)).toMatch(
-      /"Write the menu in menu\.md" \(about CHF \d+\.\d\d\) waits for your next session: "Build the shop in shop\.md" left CHF \d+\.\d\d of this one\./,
+      /"Write the menu in menu\.md" \(about \$\d+\.\d\d\) waits for your next session: "Build the shop in shop\.md" left \$\d+\.\d\d of this one\./,
     );
     const view = JSON.stringify(await w.json(`/sessions/${sessionId}`));
     for (const said of USED) expect(view).not.toContain(said);
@@ -658,7 +655,7 @@ describe("l4-money-pause, run L4: a larger task's wrap-up leaves the rest of the
     const said = events.map((e) => String(e.text ?? ""));
     expect(said.join(" | ")).not.toContain("cut to fit the budget");
     const promised = said
-      .map((l) => /^It promised 2 tasks, about (CHF \d+\.\d\d)\.$/.exec(l))
+      .map((l) => /^It promised 2 tasks, about (\$\d+\.\d\d)\.$/.exec(l))
       .find(Boolean);
     expect(promised, said.join(" | ")).toBeTruthy();
     const measured = said.find((l) => l.startsWith("Session review measured:")) ?? "";

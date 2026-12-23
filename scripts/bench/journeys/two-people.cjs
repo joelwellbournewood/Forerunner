@@ -859,7 +859,7 @@ async function main() {
     const devices = [];
     for (const name of [A, B]) devices.push((await api(name, "GET", "/me")).desktopDeviceId);
     const privateText = statusComments.filter(
-      (c) => /CHF|USD|Spent/.test(c.body) || devices.some((d) => d && String(c.body).includes(d)),
+      (c) => /\$\d|USD|Spent/.test(c.body) || devices.some((d) => d && String(c.body).includes(d)),
     );
     check(
       "two-status-comments",

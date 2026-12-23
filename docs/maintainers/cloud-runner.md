@@ -87,12 +87,12 @@ path. `FORERUNNER_HOME` sets the app directories as everywhere else (the image u
 | `FORERUNNER_RUNNER_COMMAND_POLL_MS` | 500 (max 2 000) | remote command and kill-file poll: a kill lands within one interval |
 | `FORERUNNER_RUNNER_SCHEDULE_TICK_MS` | 30 000 | scheduler tick and schedule refresh |
 | `FORERUNNER_RUNNER_INBOX_POLL_MS` | 30 000 | inbox trigger poll (new peer messages, answered session requests); 0 turns inbox triggers off, otherwise at least 1 000 |
-| `FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` | unset (CHF 5.00 at the day's rate) | an operator's session cap in USD when the project sets no session budget; unset, the daemon's default CHF 5.00 at the day's rate |
+| `FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` | unset ($5.00) | an operator's session cap in micro-dollars when the project sets no session budget; unset, the daemon's default $5.00 |
 | `FORERUNNER_GITHUB_API_BASE` | `https://api.github.com` | the GitHub host for session grants |
 | `FORERUNNER_VERSION` | the root `package.json` version (`APP_VERSION`, `@forerunner/runtime/version`) | reported by `/health` and recorded on sessions |
 
 The runtime's own variables apply too (`FORERUNNER_REGISTRY_DIR`, `FORERUNNER_HEADROOM_*`,
-`FORERUNNER_SANDBOX_ENGINE`, `FORERUNNER_CHF_PER_USD`, ...).
+`FORERUNNER_SANDBOX_ENGINE`, ...).
 
 ### Start sequence (`startCloudRunner`)
 
@@ -286,19 +286,13 @@ Claude Code), and each call's ledger row names the source that paid. The runner'
 on the loop driver with the provider of the source chosen above; no API key reaches Claude Code
 on the runner (the runner has no Agent SDK path).
 
-A session's cap is the project's session budget as the daemon reads it (`sessionCapFromSettings`
-with the day's rate: an override while open, the CHF figure set, each at the rate), else
-`FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` when the operator set it, else the default CHF 5.00 at
-the day's rate (`defaultSessionCapUsdMicro` from `@forerunner/billing`; w8i-redo-words,
-W8i-chf-sessiondefault, 2026-12-03: before, USD 6.25 at any rate and the USD a CHF budget was
-stored at; test: runner.test.ts 'at 1.25 a start with no budget runs with CHF 5.00'); an email
-session's cap is the per-email cap (its CHF as `budgetChfMicro`, its USD at the rate when the
-session starts; A01, SK-hv-17) and its autonomy the email autonomy level, both from the email
-command settings (T.12); its completion mail's "Cost:" is the session result's `spentChfMicro`,
-the CHF the cost ledger booked (`EmailWatch.completed({ costChfMicro })`); an amount above zero
-under a centime reads "Cost: less than CHF 0.01", as the summary above it says, never "CHF 0.00"
-(A01 fix-up 2, ADR 0008 amendment of 2026-12-09; test: runner.test.ts 'at 0.7 an emailed task
-runs on the CHF 5.00 cap and its completion's Cost is the CHF booked'). Grants are the
+A session's cap is the project's session budget as the daemon reads it (`sessionCapFromSettings`: an
+override while open, else the project's own), else `FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` when the
+operator set it, else the default $5.00 (`defaultSessionCapUsdMicro` from `@forerunner/billing`); an
+email session's cap is the per-email cap and its autonomy the email autonomy level, both from the email
+command settings (T.12); its completion mail's "Cost:" is the session result's `spentUsdMicro`, what the
+cost ledger booked (`EmailWatch.completed({ costUsdMicro })`); an amount above zero under a cent reads
+"Cost: less than $0.01", as the summary above it says, never "$0.00" (test: runner.test.ts). Grants are the
 daemon's: the file tools and bridged extension tools, the worktrees directory, the GitHub host,
 the GitHub token when the vault holds one.
 
@@ -555,17 +549,11 @@ number as the second argument is still the limit: runner.integration.test.ts's k
 2 s, a requirement rather than a wait on real work. Test: test/wait-for.test.ts (vitest's fake
 clock), which failed before.
 
-## A start's budget is the CHF set (w8j-start-truth, 2026-12-04)
+## A start's budget
 
-A start that names a budget runs on the CHF it carries (`StartRequest.budgetChfMicro`; ADR 0008's
-amendment of 2026-12-04): `runner.ts` builds the session's cap with `startBudgetAt` (from
-`@forerunner/runtime/session/triggers`, the daemon's one helper) at `rt.chfPerUsd()` of the
-moment the session starts, and passes the CHF to the session runner (`budgetCapChfMicro`, stored as
-`session.budget_cap_chf_micro`, migration 0013). A start that names only USD runs on that USD as
-before. `inbox-trigger.ts` passes the filing session's CHF figure with its USD when an approved
-plan starts, so the plan's session runs on the CHF the filing session was set to. The daemon's
-cases (real-daemon-*.test.ts "w8j-start-truth, wave 8") cover the helper; the runner's existing
-start cases cover a start without a budget.
+A start that names a budget runs on it (`StartRequest.budgetUsdMicro`): `runner.ts` passes it to the
+session runner, which stores it as `session.budget_cap_usd_micro`. `inbox-trigger.ts` passes the filing session's budget when an approved plan
+starts, so the plan's session runs on what the filing session was set to.
 
 ## Tasks run here use no skill, and the session log says so (skills-agents, 2026-12-05)
 

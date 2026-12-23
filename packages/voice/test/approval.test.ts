@@ -16,7 +16,7 @@ describe("expectYes", () => {
     ["Akkoord.", "akkoord"],
     ["Sim, pode.", "sim"],
     ["I agree, do it", "i agree"],
-    ["Yes, approve the twelve franc run.", "yes"],
+    ["Yes, approve the twelve dollar run.", "yes"],
     ["Sure, go ahead and start the run.", "go ahead"],
     ["Sounds good to me.", "sounds good"],
   ])("accepts %j", (line, matched) => {
@@ -187,18 +187,18 @@ describe("expectYes", () => {
     const clock = new SimulatedClock("2026-02-01T10:00:00Z");
     const rec = spokenApprovalRecord(
       3,
-      "Yes, approve the 12 CHF run.",
+      "Yes, approve the 12 dollars run.",
       clock,
-      "start session (est. 12 CHF)",
+      "start session (est. 12 dollars)",
     );
     expect(rec).toEqual({
       turn: 3,
-      line: "Yes, approve the 12 CHF run.",
+      line: "Yes, approve the 12 dollars run.",
       approved: true,
       matched: "yes",
       blockedBy: null,
       at: "2026-02-01T10:00:00.000Z",
-      subject: "start session (est. 12 CHF)",
+      subject: "start session (est. 12 dollars)",
     });
     const refused = spokenApprovalRecord(4, "Is that correct?", clock);
     expect(refused).toMatchObject({ approved: false, matched: "correct", blockedBy: "question" });

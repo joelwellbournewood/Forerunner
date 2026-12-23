@@ -669,7 +669,7 @@ describe("U-112: Start while GitHub holds the first read of the project's skills
       // The dialog says what the session runs, and its default budget is filled in.
       expect(checked.blocked).toBeNull();
       expect(checked.ready).toBe(1);
-      expect(checked.sessionBudget.chfMicro).toBeGreaterThan(0);
+      expect(checked.sessionBudget.usdMicro).toBeGreaterThan(0);
       // GitHub still holds the read; the person presses Start.
       const started = await within(
         a.client.startSession({ agentId: a.agentId, projectId: project.id }),

@@ -162,7 +162,7 @@ describe("session budget", () => {
 
   it("a tiny budget has no room to wrap up: save only, and never a wrap-up", () => {
     const b = mk(10_000_000);
-    // CHF 0.01 against a first call of about USD 0.0066: two calls are more than the cap.
+    // $0.01 against a first call of about USD 0.0066: two calls are more than the cap.
     const first = b.precheck("r1", 12_500, 6_600, "work");
     expect(first.line).toEqual({
       capUsdMicro: 12_500,
@@ -185,7 +185,7 @@ describe("session budget", () => {
     expect(b.precheck("r2", 12_001, 4_000, "work").line?.saveOnly).toBe(false);
   });
 
-  // Review of budget-stop: a budget below its first call's worst case (live check 3's CHF 0.02
+  // Review of budget-stop: a budget below its first call's worst case (live check 3's $0.02
   // on the coder's Sonnet: 4 096 output tokens alone cost USD 0.041) was refused before the line
   // was fixed, so the run said no budget line at all, not even "save only".
   it("a first call refused at the run's cap still carries the run's save-only line", () => {

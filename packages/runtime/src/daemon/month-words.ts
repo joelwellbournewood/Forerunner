@@ -5,6 +5,6 @@
  * gate (`POST /sessions`, chat, the phone) and the Start dialog's own check of the typed budget,
  * so the dialog says what to do as the daemon does. No imports: the UI bundles it.
  */
-export function monthRefusalSentence(leftChf: string): string {
-  return `That is more than what is left of your monthly cap (${leftChf}). Give the session less, or raise the cap in Settings.`;
+export function monthRefusalSentence(leftUsd: string): string {
+  return `That is more than what is left of your monthly cap (${leftUsd}). Give the session less, or raise the cap in Settings.`;
 }

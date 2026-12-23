@@ -100,7 +100,7 @@ describe("the loop's wrap-up message (budget-stop)", () => {
   });
 
   // Review of budget-stop: a budget below one call's worst case was refused before its line was
-  // reported, so the session log had no budget line at all (live check 3's CHF 0.02 on Sonnet).
+  // reported, so the session log had no budget line at all (live check 3's $0.02 on Sonnet).
   it("a budget too small for even its first call still says its save-only line", async () => {
     const { provider, events, result } = run(500, 3);
     const res = await result;

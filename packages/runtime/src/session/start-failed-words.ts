@@ -5,7 +5,7 @@
  * wrong plus what to do, once): what failed with the refusal's reason, then one thing to do: the
  * refusal's own next step when it says one ("Give the session less, or raise the cap in
  * Settings."), else the warning's. Before, a refusal said in whole sentences ran to three, with
- * two things to do ("... could not be started: That is more than ... (CHF 1.60). Give the session
+ * two things to do ("... could not be started: That is more than ... ($1.60). Give the session
  * less, or raise the cap in Settings. Start the agent by hand; ...").
  */
 
@@ -30,7 +30,7 @@ const LOWER_AFTER_COLON = new Set([
 export function refusalParts(error: string): { reason: string; todo: string | null } {
   const text = error.replace(/\s+/g, " ").trim();
   // A sentence ends at a full stop, "!" or "?" followed by a space and a capital letter
-  // ("(CHF 1.60). Give ..."), never inside a figure ("1.60") or a quoted name.
+  // ("($1.60). Give ..."), never inside a figure ("1.60") or a quoted name.
   const cut = /[.!?]\s+(?=[A-Z])/.exec(text);
   const first = cut ? text.slice(0, cut.index) : text;
   const rest = cut ? text.slice(cut.index + cut[0].length) : "";

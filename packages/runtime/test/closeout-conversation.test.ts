@@ -84,7 +84,6 @@ async function setup(replies: ScriptedReply[] = []): Promise<World> {
     store,
     clock: h.clock,
     ports: {
-      chfPerUsd: async () => 0.8,
       startSession: async () => ({ sessionId: "s-1" }),
       kill: async () => ({ stoppedRuns: 1, killedProcesses: 0 }),
       // The daemon's own pause and resume ports (`compose.ts` wires the same function).

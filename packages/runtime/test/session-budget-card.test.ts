@@ -12,7 +12,7 @@ import { closingReply, submitReply } from "./loop-helpers.ts";
 /**
  * budget-resume (the owner's decision of 2026-11-02, ADR 0112 amended; supersedes C-36): a task
  * the session's own budget stops pauses at the first stop with one card, like every other pause:
- * '"Long report" paused at this session's budget of CHF 2.00' with Continue (CHF 2.00 more),
+ * '"Long report" paused at this session's budget of $2.00' with Continue ($2.00 more),
  * which starts the next session of that amount at once, and Cancel task. Before (C-36, the
  * session lead's default): the first stop released it with no card and the second filed a card
  * with Raise session budget, Raise its budget and Cancel task. The card survives a restart
@@ -21,10 +21,10 @@ import { closingReply, submitReply } from "./loop-helpers.ts";
 const REGISTRY = join(process.cwd(), "evals", "registry");
 type Json = Record<string, unknown>;
 /**
- * USD 2.50 (CHF 2.00) per session: room for the task's estimate (about CHF 1.20), while the
+ * $2.00 per session: room for the task's estimate (about $1.20), while the
  * stand-in's first call of a run spends far more.
  */
-const SESSION_BUDGET = 2_500_000;
+const SESSION_BUDGET = 2_000_000;
 
 function provider(clock: SimulatedClock) {
   return new FakeProvider({
@@ -164,9 +164,9 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     await rt?.close();
   });
 
-  it("the first stop pauses it with one card that names this session's budget and offers Continue (CHF 2.00 more)", async () => {
+  it("the first stop pauses it with one card that names this session's budget and offers Continue ($2.00 more)", async () => {
     const ended = await session();
-    // It ran, and the session's budget stopped it (not the task's own: CHF 40 is far off).
+    // It ran, and the session's budget stopped it (not the task's own: $50 is far off).
     expect(
       (await rt.store.run.forTask(taskId))
         .filter((r) => r.specialist !== "critic")
@@ -177,20 +177,20 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     const cards = await openCards();
     expect(cards).toHaveLength(1);
     const card = cards[0] as Json;
-    expect(card.title).toBe('"Long report" paused at this session\'s budget of CHF 2.00');
+    expect(card.title).toBe('"Long report" paused at this session\'s budget of $2.00');
     // A hard stop wrote no note, and its run only listed the folder: the card says it wrote
     // nothing (W15-56; before: "... its work so far is kept.").
     // d1109-oversize-pause (OP-7): its spend past its estimate is the second sentence.
     expect(card.body).toMatch(
-      /^It stopped before it wrote anything\. It has spent CHF \d+\.\d\d, more than its estimate of CHF \d+\.\d\d\.$/,
+      /^It stopped before it wrote anything\. It has spent \$\d+\.\d\d, more than its estimate of \$\d+\.\d\d\.$/,
     );
     expect(card.choices).toEqual([
       expect.objectContaining({
-        label: "Continue (CHF 2.00 more)",
+        label: "Continue ($2.00 more)",
         // d1109-oversize-pause (OP-0): the next Start takes it without Continue (before:
-        // "Starts a session of CHF 2.00 now; it goes on from where it stopped.").
+        // "Starts a session of $2.00 now; it goes on from where it stopped.").
         explain:
-          "Starts a session now with CHF 2.00; without it, your next Start takes it in its turn.",
+          "Starts a session now with $2.00; without it, your next Start takes it in its turn.",
         tone: "primary",
       }),
       expect.objectContaining({
@@ -203,7 +203,7 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     ]);
     // The session's result names the pause, not "needs your decision"; the Tasks tab agrees.
     expect(String(ended.summary)).toContain(
-      '"Long report" paused at this session\'s budget of CHF 2.00: continue or cancel it in the Inbox.',
+      '"Long report" paused at this session\'s budget of $2.00: continue or cancel it in the Inbox.',
     );
     expect(String(ended.summary)).not.toContain("needs your decision");
     // The session's urgent notification says to continue it from its card (the runner's
@@ -230,7 +230,7 @@ describe("a task the session's budget stops pauses at the first stop with one ca
       blocker: { kind: "card", requestId: card.id, cardKind: "budget" },
     });
     for (const text of [card.title, card.body, JSON.stringify(card.choices), view.reason])
-      expect(String(text)).not.toMatch(/\$|USD/);
+      expect(String(text)).not.toMatch(/USD|CHF/);
   }, 60_000);
 
   it("the card survives a restart with no second copy, and no session runs the task meanwhile", async () => {
@@ -246,7 +246,7 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     const before = fake.calls.length;
     const answered = await req(`/requests/${String(card.id)}/answer`, {
       method: "POST",
-      body: JSON.stringify({ version: card.version, answer: "Continue (CHF 2.00 more)" }),
+      body: JSON.stringify({ version: card.version, answer: "Continue ($2.00 more)" }),
     });
     expect(answered.status).toBe(200);
     const done = await waitFor(
@@ -276,7 +276,7 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     expect(brief).toContain("It left no note: it stopped at its budget before it could write one.");
     expect(brief).not.toContain("It failed:");
     const after = (await inbox()).requests.find((r) => r.id === card.id) as Json | undefined;
-    expect(String(after?.outcome)).toBe('Gave "Long report" CHF 2.00 more: a session started.');
+    expect(String(after?.outcome)).toBe('Gave "Long report" $2.00 more: a session started.');
     expect(await openCards()).toEqual([]);
   }, 60_000);
 });
@@ -307,7 +307,7 @@ describe("Cancel task on a paused task's card (budget-resume)", () => {
       outcome: "appendix.md is written",
       status: "needs_human",
       budget_usd_micro: 50_000_000,
-      reason: '"Long appendix" paused at this session\'s budget of CHF 2.00.',
+      reason: '"Long appendix" paused at this session\'s budget of $2.00.',
     });
     await rt.store.task.insert({
       project_id: projectId,
@@ -344,9 +344,8 @@ describe("Cancel task on a paused task's card (budget-resume)", () => {
         stoppedBy: "wrap_up",
       },
       now: clock.nowIso(),
-      chfPerUsd: 0.8,
     });
-    expect(request.options).toEqual(["Continue (CHF 2.00 more)", "Cancel task"]);
+    expect(request.options).toEqual(["Continue ($2.00 more)", "Cancel task"]);
     const card = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.find(
       (r) => r.id === request.id,
     ) as Json;
@@ -355,7 +354,7 @@ describe("Cancel task on a paused task's card (budget-resume)", () => {
     // appendix. "Index of the appendix" waits on it.'); Cancel names what will be stuck.
     expect(card.title).toBe('"Long appendix" paused before this session\'s budget ran out');
     expect(card.body).toBe(
-      'This session\'s budget was CHF 2.00. "Index of the appendix" waits on it.',
+      'This session\'s budget was $2.00. "Index of the appendix" waits on it.',
     );
     expect(card.lists).toEqual([
       { label: "Where it stopped", items: ["appendix.md has its first two parts."] },

@@ -571,7 +571,7 @@ describe("credential waits: the Start check, another credential, a failed start,
         (await json<TaskView[]>(req(`/projects/${project.id}/tasks`))).map((t) => t.display?.label);
       expect(await labels()).toEqual(["Waits for a new API key", "Waits for a new API key"]);
       // R-startcred: the Start dialog says what Start would meet (before: "This session runs
-      // "Write note A" (about CHF ...)" and Start ended at once with the wait).
+      // "Write note A" (about $...)" and Start ended at once with the wait).
       const check = await json<StartCheckView>(req(`/projects/${project.id}/start-check`));
       expect(check.blocked).toEqual({
         kind: "nothing_runnable",

@@ -46,8 +46,6 @@ export interface AppDeps {
   bus?: ChangeBus;
   notifier?: PostgresNotifier;
   mirror?: GitHubMirror;
-  /** Fallback CHF per USD when the ledger has no entry yet. */
-  chfPerUsd?: number;
   /** Start the change poller (default true; tests may call poller.pollOnce()). */
   startPoller?: boolean;
   /**
@@ -158,7 +156,6 @@ export function createApp(deps: AppDeps): StateApiApp {
     push,
     codeSchemaVersion: MIGRATIONS.length,
     startedAt: clock.now(),
-    chfPerUsd: deps.chfPerUsd,
   };
 
   const app = new Hono<Env>();

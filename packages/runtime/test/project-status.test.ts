@@ -87,8 +87,8 @@ describe("project status sentence (design §2)", () => {
       })
     ).id;
   const card = (
-    facts: Parameters<typeof projectCard>[4] = { sandboxReady: true, folder: () => "/work/quote" },
-  ) => projectCard(store, project, 0.8, human, facts);
+    facts: Parameters<typeof projectCard>[3] = { sandboxReady: true, folder: () => "/work/quote" },
+  ) => projectCard(store, project, human, facts);
 
   it("1. a plan waiting for approval comes first: 'Waiting for you: approve the plan'", async () => {
     const c = await card({
@@ -491,7 +491,7 @@ describe("project status sentence (design §2)", () => {
     await task("Write the README", "ready", { depends_on: [first] });
     await task("Check every file loads", "draft");
     await task("Old work", "done");
-    const s = await projectSummary(store, project, 0.8, { sandboxReady: true });
+    const s = await projectSummary(store, project, { sandboxReady: true });
     expect(s.next).toEqual([
       '"Create index.html": Ready',
       '"Style the page": Waiting for "Create index.html"',
@@ -746,14 +746,14 @@ describe("l4-github-carried, run L4", () => {
           },
         },
       } as never);
-      const s = await projectSummary(store, kite.id, 0.8);
+      const s = await projectSummary(store, kite.id);
       // Before: "Done: 5 tasks. Left 5 reviewed pull requests for you to merge. 1 reviewed pull
       // request merges by itself once its checks pass."
       expect(s.lastSession?.summary).toBe("Done: 5 tasks.");
       expect(s.lastSession?.since).toEqual(['Its tasks went on in "Site".']);
       // A project not closed into another keeps its result as stored.
       await store.project.patch(kite.id, { status: "active", settings: {} } as never);
-      expect((await projectSummary(store, kite.id, 0.8)).lastSession?.summary).toContain(
+      expect((await projectSummary(store, kite.id)).lastSession?.summary).toContain(
         "Left 5 reviewed pull requests for you to merge.",
       );
     } finally {

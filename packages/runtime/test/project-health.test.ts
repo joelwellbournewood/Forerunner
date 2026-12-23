@@ -89,7 +89,7 @@ describe("project card state (U-071)", () => {
       change_card: null,
       author_agent: agent,
     });
-  const card = () => projectCard(store, project, 0.8, human);
+  const card = () => projectCard(store, project, human);
 
   it("a task an agent left needing you without an Inbox card wants attention; only a card is 'needs you' (design §3.8)", async () => {
     await task("Write the README", "ready");

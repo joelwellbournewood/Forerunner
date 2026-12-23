@@ -120,7 +120,7 @@ describe("closeout: create a project from the dashboard (A.1) and read its summa
       lastSession: null,
       nextSteps: [],
       openQuestions: 0,
-      spend: { usdMicro: 0, chfMicro: 0 },
+      spend: { usdMicro: 0 },
     });
     const spoken = String(summary.spoken);
     for (const part of [
@@ -129,7 +129,7 @@ describe("closeout: create a project from the dashboard (A.1) and read its summa
       "Stage: planning.",
       "No session yet.",
       "0 open questions.",
-      "Spent 0.00 francs.",
+      "Spent $0.00.",
     ]) {
       expect(spoken).toContain(part);
     }

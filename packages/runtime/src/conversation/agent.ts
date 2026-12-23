@@ -1,4 +1,4 @@
-import { type BillingSourceKind, DEFAULT_CHF_PER_USD } from "@forerunner/billing";
+import type { BillingSourceKind } from "@forerunner/billing";
 import {
   asksToGoOn,
   fixTasksAskOf,
@@ -53,7 +53,6 @@ import {
 } from "../models/ladder.ts";
 import { modeOverride, parseAgentModelConfig, resolveRunSettings } from "../models/run-settings.ts";
 import type { EffectiveModelConfig } from "../models/settings.ts";
-import { chfText } from "../money-words.ts";
 import {
   type ChatMessage,
   type EffortLevel,
@@ -63,7 +62,7 @@ import {
 } from "../provider/types.ts";
 import type { CredentialWait } from "../session/credential-wait.ts";
 import { chatHoldReply, chatOneOffExplain, chatSwitchNote } from "../session/credential-words.ts";
-import { moneyWords } from "../session/money-words.ts";
+import { usdWords } from "../session/money-words.ts";
 import { elsewhereOf } from "../session/recovery.ts";
 import type { TaskCheckDeps } from "../session/task-check.ts";
 import type { StartRequest } from "../session/triggers.ts";
@@ -92,7 +91,6 @@ import {
   ANSWER_THOROUGHLY_TOOL,
   ASK_RESULT,
   askLine,
-  atMostChfOf,
   atMostOf,
   type CapLevel,
   CHAT_THOROUGH_RULES,
@@ -100,9 +98,8 @@ import {
   CHECKING_STEP,
   type CredentialWords,
   capWords,
-  chfToUsdMicroAt,
   closerLookWords,
-  DEFAULT_ASK_ABOVE_CHF,
+  DEFAULT_ASK_ABOVE_USD,
   DEFAULT_THOROUGH_SECONDS,
   type Depth,
   type DepthAsk,
@@ -112,6 +109,7 @@ import {
   footerWords,
   HANDED_OVER_RESULT,
   handOverStep,
+  microOfUsd,
   NOT_NOW,
   needOfLine,
   notNowResult,
@@ -203,7 +201,7 @@ export const CHAT_TURN_BUDGET_CEILING_USD_MICRO = 250_000;
 
 /** The reply when the turn's budget refused the first model call (nothing was spent). */
 export function budgetRefusedReply(turnBudgetUsdMicro: number): string {
-  return `That question with its context would cost more than the ${chfText(turnBudgetUsdMicro)} a chat turn may spend on this model. Ask it with less pasted text, or switch chat to a cheaper model.`;
+  return `That question with its context would cost more than the ${usdWords(turnBudgetUsdMicro)} a chat turn may spend on this model. Ask it with less pasted text, or switch chat to a cheaper model.`;
 }
 
 /** The reply when the model was cut off at max_tokens before it finished a single sentence. */
@@ -350,8 +348,6 @@ export interface ConversationDeps {
    * Absent or null: not known, no task is said to wait for it.
    */
   sandboxReady?: () => boolean | null;
-  /** CHF per USD at the day's rate, for the money the context names. Default 1. */
-  chfPerUsd?: () => number;
   /**
    * Where the plan from the brief stands for a project (`IntakeService.status`): drafted now,
    * waiting in the Inbox, failed and why, rejected (design §3.3, §3.9). Absent: not told.
@@ -1086,8 +1082,6 @@ export interface StoredOffer {
   question: string;
   estimateUsdMicro: number;
   atMostUsdMicro: number;
-  /** A01: the CHF its line says as its "at most" (`atMostChfOf`), what a yes covers. */
-  atMostChfMicro: number;
   model: string;
   /** The rung's price when offered (`PRICE_PROBE`); absent on an offer stored before it. */
   priceUsdMicro?: number;
@@ -1104,8 +1098,6 @@ interface AcceptedOffer {
   rung: Rung;
   question: string;
   atMostUsdMicro: number;
-  /** A01: the CHF the line said; absent on an offer stored before it. */
-  atMostChfMicro?: number;
   /** The model the yes was for; another one now asks again. */
   model?: string;
   /** The offered turn: the pass is measured and run on the history before it. */
@@ -1133,9 +1125,6 @@ function acceptedOffer(
         rung: "longer",
         question: newest.human.text,
         atMostUsdMicro: r.closer.atMostUsdMicro,
-        ...(r.closer.atMostChfMicro !== undefined
-          ? { atMostChfMicro: r.closer.atMostChfMicro }
-          : {}),
         transcriptId: newest.transcriptId,
         ...(r.closer.model ? { model: r.closer.model } : {}),
         ...(r.closer.priceUsdMicro !== undefined ? { priceUsdMicro: r.closer.priceUsdMicro } : {}),
@@ -1185,7 +1174,6 @@ function goAheadOf(
     rung: o.rung,
     question: o.question,
     atMostUsdMicro: o.atMostUsdMicro,
-    ...(o.atMostChfMicro !== undefined ? { atMostChfMicro: o.atMostChfMicro } : {}),
     model: o.model,
     transcriptId,
     ...(o.priceUsdMicro !== undefined ? { priceUsdMicro: o.priceUsdMicro } : {}),
@@ -1220,10 +1208,10 @@ function withNowFact(volatile: string, key: string, value: string): string {
     : `${volatile.slice(0, end)}\n${line}${volatile.slice(end)}`;
 }
 
-/** The person's amount above which one chat answer asks first (chat_ask_above, CHF). */
+/** The person's amount above which one chat answer asks first (chat_ask_above, in dollars). */
 export function askAboveOf(prefs: Readonly<Record<string, unknown>> | null | undefined): number {
   const v = prefs?.chat_ask_above;
-  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : DEFAULT_ASK_ABOVE_CHF;
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : DEFAULT_ASK_ABOVE_USD;
 }
 
 const UNDO_RE = /^\s*(undo|rückgängig|r[üu]ckg[äa]ngig machen)\s*[.!]?\s*$/i;
@@ -1720,7 +1708,6 @@ export class ConversationAgent {
       .credentialHold?.({ oneOff: req.oneOffSwitch === true, projectId: req.projectId ?? null })
       .catch(() => null);
     if (credHold?.held) {
-      const chfRate = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
       return finish(
         chatHoldReply(credHold.wait, credHold.untilText, credHold.startsWhen),
         [],
@@ -1730,11 +1717,8 @@ export class ConversationAgent {
                 label: "Use API key",
                 explain: chatOneOffExplain(
                   credHold.oneOff.kind,
-                  // Never "about CHF 0.00" for a cost above zero (design section 5).
-                  moneyWords(
-                    chfText(credHold.oneOff.estimateUsdMicro, chfRate),
-                    credHold.oneOff.estimateUsdMicro,
-                  ),
+                  // Never "about $0.00" for a cost above zero (design section 5).
+                  usdWords(credHold.oneOff.estimateUsdMicro),
                 ),
               },
             }
@@ -1764,7 +1748,6 @@ export class ConversationAgent {
     // signal (Stop), every step reaches the waiting line.
     const spoken = req.source === "voice" || req.source === "phone";
     const zone = human.timezone?.trim() || "UTC";
-    const chf = this.deps.chfPerUsd?.() ?? 1;
     // What the person asked of this answer's depth (a line the parser understood ran above).
     const asked: DepthAsk = accepted
       ? { ask: null, bare: false }
@@ -1852,7 +1835,6 @@ export class ConversationAgent {
         // d1109-chat-guard: a project a call names is one of this person's (`scopeOf`).
         humanId: req.humanId,
         ...(this.deps.sandboxReady ? { sandboxReady: this.deps.sandboxReady } : {}),
-        ...(this.deps.chfPerUsd ? { chfPerUsd: this.deps.chfPerUsd } : {}),
         folderOf: (id) => this.folderOf(id),
         // d1109-chat-guard: files_list asks the host for the open pull requests when called.
         ...(this.deps.openPullRequests ? { openPullRequests: this.deps.openPullRequests } : {}),
@@ -1876,7 +1858,6 @@ export class ConversationAgent {
           line: question,
           transcriptId,
           countTokens: (t) => provider.countTokens(t),
-          ...(this.deps.chfPerUsd ? { chfPerUsd: this.deps.chfPerUsd } : {}),
           ...(this.deps.memory ? { memory: this.deps.memory } : {}),
           ...(this.deps.docsDirs ? { docsDirs: this.deps.docsDirs } : {}),
           ...(this.deps.githubStatus ? { githubStatus: this.deps.githubStatus } : {}),
@@ -1984,8 +1965,8 @@ export class ConversationAgent {
         timeoutMs: thoroughMode.timeoutMs,
       };
     };
-    const askAboveChf = askAboveOf(human.notify_prefs);
-    const amountUsdMicro = chfToUsdMicroAt(askAboveChf, chf);
+    const askAboveUsd = askAboveOf(human.notify_prefs);
+    const amountUsdMicro = microOfUsd(askAboveUsd);
     const credential = spoken
       ? null
       : ((await this.deps.chatCredential?.().catch(() => null)) ?? null);
@@ -2009,9 +1990,9 @@ export class ConversationAgent {
     // live-early (W8j-lce-goaheadfloor, a regression of L4-chat-201): an accepted offer is
     // measured, and runs, on the conversation as it was when offered: without the offered turn
     // (its line, which the pass answers as its own message, and the ask). Before, the Go ahead's
-    // own turn measured a floor on a history that now held that turn, and at a centime's edge it
-    // crossed the "at most" the person accepted and asked again (live: "at most CHF 0.18", then
-    // the same ask with "at most CHF 0.19" and no call, 2 of 4 first presses).
+    // own turn measured a floor on a history that now held that turn, and at a cent's edge it
+    // crossed the "at most" the person accepted and asked again (live: "at most $0.18", then
+    // the same ask with "at most $0.19" and no call, 2 of 4 first presses).
     const pastTurns = accepted
       ? earlier.filter((t) => t.transcriptId !== accepted.transcriptId)
       : earlier;
@@ -2084,9 +2065,8 @@ export class ConversationAgent {
         tier: route.tier,
         sameModel: route.sameModel,
         estimateUsdMicro,
-        atMostUsdMicro: atMostOf(estimateUsdMicro, floorUsdMicro, chf),
+        atMostUsdMicro: atMostOf(estimateUsdMicro, floorUsdMicro),
         seconds: recent ? recent.durationMs / 1000 : DEFAULT_THOROUGH_SECONDS,
-        chfPerUsd: chf,
         credential,
         floorUsdMicro,
         model: route.model,
@@ -2115,7 +2095,6 @@ export class ConversationAgent {
       question: q,
       estimateUsdMicro: f.estimateUsdMicro,
       atMostUsdMicro: f.atMostUsdMicro,
-      atMostChfMicro: atMostChfOf(f.atMostUsdMicro, chf),
       model: f.model,
       priceUsdMicro: f.priceUsdMicro,
     });
@@ -2132,7 +2111,6 @@ export class ConversationAgent {
           ? thinkingLongerFact({
               state: "goes_ahead",
               amountUsdMicro: Math.min(amountUsdMicro, room?.usdMicro ?? amountUsdMicro),
-              chfPerUsd: chf,
             })
           : thinkingLongerFact({ state: "asks" });
     const volatile = withNowFact(context.volatile, "thinking_longer", thinkingLonger);
@@ -2274,7 +2252,6 @@ export class ConversationAgent {
             sameModel: route.sameModel,
             by,
             budgetUsdMicro,
-            chfPerUsd: chf,
           }),
         ),
       );
@@ -2316,23 +2293,22 @@ export class ConversationAgent {
       route: ChatRoute,
       yes: {
         atMostUsdMicro: number;
-        atMostChfMicro?: number;
         model?: string;
         priceUsdMicro?: number;
       } | null,
     ): Promise<ReturnType<typeof thoroughPass> | null> => {
       const f = await figuresOf(route);
-      // A01 (W8j-lce-quotematch): the CHF the line said, at today's rate (`yesUsdMicro`).
-      const yesUsd = yes ? yesUsdMicro(yes, chf) : 0;
+      // A01 (W8j-lce-quotematch): the amount the line said.
+      const yesUsd = yes ? yesUsdMicro(yes) : 0;
       // A yes covers its own "at most" on its own model at its own price. live-early
       // (W8j-lce-goaheadfloor, a regression of L4-chat-201): it asks again only when the model or
       // the rung's price changed since the offer, and then only when the yes no longer covers the
-      // pass's floor, judged in whole centimes (`yesCovers`); the run stays within the "at most"
+      // pass's floor, judged in whole cents (`yesCovers`); the run stays within the "at most"
       // the person accepted either way. Before, every Go ahead judged a floor measured on its own
-      // turn, which at a centime's edge was a centime above the line. An offer stored before the
+      // turn, which at a cent's edge was a cent above the line. An offer stored before the
       // price was kept is judged on the floor as before (measured without the offered turn).
       const samePrice = yes?.priceUsdMicro !== undefined && yes.priceUsdMicro === f.priceUsdMicro;
-      const covers = !!yes && (samePrice || yesCovers(yesUsd, f.floorUsdMicro, chf));
+      const covers = !!yes && (samePrice || yesCovers(yesUsd, f.floorUsdMicro));
       if (yes && ((yes.model && yes.model !== f.model) || !covers)) {
         offer = offerOf(f, question);
         return null;
@@ -2350,7 +2326,7 @@ export class ConversationAgent {
         offer = offerOf(f, question);
         return null;
       }
-      if (!yes && !yesCovers(budgetUsdMicro, f.floorUsdMicro, chf)) {
+      if (!yes && !yesCovers(budgetUsdMicro, f.floorUsdMicro)) {
         offer = offerOf(f, question);
         return null;
       }
@@ -2364,9 +2340,6 @@ export class ConversationAgent {
     if (accepted) {
       thorough = await personsPass(routeOf(accepted.rung), {
         atMostUsdMicro: accepted.atMostUsdMicro,
-        ...(accepted.atMostChfMicro !== undefined
-          ? { atMostChfMicro: accepted.atMostChfMicro }
-          : {}),
         ...(accepted.model ? { model: accepted.model } : {}),
         ...(accepted.priceUsdMicro !== undefined ? { priceUsdMicro: accepted.priceUsdMicro } : {}),
       });
@@ -2524,7 +2497,6 @@ export class ConversationAgent {
           question,
           estimateUsdMicro: longerFigures.estimateUsdMicro,
           atMostUsdMicro: longerFigures.atMostUsdMicro,
-          atMostChfMicro: atMostChfOf(longerFigures.atMostUsdMicro, chf),
           model: longerRoute.model,
         };
     }
@@ -2730,7 +2702,7 @@ export class ConversationAgent {
       costUsdMicro: number;
     }[] = [];
     // live-early (W8j-lce-footernudge): the pass that answered carries the guard's steps, in
-    // seconds and in CHF (`result` is that pass merged with them).
+    // seconds and in dollars (`result` is that pass merged with them).
     if (quick)
       passes.push({
         depth: "quick",
@@ -2977,10 +2949,7 @@ export class ConversationAgent {
           label: "Use API key",
           explain: chatOneOffExplain(
             heldAfter.oneOff.kind,
-            moneyWords(
-              chfText(heldAfter.oneOff.estimateUsdMicro, chf),
-              heldAfter.oneOff.estimateUsdMicro,
-            ),
+            usdWords(heldAfter.oneOff.estimateUsdMicro),
           ),
         }
       : null;
@@ -3001,7 +2970,6 @@ export class ConversationAgent {
         ? {
             estimateUsdMicro: longerFigures.estimateUsdMicro,
             atMostUsdMicro: longerFigures.atMostUsdMicro,
-            atMostChfMicro: atMostChfOf(longerFigures.atMostUsdMicro, chf),
             seconds: longerFigures.seconds,
             model: longerRoute.model,
             priceUsdMicro: longerFigures.priceUsdMicro,
@@ -3009,14 +2977,13 @@ export class ConversationAgent {
         : null;
     const footer =
       (stopped
-        ? stoppedWords(costUsdMicro, chf)
+        ? stoppedWords(costUsdMicro)
         : deep
           ? footerWords({
               tier: deep.route.tier,
               sameModel: deep.route.sameModel,
               durationMs: deepMs,
               costUsdMicro: deepCost,
-              chfPerUsd: chf,
               subscription: credential?.kind === "subscription",
             })
           : null) ??
@@ -3266,7 +3233,6 @@ export class ConversationAgent {
                   },
                 }
               : {}),
-            ...(this.deps.chfPerUsd ? { chfPerUsd: this.deps.chfPerUsd } : {}),
           }
         : undefined,
       project,
@@ -3637,7 +3603,6 @@ export class ConversationAgent {
   }> {
     const agentId = agent.id;
     const { store, clock } = this.deps;
-    const chf = this.deps.chfPerUsd?.() ?? 1;
     // d1109-chat-guard (sibling of D3-17): this person's projects only (`scopeOf`); before, the
     // system part named every active project on the store, another person's too.
     const mine = new Set((await scopeOf(store, humanId)).map((p) => p.id));
@@ -3751,7 +3716,7 @@ export class ConversationAgent {
             ),
             // live-early (W8j-lce-budgetrecord): the project's budget as stored, so "what did you
             // set the budget to?" is answered from what is set, never from an earlier reply.
-            "Project budget": projectBudgetWords(project, chf),
+            "Project budget": projectBudgetWords(project),
           }
         : {}),
     });
@@ -3782,7 +3747,7 @@ export class ConversationAgent {
           timezone: zone,
         });
         blocks.push(tasks);
-        const last = await lastSessionNow(store, project, chf, here && { ...here, timezone: zone });
+        const last = await lastSessionNow(store, project, here && { ...here, timezone: zone });
         if (last) blocks.push(last);
         // d1109-chat-guard: a task's reason and the last session's result quote what agents
         // reported; when the scan finds instructions there, the turn reads every change back.
@@ -3805,7 +3770,6 @@ export class ConversationAgent {
       agentId,
       projectId,
       clock.now(),
-      chf,
       this.deps.sessionDevice ? { deviceId: this.deps.sessionDevice(), timezone: zone } : undefined,
     ).catch(() => "");
     if (working) blocks.push(working);

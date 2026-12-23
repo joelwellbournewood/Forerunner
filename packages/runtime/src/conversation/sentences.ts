@@ -185,7 +185,7 @@ export function fixLeftOut(refused: readonly { what: string; reason: string }[])
   return `Left out${more}: ${one?.what.replace(/[.\s]+$/, "")}: ${one?.reason.replace(/[.\s]+$/, "")}.`;
 }
 
-/** The line under the reply: what the check cost ("Checking the tasks cost CHF 0.03."). */
+/** The line under the reply: what the check cost ("Checking the tasks cost $0.03."). */
 export function fixCostFooter(money: string): string {
   return `Checking the tasks cost ${money}.`;
 }

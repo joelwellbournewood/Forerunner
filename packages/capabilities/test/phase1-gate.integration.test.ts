@@ -152,7 +152,7 @@ async function world(opts: {
   });
   const tokens = new TokenIssuer({ now: () => clock.now() });
   const kill = new KillSwitch(tokens);
-  const ports = statePorts(store, { chfPerUsd: () => 0.8 });
+  const ports = statePorts(store);
   const audit = new MemoryAudit();
   const hooks = new EnforcementHooks({
     tokens,
@@ -367,7 +367,7 @@ describe("phase 1 gate", () => {
       { task_id: stopped?.id, status: "open" } as never,
       { limit: 10 },
     );
-    expect(card.map((c) => c.options)).toEqual([["Continue (CHF 0.12 more)", "Cancel task"]]);
+    expect(card.map((c) => c.options)).toEqual([["Continue ($0.15 more)", "Cancel task"]]);
     expect(res.stopReason).toBe("budget_exceeded");
     expect(res.handoff).toMatchObject({ stop_reason: "budget_exceeded" });
     expect(await w.host.listPullRequests({ owner: "o", name: "sample" })).toHaveLength(0);
@@ -394,20 +394,18 @@ describe("phase 1 gate", () => {
     expect(first?.cost_usd_micro).toBeLessThanOrEqual(60_000);
     // The person is asked about that task, with what to do; the session did not stop for it.
     expect(res.needsHuman).toEqual([over.id]);
-    // What the person reads on the task: what stopped it, in CHF (design §5 rule 7), and one
+    // What the person reads on the task: what stopped it, in dollars (design §5 rule 7), and one
     // card that asks what to do (live walk 2, B2: before, the task waited with no card and the
     // reason in dollars told the person to edit the budget, press Resume and Start).
     const after = await w.store.task.mustGet(over.id);
     expect(after.status).toBe("needs_human");
     // budget-resume (ADR 0112 amended): it paused, and the card's Continue names the amount (the
-    // same budget again: before, "stopped at" and "Raise the budget"). A01 (W8j-lce-budgetround,
-    // ADR 0008's amendment of 2026-12-09): its budget of USD 0.06 is CHF 0.048 at 0.80, said in
-    // the whole centimes it holds (before, half-up: "CHF 0.05", more than the budget it paused at).
-    expect(after.reason).toBe('"Runaway" paused at its budget of CHF 0.04.');
+    // same budget again: before, "stopped at" and "Raise the budget").
+    expect(after.reason).toBe('"Runaway" paused at its budget of $0.06.');
     const cards = await w.store.humanRequest.list({ task_id: over.id, status: "open" } as never, {
       limit: 10,
     });
-    expect(cards.map((c) => c.options)).toEqual([["Continue (CHF 0.05 more)", "Cancel task"]]);
+    expect(cards.map((c) => c.options)).toEqual([["Continue ($0.06 more)", "Cancel task"]]);
     // The session went on: the next task ran to the end and the session completed.
     expect(runs.filter((r) => r.task_id !== over.id).map((r) => r.outcome)).toEqual(["completed"]);
     expect(res.stopReason).toBe("completed");

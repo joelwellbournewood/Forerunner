@@ -236,8 +236,8 @@ describe("agent loop", () => {
     // L3-run-5 (live check 3): the cut-off call is booked once, as any call is: one ledger row
     // with the run's ids (Costs, the session and the month read the ledger), the session's
     // budget (its spend), and one model_call_end (the runner books the task's cost from it, the
-    // executor the Run row's). Before, only the run's own total had it: the task read CHF 0.01
-    // while the session, Costs and the month read CHF 0.00.
+    // executor the Run row's). Before, only the run's own total had it: the task read $0.01
+    // while the session, Costs and the month read $0.00.
     expect(h.ledger.entries).toHaveLength(1);
     expect(h.ledger.entries[0]).toMatchObject({
       usdMicro: 5_000,

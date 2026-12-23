@@ -2,11 +2,9 @@ import { mkdirSync } from "node:fs";
 import {
   type BillingSource,
   BUILTIN_PRICING,
-  DEFAULT_CHF_PER_USD,
-  formatChf,
   nextMonthStartIso,
   type PricingTable,
-  usdToChfMicro,
+  usdWords,
   WEB_SEARCH_RESULT_TOKENS,
 } from "@forerunner/billing";
 import { NOT_CAUSED_BY_TASK, saidByName } from "@forerunner/critic";
@@ -216,7 +214,6 @@ import {
 import { switchLogLine } from "./credential-words.ts";
 import { screenLessons } from "./lessons.ts";
 import { renderHeardLines } from "./live-chat.ts";
-import { moneyWords } from "./money-words.ts";
 import { renderQueueNotes } from "./next-session.ts";
 import {
   ASK_PERSON_TOOL,
@@ -556,12 +553,6 @@ export interface LoopTaskExecutorDeps {
    */
   memory?: Pick<MemoryPort, "recall">;
   taskMemoryTokenBudget?: number;
-  /**
-   * The day's CHF per USD, for the amounts a person reads in a run's result (design §5 rule 7:
-   * CHF everywhere; live walk 2 read "stopped at this task's budget of $0.01" on a CHF
-   * screen). Absent: `DEFAULT_CHF_PER_USD`.
-   */
-  chfPerUsd?: () => number;
   /**
    * skills-run (SK-1, ADR 0124): the skills a run may use, read fresh at its start for its
    * project and the specialist that runs it (`resolveRunSkills` over the catalog), and the book
@@ -1233,17 +1224,6 @@ export class LoopTaskExecutor implements TaskExecutor {
     return across ? { keptAcross: across.name } : "none";
   }
 
-  /** An amount in micro-USD as a person reads it: "CHF 0.01" at the day's rate. */
-  private chfText(usdMicro: number): string {
-    const rate = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
-    // W15-16: an amount under a centime reads "less than CHF 0.01", never "CHF 0.00" (the run's
-    // pause and stop sentences: "stopped at its budget of CHF 0.00: it spent CHF 0.00").
-    return moneyWords(
-      formatChf(usdToChfMicro(Math.max(0, Math.round(usdMicro)), rate)),
-      Math.max(0, usdMicro),
-    );
-  }
-
   /** `execute`; `routed` is set on the second pass after a web-routing hand-over (U-044). */
   private async runTask(
     ctx: Parameters<TaskExecutor["execute"]>[0],
@@ -1384,7 +1364,7 @@ export class LoopTaskExecutor implements TaskExecutor {
     // per-run limit; then the session token and what the session has left.
     const cap = runCapOf(task, defaultSpec.maxBudgetUsdMicro);
     if (cap.source === "task_budget" && cap.usdMicro <= 0) {
-      // Live walk 2 (B2): the stop says it in CHF and the runner files its card (Raise the
+      // Live walk 2 (B2): the stop says it in dollars and the runner files its card (Raise the
       // budget, Cancel task); before, the task waited with no card and dollar amounts. It is a
       // pause at its budget (ADR 0112): nothing ran, so nothing is reviewed or counted.
       // d1116-budget-all: a task the critic sent back, whose work and reviews spent its
@@ -1393,8 +1373,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       return {
         outcome: "paused",
         summary: sentBack
-          ? `The critic sent it back, and its budget of ${this.chfText(task.budget_usd_micro)} is spent (${this.chfText(task.actual_cost_usd_micro)} so far): Continue in the Inbox gives it more for the changes the critic asked for.`
-          : `Its budget of ${this.chfText(task.budget_usd_micro)} is spent (${this.chfText(task.actual_cost_usd_micro)} so far), so nothing ran.`,
+          ? `The critic sent it back, and its budget of ${usdWords(task.budget_usd_micro)} is spent (${usdWords(task.actual_cost_usd_micro)} so far): Continue in the Inbox gives it more for the changes the critic asked for.`
+          : `Its budget of ${usdWords(task.budget_usd_micro)} is spent (${usdWords(task.actual_cost_usd_micro)} so far), so nothing ran.`,
         costUsdMicro: 0,
         budgetStop: {
           capUsdMicro: task.budget_usd_micro,
@@ -1425,7 +1405,7 @@ export class LoopTaskExecutor implements TaskExecutor {
     // l4-money-pause, run L4 (L4-money-103; ADR 0112 amended 2026-11-22): what the project's
     // budget or the month's cap still allows, at its stop line, caps the run when it is smaller,
     // so its wrap-up line, its reserve and its start line follow the limit that would stop it
-    // (live check 4: "This run may spend CHF 1.20" under a project budget of CHF 0.06, then a
+    // (live check 4: "This run may spend $1.20" under a project budget of $0.06, then a
     // hard stop there with no wrap-up). The review's room is kept inside that remainder as BA-4
     // keeps it inside a task's budget, when it can hold both; else the review waits as before.
     // The hooks' caps check stays the backstop of every call.
@@ -1807,7 +1787,6 @@ export class LoopTaskExecutor implements TaskExecutor {
       cache_read_tokens: 0,
       cache_write_tokens: 0,
       cost_usd_micro: 0,
-      cost_chf_micro: 0,
       ttft_ms: null,
       duration_ms: null,
       outcome: "running",
@@ -1892,7 +1871,7 @@ export class LoopTaskExecutor implements TaskExecutor {
     // The run's wrap-up line (its budget_line), which the wrap-up's own log line names.
     let runLine: RunWrapUpLine | undefined;
     // W15-21 (design §4.14): the Run row's cost follows each model call while the run goes on
-    // (the drawer's run line read CHF 0.00 until the end); the end writes the run's own total.
+    // (the drawer's run line read $0.00 until the end); the end writes the run's own total.
     let liveRunCost = 0;
     let liveRunWrites: Promise<void> = Promise.resolve();
     // w8i-redo-minor-b (W8i-tc-replycut): the run's replies cut off at their length limit, for
@@ -1940,7 +1919,6 @@ export class LoopTaskExecutor implements TaskExecutor {
           // the run's cap is its task's budget less that room.
           text: budgetLineWords(
             ev,
-            (n) => this.chfText(n),
             runCapSource === "task_budget" ? work.roomUsdMicro : (outerLimit?.roomUsdMicro ?? 0),
             // L4-money-103: a run capped at what is left of an outer limit says so.
             runCapSource === "project" || runCapSource === "month" ? runCapSource : undefined,
@@ -1970,7 +1948,7 @@ export class LoopTaskExecutor implements TaskExecutor {
         ctx.onStep({
           kind: "note",
           // P7-23 (polish-words): "this call", not a "step"; one sentence.
-          text: `Web search results were larger than planned: this call cost ${this.chfText(ev.costUsdMicro)}, more than the ${this.chfText(ev.estimateUsdMicro)} planned, and the next one must fit what is left.`,
+          text: `Web search results were larger than planned: this call cost ${usdWords(ev.costUsdMicro)}, more than the ${usdWords(ev.estimateUsdMicro)} planned, and the next one must fit what is left.`,
         });
       else if (ev.type === "wrap_up_sent")
         ctx.onStep({
@@ -1981,7 +1959,6 @@ export class LoopTaskExecutor implements TaskExecutor {
             ev.spentUsdMicro,
             ev.capUsdMicro,
             runLine,
-            (n) => this.chfText(n),
             ev.lineUsdMicro !== undefined
               ? {
                   lineUsdMicro: ev.lineUsdMicro,
@@ -1992,11 +1969,11 @@ export class LoopTaskExecutor implements TaskExecutor {
               : undefined,
           ),
         });
-      // L4-money-106: a reply cut off at its length limit is a line of the log, with its CHF.
+      // L4-money-106: a reply cut off at its length limit is a line of the log, with its amount.
       else if (ev.type === "reply_cut")
         ctx.onStep({
           kind: "note",
-          text: replyCutWords(spec.name, ev, (n) => this.chfText(n)),
+          text: replyCutWords(spec.name, ev),
         });
       else if (ev.type === "model_call_end")
         ctx.onStep({ kind: "model", costUsdMicro: ev.costUsdMicro });
@@ -2503,7 +2480,7 @@ export class LoopTaskExecutor implements TaskExecutor {
                   outerLimit && source === runCapSource
                   ? outerLimit.capUsdMicro
                   : (result.error?.capUsdMicro ?? brief.budgetUsdMicro);
-      const what = limitWords(source, capUsdMicro, (n) => this.chfText(n), spec.name);
+      const what = limitWords(source, capUsdMicro, spec.name);
       // d1116-budget-all (BA-4): at the task's budget the run may spend its work cap (what is
       // left less the room kept for its review), and the sentence names the room.
       const roomKept =
@@ -2526,8 +2503,6 @@ export class LoopTaskExecutor implements TaskExecutor {
             : source === "task_budget"
               ? work.capUsdMicro
               : capUsdMicro,
-          (n) => this.chfText(n),
-          // L3-left-1 (d1109-oversize-pause): the task's spend in all, as its card names it.
           task.actual_cost_usd_micro + result.costUsdMicro,
           roomKept,
           { usdMicro: helpersUsd, count: helpers?.runIds.length ?? 0 },
@@ -3076,7 +3051,6 @@ export class LoopTaskExecutor implements TaskExecutor {
               ceiling,
             )
           )?.usdMicro,
-        chfPerUsd: () => this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
         ...(sandbox
           ? {
               openLease: async (dir: string, timeoutMs: number, signal: AbortSignal) => {

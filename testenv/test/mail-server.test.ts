@@ -425,7 +425,7 @@ describe("security helpers against the server", () => {
   it("a quoted reply from the owner verifies, and only the new text survives stripping", async () => {
     const agentMail = await server.sendFrom(AGENT, {
       to: OWNER,
-      subject: "Approve the deploy? (cost CHF 2)",
+      subject: "Approve the deploy? (cost $2)",
       text: "Reply yes to approve.",
     });
     const asked = agentMail.delivered[0];

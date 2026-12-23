@@ -30,15 +30,15 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
     const harness = createHarness();
     const big = readyTask(harness);
     big.title = "Build the shop";
-    // CHF 6.00 at the fixtures' rate, CHF 6.07 with its review part (d1116-budget-all, BA-10):
-    // more than the default session's work budget (CHF 4.00).
-    big.estimate = money(7_500_000);
+    // $6.00, $6.09 with its review part (d1116-budget-all, BA-10):
+    // more than the default session's work budget ($4.00).
+    big.estimate = money(6_000_000);
     const { user, dialog } = await openDialog(harness);
     expect(await within(dialog).findByTestId("start-session-plan")).toHaveTextContent(
       /^This session works on "Build the shop" until its work budget is used\.$/,
     );
     expect(within(dialog).getByTestId("start-session-oversized")).toHaveTextContent(
-      /^"Build the shop" needs about CHF 6\.07, more than this session's work budget of CHF 4\.00: it works until that budget is used, keeps its work, and asks you to continue\.$/,
+      /^"Build the shop" needs about \$6\.09, more than this session's work budget of \$4\.00: it works until that budget is used, keeps its work, and asks you to continue\.$/,
     );
     expect(within(dialog).queryByTestId("start-session-cannot-run")).toBeNull();
     expect(dialog).not.toHaveTextContent(
@@ -51,7 +51,7 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
     await user.type(budget, "2.00");
     await waitFor(() =>
       expect(within(dialog).getByTestId("start-session-oversized")).toHaveTextContent(
-        "more than this session's work budget of CHF 1.60: it works until that budget is used",
+        "more than this session's work budget of $1.60: it works until that budget is used",
       ),
     );
     const start = within(dialog).getByTestId("confirm-start-session");
@@ -61,21 +61,19 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
       /^Started: /,
     );
     const [sent] = postedCalls(harness, "/sessions");
-    // w8j-start-truth (W8j-chf-queuedstart): the CHF typed, as typed (the daemon builds its USD
-    // at the rate of the moment the session starts); before, USD 2.50 at the rate of the press.
+    // w8j-start-truth (W8j-chf-queuedstart): the amount typed, as typed.
     expect(sent?.body).toMatchObject({
       projectId: "proj_atlas",
       trigger: "manual",
-      budgetChfMicro: 2_000_000,
+      budgetUsdMicro: 2_000_000,
     });
-    expect(sent?.body).not.toHaveProperty("budgetUsdMicro");
   });
 
   it("with a task that fits first: it runs first, then the larger task works with what is left", async () => {
     const harness = createHarness();
     const big = readyTask(harness);
     big.title = "Build the shop";
-    big.estimate = money(7_500_000);
+    big.estimate = money(6_000_000);
     // d1109-oversize-pause (OP-0): "first" is the plan's order (priority first); before, the
     // larger task at "high" still came after the task that fits.
     big.priority = "low";
@@ -83,19 +81,19 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
       ...big,
       id: "task_a",
       title: "A",
-      // CHF 0.12, CHF 0.19 with its review part (d1116-budget-all, BA-10).
-      estimate: money(150_000),
+      // $0.12, $0.21 with its review part (d1116-budget-all, BA-10).
+      estimate: money(120_000),
       priority: "high",
     });
     const { dialog } = await openDialog(harness);
     expect(await within(dialog).findByTestId("start-session-plan")).toHaveTextContent(
-      /^This session runs "A" \(about CHF 0\.19\), then works on "Build the shop" with what is left\.$/,
+      /^This session runs "A" \(about \$0\.21\), then works on "Build the shop" with what is left\.$/,
     );
-    // CHF 4.00 less A's figure (CHF 0.19 and part of a centime): about CHF 3.80 for the larger
-    // task, cut to whole centimes (A01, ADR 0008 amendment of 2026-12-09; before: 3.81 half-up,
+    // $4.00 less A's figure ($0.21): about $3.79 for the larger
+    // task, cut to whole cents (A01, ADR 0008 amendment of 2026-12-09; before: 3.81 half-up,
     // and before that 0.12 and 3.88).
     expect(within(dialog).getByTestId("start-session-oversized")).toHaveTextContent(
-      /^"Build the shop" needs about CHF 6\.07, more than this session's work budget of CHF 4\.00: after "A" it works with about CHF 3\.80, keeps its work, and asks you to continue\.$/,
+      /^"Build the shop" needs about \$6\.09, more than this session's work budget of \$4\.00: after "A" it works with about \$3\.79, keeps its work, and asks you to continue\.$/,
     );
     expect(within(dialog).getByTestId("confirm-start-session")).toBeEnabled();
   });
@@ -104,19 +102,19 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
     const harness = createHarness();
     const big = readyTask(harness);
     big.title = "Build the shop";
-    big.estimate = money(7_500_000);
+    big.estimate = money(6_000_000);
     big.priority = "high";
     harness.daemon.state.tasks.push({
       ...big,
       id: "task_big2",
       title: "Big two",
-      estimate: money(11_250_000),
+      estimate: money(9_000_000),
       priority: "low",
     });
     const { dialog } = await openDialog(harness);
     const note = await within(dialog).findByTestId("start-session-oversized-note");
     expect(within(note).getByTestId("start-session-oversized")).toHaveTextContent(
-      /^"Build the shop" needs about CHF 6\.07/,
+      /^"Build the shop" needs about \$6\.09/,
     );
     // d1109-oversize-pause (OP-0): it comes after the first (before: 'one task that large runs a
     // session, so it waits for the next one.').
@@ -178,9 +176,9 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
           firstSession: {
             summary: "The shop first.",
             items: [
-              // USD 7.50 (CHF 6.00): more than the default session's work budget (CHF 4.00).
-              { key: "shop", estimateUsdMicro: 7_500_000 },
-              { key: "about", estimateUsdMicro: 150_000 },
+              // $6.00: more than the default session's work budget ($4.00).
+              { key: "shop", estimateUsdMicro: 6_000_000 },
+              { key: "about", estimateUsdMicro: 120_000 },
             ],
           },
         },
@@ -197,7 +195,7 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
       .getAllByTestId("intake-task")
       .map((t) => within(t).queryByTestId("intake-task-oversized")?.textContent ?? null);
     expect(notes).toEqual([
-      "More than a session's work budget (CHF 4.00): it pauses with its work kept and asks you to continue.",
+      "More than a session's work budget ($4.00): it pauses with its work kept and asks you to continue.",
       null,
     ]);
   });
@@ -207,7 +205,7 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
     const harness = createHarness();
     const big = readyTask(harness);
     big.title = "Build the shop";
-    big.estimate = money(7_500_000);
+    big.estimate = money(6_000_000);
     renderApp("/projects/proj_atlas/chat", harness);
     const input = await screen.findByTestId("chat-input");
     await waitFor(() => expect(input).toBeEnabled());
@@ -215,7 +213,7 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
     await user.click(screen.getByTestId("chat-send"));
     const confirmation = await screen.findByTestId("pending-confirmation");
     expect(confirmation).toHaveTextContent(
-      '"Build the shop" needs more than its work budget of CHF 4.00: it pauses with its work kept and asks you to continue.',
+      '"Build the shop" needs more than its work budget of $4.00: it pauses with its work kept and asks you to continue.',
     );
     expect(confirmation).not.toHaveTextContent("Nothing can run");
     const before = harness.daemon.state.sessions.length;
@@ -231,7 +229,7 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
     const harness = createHarness();
     const big = readyTask(harness);
     big.title = "Build the shop";
-    big.estimate = money(7_500_000);
+    big.estimate = money(6_000_000);
     const base = harness.daemon.state.sessions[0];
     if (!base) throw new Error("fixture changed");
     harness.daemon.state.sessions.push({
@@ -271,17 +269,17 @@ describe("d1109-oversize-pause, run C: the Start dialog and chat say the plan's 
     if (!t) throw new Error("fixture changed");
     return t;
   };
-  /** "Build the shop" (CHF 6.00) at the highest priority and "Write the notes" (CHF 0.24) after it. */
+  /** "Build the shop" ($6.00) at the highest priority and "Write the notes" ($0.24) after it. */
   const withBigFirst = (harness: ReturnType<typeof createHarness>) => {
     const big = readyTask(harness);
     big.title = "Build the shop";
-    big.estimate = money(7_500_000);
+    big.estimate = money(6_000_000);
     big.priority = "high";
     harness.daemon.state.tasks.push({
       ...big,
       id: "task_notes",
       title: "Write the notes",
-      estimate: money(300_000),
+      estimate: money(240_000),
       priority: "low",
     });
   };
@@ -299,7 +297,7 @@ describe("d1109-oversize-pause, run C: the Start dialog and chat say the plan's 
     );
     const note = within(dialog).getByTestId("start-session-oversized-note");
     expect(within(note).getByTestId("start-session-oversized")).toHaveTextContent(
-      /^"Build the shop" needs about CHF 6\.07, more than this session's work budget of CHF 4\.00: it works until that budget is used, keeps its work, and asks you to continue\.$/,
+      /^"Build the shop" needs about \$6\.09, more than this session's work budget of \$4\.00: it works until that budget is used, keeps its work, and asks you to continue\.$/,
     );
     expect(within(note).getByTestId("start-session-comes-after")).toHaveTextContent(
       /^"Write the notes" comes after it: it runs if "Build the shop" leaves budget, else in your next session\.$/,
@@ -315,7 +313,7 @@ describe("d1109-oversize-pause, run C: the Start dialog and chat say the plan's 
     const shop = readyTask(harness);
     shop.title = "Build the shop";
     shop.status = "needs_human";
-    shop.estimate = money(1_000_000);
+    shop.estimate = money(800_000);
     const own = { ...shop, id: "task_own", title: "Own budget task" };
     harness.daemon.state.tasks.push(own);
     const pauseCard = (id: string, taskId: string, title: string, source: string) => ({
@@ -328,7 +326,7 @@ describe("d1109-oversize-pause, run C: the Start dialog and chat say the plan's 
       kind: "approval",
       why: `"${title}" paused before its budget ran out.`,
       steps: [],
-      options: ["Continue (CHF 0.80 more)", "Cancel task"],
+      options: ["Continue ($0.80 more)", "Cancel task"],
       blocking: true,
       risk: "medium" as const,
       changeCard: {
@@ -346,7 +344,6 @@ describe("d1109-oversize-pause, run C: the Start dialog and chat say the plan's 
         done: "Half of it.",
         left: ["The rest"],
         no_progress: false,
-        chf_per_usd: 0.8,
         applied_at: null,
       },
       status: "open",
@@ -394,7 +391,7 @@ describe("d1109-oversize-pause, run C: the Start dialog and chat say the plan's 
     await user.click(screen.getByTestId("chat-send"));
     const confirmation = await screen.findByTestId("pending-confirmation");
     expect(confirmation).toHaveTextContent(
-      '"Build the shop" needs more than its work budget of CHF 4.00: it pauses with its work kept and asks you to continue. "Write the notes" comes after it: it runs if "Build the shop" leaves budget, else in your next session.',
+      '"Build the shop" needs more than its work budget of $4.00: it pauses with its work kept and asks you to continue. "Write the notes" comes after it: it runs if "Build the shop" leaves budget, else in your next session.',
     );
   });
 });
@@ -411,15 +408,15 @@ describe("d1109-cred-screens, run C: the Start dialog warns when a task's budget
     if (!t) throw new Error("fixture changed");
     t.title = "Add a footer line with the club's name to index.html";
     t.riskTier = 1;
-    t.estimate = money(50_000);
-    // CHF 0.07 at the fixtures' rate: its work and its review part leave less than one review
+    t.estimate = money(40_000);
+    // $0.07: its work and its review part leave less than one review
     // call's worst case.
-    t.budget = money(90_000);
+    t.budget = money(72_000);
     harness.daemon.state.tasks.push({
       ...t,
       id: "task_roomy",
       title: "Write the about page",
-      budget: money(20_000_000),
+      budget: money(16_000_000),
     });
     const user = userEvent.setup();
     renderApp("/projects/proj_atlas", harness);
@@ -432,7 +429,7 @@ describe("d1109-cred-screens, run C: the Start dialog warns when a task's budget
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual([
-      '"Add a footer line with the club\'s name to index.html": its budget of CHF 0.07 may leave too little for its review, which then waits for Continue.',
+      '"Add a footer line with the club\'s name to index.html": its budget of $0.07 may leave too little for its review, which then waits for Continue.',
     ]);
     expect(dialog).not.toHaveTextContent(/"Write the about page": its budget/);
     expect(within(dialog).getByTestId("confirm-start-session")).toBeEnabled();

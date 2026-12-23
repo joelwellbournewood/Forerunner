@@ -126,7 +126,7 @@ describe("a stop asked for in the chat, in its own words, says whose stop it was
     });
     const task = (await store.task.forProject(project))[0];
     expect(task).toMatchObject({ status: "ready", reason: "Stopped: Stop all" });
-    // w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... CHF 0.00.").
+    // w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... $0.00.").
     expect(r.summary.split("\n").at(-1)).toBe(
       'Stopped: Stop all. "Write one.html" is ready to continue.',
     );

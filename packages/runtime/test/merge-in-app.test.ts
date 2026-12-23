@@ -34,13 +34,13 @@ describe("the merge mode and the person's Merge in the app (merge-in-app)", {
     const m = await recordWorld({ level: 2 });
     const t = await m.runTask("Add feature");
     const pr = await m.pr(t.id);
-    const before = await projectSummary(m.w.store, m.w.project, 1);
+    const before = await projectSummary(m.w.store, m.w.project);
     expect(before.lastSession?.summary).toContain(
       "This session left 1 reviewed pull request for you to merge.",
     );
     expect(before.lastSession?.since ?? []).toEqual([]);
     await m.merge.mergeRecorded(await m.record(t.id), { kind: "person", humanId: m.w.human });
-    const after = await projectSummary(m.w.store, m.w.project, 1);
+    const after = await projectSummary(m.w.store, m.w.project);
     expect(after.lastSession?.since).toEqual([`Since then: merged #${pr.number}.`]);
   });
 

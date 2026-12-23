@@ -97,7 +97,6 @@ function runner(w: World, over: Partial<SessionRunnerDeps>): SessionRunner {
     tokens: new TokenIssuer({ now: () => w.clock.now() }),
     kill: new KillSwitch(),
     planner: new StaticPlanner(),
-    chfPerUsd: () => 0.8,
     ...over,
   } as SessionRunnerDeps);
 }
@@ -147,11 +146,10 @@ function endNote(w: World, res: SessionResult) {
     sessionId: res.sessionId,
     status: res.status,
     stopReason: res.stopReason,
-    ...(res.stopCapChfMicro !== undefined ? { stopCapChfMicro: res.stopCapChfMicro } : {}),
+    ...(res.stopCapUsdMicro !== undefined ? { stopCapUsdMicro: res.stopCapUsdMicro } : {}),
     summary: res.summary,
     news: res.news,
     spentUsdMicro: res.spentUsdMicro,
-    ...(res.spentChfMicro !== undefined ? { spentChfMicro: res.spentChfMicro } : {}),
     completed: res.completed,
     needsHuman: res.needsHuman,
     failed: res.failed,
@@ -260,7 +258,7 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
   it("the boundary's fresh read of the month: the next task waits once its line is passed, with the cap's amount", async () => {
     const ran: string[] = [];
     const events: { type: string; payload: Record<string, unknown> }[] = [];
-    const line: OuterLine = { level: "month", capUsdMicro: 1_250_000, spentUsdMicro: 1_010_000 };
+    const line: OuterLine = { level: "month", capUsdMicro: 1_000_000, spentUsdMicro: 810_000 };
     const res = await start(
       w,
       runner(w, {
@@ -276,10 +274,10 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     expect(
       events.filter((e) => e.type === "session.budget_line").map((e) => e.payload.text),
     ).toEqual([
-      '"Second" and "Third" did not start: no new task starts past 80% of this month\'s cap of CHF 1.00; raise it in Settings, or wait for next month.',
+      '"Second" and "Third" did not start: no new task starts past 80% of this month\'s cap of $1.00; raise it in Settings, or wait for next month.',
     ]);
     const sentence =
-      "No new task started past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.";
+      "No new task started past 80% of this month's cap of $1.00: raise it in Settings, or wait for next month.";
     expect(res.summary).toContain(sentence);
     // The end notification says it whole (before: cut at "wait for next…").
     const note = endNote(w, res);
@@ -291,7 +289,7 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
   it("a project already past its line at Start: no task starts, and the session says so once, naming them", async () => {
     const ran: string[] = [];
     const events: { type: string; payload: Record<string, unknown> }[] = [];
-    const line: OuterLine = { level: "project", capUsdMicro: 1_250_000, spentUsdMicro: 1_100_000 };
+    const line: OuterLine = { level: "project", capUsdMicro: 1_000_000, spentUsdMicro: 880_000 };
     const res = await start(
       w,
       runner(w, { executor: executor(ran), outerLine: async () => line }),
@@ -304,10 +302,10 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     expect(
       events.filter((e) => e.type === "session.budget_line").map((e) => e.payload.text),
     ).toEqual([
-      '"First", "Second" and "Third" did not start: no new task starts past 80% of the project\'s budget of CHF 1.00; raise it in Settings.',
+      '"First", "Second" and "Third" did not start: no new task starts past 80% of the project\'s budget of $1.00; raise it in Settings.',
     ]);
     const sentence =
-      "No new task started past 80% of the project's budget of CHF 1.00: raise it in Settings.";
+      "No new task started past 80% of the project's budget of $1.00: raise it in Settings.";
     expect(res.summary).toContain(sentence);
     expect(res.summary).not.toMatch(/ready to continue/);
     // Nothing ran: the end notification still says the sentence whole, never as a title cut at
@@ -327,7 +325,7 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
         executor: executor(ran, {
           // A call of the first run found the month past its line...
           First: (b) =>
-            b.noteOuterLine({ level: "month", capUsdMicro: 1_250_000, spentUsdMicro: 1_010_000 }),
+            b.noteOuterLine({ level: "month", capUsdMicro: 1_000_000, spentUsdMicro: 810_000 }),
         }),
         // ...and the person raised the cap before the boundary.
         outerLine: async () => null,

@@ -41,8 +41,6 @@ async function book(rt: RuntimeApp, sourceId: string, kind: string, over: Record
     billing_source_id: sourceId,
     kind,
     usd_micro: 0,
-    chf_micro: 0,
-    rate_chf_per_usd: 0.8,
     model: "claude-sonnet-5-5",
     tokens_in: 0,
     tokens_out: 0,
@@ -105,7 +103,7 @@ describe("d1109-cred-screens, run C: the run indicator's credential forms (CS-7)
       await rt.store.billingSource.update(key.id, key.version, {
         limits: { ...(key.limits as Record<string, unknown>), monthlyUsdMicro: 10_000 } as never,
       });
-      await book(rt, key.id, "api", { usd_micro: 20_000, chf_micro: 16_000 });
+      await book(rt, key.id, "api", { usd_micro: 20_000 });
       const { project } = await seedProject(rt, "Quote page", ["Style the page"]);
       const result = await startSession(rt, project.id);
       await settleSessions(rt);

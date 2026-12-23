@@ -1,5 +1,11 @@
 import type { PlanCommand } from "../api/state-client.ts";
-import { CHF_TWO_DECIMALS, hasMoreThanTwoDecimals } from "../lib/money.ts";
+import {
+  amountProblem,
+  amountsInWords,
+  DOLLARS_ONLY,
+  hasMoreThanTwoDecimals,
+  TWO_DECIMALS,
+} from "../lib/money.ts";
 import { endOfTonight, localMidnight, nextLocalTime, startOfTomorrow } from "./time.ts";
 
 /**
@@ -37,7 +43,7 @@ export interface IntentResult {
   question?: IntentQuestion;
   /**
    * A01 fixup1 (W8j-lce-budgetround): the one sentence a change the phone will not make is
-   * refused with (a CHF amount with more than two decimals); no command, nothing to send.
+   * refused with (a dollar amount with more than two decimals); no command, nothing to send.
    */
   refusal?: string;
   matched: "pattern" | "none";
@@ -53,9 +59,11 @@ export class IntentRefused extends Error {
 }
 
 const AMOUNT = String.raw`(\d+(?:[.,]\d+)?)`;
-const CHF = String.raw`(?:swiss\s+francs?|francs?|franken|chf|fr\.?|stutz)`;
-const USD = String.raw`(?:dollars?|usd|\$)`;
-const CURRENCY = `(${CHF}|${USD})`;
+/** Nothing sticks to the amount: "1e3" is not one dollar. */
+const ENDS = String.raw`(?!\w|[.,]\d)`;
+/** Every amount a command names is in dollars (ADR 0128); another currency is refused in words. */
+const OTHER_CURRENCY = String.raw`(?:swiss\s+francs?|francs?|franken|chf|fr\.?|stutz|euros?|eur|€|pounds?|gbp|£)`;
+const CURRENCY = `(dollars?|${OTHER_CURRENCY})`;
 const RUNNER_TAIL =
   /\s+(?:on|in|auf)\s+(?:my|the|meinem|dem|der)?\s*(pc|computer|desktop|laptop|rechner|cloud(?:\s+runner)?|cloud-runner)\s*$/i;
 const QUESTION_RE =
@@ -88,23 +96,27 @@ function amount(raw: string): number {
   return Number(raw.replace(",", "."));
 }
 
-function isUsd(currency: string): boolean {
-  return new RegExp(`^${USD}$`, "i").test(currency);
-}
-
 /**
- * A01 fixup1 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09, point 3): a CHF amount the
+ * A01 fixup1 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09, point 3): a dollar amount the
  * person says has at most two decimals, as every field and chat command takes it. Before, "set
- * the project budget to 0.015" made a card that read CHF 0.01 and sent 0.015, which the PC then
- * refused after the person had confirmed. A USD amount is converted, not a CHF figure typed.
+ * the project budget to 0.015" made a card that read $0.01 and sent 0.015, which the PC then
+ * refused after the person had confirmed.
  */
-function chfRefusal(raw: string, currency: string): Match | null {
-  return !isUsd(currency) && hasMoreThanTwoDecimals(raw) ? { refusal: CHF_TWO_DECIMALS } : null;
+function usdRefusal(raw: string, currency?: string): Match | null {
+  if (currency && !/^dollars?$/i.test(currency)) return { refusal: DOLLARS_ONLY };
+  return hasMoreThanTwoDecimals(raw) ? { refusal: amountProblem(raw) ?? TWO_DECIMALS } : null;
 }
 
-function amountParams(raw: string, currency: string): Record<string, unknown> {
-  const n = amount(raw);
-  return isUsd(currency) ? { amountUsdMicro: Math.round(n * 1_000_000) } : { amountChf: n };
+/** What follows an amount and is no time ("20 rappen", "5 a day") is asked, never left out. */
+function notUnderstood(tail: string | undefined, when: When | null): Match | null {
+  const words = (tail ?? "").trim();
+  if (!words || when) return null;
+  return {
+    question: {
+      text: `I did not understand "${words.slice(0, 60)}" after the amount. Say it again with an amount in dollars, like "$5".`,
+      options: [],
+    },
+  };
 }
 
 /** "tonight", "until tomorrow", "until 06:00", "bis 6 Uhr", "today": the end of a window. */
@@ -360,7 +372,8 @@ function matchNote(c: string): Match | null {
   return { command: { name: "note.add", params: { text: m[2].trim(), kind } } };
 }
 
-function matchMonthlyCap(c: string): Match | null {
+function matchMonthlyCap(clause: string): Match | null {
+  const c = amountsInWords(clause);
   const m =
     new RegExp(
       String.raw`^(?:raise|increase|set|lower|reduce|change|put)\s+(?:the\s+|my\s+)?(?:monthly|month)\s+(?:hard\s+)?(?:cap|ceiling|limit|budget)\s+to\s+${AMOUNT}\s*${CURRENCY}?$`,
@@ -371,50 +384,60 @@ function matchMonthlyCap(c: string): Match | null {
       "i",
     ).exec(c);
   if (!m?.[1]) return null;
-  const refused = chfRefusal(m[1], m[2] ?? "chf");
+  const refused = usdRefusal(m[1], m[2]);
   if (refused) return refused;
   return {
     command: {
       name: "budget.set",
-      params: { scope: "month", ...amountParams(m[1], m[2] ?? "chf") },
+      params: { scope: "month", amountUsd: amount(m[1]) },
     },
   };
 }
 
-function matchScopedBudget(c: string, ctx: IntentContext, current: string | null): Match | null {
+function matchScopedBudget(
+  clause: string,
+  ctx: IntentContext,
+  current: string | null,
+): Match | null {
+  const c = amountsInWords(clause);
   const m = new RegExp(
-    String.raw`^(?:set|raise|increase|lower|reduce|change)\s+(?:the\s+)?(session|project)\s+(?:budget|cap|limit)\s+(?:(?:for|of|on)\s+(.+?)\s+)?to\s+${AMOUNT}\s*${CURRENCY}?(.*)$`,
+    String.raw`^(?:set|raise|increase|lower|reduce|change)\s+(?:the\s+)?(session|project)\s+(?:budget|cap|limit)\s+(?:(?:for|of|on)\s+(.+?)\s+)?to\s+${AMOUNT}\s*${CURRENCY}?${ENDS}(.*)$`,
     "i",
   ).exec(c);
   if (!m) return null;
-  const refused = chfRefusal(m[3] as string, m[4] ?? "chf");
+  const refused = usdRefusal(m[3] as string, m[4]);
   if (refused) return refused;
   const scope = (m[1] as string).toLowerCase();
   const pid = projectIdFor(m[2], ctx, current);
   if (typeof pid !== "string" && pid !== null) return { question: pid };
   const when = parseWhen(m[5] ?? "", ctx);
   if (scope === "project" && when) return null;
-  const params: Record<string, unknown> = { scope, ...amountParams(m[3] as string, m[4] ?? "chf") };
+  const asked = notUnderstood(m[5], when);
+  if (asked) return asked;
+  const params: Record<string, unknown> = { scope, amountUsd: amount(m[3] as string) };
   if (pid) params.project = pid;
   if (when) params.until = when.until;
   return { command: { name: "budget.set", params } };
 }
 
-/** "give it 15 francs until tomorrow", "gib ihm 20 Franken heute Nacht", "give the game 10 francs". */
-function matchGive(c: string, ctx: IntentContext, current: string | null): Match | null {
+/** "give it 15 dollars until tomorrow", "gib ihm 20 Dollar heute Nacht", "give the game 10 dollars". */
+function matchGive(clause: string, ctx: IntentContext, current: string | null): Match | null {
+  const c = amountsInWords(clause);
   const m = new RegExp(
-    String.raw`^(?:give|allow|grant|gib|gebe|erlaube)\s+(?:(it|him|her|them|ihm|ihr|ihnen)|(?:the\s+|dem\s+|der\s+)?(.+?))\s+${AMOUNT}\s*${CURRENCY}\b(.*)$`,
+    String.raw`^(?:give|allow|grant|gib|gebe|erlaube)\s+(?:(it|him|her|them|ihm|ihr|ihnen)|(?:the\s+|dem\s+|der\s+)?(.+?))\s+${AMOUNT}\s*${CURRENCY}(?!\w)(.*)$`,
     "i",
   ).exec(c);
   if (!m) return null;
-  const refused = chfRefusal(m[3] as string, m[4] as string);
+  const refused = usdRefusal(m[3] as string, m[4]);
   if (refused) return refused;
   const pid = projectIdFor(m[1] ? undefined : m[2], ctx, current);
   if (typeof pid !== "string" && pid !== null) return { question: pid };
   const when = parseWhen(m[5] ?? "", ctx);
+  const asked = notUnderstood(m[5], when);
+  if (asked) return asked;
   const params: Record<string, unknown> = {
     scope: "session",
-    ...amountParams(m[3] as string, m[4] as string),
+    amountUsd: amount(m[3] as string),
   };
   if (pid) params.project = pid;
   if (when) params.until = when.until;
@@ -454,7 +477,7 @@ function matchPause(c: string): Match | null {
 }
 
 function matchStart(c: string, ctx: IntentContext, current: string | null): Match | null {
-  let rest = c;
+  let rest = amountsInWords(c);
   let runner: "pc" | "cloud" | undefined;
   const tail = RUNNER_TAIL.exec(rest);
   if (tail) {
@@ -462,11 +485,14 @@ function matchStart(c: string, ctx: IntentContext, current: string | null): Matc
     rest = rest.slice(0, tail.index).trim();
   }
   let budgetRaw: string | undefined;
-  const withBudget = new RegExp(String.raw`\s+(?:with|mit)\s+${AMOUNT}\s*${CHF}\s*$`, "i").exec(
-    rest,
-  );
+  let budgetCurrency: string | undefined;
+  const withBudget = new RegExp(
+    String.raw`\s+(?:with|mit)\s+${AMOUNT}\s*${CURRENCY}\s*$`,
+    "i",
+  ).exec(rest);
   if (withBudget) {
     budgetRaw = withBudget[1] as string;
+    budgetCurrency = withBudget[2];
     rest = rest.slice(0, withBudget.index).trim();
   }
   const m =
@@ -480,13 +506,13 @@ function matchStart(c: string, ctx: IntentContext, current: string | null): Matc
     /^(?:session|sitzung)\s+starten$/i.exec(rest);
   if (!m) return null;
   // Refused once the rest is a start: "with 2.345 chf" alone is no request.
-  const refused = budgetRaw === undefined ? null : chfRefusal(budgetRaw, "chf");
+  const refused = budgetRaw === undefined ? null : usdRefusal(budgetRaw, budgetCurrency);
   if (refused) return refused;
   const pid = projectIdFor(m[1], ctx, current);
   if (typeof pid !== "string" && pid !== null) return { question: pid };
   const params: Record<string, unknown> = {};
   if (pid) params.project = pid;
   if (runner) params.runner = runner;
-  if (budgetRaw !== undefined) params.budgetChf = amount(budgetRaw);
+  if (budgetRaw !== undefined) params.budgetUsd = amount(budgetRaw);
   return { command: { name: "session.start", params } };
 }

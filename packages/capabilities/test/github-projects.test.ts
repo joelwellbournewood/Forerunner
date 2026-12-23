@@ -51,20 +51,20 @@ async function script(host: GitHost): Promise<ProjectItemInfo[]> {
     forerunnerTaskId: "t1",
     title: "First",
     body: "b1",
-    fields: { Status: "Ready", specialist: "coder", cost: "CHF 1.00" },
+    fields: { Status: "Ready", specialist: "coder", cost: "$1.00" },
   });
   await host.upsertItem(p.id, {
     forerunnerTaskId: "t2",
     title: "Second",
     body: "b2",
-    fields: { Status: "Draft", specialist: null, cost: "CHF 0.00" },
+    fields: { Status: "Draft", specialist: null, cost: "$0.00" },
   });
   // Update, archive, then the same upsert again (must unarchive and update).
   await host.upsertItem(p.id, {
     forerunnerTaskId: "t1",
     title: "First (renamed)",
     body: "b1'",
-    fields: { Status: "Done", cost: "CHF 2.50" },
+    fields: { Status: "Done", cost: "$2.50" },
   });
   await host.archiveItem(p.id, a.item.id);
   await host.upsertItem(p.id, {
@@ -167,7 +167,7 @@ describe("GitHubHost projects (GraphQL)", () => {
       forerunnerTaskId: "task-1",
       title: "Write docs",
       body: "body",
-      fields: { Status: "Ready", specialist: "writer", cost: "CHF 0.10" },
+      fields: { Status: "Ready", specialist: "writer", cost: "$0.10" },
     });
     expect(first.created).toBe(true);
     expect(fake.ops().slice(n)).toEqual(["MirrorItems", "MirrorAddDraft", "MirrorSetFields"]);
@@ -194,7 +194,7 @@ describe("GitHubHost projects (GraphQL)", () => {
       forerunnerTaskId: "task-1",
       title: "Write docs",
       body: "body",
-      fields: { Status: "Ready", specialist: "writer", cost: "CHF 0.10" },
+      fields: { Status: "Ready", specialist: "writer", cost: "$0.10" },
     });
     expect(second.created).toBe(false);
     expect(second.item.id).toBe(first.item.id);
@@ -205,7 +205,7 @@ describe("GitHubHost projects (GraphQL)", () => {
       forerunnerTaskId: "task-1",
       title: "Write the docs",
       body: "body",
-      fields: { Status: "Done", specialist: "writer", cost: "CHF 0.10" },
+      fields: { Status: "Done", specialist: "writer", cost: "$0.10" },
     });
     expect(fake.ops().slice(m)).toEqual(["MirrorUpdateDraft", "MirrorSetFields"]);
     expect(fake.requests.at(-1)?.query.match(/updateProjectV2ItemFieldValue/g)).toHaveLength(1);
@@ -362,7 +362,7 @@ describe("GitHubHost projects (GraphQL)", () => {
       body: "b1'",
       archived: false,
       kind: "draft",
-      fields: { Status: "Ready", cost: "CHF 2.50", specialist: "coder", forerunner_task_id: "t1" },
+      fields: { Status: "Ready", cost: "$2.50", specialist: "coder", forerunner_task_id: "t1" },
     });
   });
 });

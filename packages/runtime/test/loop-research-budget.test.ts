@@ -14,8 +14,8 @@ import { pricingFor } from "../src/wiring/billing-ports.ts";
 import { budget, harness, issue } from "./helpers.ts";
 
 /**
- * F7 (task Q of the real project, 2026-12-12): a researcher with a CHF 0.48 task budget, CHF 0.11
- * kept for its review, so a run cap of CHF 0.36 (about USD 0.45). It searched, read about twenty
+ * F7 (task Q of the real project, 2026-12-12): a researcher with a $0.48 task budget, $0.11
+ * kept for its review, so a run cap of $0.36 (about USD 0.45). It searched, read about twenty
  * pages and its context grew to about 77,000 tokens; the call that dropped the search offer was
  * also its wrap-up, read nothing from the cache and wrote the whole context again (USD 0.20,
  * twice its reserve), and the run stopped at its budget before it wrote its file. Here the same
@@ -38,7 +38,7 @@ const KEY = ["sk-ant-api03-", "research-q-", "7".repeat(40)].join(""); // not-a-
 const MODEL = "claude-sonnet-5-5";
 const PRICING = pricingFor(MODEL);
 const FILE = "docs/calendar-research.md";
-/** The run cap of task Q: CHF 0.36 of a CHF 0.48 task, about USD 0.45. */
+/** The run cap of task Q: $0.36 of a $0.48 task, about USD 0.45. */
 const RUN_CAP = 450_000;
 /** Searches per offered call, in order (then 2): the fourth call searches twice. */
 const SEARCH_PLAN = [1, 0, 0, 2];

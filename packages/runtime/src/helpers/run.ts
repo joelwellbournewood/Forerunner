@@ -1,4 +1,3 @@
-import { usdToChfMicro } from "@forerunner/billing";
 import { type Clock, errorMessage, redact } from "@forerunner/platform";
 import type { RunEvent, RunOutcome, RunPricing } from "../agent/loop.ts";
 import type { ToolRegistry, ToolResult } from "../agent/tools.ts";
@@ -159,12 +158,6 @@ export interface HelperFinished {
    * the subscription's share or no stop. Its line says the figure, as the session's end does.
    */
   stoppedByCapUsdMicro: number | null;
-  /**
-   * The same cap in CHF at the day's rate when it stopped (as the session's end keeps its stop's,
-   * `stopCapChfMicro`): its line says this figure, never the USD read back at the session's
-   * booked rate, which cut the person's CHF 0.01 to "less than CHF 0.01".
-   */
-  stoppedByCapChfMicro?: number | null;
   /** Why no check ran, when the brief asked for commands and none could run here (HL-5, HL-7). */
   noChecks: string | null;
   /** helpers-visible (HL-11): its cap, how long it ran, what it handed back, the checks it ran. */
@@ -340,8 +333,6 @@ export interface HelperPorts {
   helpersOn(): Promise<boolean>;
   /** What is left of the project's budget or the month's cap at its stop line, if smaller. */
   outerRoom?(ceilingUsdMicro: number): Promise<number | undefined>;
-  /** CHF per USD today, for the CHF of the limit that stopped it; absent: no CHF is kept. */
-  chfPerUsd?(): number;
   /** A lease on the copy (the loop's sandbox port); absent: no command can run. */
   openLease?(dir: string, timeoutMs: number, signal: AbortSignal): Promise<HelperLease>;
   /** The tool registry in the parent driver's form, the parent's own tools. */
@@ -633,7 +624,7 @@ export class HelperRuns {
     const share = Math.min(HELPER_SHARE, brief.budgetShare ?? HELPER_SHARE);
     // fixup2 of helpers-visible (item E): a helper's spend counts as its parent's, so it never
     // takes the parent past its wrap-up line (ADR 0112): the reserve the run's start line names
-    // ("keeping at least CHF 0.05 to finish") is whole when the parent hears its wrap-up.
+    // ("keeping at least $0.05 to finish") is whole when the parent hears its wrap-up.
     // Before, a helper asked just below the line could spend a quarter of the reserve. A run
     // with no line (save only, or none fixed yet) keeps its share alone. F7: the line as it
     // stands at the parent's last step, its reserve grown with the parent's context.
@@ -737,9 +728,6 @@ export class HelperRuns {
     };
     // helpers-visible (HL-11): the commands it ran in its own copy, and how many failed.
     const commands = { ran: 0, failed: 0 };
-    // The CHF of the limit that stopped it, at the day's rate; null without a limit or a rate.
-    const capChfOf = (usdMicro: number | null): number | null =>
-      usdMicro !== null && ports.chfPerUsd ? usdToChfMicro(usdMicro, ports.chfPerUsd()) : null;
     const finish = async (
       ended: HelperEnded,
       costUsdMicro: number,
@@ -761,7 +749,6 @@ export class HelperRuns {
         ended,
         stoppedBy,
         stoppedByCapUsdMicro,
-        stoppedByCapChfMicro: capChfOf(stoppedByCapUsdMicro),
         noChecks,
         capUsdMicro: room.capUsdMicro,
         durationMs: handed.durationMs,
@@ -867,7 +854,6 @@ export class HelperRuns {
         cache_read_tokens: 0,
         cache_write_tokens: 0,
         cost_usd_micro: 0,
-        cost_chf_micro: 0,
         ttft_ms: null,
         duration_ms: null,
         outcome: "running",
@@ -988,7 +974,6 @@ export class HelperRuns {
         .slice(0, HELPER_RESULT_MAX_CHARS);
       const stoppedBy = stopOf(r.error);
       const stopCap = stopCapOf(r.error, stoppedBy);
-      const stopCapChf = capChfOf(stopCap);
       const ended = endedOf(r.outcome);
       // helpers-visible (HL-11, HL-12): what it handed back, and its draft as the measure of the
       // parent's use reads it: each drafted file's added lines, and the file in the parent's
@@ -1039,7 +1024,6 @@ export class HelperRuns {
                 ended,
                 ...(stoppedBy ? { stoppedBy } : {}),
                 ...(stopCap !== null ? { stoppedByCapUsdMicro: stopCap } : {}),
-                ...(stopCapChf !== null ? { stoppedByCapChfMicro: stopCapChf } : {}),
                 // helpers-visible (HL-11): the drawer's Helpers section reads these.
                 addedLines,
                 answerLines,

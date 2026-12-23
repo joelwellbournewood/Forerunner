@@ -64,12 +64,12 @@ describe("d1109-cred-engine, run C: a refusal informs once and is never retried 
     const bodies = [
       refusedBody({ category: signedOut, rule: "wait" }),
       refusedBody({ category: signedOut, rule: "next", other: "api_key" }),
-      refusedBody({ category: signedOut, rule: "ask", other: "api_key", estimateChf: "CHF 0.90" }),
+      refusedBody({ category: signedOut, rule: "ask", other: "api_key", estimateUsd: "$0.90" }),
     ];
     expect(bodies).toEqual([
       "The sign-in has expired or was signed out. Save a new one in Settings; until then the work waits.",
       "The sign-in has expired or was signed out. Save a new one in Settings; until then your API key does the work, at a cost per use.",
-      "The sign-in has expired or was signed out. Save a new one in Settings, or go on with your API key until then (about CHF 0.90).",
+      "The sign-in has expired or was signed out. Save a new one in Settings, or go on with your API key until then (about $0.90).",
     ]);
     for (const b of bodies) expect(b).not.toMatch(/starts by itself/);
   });
@@ -139,15 +139,14 @@ describe("d1109-cred-engine, run C: every sentence of the policy (credential-wor
       wait: { ...limit, until: "2026-11-16T14:40:00Z" },
       timezone: "Europe/Zurich",
       nowMs: now,
-      estimateChf: "CHF 0.90",
+      estimateUsd: "$0.90",
       sessionWaits: true,
     });
     expect(w.title).toBe("Use your API key until 15:40?");
     expect(w.options).toEqual([
       {
         label: "Use API key",
-        explain:
-          "Your work and chat use your API key until 15:40: about CHF 0.90 for what waits now.",
+        explain: "Your work and chat use your API key until 15:40: about $0.90 for what waits now.",
       },
       {
         label: "Wait",
@@ -163,7 +162,7 @@ describe("d1109-cred-engine, run C: every sentence of the policy (credential-wor
       wait: { ...limit, until: "2026-11-16T14:40:00Z" },
       timezone: "Europe/Zurich",
       nowMs: now,
-      estimateChf: "CHF 0.90",
+      estimateUsd: "$0.90",
       sessionWaits: false,
     });
     expect(none.options[1]?.explain).toBe(
@@ -179,18 +178,18 @@ describe("d1109-cred-engine, run C: every sentence of the policy (credential-wor
       wait: refused,
       timezone: "Europe/Zurich",
       nowMs: now,
-      estimateChf: "CHF 0.90",
+      estimateUsd: "$0.90",
       sessionWaits: true,
     });
     expect(w.title).toBe("Use your API key until a new sign-in is saved?");
     expect(w.body).toBe(
-      "Anthropic refused your Claude sign-in. Your API key can do the waiting work now: about CHF 0.90.",
+      "Anthropic refused your Claude sign-in. Your API key can do the waiting work now: about $0.90.",
     );
     expect(w.options).toEqual([
       {
         label: "Use API key",
         explain:
-          "Your work and chat use your API key until a new sign-in is saved: about CHF 0.90 for what waits now.",
+          "Your work and chat use your API key until a new sign-in is saved: about $0.90 for what waits now.",
       },
       {
         label: "Wait",
@@ -207,7 +206,7 @@ describe("d1109-cred-engine, run C: every sentence of the policy (credential-wor
       wait: refused,
       timezone: "Europe/Zurich",
       nowMs: now,
-      estimateChf: "CHF 0.90",
+      estimateUsd: "$0.90",
       sessionWaits: false,
     });
     expect(none.options[1]?.explain).toBe(
@@ -233,7 +232,7 @@ describe("d1109-cred-engine, run C: every sentence of the policy (credential-wor
       wait: share,
       timezone: "Europe/Zurich",
       nowMs: now,
-      estimateChf: "CHF 0.90",
+      estimateUsd: "$0.90",
       sessionWaits: true,
     });
     expect(w.title).toBe("Use your API key until Tue 1 Dec?");
@@ -244,7 +243,7 @@ describe("d1109-cred-engine, run C: every sentence of the policy (credential-wor
       wait: share,
       timezone: "Europe/Zurich",
       nowMs: now,
-      estimateChf: "CHF 0.90",
+      estimateUsd: "$0.90",
       sessionWaits: false,
     });
     expect(none.options[1]?.explain).toBe(
@@ -256,8 +255,8 @@ describe("d1109-cred-engine, run C: every sentence of the policy (credential-wor
     expect(chatHoldReply(limit, "15:40")).toBe(
       "Your Claude subscription is at its limit until 15:40, so I have not answered. I can still add and change tasks.",
     );
-    expect(chatOneOffExplain("api_key", "CHF 0.02")).toBe(
-      "Answers this question on your API key: about CHF 0.02.",
+    expect(chatOneOffExplain("api_key", "$0.02")).toBe(
+      "Answers this question on your API key: about $0.02.",
     );
     expect(chatSwitchNote("api_key", limit, "15:40")).toBe(
       "Answered with your API key: your subscription is at its limit until 15:40.",
@@ -273,11 +272,11 @@ describe("d1109-cred-engine, run C: every sentence of the policy (credential-wor
         projectName: "Quote page",
         wait: limit,
         until: "15:40",
-        estimateChf: "CHF 0.90",
+        estimateUsd: "$0.90",
       }),
     ).toEqual({
       title: "Quote page: work goes on with your API key",
-      body: "Your Claude subscription is at its limit until 15:40. Your API key costs money: about CHF 0.90 for what is left.",
+      body: "Your Claude subscription is at its limit until 15:40. Your API key costs money: about $0.90 for what is left.",
     });
   });
 });

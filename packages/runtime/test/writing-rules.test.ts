@@ -1,3 +1,4 @@
+import { usdWords } from "@forerunner/billing/cents";
 import type { HumanRequestRow } from "@forerunner/state";
 import { describe, expect, it } from "vitest";
 import { eventAudience } from "../src/daemon/event-audience.ts";
@@ -31,7 +32,8 @@ const RULES: [string, RegExp][] = [
     "a tier, a ladder, a verdict, a ceiling or a rung",
     /\btier \d|\bladder\b|\bverdict\b|\bceiling\b|\brung\b/i,
   ],
-  ["USD or a dollar sign", /\bUSD\b|\$/],
+  ["a currency's code, or a currency that is not the dollar", /\b(?:USD|CHF)\b/],
+  ["a dollar amount with other than two decimals", /\$\d[\d,]*\.(?!\d{2}(?!\d))/],
   ['a "(s)" plural', /\(s\)/],
   ["markdown", /\*\*|^#+\s|`/m],
   ["JSON", /[{}]|"\w+"\s*:/],
@@ -271,7 +273,7 @@ const CARDS: HumanRequestRow[] = [
 describe("writing rules (design §5)", () => {
   it("the session log's person lines: one line each, names, no ids, states, markdown, JSON or channels", () => {
     const person = EVENTS.filter(([type, p]) => eventAudience(type, p) === "person").map(
-      ([type, p]) => describeEvent(type, p, 0.8),
+      ([type, p]) => describeEvent(type, p),
     );
     expect(person.length).toBe(EVENTS.length);
     expect(person.flatMap((l) => violations(l, 220))).toEqual([]);
@@ -290,11 +292,11 @@ describe("writing rules (design §5)", () => {
         waiting: [{ id: "e", title: "Check every file loads", waitsOn: ['"Style the page"'] }],
         waitingForDocker: [],
         stopReason: "completed",
-        spentChfMicro: 60_000,
+        spentUsdMicro: 60_000,
       },
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 5_000_000,
+      sessionCapUsdMicro: 5_000_000,
       openTasks: 3,
     });
     expect(lines.length).toBeLessThanOrEqual(3);
@@ -345,8 +347,8 @@ describe("writing rules (design §5)", () => {
         status: "completed",
         stopReason: "completed",
         summary:
-          '"Style the page in styles.css" needs your decision (Inbox).\nDid 2 tasks: "Create the page skeleton in index.html" and "Show a random quote on every load in script.js".\n1 task waits on it. CHF 0.06.',
-        spentUsdMicro: 75_000,
+          '"Style the page in styles.css" needs your decision (Inbox).\nDid 2 tasks: "Create the page skeleton in index.html" and "Show a random quote on every load in script.js".\n1 task waits on it. $0.06.',
+        spentUsdMicro: 60_000,
         completed: ["a", "b"],
         needsHuman: ["c"],
         projectName: "Quote page",
@@ -355,8 +357,8 @@ describe("writing rules (design §5)", () => {
         sessionId: "s-1",
         status: "stopped",
         stopReason: "budget_exceeded",
-        summary: "The session's budget is used. CHF 0.90.",
-        spentUsdMicro: 1_125_000,
+        summary: "The session's budget is used. $0.90.",
+        spentUsdMicro: 900_000,
         completed: [],
         needsHuman: [],
         projectName: "Quote page",
@@ -439,7 +441,10 @@ describe("writing rules (design §5)", () => {
     expect(violations("Finished task: done. **Summary**", 200)).not.toEqual([]);
     expect(violations('unset → {"start":"12:00"}', 200)).not.toEqual([]);
     expect(violations("2 finding(s) open", 200)).not.toEqual([]);
-    expect(violations("Spent USD 0.0085", 200)).not.toEqual([]);
+    expect(violations("Spent USD 0.85", 200)).not.toEqual([]);
+    expect(violations("Spent CHF 0.85", 200)).not.toEqual([]);
+    expect(violations("Spent $0.0085", 200)).not.toEqual([]);
+    expect(violations("Spent $0.85.", 200)).toEqual([]);
     expect(violations("x".repeat(61), 60)).not.toEqual([]);
     expect(violations("Notified you: telegram skipped (no chat id)", 200)).not.toEqual([]);
     expect(violations("Waits for: needs_human", 200)).not.toEqual([]);
@@ -492,11 +497,11 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
           waiting: [],
           waitingForDocker: [],
           stopReason: "queue_empty",
-          spentChfMicro: 20_000,
+          spentUsdMicro: 20_000,
         },
         inReview: [],
         leftOutForBudget: [],
-        sessionCapChfMicro: 1_000_000,
+        sessionCapUsdMicro: 1_000_000,
         openTasks: 0,
         checksPendingPrs,
         unansweredPrs,
@@ -523,11 +528,11 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
           waiting: [],
           waitingForDocker: [],
           stopReason: "queue_empty",
-          spentChfMicro: 20_000,
+          spentUsdMicro: 20_000,
         },
         inReview: [],
         leftOutForBudget: [],
-        sessionCapChfMicro: 1_000_000,
+        sessionCapUsdMicro: 1_000_000,
         openTasks: 0,
         limitedPrs,
       }).join(" ");
@@ -557,11 +562,11 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
         waiting: [],
         waitingForDocker: [],
         stopReason: "queue_empty",
-        spentChfMicro: 20_000,
+        spentUsdMicro: 20_000,
       },
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 1_000_000,
+      sessionCapUsdMicro: 1_000_000,
       openTasks: 1,
     });
     const failed = lines.find((l) => l.startsWith('"Write the page" failed'));
@@ -815,34 +820,28 @@ describe("polish-words, wave 13: money, budget lines, the log's lines", () => {
     ).toBe("The file index.html cannot be created from data/members.csv here");
   });
 
-  it("an amount above zero never reads CHF 0.00 (W14-6, P7-1)", async () => {
-    const { moneyWords } = await import("../src/session/money-words.ts");
+  it("an amount above zero never reads $0.00 (W14-6, P7-1)", async () => {
     const { budgetLineWords } = await import("../src/session/budget-pause.ts");
-    expect(moneyWords("CHF 0.00", 3_000)).toBe("less than CHF 0.01");
-    expect(moneyWords("CHF 0.00", 0)).toBe("CHF 0.00");
-    expect(moneyWords("CHF 0.40", 400_000)).toBe("CHF 0.40");
-    // A01 (W8j-lce-budgetround): the half-centimes read down to the centime they hold, and an
-    // amount under a centime reads "less than CHF 0.01", whatever its half (before: CHF 0.01).
-    const { formatChf } = await import("@forerunner/billing");
-    expect(moneyWords(formatChf(5_000), 5_000)).toBe("less than CHF 0.01");
-    expect(moneyWords(formatChf(8_000), 8_000)).toBe("less than CHF 0.01");
-    expect(moneyWords(formatChf(15_000), 15_000)).toBe("CHF 0.01");
-    expect(moneyWords(formatChf(4_986_712), 4_986_712)).toBe("CHF 4.98");
-    const chf = (usd: number) => `CHF ${(Math.round(usd * 0.8) / 1_000_000).toFixed(2)}`;
-    const tiny = budgetLineWords(
-      {
-        capUsdMicro: 4_000,
-        lineUsdMicro: 0,
-        reserveUsdMicro: 20_000,
-        firstCallUsdMicro: 2_000,
-        saveOnly: true,
-      } as never,
-      chf,
-    );
+    expect(usdWords(3_000)).toBe("less than $0.01");
+    expect(usdWords(0)).toBe("$0.00");
+    expect(usdWords(400_000)).toBe("$0.40");
+    // An amount under a cent reads "less than $0.01", whatever its half (A01,
+    // W8j-lce-budgetround); from a cent up, the nearest cent (ADR 0128).
+    expect(usdWords(5_000)).toBe("less than $0.01");
+    expect(usdWords(8_000)).toBe("less than $0.01");
+    expect(usdWords(15_000)).toBe("$0.02");
+    expect(usdWords(4_986_712)).toBe("$4.99");
+    const tiny = budgetLineWords({
+      capUsdMicro: 4_000,
+      lineUsdMicro: 0,
+      reserveUsdMicro: 20_000,
+      firstCallUsdMicro: 2_000,
+      saveOnly: true,
+    } as never);
     expect(tiny).toBe(
-      "This run may spend less than CHF 0.01, too little to wrap up (two steps may cost CHF 0.02): it pauses at its budget and keeps its work.",
+      "This run may spend less than $0.01, too little to wrap up (two steps may cost $0.02): it pauses at its budget and keeps its work.",
     );
-    expect(tiny).not.toMatch(/save only|CHF 0\.00/);
+    expect(tiny).not.toMatch(/save only|\$0\.00/);
     const result = sessionResultLines({
       outcome: {
         done: [],
@@ -852,28 +851,28 @@ describe("polish-words, wave 13: money, budget lines, the log's lines", () => {
         waiting: [],
         waitingForDocker: [],
         stopReason: "budget_project",
-        stopCapChfMicro: 10_000,
+        stopCapUsdMicro: 10_000,
         paused: [
           {
             id: "t",
             title: "Write the guide",
-            limit: "the project's budget of CHF 0.01",
+            limit: "the project's budget of $0.01",
             waits: true,
           },
         ],
-        spentChfMicro: 4_000,
+        spentUsdMicro: 4_000,
       },
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 1_000_000,
+      sessionCapUsdMicro: 1_000_000,
       openTasks: 1,
     });
     const all = result.join(" ");
-    expect(all).not.toContain("CHF 0.00");
-    expect(all).toMatch(/Less than CHF 0\.01\.$/);
+    expect(all).not.toContain("$0.00");
+    expect(all).toMatch(/Less than \$0\.01\.$/);
     // A project's budget never resets.
     expect(all).toContain(
-      '"Write the guide" paused at the project\'s budget of CHF 0.01: it is ready again once you raise that budget, for your next Start.',
+      '"Write the guide" paused at the project\'s budget of $0.01: it is ready again once you raise that budget, for your next Start.',
     );
     expect(all).not.toMatch(/resets/);
   });
@@ -978,7 +977,7 @@ describe("polish-words, wave 13: merge, preview, take-out and page-reader words"
 
 /**
  * w15-run, wave 15 (W15-59): a session whose only task the person cancelled during its review
- * ended with the result "CHF 0.01." and nothing else (live check 2, RUN-10).
+ * ended with the result "$0.01." and nothing else (live check 2, RUN-10).
  */
 describe("w15-run, wave 15: the result says what the person cancelled (W15-59)", () => {
   const facts = (over: Partial<Parameters<typeof sessionResultLines>[0]["outcome"]> = {}) => ({
@@ -990,22 +989,19 @@ describe("w15-run, wave 15: the result says what the person cancelled (W15-59)",
       waiting: [],
       waitingForDocker: [],
       stopReason: "queue_empty",
-      spentChfMicro: 8_000,
+      spentUsdMicro: 8_000,
       ...over,
     },
     inReview: [],
     leftOutForBudget: [],
-    sessionCapChfMicro: 1_000_000,
+    sessionCapUsdMicro: 1_000_000,
     openTasks: 0,
   });
 
   it("only a cancelled task: 'You cancelled \"X\"; nothing else ran.' and its cost, not only the cost", () => {
     const lines = sessionResultLines(facts({ cancelled: [{ id: "t", title: "Contact page" }] }));
-    // A01 (ADR 0008, 2026-12-09): CHF 0.008 spent reads "Less than CHF 0.01", never a centime more.
-    expect(lines).toEqual([
-      'You cancelled "Contact page"; nothing else ran.',
-      "Less than CHF 0.01.",
-    ]);
+    // A01 (ADR 0008, 2026-12-09): $0.008 spent reads "Less than $0.01", never a cent more.
+    expect(lines).toEqual(['You cancelled "Contact page"; nothing else ran.', "Less than $0.01."]);
     // The person's own click is no news for the Update (design §5 rule 11), nor is the money.
     expect(lines.every((l) => !isNewsLine(l))).toBe(true);
   });
@@ -1024,7 +1020,7 @@ describe("w15-run, wave 15: the result says what the person cancelled (W15-59)",
 
 /**
  * l4-starts-sessions, run L4 (L4-money-214, live check 4 L4-l3-8): a session whose only task the
- * person paused (Stop in its drawer while it ran) ended with the result "CHF 0.01." and nothing
+ * person paused (Stop in its drawer while it ran) ended with the result "$0.01." and nothing
  * else, as W15-59's cancel did before.
  */
 describe("l4-starts-sessions, run L4: the result says what the person paused (L4-money-214)", () => {
@@ -1037,19 +1033,19 @@ describe("l4-starts-sessions, run L4: the result says what the person paused (L4
       waiting: [],
       waitingForDocker: [],
       stopReason: "queue_empty",
-      spentChfMicro: 8_000,
+      spentUsdMicro: 8_000,
       ...over,
     },
     inReview: [],
     leftOutForBudget: [],
-    sessionCapChfMicro: 1_000_000,
+    sessionCapUsdMicro: 1_000_000,
     openTasks: 1,
   });
 
   it("only a task the person paused: 'You paused \"X\"; nothing else ran.' and its cost, and no Update", () => {
     const lines = sessionResultLines(facts({ pausedByYou: [{ id: "t", title: "About page" }] }));
-    // A01 (ADR 0008, 2026-12-09): CHF 0.008 spent reads "Less than CHF 0.01", never a centime more.
-    expect(lines).toEqual(['You paused "About page"; nothing else ran.', "Less than CHF 0.01."]);
+    // A01 (ADR 0008, 2026-12-09): $0.008 spent reads "Less than $0.01", never a cent more.
+    expect(lines).toEqual(['You paused "About page"; nothing else ran.', "Less than $0.01."]);
     // The person's own click is no news for the Update (design §5 rule 11), nor is the money.
     expect(lines.every((l) => !isNewsLine(l))).toBe(true);
     expect(sessionUpdateLine("About club", lines, [])).toBeNull();
@@ -1067,7 +1063,7 @@ describe("l4-starts-sessions, run L4: the result says what the person paused (L4
     );
     expect(lines).toEqual([
       'You cancelled "Contact page" and paused "About page" and "Board page"; nothing else ran.',
-      "Less than CHF 0.01.",
+      "Less than $0.01.",
     ]);
     expect(lines.every((l) => !isNewsLine(l))).toBe(true);
   });

@@ -521,14 +521,14 @@ describe("ExtensionRegistry: toggle, remove, permissions", () => {
     ]);
   });
 
-  it("records cost against the extension and shows it in CHF", async () => {
+  it("records cost against the extension and shows it in dollars", async () => {
     h = await registryHarness({ approval: "approved" });
     const ext = await h.registry.addFromCatalog(FAKE_CATALOG_ID, human);
     await h.registry.recordCost(ext.id, 1_500_000);
     await h.registry.recordCost(ext.id, 500_000);
     await h.registry.recordCost(ext.id, -5);
     const view = await h.registry.get(ext.id);
-    expect(view.cost).toEqual({ usdMicro: 2_000_000, chfMicro: 1_600_000 });
+    expect(view.cost).toEqual({ usdMicro: 2_000_000 });
   });
 
   it("adds ledger charges recorded against the extension to its cost, not other charges", async () => {
@@ -551,7 +551,7 @@ describe("ExtensionRegistry: toggle, remove, permissions", () => {
     });
     await h.registry.recordCost(ext.id, 100_000);
     const view = await h.registry.get(ext.id);
-    expect(view.cost).toEqual({ usdMicro: 350_000, chfMicro: 280_000 });
+    expect(view.cost).toEqual({ usdMicro: 350_000 });
     const listed = (await h.registry.list()).find((e) => e.id === ext.id);
     expect(listed?.cost.usdMicro).toBe(350_000);
   });

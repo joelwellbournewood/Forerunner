@@ -171,8 +171,8 @@ describe("a person's move on a running task stops that task's run; the session g
     // The counts and the summary the person reads include the move.
     expect(r.cancelled).toEqual([first.id]);
     // The result names the work; the person's own Cancel is not echoed back (design §5.11).
-    // W14-6 (polish-words): a spend under a centime reads "Less than CHF 0.01.".
-    expect(r.summary).toBe('Did 1 task: "Second task".\nNothing left. Less than CHF 0.01.');
+    // W14-6 (polish-words): a spend under a cent reads "Less than $0.01.".
+    expect(r.summary).toBe('Did 1 task: "Second task".\nNothing left. Less than $0.01.');
     expect(events.find((e) => e.type === "task.moved_while_running")?.payload).toMatchObject({
       taskId: first.id,
       status: "cancelled",
@@ -301,7 +301,7 @@ describe("the session runner after a person's move on a running task (U-039)", (
     expect(r.summary).not.toMatch(/needs your decision/);
     const ended = (await store.event.list(r.sessionId)).find((e) => e.type === "session.ended");
     const line = describeEvent("session.ended", (ended?.payload ?? {}) as Record<string, unknown>);
-    // fixup-w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... CHF 0.00.").
+    // fixup-w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... $0.00.").
     expect(line).toBe("Session over: 1 done.");
     expect(line).not.toMatch(/needs you/);
     await store.close();

@@ -373,10 +373,8 @@ async function applyPlanAnswer(
   const filing = row.session_id ? await store.session.get(row.session_id) : undefined;
   const cap = filing?.budget_cap_usd_micro ?? 0;
   // w8j-carried-rest (W8j-rvst-planapproval; ADR 0008's amendment of 2026-12-04): the filing
-  // session's budget is the CHF it was set to, so the plan runs on that CHF (`startBudgetAt`
-  // builds its USD at the rate of the moment it starts), as the cloud runner's twin does. Before,
-  // only the USD went, turned back into CHF at the rate (a micro off: 7.500002 read 7.500003).
-  const capChf = filing?.budget_cap_chf_micro ?? 0;
+  // session's budget is the amount it was set to, so the plan runs on that amount, as the cloud
+  // runner's twin does.
   const req: StartRequest = {
     agentId: deps.agentId,
     ...(row.project_id ? { projectId: row.project_id } : {}),
@@ -387,7 +385,6 @@ async function applyPlanAnswer(
     reason: "plan approved",
     planApproved: planId,
     ...(cap > 0 ? { budgetUsdMicro: cap } : {}),
-    ...(capChf > 0 ? { budgetChfMicro: capChf } : {}),
   };
   let entry: { id: string; result: StartOutcome };
   try {

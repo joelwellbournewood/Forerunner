@@ -46,15 +46,15 @@ test("approve a request from the phone: blocking first, the answer is signed; hi
   // w8j-plain-words fixup (review B2): the change lines sit under a closed Details, as on the
   // desktop; no raw block of them is shown above it.
   await expect(high.locator("pre")).toHaveCount(0);
-  await expect(high.getByText("From CHF 150.00 to CHF 250.00.")).toBeHidden();
+  await expect(high.getByText("From $150.00 to $250.00.")).toBeHidden();
   await high.getByText("Details").click();
-  await expect(high.getByText("From CHF 150.00 to CHF 250.00.")).toBeVisible();
+  await expect(high.getByText("From $150.00 to $250.00.")).toBeVisible();
   await high.getByRole("button", { name: "Reject" }).click();
   await expect(page.getByTestId("m-biometric-dialog")).toBeVisible();
   // sk-carried-nc (W8j-pm5-phonebiometric): the prompt says the answer tapped; before, "Confirm:
-  // Raise the monthly cap to CHF 250.00?" for Reject too.
+  // Raise the monthly cap to $250.00?" for Reject too.
   await expect(page.getByTestId("m-biometric-dialog")).toContainText(
-    "Reject: Raise the monthly cap to CHF 250.00",
+    "Reject: Raise the monthly cap to $250.00",
   );
   await page.getByTestId("m-biometric-cancel").click();
   await expect(high.getByTestId("m-request-error")).toContainText("biometric confirmation");
@@ -63,7 +63,7 @@ test("approve a request from the phone: blocking first, the answer is signed; hi
 
   await high.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("m-biometric-dialog")).toContainText(
-    "Approve: Raise the monthly cap to CHF 250.00",
+    "Approve: Raise the monthly cap to $250.00",
   );
   await page.getByTestId("m-biometric-confirm").click();
   await expect(page.getByTestId("m-request")).toHaveCount(1);

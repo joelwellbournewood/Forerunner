@@ -107,11 +107,11 @@ describe("a session keeps going until nothing it can run is left (design §4.2, 
     // The plan on the row grew with what the session took, with the reason.
     const row = await w.store.session.mustGet(r.sessionId);
     expect((row.plan as { items: unknown[] }).items).toHaveLength(4);
-    // The result: at most three lines, names not ids, CHF, no "(ready)", no zero counts.
+    // The result: at most three lines, names not ids, dollars, no "(ready)", no zero counts.
     const lines = r.summary.split("\n");
     expect(lines.length).toBeLessThanOrEqual(3);
     // w8-carried-tail (W8d-left-20): the stand-in's calls cost nothing, and a session that spent
-    // nothing names no money (before, "Nothing left. CHF 0.00.").
+    // nothing names no money (before, "Nothing left. $0.00.").
     expect(r.summary).toBe(
       'Did 4 tasks: "Create index.html", "Add script.js", "Style the page" and 1 more.\nNothing left.',
     );
@@ -193,7 +193,7 @@ describe("a session keeps going until nothing it can run is left (design §4.2, 
     expect(lines[0]?.text).toBe(
       'Stopped by you during "Create the page skeleton". It is ready again.',
     );
-    // W8d-left-20: nothing spent, no money named (before, "... ready to continue. CHF 0.00.").
+    // W8d-left-20: nothing spent, no money named (before, "... ready to continue. $0.00.").
     expect(r.summary.split("\n").at(-1)).toBe(
       'Stopped by you. "Create the page skeleton" is ready to continue.',
     );
@@ -517,9 +517,9 @@ describe("a session keeps going until nothing it can run is left (design §4.2, 
 
   // The leftovers of wave 7 (R-planunit): a stop at the share of the subscription stored the
   // share's cap (a fraction, 0..1, carried as the run's cap) converted as if it were USD in
-  // `stopCapChfMicro`, on the result and on the project's last session: wrong-unit state that
+  // `stopCapUsdMicro`, on the result and on the project's last session: wrong-unit state that
   // only the readers' care kept off the screen.
-  it("a stop at the subscription's share keeps no CHF amount; a stop at the project's budget keeps its amount", async () => {
+  it("a stop at the subscription's share keeps no dollar amount; a stop at the project's budget keeps its amount", async () => {
     const pausedAt =
       (source: "plan" | "project", capUsdMicro: number): TaskExecutor["execute"] =>
       async () => ({
@@ -532,20 +532,20 @@ describe("a session keeps going until nothing it can run is left (design §4.2, 
     await add("Write the changelog");
     const plan = await start(runner({ executor: { execute: pausedAt("plan", 1) } }));
     expect(plan.stopReason).toBe("budget_plan");
-    expect(plan.stopCapChfMicro).toBeUndefined();
+    expect(plan.stopCapUsdMicro).toBeUndefined();
     const cache = async () =>
       (
         (await w.store.project.mustGet(w.project)).summary_cache as {
           last_session: { outcome: Record<string, unknown> };
         }
       ).last_session.outcome;
-    expect((await cache()).stopCapChfMicro).toBeUndefined();
+    expect((await cache()).stopCapUsdMicro).toBeUndefined();
 
     await add("Write the release notes");
     const project = await start(runner({ executor: { execute: pausedAt("project", 2_000_000) } }));
     expect(project.stopReason).toBe("budget_project");
-    expect(project.stopCapChfMicro).toBeGreaterThan(0);
-    expect((await cache()).stopCapChfMicro).toBe(project.stopCapChfMicro);
+    expect(project.stopCapUsdMicro).toBeGreaterThan(0);
+    expect((await cache()).stopCapUsdMicro).toBe(project.stopCapUsdMicro);
   });
 });
 
@@ -582,9 +582,9 @@ describe("l3-money-engine, run L3", () => {
   });
 
   it("L3-run-2: a task the critic sends back once is one planned task: the session review sets the work against the plan's figure the person saw, with no finding for the retry", async () => {
-    // Live check 3: the Start dialog, the plan line and the start line said about CHF 0.11; the
+    // Live check 3: the Start dialog, the plan line and the start line said about $0.11; the
     // runner's re-plan added the retry's estimate to the plan's figure, and the session review
-    // said "against an estimate of CHF 0.21" with "Plan lists the same task twice".
+    // said "against an estimate of $0.21" with "Plan lists the same task twice".
     const t = await w.store.task.insert({
       project_id: w.project,
       title: "Write the Swiss pairing tool with tests",
@@ -593,7 +593,7 @@ describe("l3-money-engine, run L3", () => {
       risk_tier: 1,
       status: "ready",
       priority: 5,
-      est_cost_usd_micro: 142_000,
+      est_cost_usd_micro: 110_000,
       reason: "seed",
     });
     let reviews = 0;
@@ -680,14 +680,14 @@ describe("l3-money-engine, run L3", () => {
     }));
     const said = (type: string) => lines.filter((l) => l.type === type).map((l) => l.text);
     // l4-money-pause, run L4 (L4-github-110): the plan's figure the person saw is the promise's,
-    // said once (before: "Plan: 1 task, about CHF 0.11." beside "It promised 1 task, ...").
+    // said once (before: "Plan: 1 task, about $0.11." beside "It promised 1 task, ...").
     expect(said("session.planned")).toEqual(["Plan: 1 ready task in priority order."]);
-    expect(said("session.promised")).toEqual(["It promised 1 task, about CHF 0.11."]);
+    expect(said("session.promised")).toEqual(["It promised 1 task, about $0.11."]);
     // d1116-budget-all (BA-8): the plan's estimate holds the review, so the planned task's whole
-    // cost is set against it (before: 'the work cost CHF x against an estimate of CHF 0.11').
+    // cost is set against it (before: 'the work cost $x against an estimate of $0.11').
     expect(said("critic.session_review_metrics")).toEqual([
       expect.stringMatching(
-        /^Session review measured: 1 of 1 planned task done; the planned tasks cost CHF \d+\.\d{2} against an estimate of CHF 0\.11\.$/,
+        /^Session review measured: 1 of 1 planned task done; the planned tasks cost \$\d+\.\d{2} against an estimate of \$0\.11\.$/,
       ),
     ]);
     expect(said("critic.session_review")).toEqual([
@@ -709,7 +709,7 @@ describe("l3-money-engine, run L3", () => {
       [t.id, false],
       [t.id, true],
     ]);
-    expect(plan.estimateUsdMicro).toBe(142_000);
+    expect(plan.estimateUsdMicro).toBe(110_000);
   });
 
   it("L3-run-8 sibling: a session whose only task failed and waits on its card says the work waits for your decision, not 'sent back for changes'", async () => {

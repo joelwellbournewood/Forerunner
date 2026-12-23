@@ -398,7 +398,7 @@ const BUDGET_STOP_BODIES: ReadonlyMap<string, string> = new Map([
  * desktop says "Ended before ... ran out" while part of the limit is left (the task paused
  * because its next step did not fit, L4i-left-28) and "Stopped at" only once the spend reached
  * it (`outerLimitPassed` in packages/runtime/src/session/stop-words.ts: the handoff's outcome,
- * `spentChfMicro` at or past `stopCapChfMicro`). The phone follows the same rule.
+ * `spentUsdMicro` at or past `stopCapUsdMicro`). The phone follows the same rule.
  */
 const ENDED_BEFORE_BODIES: ReadonlyMap<string, string> = new Map([
   ["budget_month", "A session ended before this month's cap ran out."],
@@ -414,8 +414,8 @@ function outerLimitPassed(row: SessionRow): boolean {
   if (!h || typeof h !== "object" || Array.isArray(h)) return false;
   const o = (h as Record<string, unknown>).outcome;
   if (!o || typeof o !== "object" || Array.isArray(o)) return false;
-  const spent = (o as Record<string, unknown>).spentChfMicro;
-  const cap = (o as Record<string, unknown>).stopCapChfMicro;
+  const spent = (o as Record<string, unknown>).spentUsdMicro;
+  const cap = (o as Record<string, unknown>).stopCapUsdMicro;
   return typeof spent === "number" && typeof cap === "number" && cap > 0 && spent >= cap;
 }
 /** The runner stopped starting new work at the warning share and finished what was running. */

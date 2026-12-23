@@ -268,7 +268,7 @@ describe("every setting is visible in Settings (U-060)", () => {
     const harness = createHarness();
     renderApp("/settings", harness);
     const cap = await rowFor("project.session_cap");
-    expect(within(cap).getByTestId("setting-value-cell")).toHaveTextContent("CHF 5.00");
+    expect(within(cap).getByTestId("setting-value-cell")).toHaveTextContent("$5.00");
     await user.click(within(cap).getByTestId("setting-change"));
     let dialog = await screen.findByTestId("setting-dialog");
     expect(dialog).toHaveTextContent('Change "Budget per session" for Atlas');
@@ -279,7 +279,7 @@ describe("every setting is visible in Settings (U-060)", () => {
     await waitFor(() => expect(postedCalls(harness, "/commands/execute")).toHaveLength(1));
     expect(postedCalls(harness, "/commands/execute")[0]?.body).toMatchObject({
       commands: [
-        { name: "budget.set", params: { scope: "session", amountChf: 8, project: "proj_atlas" } },
+        { name: "budget.set", params: { scope: "session", amountUsd: 8, project: "proj_atlas" } },
       ],
     });
     await user.click(await within(dialog).findByTestId("command-no"));
@@ -414,7 +414,7 @@ describe("w8-start-money, wave 8: 'When work is ready' says what it does to the 
     const pending = await within(dialog).findByTestId("command-pending");
     expect(pending).toHaveAttribute("data-decision", "needs_yes");
     expect(pending).toHaveTextContent(
-      "Set when work is ready for Atlas to Start a session by itself? Sessions of Atlas will start by themselves when work you made ready can run, up to CHF 5.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for the session that new work starts.",
+      "Set when work is ready for Atlas to Start a session by itself? Sessions of Atlas will start by themselves when work you made ready can run, up to $5.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for the session that new work starts.",
     );
   });
 });

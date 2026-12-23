@@ -2,7 +2,7 @@
  * Every sentence about a task larger than one session (d1109-oversize-start; the owner's D4 of
  * 2026-11-09: "it should get a warning, but it should get done anyway"), written from the facts
  * the Start check and the runner hold, so the Start dialog, the plan card, the chat's read-back,
- * the session's log and its result say it the same way (design §5: one sentence, CHF only,
+ * the session's log and its result say it the same way (design §5: one sentence, dollars,
  * "about" for estimates, task titles in quotes, no ids). The runner takes such a task in its turn
  * in the plan's order (priority, then the plan's order; d1109-oversize-pause, the owner's answer 5
  * of 2026-11-09: "it should work on tasks even when it cannot complete them, and be able to wrap
@@ -13,18 +13,18 @@
  * promises.
  *
  * No Node-only import: the UI's Start dialog takes `oversizedPlanClause` from here, and the
- * fake daemon every sentence. Amounts come formatted by the caller (billing's `formatChf`).
+ * fake daemon every sentence. Amounts come formatted by the caller (billing's `formatUsd`).
  */
-import { aboutWords, moneyWords } from "../session/money-words.ts";
+import { aboutUsd, usdWords } from "../session/money-words.ts";
 
-/** An amount as the sentences say it: CHF micro-units and their text ("CHF 4.00"). */
-export interface ChfAmount {
-  chfMicro: number;
+/** An amount as the sentences say it: micro-dollars and their text ("$4.00"). */
+export interface UsdAmount {
+  usdMicro: number;
   text: string;
 }
 
-const about = (a: ChfAmount) => aboutWords(a.text, a.chfMicro);
-const plain = (a: ChfAmount) => moneyWords(a.text, a.chfMicro);
+const about = (a: UsdAmount) => aboutUsd(a.usdMicro);
+const plain = (a: UsdAmount) => usdWords(a.usdMicro);
 /** A task's title in quotes, on one line. */
 const quoted = (title: string) => `"${title.replace(/\s+/g, " ").trim()}"`;
 
@@ -42,29 +42,28 @@ function namedUpTo(titles: readonly string[], max: number): string {
 export interface OversizedFacts {
   title: string;
   /** What it needs: its estimate, or what is left of it after its kept work (`spent`). */
-  estimate: ChfAmount;
+  estimate: UsdAmount;
   /** The session's work budget (its cap less the fifth kept for reviews). */
-  workBudget: ChfAmount;
+  workBudget: UsdAmount;
   /**
    * What it works with after the tasks before it in the plan's order; null when nothing runs
    * before it (it then works until the work budget is used).
    */
-  room: ChfAmount | null;
+  room: UsdAmount | null;
   /**
    * d1109-oversize-pause (OP-0): the tasks before it in the plan's order, by title; the sentence
    * names up to three ('after "A" it works with ...'). Without them it reads as first in order.
    */
   before?: readonly string[];
   /** What its kept work cost, when it resumes from it (OS-1). */
-  spent?: ChfAmount | null;
+  spent?: UsdAmount | null;
 }
 
 /**
  * The warning before Start (the Start dialog's amber note, the Start check's `oversized`):
- * '"Build the shop" needs about CHF 6.00, more than this session's work budget of CHF 4.00: it
+ * '"Build the shop" needs about $6.00, more than this session's work budget of $4.00: it
  * works until that budget is used, keeps its work, and asks you to continue.'; with tasks before
- * it in the plan's order (d1109-oversize-pause, OP-0): '...: after "A" it works with about CHF
- * 2.80, keeps its work, and asks you to continue.' (before: "after the other tasks", when it was
+ * it in the plan's order (d1109-oversize-pause, OP-0): '...: after "A" it works with about $2.80, keeps its work, and asks you to continue.' (before: "after the other tasks", when it was
  * held until the work that fits was done).
  */
 export function oversizedSentence(f: OversizedFacts): string {
@@ -91,10 +90,10 @@ export type LeftOutWhy = "after_others" | "after_large" | "no_room";
 /** What a left-out task's sentence is written from. */
 export interface LeftOutFacts {
   title: string;
-  estimate: ChfAmount;
-  workBudget: ChfAmount;
+  estimate: UsdAmount;
+  workBudget: UsdAmount;
   /** `after_others`: what the tasks that run first take of the work budget. */
-  ahead?: ChfAmount | null;
+  ahead?: UsdAmount | null;
   /** `after_large`: the title of the larger task it comes after. */
   after?: string | null;
 }
@@ -102,16 +101,16 @@ export interface LeftOutFacts {
 /**
  * Why a task waits for the next session, one sentence (the Start dialog's lines, the Start
  * check's `overBudget[].sentence`, the session result's "Left for next time"):
- * - `no_room`: '"Build the shop" needs about CHF 6.00, more than this session's work budget:
+ * - `no_room`: '"Build the shop" needs about $6.00, more than this session's work budget:
  *   the tasks before it leave too little to start it, so it waits for the next session.'
  * - `after_large` (OP-0): '"B" comes after it: it runs if "Build the shop" leaves budget, else in
  *   your next session.' (`comesAfterSentence` for one task)
  * - `after_others` (the Start dialog's line of W15-38, now the daemon's): '"About page" (about
- *   CHF 2.40) may be left for next time: the tasks that run first take about CHF 2.40 of this
- *   session's work budget of CHF 4.00 (the budget less a fifth kept for reviews). Give the
+ *   $2.40) may be left for next time: the tasks that run first take about $2.40 of this
+ *   session's work budget of $4.00 (the budget less a fifth kept for reviews). Give the
  *   session a larger budget to be sure it runs.'
  *
- * Before (d1109-oversize-start): `one_large`, '"Big two" needs about CHF 9.00, more than this
+ * Before (d1109-oversize-start): `one_large`, '"Big two" needs about $9.00, more than this
  * session's work budget: one task that large runs a session, so it waits for the next one.'; a
  * second larger task now comes after the first (`after_large`).
  */
@@ -121,7 +120,7 @@ export function leftOutSentence(why: LeftOutWhy, f: LeftOutFacts): string {
     return `${t} needs ${about(f.estimate)}, more than this session's work budget: the tasks before it leave too little to start it, so it waits for the next session.`;
   if (why === "after_large" && f.after) return comesAfterSentence([f.title], f.after) as string;
   return `${t} (${about(f.estimate)}) may be left for next time: the tasks that run first take ${about(
-    f.ahead ?? { chfMicro: 0, text: "CHF 0.00" },
+    f.ahead ?? { usdMicro: 0, text: "$0.00" },
   )} of this session's work budget of ${plain(f.workBudget)} (the budget less a fifth kept for reviews). Give the session a larger budget to be sure it runs.`;
 }
 
@@ -147,14 +146,14 @@ export function waitsForNextSessionSentence(
   larger: string,
   /**
    * l4-money-pause, run L4 (L4-money-102): what the larger task left of the session's work budget
-   * and, for one task, its estimate: '"B" (about CHF 0.06) waits for your next session: "Compare
-   * ..." left CHF 0.03 of this one.' (live check 4: "used the rest of this one" at CHF 0.23 of a
-   * CHF 0.32 work budget). "used the rest" only when it left less than a centime.
+   * and, for one task, its estimate: '"B" (about $0.06) waits for your next session: "Compare
+   * ..." left $0.03 of this one.' (live check 4: "used the rest of this one" at $0.23 of a
+   * $0.32 work budget). "used the rest" only when it left less than a cent.
    */
-  room?: { left: ChfAmount; estimate?: ChfAmount },
+  room?: { left: UsdAmount; estimate?: UsdAmount },
 ): string {
   const one = titles.length === 1;
-  const left = room && room.left.chfMicro >= 5_000 ? room.left : null;
+  const left = room && room.left.usdMicro >= 5_000 ? room.left : null;
   const est = one && left && room?.estimate ? ` (${about(room.estimate)})` : "";
   return `${namedUpTo(titles, 1)}${est} ${one ? "waits" : "wait"} for your next session: ${quoted(larger)} ${
     left ? `left ${plain(left)} of this one` : "used the rest of this one"
@@ -163,10 +162,10 @@ export function waitsForNextSessionSentence(
 
 /**
  * The plan card's note under a task whose figure alone is more than the project's session work
- * budget (OS-5, within 100 characters for a work budget under CHF 10): 'More than a session's work
- * budget (CHF 4.00): it pauses with its work kept and asks you to continue.'
+ * budget (OS-5, within 100 characters for a work budget under $10): 'More than a session's work
+ * budget ($4.00): it pauses with its work kept and asks you to continue.'
  */
-export function oversizedPlanNote(workBudget: ChfAmount): string {
+export function oversizedPlanNote(workBudget: UsdAmount): string {
   return `More than a session's work budget (${plain(workBudget)}): it pauses with its work kept and asks you to continue.`;
 }
 
@@ -191,11 +190,11 @@ export function oversizedPlanClause(
 }
 
 /**
- * The chat's read-back warning after "Start a session on Shop (up to CHF 5.00)?" (OS-6):
- * '"Build the shop" needs more than its work budget of CHF 4.00: it pauses with its work kept and
+ * The chat's read-back warning after "Start a session on Shop (up to $5.00)?" (OS-6):
+ * '"Build the shop" needs more than its work budget of $4.00: it pauses with its work kept and
  * asks you to continue.'
  */
-export function oversizedAsk(title: string, workBudget: ChfAmount): string {
+export function oversizedAsk(title: string, workBudget: UsdAmount): string {
   return `${quoted(title)} needs more than its work budget of ${plain(workBudget)}: it pauses with its work kept and asks you to continue.`;
 }
 
@@ -210,9 +209,9 @@ export function continuesLine(who: string, title: string): string {
 
 /**
  * The session log's line when the session takes the larger task (OS-7), once: 'Took "Build the
- * shop", larger than this session's work budget, with about CHF 2.80 left.'
+ * shop", larger than this session's work budget, with about $2.80 left.'
  */
-export function takenLine(title: string, room: ChfAmount): string {
+export function takenLine(title: string, room: UsdAmount): string {
   return `Took ${quoted(title)}, larger than this session's work budget, with ${about(room)} left.`;
 }
 
@@ -220,18 +219,18 @@ export function takenLine(title: string, room: ChfAmount): string {
  * C4b-left-5 (d1109-cred-screens, BA-12; the owner's answer of 2026-11-16: a task's budget counts
  * "critics reviews, and fixes"): the Start dialog's line for a task whose own budget may leave too
  * little for its review: '"Add a footer line with the club's name to index.html": its budget of
- * CHF 0.10 may leave too little for its review, which then waits for Continue.' (the review then
+ * $0.10 may leave too little for its review, which then waits for Continue.' (the review then
  * waits with one card whose Continue adds to its budget, BA-3).
  */
-export function reviewMayWaitLine(title: string, budget: ChfAmount): string {
+export function reviewMayWaitLine(title: string, budget: UsdAmount): string {
   return `${quoted(title)}: its budget of ${plain(budget)} may leave too little for its review, which then waits for Continue.`;
 }
 
 /**
  * w8i-fake-drift (W8f-left-34, W8c-left-21 a; design §5 rule 10): the same warning on the plan
- * card, under the task's own row, where its title is already said: 'Its budget of CHF 0.08 may
+ * card, under the task's own row, where its title is already said: 'Its budget of $0.08 may
  * leave too little for its review, which then waits for Continue.' (before, the row's title again).
  */
-export function reviewMayWaitUnderRow(budget: ChfAmount): string {
+export function reviewMayWaitUnderRow(budget: UsdAmount): string {
   return `Its budget of ${plain(budget)} may leave too little for its review, which then waits for Continue.`;
 }

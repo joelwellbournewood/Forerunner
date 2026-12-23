@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { CHF_TWO_DECIMALS } from "@forerunner/billing/cents";
+import { TWO_DECIMALS } from "@forerunner/billing/cents";
 import { type AppDirs, appDirs, ForerunnerError, join, log, osFacts } from "@forerunner/platform";
 import type { Vault } from "@forerunner/vault";
 import {
@@ -9,19 +9,15 @@ import {
   writeInstallRecord,
 } from "./install-record.ts";
 import {
-  assertPlanChfMonthly,
   assertPlanUsdMonthly,
-  chfAMonth,
-  chfPerUsdOfEnv,
-  configPlanAllowance,
-  DEFAULT_PLAN_CHF_MONTHLY,
+  DEFAULT_PLAN_USD_MONTHLY,
   describePlanAllowance,
   PLAN_USD_MONTHLY_ENV,
   type PlanAllowance,
-  parsePlanChfMonthly,
-  planAllowanceOfChf,
-  planChfHasMoreThanTwoDecimals,
+  parsePlanUsdMonthly,
+  planUsdHasMoreThanTwoDecimals,
   resolvePlanAllowance,
+  usdAMonth,
 } from "./plan-allowance.ts";
 import {
   assertCredentialKind,
@@ -45,7 +41,6 @@ export const SECRET_NAMES = {
 } as const;
 
 export {
-  DEFAULT_PLAN_CHF_MONTHLY,
   DEFAULT_PLAN_USD_MONTHLY,
   describePlanAllowance,
   PLAN_USD_MONTHLY_ENV,
@@ -77,14 +72,10 @@ export interface SetupConfig {
   credentials: { github: boolean; anthropic: boolean; anthropicSubscription: boolean };
   /**
    * The subscription's plan allowance the human gave (ADR 0044): API-equivalent usage per
-   * month, the base of the plan usage share. Absent: the default (`DEFAULT_PLAN_CHF_MONTHLY`)
-   * applies at compose. Not a secret. With `planChfMonthly` (the CHF set in Settings,
-   * w8j-chf-budgets, or typed at the setup question or `--plan-chf-monthly`, w8j-carried-rest)
-   * the CHF is the value, and the USD is what it allows at the day's rate. `planUsdMonthly`
-   * alone is an operator's explicit USD (`--plan-usd-monthly`, `FORERUNNER_PLAN_USD_MONTHLY`)
-   * or an earlier version's.
+   * month, the base of the plan usage share. Absent: the default (`DEFAULT_PLAN_USD_MONTHLY`)
+   * applies at compose. Not a secret.
    */
-  subscription?: { planUsdMonthly: number; planChfMonthly?: number };
+  subscription?: { planUsdMonthly: number };
   stateUrl: string;
   setupCompletedAt?: string;
   /**
@@ -115,14 +106,8 @@ export interface SetupInput {
   anthropicKey?: string;
   /** A `claude setup-token` token (or FORERUNNER_SUBSCRIPTION_TOKEN); format-checked, stored as `anthropic_subscription_token`. */
   subscriptionToken?: string;
-  /** `--plan-usd-monthly`: an operator's explicit plan allowance in USD per month (or FORERUNNER_PLAN_USD_MONTHLY); a bad value is a `validation` error. */
+  /** `--plan-usd-monthly`: the plan allowance in dollars per month (or FORERUNNER_PLAN_USD_MONTHLY); a bad value is a `validation` error. */
   planUsdMonthly?: number | string;
-  /**
-   * w8j-carried-rest (W8j-chf-setupallowance): `--plan-chf-monthly`, the plan allowance in CHF
-   * per month, kept as the CHF typed (`planChfMonthly`); a bad value, or both flags at once, is
-   * a `validation` error.
-   */
-  planChfMonthly?: number | string;
   repos?: string[];
   githubApiBase?: string;
   anthropicApiBase?: string;
@@ -176,22 +161,19 @@ export const SUBSCRIPTION_TOKEN_ENV = "FORERUNNER_SUBSCRIPTION_TOKEN";
 
 /**
  * The interactive question for the plan allowance (asked once a subscription source exists). It
- * asks in CHF and says the default in CHF at `chfPerUsd` (w8j-carried-rest,
- * W8j-chf-setupallowance: money is shown in CHF; it asked in USD).
+ * asks in dollars and says the default.
  */
 export function planAllowanceQuestion(): string {
   return [
     "\nPlan allowance",
-    "What: the API-equivalent usage your Claude plan covers per month, in CHF (an estimate; not a secret).",
+    "What: the API-equivalent usage your Claude plan covers per month, in US dollars (an estimate; not a secret).",
     "Why: the provider reports no plan usage to the Agent SDK, so Forerunner estimates the plan share from this and stops subscription work at the plan share cap (the API key takes over when there is one).",
-    `Enter an amount of CHF, or press Enter for the default, ${chfAMonth(DEFAULT_PLAN_CHF_MONTHLY * 1_000_000)} (change it any time in Settings, Claude subscription allowance): `,
+    `Enter an amount in dollars, or press Enter for the default, ${usdAMonth(DEFAULT_PLAN_USD_MONTHLY * 1_000_000)} (change it any time in Settings, Claude subscription allowance): `,
   ].join("\n");
 }
 
-/** The question (its default is CHF at every rate: sk-carried-nc, W8j-rvcr-allowdefault). */
+/** The question. */
 export const PLAN_ALLOWANCE_QUESTION = planAllowanceQuestion();
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function configPath(dirs: AppDirs = appDirs()): string {
   return join(dirs.config, "config.json");
@@ -301,20 +283,6 @@ export async function runSetup(vault: Vault, input: SetupInput): Promise<SetupRe
     input.planUsdMonthly === undefined
       ? null
       : assertPlanUsdMonthly(input.planUsdMonthly, "--plan-usd-monthly");
-  const planChfFromFlag =
-    input.planChfMonthly === undefined
-      ? null
-      : assertPlanChfMonthly(input.planChfMonthly, "--plan-chf-monthly");
-  if (planFromFlag !== null && planChfFromFlag !== null) {
-    throw new ForerunnerError(
-      "validation",
-      "Give the plan allowance once: either --plan-chf-monthly or --plan-usd-monthly",
-    );
-  }
-  // w8j-carried-rest (W8j-chf-setupallowance): an allowance typed in CHF is kept as that CHF;
-  // the USD beside it (for an earlier version) is at this rate. The daemon reads the CHF at its
-  // rate of the day.
-  const chfPerUsd = chfPerUsdOfEnv(env);
   const planEnvValue = env[PLAN_USD_MONTHLY_ENV]?.trim();
   const planFromEnv = planEnvValue
     ? assertPlanUsdMonthly(planEnvValue, PLAN_USD_MONTHLY_ENV)
@@ -424,13 +392,11 @@ export async function runSetup(vault: Vault, input: SetupInput): Promise<SetupRe
   // Plan allowance (ADR 0044): a first-class input next to the token, so the plan share cap
   // is never silently absent. The flags, then the environment, then (interactively, when
   // none spoke and the config holds none) one question, then the config file, then the
-  // default; what the human gave is written to config.json (never a secret). The question and
-  // `--plan-chf-monthly` take CHF and keep the CHF typed (w8j-carried-rest).
+  // default; what the human gave is written to config.json (never a secret).
   let planFromPrompt: number | null = null;
   if (
     hasSubscription &&
     planFromFlag === null &&
-    planChfFromFlag === null &&
     planFromEnv === null &&
     existing?.subscription === undefined &&
     !input.nonInteractive &&
@@ -438,55 +404,40 @@ export async function runSetup(vault: Vault, input: SetupInput): Promise<SetupRe
   ) {
     const answer = (await input.prompt(planAllowanceQuestion(), false)).trim();
     if (answer) {
-      planFromPrompt = parsePlanChfMonthly(answer);
+      planFromPrompt = parsePlanUsdMonthly(answer);
       // A01 fixup1 (W8j-lce-budgetround): more than two decimals is said as such, not as "not an
-      // amount", and nothing is kept (before, "160.005" was kept as CHF 160.01).
-      const decimals = planChfHasMoreThanTwoDecimals(answer);
+      // amount", and nothing is kept (before, "160.005" was kept as $160.01).
+      const decimals = planUsdHasMoreThanTwoDecimals(answer);
       results.planAllowance =
         planFromPrompt === null
           ? {
               ok: false,
-              summary: `${decimals ? "The plan allowance had more than two decimals" : "The plan allowance was not an amount of CHF"}; the default applies, ${chfAMonth(DEFAULT_PLAN_CHF_MONTHLY * 1_000_000)}.`,
+              summary: `${decimals ? "The plan allowance had more than two decimals" : "The plan allowance was not an amount of dollars"}; the default applies, ${usdAMonth(DEFAULT_PLAN_USD_MONTHLY * 1_000_000)}.`,
               problems: [
                 decimals
-                  ? `${CHF_TWO_DECIMALS} Set it later in Settings, Claude subscription allowance.`
-                  : "Enter a positive number of CHF such as 160, or set it later in Settings, Claude subscription allowance.",
+                  ? `${TWO_DECIMALS} Set it later in Settings, Claude subscription allowance.`
+                  : "Enter a positive number of dollars such as 160, or set it later in Settings, Claude subscription allowance.",
               ],
               details: { kind: "plan_allowance" },
             }
           : {
               ok: true,
-              summary: `Plan allowance ${chfAMonth(Math.round(planFromPrompt * 1_000_000))} accepted.`,
+              summary: `Plan allowance ${usdAMonth(Math.round(planFromPrompt * 1_000_000))} accepted.`,
               problems: [],
               details: { kind: "plan_allowance" },
             };
     }
   }
   const planAllowance = hasSubscription
-    ? resolvePlanAllowance(
-        [
-          planChfFromFlag !== null ? planAllowanceOfChf(planChfFromFlag, chfPerUsd, "flag") : null,
-          { value: planFromFlag, origin: "flag" },
-          { value: planFromEnv, origin: "env" },
-          planFromPrompt !== null ? planAllowanceOfChf(planFromPrompt, chfPerUsd, "prompt") : null,
-          configPlanAllowance(existing?.subscription, chfPerUsd),
-        ],
-        chfPerUsd,
-      )
+    ? resolvePlanAllowance([
+        { value: planFromFlag, origin: "flag" },
+        { value: planFromEnv, origin: "env" },
+        { value: planFromPrompt, origin: "prompt" },
+        { value: existing?.subscription?.planUsdMonthly, origin: "config" },
+      ])
     : null;
   if (planAllowance && planAllowance.origin !== "default") {
-    // w8j-chf-budgets: an allowance kept from config.json keeps the CHF set in Settings with it.
-    // w8j-carried-rest: one typed in CHF (the question, `--plan-chf-monthly`) is that CHF, with
-    // its USD at the rate for an earlier version; an operator's USD stays USD.
-    config.subscription =
-      planAllowance.origin === "config" && existing?.subscription
-        ? existing.subscription
-        : planAllowance.chfMicro !== undefined
-          ? {
-              planUsdMonthly: round2(planAllowance.usdMonthly),
-              planChfMonthly: planAllowance.chfMicro / 1_000_000,
-            }
-          : { planUsdMonthly: planAllowance.usdMonthly };
+    config.subscription = { planUsdMonthly: planAllowance.usdMonthly };
   } else if (existing?.subscription) {
     config.subscription = existing.subscription;
   }

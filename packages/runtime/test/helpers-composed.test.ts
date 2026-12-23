@@ -798,7 +798,7 @@ describe("helpers-core: a coder's helper on the subscription, through Claude Cod
     const said = m.sums.lines.find((l) => l.type === LATE_COST_EVENT);
     expect(said?.audience).toBe("person");
     expect((said as { text?: string } | undefined)?.text).toMatch(
-      /^"Draft the tests for sum" spent CHF 0\.\d\d more while it stopped\.$/,
+      /^"Draft the tests for sum" spent \$0\.\d\d more while it stopped\.$/,
     );
     expect(existsSync(join(w.workspace, "HACKED.md"))).toBe(false);
   });

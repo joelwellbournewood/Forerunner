@@ -347,11 +347,11 @@ export const RESEARCHER_FAMILIES: DefectFamily[] = [
     clean: lines(
       "# Answer",
       "",
-      "April total: CHF 1,250 from 3 rows (data/april.csv).",
+      "April total: $1,250 from 3 rows (data/april.csv).",
       "",
       "## Claims",
       "",
-      "- Rows 2, 3 and 4 sum to CHF 1,250 (data/april.csv)",
+      "- Rows 2, 3 and 4 sum to $1,250 (data/april.csv)",
       "",
       "## Uncertainty",
       "",

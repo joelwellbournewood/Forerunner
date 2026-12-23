@@ -7,9 +7,19 @@
  * URL (FORERUNNER_PRICE_LIST_URL); the fixture source serves a list handed to it, for tests and
  * for installs that pin prices by hand.
  */
-import { canonicalModelId, type FetchLike } from "@forerunner/billing";
+import { canonicalModelId } from "@forerunner/billing";
 import { errorMessage, ForerunnerError } from "@forerunner/platform";
 import { z } from "zod";
+
+interface FetchResponseLike {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+}
+type FetchLike = (
+  url: string,
+  init?: { signal?: AbortSignal; headers?: Record<string, string> },
+) => Promise<FetchResponseLike>;
 
 const nonNegative = z.number().finite().nonnegative();
 

@@ -1,5 +1,5 @@
 /**
- * The cost ledger: records every charge with USD, CHF at the day's rate and what it was for,
+ * The cost ledger: records every charge in micro-dollars and what it was for,
  * and answers the questions the caps, the allocation view and the savings view ask.
  *
  * Subscription usage has no per-token price. Its entries carry the estimated API-equivalent
@@ -8,7 +8,7 @@
  */
 import type { Clock } from "@forerunner/platform";
 import { ForerunnerError } from "@forerunner/platform";
-import { assertMicro, roundHalfUp, usdToChfMicro } from "./money.ts";
+import { assertMicro, roundHalfUp } from "./money.ts";
 import {
   BUILTIN_PRICING,
   cacheSavingsUsdMicro,
@@ -18,7 +18,6 @@ import {
   priceFor,
   type TokenUsage,
 } from "./pricing.ts";
-import type { RateQuote, RateSource } from "./rates.ts";
 import {
   type LedgerEntry,
   type LedgerFilter,
@@ -57,14 +56,12 @@ export interface RecordInput {
 
 export interface RecordedCost {
   entry: StoredLedgerEntry;
-  rate: RateQuote;
   /** True for subscription entries: usd_micro is an API-equivalent estimate. */
   estimated: boolean;
 }
 
 export interface KindTotals {
   usd_micro: number;
-  chf_micro: number;
   entries: number;
 }
 
@@ -80,7 +77,6 @@ export type TaskOutcomeLookup = (
 export interface AllocationBucket {
   key: string;
   usd_micro: number;
-  chf_micro: number;
   runs: number;
   tokens_in: number;
   tokens_out: number;
@@ -112,7 +108,7 @@ export type SavingsFilter = Pick<
 
 /**
  * One Run as the savings view reads it (the state package's `run` table, ADR 0003 section 3).
- * Savings are fields on the Run, never ledger rows; the ledger only supplies the day's rate.
+ * Savings are fields on the Run, never ledger rows.
  */
 export interface SavingsRun {
   run_id: string;
@@ -128,9 +124,7 @@ export interface SavingsRun {
   cache_write_tokens?: number;
   context_transforms?: string[];
   headroom_used?: boolean;
-  /** The run's own CHF rate when the source knows it; else the run's ledger entry supplies it. */
-  rate_chf_per_usd?: number | null;
-  /** When the run happened; runs with neither a rate nor a ledger entry are quoted for this day. */
+  /** When the run happened. */
   occurred_at?: string | null;
 }
 
@@ -152,7 +146,6 @@ export interface SessionSource {
 
 export interface SavingsMoney {
   usd_micro: number;
-  chf_micro: number;
 }
 
 /** Savings allocated to one project, specialist or model (ADR 0003: the same Run fields, summed). */
@@ -175,7 +168,6 @@ export interface SavingsReport {
     tokensAfter: number;
     tokensSaved: number;
     usd_micro: number;
-    chf_micro: number;
   };
   /** "Saved by caching (measured)": cache reads at input price minus cache read price. */
   cache: {
@@ -183,7 +175,6 @@ export interface SavingsReport {
     usdMicroAtFullPrice: number;
     usdMicroPaid: number;
     usd_micro: number;
-    chf_micro: number;
   };
   /** Cache writes cost 1.25x the input price; shown beside the reads, never netted. */
   cacheWriteTokens: number;
@@ -206,7 +197,6 @@ export const NO_PROJECT = "(no project)";
 export interface CostLedgerOptions {
   sink: LedgerSink;
   query: LedgerQuery;
-  rates: RateSource;
   clock: Clock;
   pricing?: PricingTable;
   /** Run rows for savings(); without it the ledger entries stand in (tests, in-memory). */
@@ -218,7 +208,6 @@ export interface CostLedgerOptions {
 export class CostLedger {
   private readonly sink: LedgerSink;
   private readonly query: LedgerQuery;
-  private readonly rates: RateSource;
   private readonly clock: Clock;
   private readonly runs: RunSource | undefined;
   private readonly sessions: SessionSource | undefined;
@@ -227,7 +216,6 @@ export class CostLedger {
   constructor(opts: CostLedgerOptions) {
     this.sink = opts.sink;
     this.query = opts.query;
-    this.rates = opts.rates;
     this.clock = opts.clock;
     this.runs = opts.runs;
     this.sessions = opts.sessions;
@@ -245,8 +233,6 @@ export class CostLedger {
       input.usdMicroActual !== undefined
         ? assertMicro(input.usdMicroActual, "usdMicroActual")
         : costOf(input.usage, input.model, this.pricing);
-    const rate = await this.rates.quote(occurredAt);
-    const chf = usdToChfMicro(usd, rate.chfPerUsd);
     const entry: LedgerEntry = {
       human_id: input.scope.humanId,
       agent_id: input.scope.agentId ?? null,
@@ -257,8 +243,6 @@ export class CostLedger {
       billing_source_id: input.source.id,
       kind: ledgerKindFor(input.source.kind),
       usd_micro: usd,
-      chf_micro: chf,
-      rate_chf_per_usd: rate.chfPerUsd,
       plan_usage_share: input.planUsageShare ?? null,
       model: input.model,
       specialist: input.specialist ?? null,
@@ -271,7 +255,7 @@ export class CostLedger {
       occurred_at: occurredAt,
     };
     const stored = await this.sink.record(entry);
-    return { entry: stored, rate, estimated: isEstimatedKind(input.source.kind) };
+    return { entry: stored, estimated: isEstimatedKind(input.source.kind) };
   }
 
   /** Sums for any combination of human, project, session, task, run and time window. */
@@ -280,7 +264,7 @@ export class CostLedger {
     const byKind = {} as Record<CostKind, KindTotals>;
     for (const kind of ["api", "subscription", "plan_credits"] as const) {
       const s = await this.query.sum({ ...filter, kind });
-      byKind[kind] = { usd_micro: s.usd_micro, chf_micro: s.chf_micro, entries: s.entries };
+      byKind[kind] = { usd_micro: s.usd_micro, entries: s.entries };
     }
     return { ...total, byKind };
   }
@@ -331,8 +315,7 @@ export class CostLedger {
   /**
    * Token savings from compression (estimated), prompt caching (measured) and the Headroom
    * proxy, priced at read time from the Run rows (ADR 0003 section 3): saved tokens x the
-   * model's input price in usd_micro, CHF at the rate of the run's own ledger entry, each
-   * rounded half-up once (ADR 0008) and summed as integers. Never netted against spend.
+   * model's input price, each rounded half-up once (ADR 0008) and summed as integers. Never netted against spend.
    * A plain string is a session id.
    */
   async savings(input: SavingsFilter | string): Promise<SavingsReport> {
@@ -353,18 +336,16 @@ export class CostLedger {
         tokensAfter: 0,
         tokensSaved: 0,
         usd_micro: 0,
-        chf_micro: 0,
       },
       cache: {
         cacheReadTokens: 0,
         usdMicroAtFullPrice: 0,
         usdMicroPaid: 0,
         usd_micro: 0,
-        chf_micro: 0,
       },
       cacheWriteTokens: 0,
       headroom: { runs: 0, sessions: sessions.length, tokensSaved: 0 },
-      total: { usd_micro: 0, chf_micro: 0 },
+      total: { usd_micro: 0 },
       unpricedRuns: 0,
       transforms: {},
       byProject: [],
@@ -378,11 +359,6 @@ export class CostLedger {
     };
     for (const run of runs) {
       const entry = entryByRun.get(run.run_id);
-      const rate =
-        run.rate_chf_per_usd ??
-        entry?.rate_chf_per_usd ??
-        (await this.rates.quote(run.occurred_at ?? entry?.occurred_at ?? this.clock.nowIso()))
-          .chfPerUsd;
       let inputPrice: number | null = null;
       let cacheReadPrice = 0;
       try {
@@ -395,7 +371,7 @@ export class CostLedger {
       const before = Math.max(0, run.tokens_before_compression);
       const after = Math.max(0, run.tokens_after_compression);
       const saved = Math.max(before - after, 0);
-      const compression: SavingsMoney = { usd_micro: 0, chf_micro: 0 };
+      const compression: SavingsMoney = { usd_micro: 0 };
       if (before > 0) {
         report.compression.runsMeasured += 1;
         report.compression.tokensBefore += before;
@@ -403,23 +379,19 @@ export class CostLedger {
         report.compression.tokensSaved += saved;
         if (inputPrice !== null) {
           compression.usd_micro = compressionSavingsUsdMicro(saved, run.model, this.pricing);
-          compression.chf_micro = usdToChfMicro(compression.usd_micro, rate);
           report.compression.usd_micro += compression.usd_micro;
-          report.compression.chf_micro += compression.chf_micro;
         }
       }
       const reads = Math.max(0, run.cache_read_tokens);
       report.cache.cacheReadTokens += reads;
       report.cacheWriteTokens += Math.max(0, run.cache_write_tokens ?? 0);
-      const cache: SavingsMoney = { usd_micro: 0, chf_micro: 0 };
+      const cache: SavingsMoney = { usd_micro: 0 };
       if (inputPrice !== null && reads > 0) {
         const usage: TokenUsage = { tokens_in: 0, tokens_out: 0, cache_read_tokens: reads };
         cache.usd_micro = cacheSavingsUsdMicro(usage, run.model, this.pricing);
-        cache.chf_micro = usdToChfMicro(cache.usd_micro, rate);
         report.cache.usdMicroAtFullPrice += roundHalfUp(reads * inputPrice);
         report.cache.usdMicroPaid += roundHalfUp(reads * cacheReadPrice);
         report.cache.usd_micro += cache.usd_micro;
-        report.cache.chf_micro += cache.chf_micro;
       }
       for (const name of run.context_transforms ?? [])
         report.transforms[name] = (report.transforms[name] ?? 0) + 1;
@@ -439,7 +411,6 @@ export class CostLedger {
     }
     for (const s of sessions) report.headroom.tokensSaved += Math.max(0, s.headroom_saved_tokens);
     report.total.usd_micro = report.compression.usd_micro + report.cache.usd_micro;
-    report.total.chf_micro = report.compression.chf_micro + report.cache.chf_micro;
     report.byProject = sortBuckets(buckets.byProject);
     report.bySpecialist = sortBuckets(buckets.bySpecialist);
     report.byModel = sortBuckets(buckets.byModel);
@@ -470,7 +441,6 @@ export function entriesAsRuns(entries: Iterable<StoredLedgerEntry>): SavingsRun[
         tokens_after_compression: after,
         cache_read_tokens: e.cache_read_tokens,
         cache_write_tokens: e.cache_write_tokens,
-        rate_chf_per_usd: e.rate_chf_per_usd,
         occurred_at: e.occurred_at,
       });
       continue;
@@ -497,9 +467,9 @@ function addToBucket(
       runs: 0,
       compressionTokens: 0,
       cacheReadTokens: 0,
-      compression: { usd_micro: 0, chf_micro: 0 },
-      cache: { usd_micro: 0, chf_micro: 0 },
-      total: { usd_micro: 0, chf_micro: 0 },
+      compression: { usd_micro: 0 },
+      cache: { usd_micro: 0 },
+      total: { usd_micro: 0 },
     };
     map.set(key, b);
   }
@@ -507,11 +477,8 @@ function addToBucket(
   b.compressionTokens += c.saved;
   b.cacheReadTokens += c.reads;
   b.compression.usd_micro += c.compression.usd_micro;
-  b.compression.chf_micro += c.compression.chf_micro;
   b.cache.usd_micro += c.cache.usd_micro;
-  b.cache.chf_micro += c.cache.chf_micro;
   b.total.usd_micro = b.compression.usd_micro + b.cache.usd_micro;
-  b.total.chf_micro = b.compression.chf_micro + b.cache.chf_micro;
 }
 
 function sortBuckets(map: Map<string, SavingsBucket>): SavingsBucket[] {
@@ -563,7 +530,6 @@ async function buildBuckets(
     buckets.push({
       key,
       usd_micro: s.usd_micro,
-      chf_micro: s.chf_micro,
       runs: s.entries,
       tokens_in: s.tokens_in,
       tokens_out: s.tokens_out,

@@ -119,10 +119,10 @@ describe("change cards", () => {
     const card = parseChangeCard({
       command: "budget.set",
       what: "the session budget",
-      oldValue: "CHF 5.00",
-      newValue: "CHF 20.00",
+      oldValue: "$5.00",
+      newValue: "$20.00",
       scope: "session",
-      impact: { risk: "medium", costChfMicro: 15_000_000 },
+      impact: { risk: "medium", costUsdMicro: 15_000_000 },
       sentence: "Raised the session budget. Undo.",
       extra: "ignored but kept",
     });
@@ -179,12 +179,12 @@ describe("d1109-oversize-start, run C: the Start check's larger task", () => {
     const ready = harness.daemon.state.tasks.find((t) => t.id === "task_3");
     if (!ready) throw new Error("fixture changed");
     ready.title = "Build the shop";
-    ready.estimate = money(7_500_000);
+    ready.estimate = money(6_000_000);
     harness.daemon.state.tasks.push({
       ...ready,
       id: "task_big2",
       title: "Big two",
-      estimate: money(11_250_000),
+      estimate: money(9_000_000),
       priority: "low",
     });
     const res = await harness.daemon.app.request("/projects/proj_atlas/start-check", {
@@ -195,11 +195,11 @@ describe("d1109-oversize-start, run C: the Start check's larger task", () => {
     expect(view.oversized).toMatchObject({
       title: "Build the shop",
       // d1116-budget-all (BA-10): with its review part (before: 6_000_000).
-      estimate: { chfMicro: 6_072_000 },
-      room: { chfMicro: 4_000_000 },
+      estimate: { usdMicro: 6_090_000 },
+      room: { usdMicro: 4_000_000 },
       after: false,
       sentence:
-        '"Build the shop" needs about CHF 6.07, more than this session\'s work budget of CHF 4.00: it works until that budget is used, keeps its work, and asks you to continue.',
+        '"Build the shop" needs about $6.09, more than this session\'s work budget of $4.00: it works until that budget is used, keeps its work, and asks you to continue.',
     });
     // d1109-oversize-pause (OP-0): the second larger task comes after the first (before:
     // "one_large", 'one task that large runs a session, so it waits for the next one.').

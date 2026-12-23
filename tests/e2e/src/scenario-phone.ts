@@ -140,7 +140,6 @@ export async function stateServiceFor(world: ScenarioWorld): Promise<ScenarioSta
     store: world.store,
     clock: world.clock,
     startPoller: false,
-    chfPerUsd: 0.8,
     config: {
       adminToken: SCENARIO_ADMIN_TOKEN,
       rateLimitPerMinute: 1000,
@@ -219,7 +218,7 @@ export interface MobileChangeCard {
   scope: "session" | "project" | "global";
   scopeLabel: string;
   duration: string;
-  impact: { risk: "low" | "medium" | "high"; costChfMicro?: number };
+  impact: { risk: "low" | "medium" | "high"; costUsdMicro?: number };
   undoHint: string;
   sentence: string;
   projectId: string | null;
@@ -235,10 +234,9 @@ export interface CardContext {
   timezone: string;
   now: number;
   activeProjectId: string | null;
-  projects: { id: string; name: string; budgetChfMicro: number }[];
-  monthlyCeilingChfMicro: number | null;
-  chfPerUsd?: number | null;
-  costlySessionChfMicro?: number;
+  projects: { id: string; name: string; budgetUsdMicro: number }[];
+  monthlyCeilingUsdMicro: number | null;
+  costlySessionUsdMicro?: number;
 }
 
 /**
@@ -249,7 +247,6 @@ export interface CardContext {
 export interface AppMobile {
   parseIntent(text: string, ctx: IntentContext): IntentResult;
   buildPlanCard(plan: readonly PlanCommand[], ctx: CardContext): MobileChangeCard;
-  chfPerUsdFrom(money: readonly { usdMicro: number; chfMicro: number }[]): number | null;
   /** `verbForPlan` of `apps/ui/src/api/state-client.ts`: kill, stop, pause, else start. */
   verbForPlan(plan: readonly PlanCommand[]): RemoteVerb;
   /** `newClientId` of the same module: the envelope's id (a UUID where the runtime has one). */
@@ -280,7 +277,6 @@ export async function loadAppMobile(): Promise<AppMobile> {
   return {
     parseIntent: fn<AppMobile["parseIntent"]>(intent, "parseIntent"),
     buildPlanCard: fn<AppMobile["buildPlanCard"]>(card, "buildPlanCard"),
-    chfPerUsdFrom: fn<AppMobile["chfPerUsdFrom"]>(card, "chfPerUsdFrom"),
     verbForPlan: fn<AppMobile["verbForPlan"]>(client, "verbForPlan"),
     newClientId: fn<AppMobile["newClientId"]>(client, "newClientId"),
   };
@@ -312,7 +308,6 @@ export interface PhoneUnderstanding {
 
 /** The phone's context: what the Chat screen hands the parser and the card builder. */
 export function phoneContext(
-  app: AppMobile,
   projects: ProjectCard[],
   opts: {
     timezone: string;
@@ -337,10 +332,9 @@ export function phoneContext(
       projects: projects.map((p) => ({
         id: p.id,
         name: p.name,
-        budgetChfMicro: p.budget.chfMicro,
+        budgetUsdMicro: p.budget.usdMicro,
       })),
-      monthlyCeilingChfMicro: null,
-      chfPerUsd: app.chfPerUsdFrom(projects.flatMap((p) => [p.budget, p.spend])),
+      monthlyCeilingUsdMicro: null,
     },
   };
 }

@@ -27,7 +27,6 @@ interface World {
   project: string;
 }
 
-const CHF_PER_USD = 0.8;
 const COST_PER_TASK = 300_000;
 
 async function world(): Promise<World> {
@@ -132,8 +131,6 @@ function executorByTitle(
         billing_source_id: null,
         kind: "api",
         usd_micro: COST_PER_TASK,
-        chf_micro: Math.round(COST_PER_TASK * CHF_PER_USD),
-        rate_chf_per_usd: CHF_PER_USD,
         model: "fake-sonnet",
         tokens_in: 100,
         tokens_out: 50,
@@ -242,16 +239,16 @@ describe("closeout: the project summary is refreshed at session end and readable
     });
     // The result in at most three lines (design §5): what needs you, what happened, what next.
     expect(cache.last_session.summary).toBe(
-      `"Ask" needs your decision (Inbox).\nDid 1 task: "Done". "Review" waits for review.\nStopped after the task, as asked. "Four", "Five", "Six" and 1 more are ready to continue. CHF 0.72.`,
+      `"Ask" needs your decision (Inbox).\nDid 1 task: "Done". "Review" waits for review.\nStopped after the task, as asked. "Four", "Five", "Six" and 1 more are ready to continue. $0.90.`,
     );
 
-    const view = await projectSummary(w.store, w.project, CHF_PER_USD);
+    const view = await projectSummary(w.store, w.project);
     expect(view).toMatchObject({
       goal: "Ship a sample service",
       stage: "build",
       nextSteps: ["Four", "Five", "Six"],
       openQuestions: 1,
-      spend: { usdMicro: 3 * COST_PER_TASK, chfMicro: Math.round(3 * COST_PER_TASK * CHF_PER_USD) },
+      spend: { usdMicro: 3 * COST_PER_TASK },
     });
     expect(view.lastSession).toMatchObject({ id: res.sessionId, stopReason: "stopped_by_message" });
     expect(view.nextSteps).toHaveLength(3);
@@ -262,7 +259,7 @@ describe("closeout: the project summary is refreshed at session end and readable
     expect(view.spoken).toContain('Last session: "Ask" needs your decision (Inbox).');
     expect(view.spoken).toContain("Next: Four; Five; Six.");
     expect(view.spoken).toContain("1 open question.");
-    expect(view.spoken).toContain("Spent 0.72 francs.");
+    expect(view.spoken).toContain("Spent $0.90.");
   });
 });
 
@@ -290,7 +287,7 @@ describe("closeout: the handoff note at session end (F.7)", () => {
     // The peer reads the session's result (design §5): what needs the person, what was done,
     // what is in review and what is left, by name.
     expect(handoffs[0]?.body).toBe(
-      `"Ask" needs your decision (Inbox).\nDid 1 task: "Done". "Review" waits for review.\nStopped after the task, as asked. "Four", "Five", "Six" and 1 more are ready to continue. CHF 0.72.`,
+      `"Ask" needs your decision (Inbox).\nDid 1 task: "Done". "Review" waits for review.\nStopped after the task, as asked. "Four", "Five", "Six" and 1 more are ready to continue. $0.90.`,
     );
   });
 });
@@ -740,7 +737,7 @@ describe("closeout: the inbox is re-checked before the session-end writes (E.4)"
     const handoffs = await w.store.message.list({ to_agent_id: w.bob, type: "handoff" } as never);
     // The result names the work, not the messages read (they are in the handoff above).
     expect(handoffs[0]?.body).toBe(res.summary);
-    expect(res.summary).toBe('Did 1 task: "Only".\nNothing left. CHF 0.24.');
+    expect(res.summary).toBe('Did 1 task: "Only".\nNothing left. $0.30.');
     expect(res.summary).not.toContain("Stopped");
 
     // The next session's brief carries the message once (read, so not in the unread count) and

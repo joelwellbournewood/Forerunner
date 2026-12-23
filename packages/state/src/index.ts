@@ -1,4 +1,3 @@
-export * from "./budget-chf.ts";
 export * from "./db/dialect.ts";
 export { openPostgres, PostgresDatabase, type PostgresOptions } from "./db/postgres.ts";
 export {
@@ -9,6 +8,7 @@ export {
 } from "./db/sqlite.ts";
 export type { Database, Dialect, Row } from "./db/types.ts";
 export * from "./docs.ts";
+export * from "./francs.ts";
 export * from "./ids.ts";
 export * from "./migrations/index.ts";
 export * from "./repos/index.ts";

@@ -242,10 +242,7 @@ export interface ProjectRow extends BaseRow {
   repos: string[];
   stage: string;
   status: ProjectStatus;
-  /**
-   * What the project budget allows in micro-USD at the day's rate: rebuilt from
-   * `budget_chf_micro` as the row is read (`budgetAt`, w8j-chf-budgets); 0 means no budget.
-   */
+  /** The project budget as the person set it, in micro-dollars; 0 means no budget. */
   budget_usd_micro: number;
   autonomy_level: number;
   summary_cache: JsonObject;
@@ -254,8 +251,6 @@ export interface ProjectRow extends BaseRow {
   settings: JsonObject;
   small_project_mode: boolean;
   active: boolean;
-  /** The project budget as the person set it, in micro-CHF: the stored value (migration 0012). */
-  budget_chf_micro: number;
 }
 export type NewProject = New<ProjectRow, "name">;
 
@@ -283,10 +278,7 @@ export interface TaskRow extends BaseRow {
   claimed_by: string | null;
   claim_expires: string | null;
   depends_on: string[];
-  /**
-   * What the task's budget allows in micro-USD at the day's rate: rebuilt from
-   * `budget_chf_micro` as the row is read (`budgetAt`, w8j-chf-budgets); 0 means none of its own.
-   */
+  /** The task's budget as the person set it, in micro-dollars; 0 means none of its own. */
   budget_usd_micro: number;
   est_cost_usd_micro: number;
   actual_cost_usd_micro: number;
@@ -298,8 +290,6 @@ export interface TaskRow extends BaseRow {
   reason: string;
   /** Device row of the runtime holding the claim (W8-own-4, migration 0011); NULL without one. */
   claimed_device: string | null;
-  /** The task's budget as the person set it, in micro-CHF: the stored value (migration 0012). */
-  budget_chf_micro: number;
   /**
    * The skills the project manager named for the task (migration 0014, SK-27): null for every
    * skill on for its specialist, [] for none, a list for those names.
@@ -341,7 +331,6 @@ export interface RunRow extends BaseRow {
   cache_read_tokens: number;
   cache_write_tokens: number;
   cost_usd_micro: number;
-  cost_chf_micro: number;
   ttft_ms: number | null;
   duration_ms: number | null;
   outcome: string;
@@ -377,11 +366,6 @@ export interface SessionRow extends BaseRow {
   headroom_saved_tokens: number;
   /** Reason for the last change to the plan, set with the author (spec B.5). */
   reason: string;
-  /**
-   * The cap as the person set it, in micro-CHF: the stored value (migration 0013, w8j-start-truth);
-   * `budget_cap_usd_micro` is rebuilt from it at the day's rate as the row is read (`budgetAt`).
-   */
-  budget_cap_chf_micro: number;
 }
 export type NewSession = New<SessionRow, "agent_id">;
 
@@ -573,8 +557,6 @@ export interface CostLedgerRow extends BaseRow {
   billing_source_id: string | null;
   kind: CostKind;
   usd_micro: number;
-  chf_micro: number;
-  rate_chf_per_usd: number;
   plan_usage_share: number | null;
   model: string;
   specialist: string | null;

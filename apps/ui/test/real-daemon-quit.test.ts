@@ -156,7 +156,7 @@ describe("the UI client against the real daemon: Quit during 'Being reviewed', t
         label: "Continue",
         projectId,
         explain: expect.stringMatching(
-          /^Opens Start with the rest of your last session and the CHF \d+\.\d{2} left of its budget\.$/,
+          /^Opens Start with the rest of your last session and the \$\d+\.\d{2} left of its budget\.$/,
         ),
       });
       // The next Start, through that Continue, runs it and the critic reviews it.

@@ -10,17 +10,19 @@
 export const WEB_ACCESS_KEY = "web_access";
 
 /**
- * The keys `budget.set` owns (packages/commands budget.ts: SESSION_CAP_KEY, SESSION_CAP_CHF_KEY,
- * SESSION_OVERRIDE_KEY, PROJECT_BUDGET_CHF_KEY, MONTHLY_CAP_CHF_KEY; settings-route.test.ts
- * holds them equal), with the cap each one is. Literal here so the fake daemon can share this
- * module without the command registry's imports.
+ * The keys `budget.set` owns (packages/commands budget.ts: SESSION_CAP_KEY, SESSION_OVERRIDE_KEY;
+ * settings-route.test.ts holds them equal) and the budgets a project's row and the person's hold,
+ * with the cap each one is. The franc keys of an earlier version are refused too: the next start
+ * would convert one written here into a limit nobody agreed to (ADR 0128). Literal here so the fake
+ * daemon can share this module without the command registry's imports.
  */
 export const BUDGET_SET_KEYS: Record<string, string> = {
   session_cap_usd_micro: "The session budget",
-  session_cap_chf_micro: "The session budget",
   session_budget_override: "The session budget",
+  budget_usd_micro: "The project's budget",
+  monthly_cap_usd_micro: "The monthly cap",
+  session_cap_chf_micro: "The session budget",
   budget_chf_micro: "The project's budget",
-  monthly_cap_chf_micro: "The monthly cap",
 };
 
 /**

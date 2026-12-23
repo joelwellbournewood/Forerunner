@@ -31,12 +31,12 @@ function facts(
       waiting: [],
       waitingForDocker: [],
       stopReason: "completed",
-      spentChfMicro: 0,
+      spentUsdMicro: 0,
       ...over,
     },
     inReview: [],
     leftOutForBudget: [],
-    sessionCapChfMicro: 5_000_000,
+    sessionCapUsdMicro: 5_000_000,
     openTasks: 1,
     ...rest,
   } as ResultFacts;
@@ -66,13 +66,13 @@ describe("w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8
         endedOnError: true,
         done: [{ id: "t1", title: "Write the menu" }],
         leftOver: [{ id: "t2", title: "Write the about page" }],
-        spentChfMicro: 120_000,
+        spentUsdMicro: 120_000,
       }),
     ).join(" ");
     expect(lines).toContain("The session stopped on an error: press Start to try again.");
     expect(lines).not.toContain("before its first task");
     expect(lines).toContain('"Write the about page" is ready to continue.');
-    expect(lines).toContain("CHF 0.12");
+    expect(lines).toContain("$0.12");
   });
 
   it("an outcome kept before the field (no endedOnError) reads as before", () => {
@@ -277,12 +277,12 @@ describe("w8i-redo-minor-b, wave 8: the start blockers stay within 100 character
 
   it("the stopped bar's kept Continue stays within 100 characters with a long budget: its figure goes before the name is cut below twelve characters", () => {
     const name = "The family recipe collection website";
-    // Before: twelve characters of the name kept the line at 112 characters.
+    // Before: twelve characters of the name kept the line longer than 100 characters.
     const huge = monthKeptAtSentence(
       name,
       "at Wed 30 Dec, 23:59",
-      "CHF 1000000000000000.00",
-      "CHF 999999999999999.00",
+      "$10000000000000000.00",
+      "$9999999999999999.00",
     );
     expect(huge).toBe(
       "Continue starts The family recipe… at Wed 30 Dec, 23:59 if this month's cap has its budget left.",
@@ -290,13 +290,13 @@ describe("w8i-redo-minor-b, wave 8: the start blockers stay within 100 character
     for (const project of ["A", "Quote page", name, "x".repeat(80)])
       for (const when of ["at 09:30", "at Wed 30 Dec, 23:59", "on 1 Dec"])
         for (const budget of [
-          "CHF 5.00",
-          "CHF 150.00",
-          "CHF 99999999.00",
-          "CHF 1000000000000.00",
-          "CHF 1000000000000000000000.00",
+          "$5.00",
+          "$150.00",
+          "$99999999.00",
+          "$1000000000000.00",
+          "$1000000000000000000000.00",
         ]) {
-          const line = monthKeptAtSentence(project, when, budget, "CHF 0.40");
+          const line = monthKeptAtSentence(project, when, budget, "$0.40");
           expect(line.length).toBeLessThanOrEqual(100);
           // The project is always named (W8h-st2-polish).
           expect(line.startsWith(`Continue starts ${project.slice(0, 1)}`)).toBe(true);

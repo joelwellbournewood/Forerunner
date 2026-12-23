@@ -82,7 +82,7 @@ describe("Inbox screen", () => {
     // w8j-plain-words fixup (review B2): the change lines are the card's Details, as on the
     // desktop; before, a raw block of them (`m-request-card`) above Details said them again.
     expect(within(high).getByTestId("m-request-details")).toHaveTextContent(
-      "From CHF 150.00 to CHF 250.00",
+      "From $150.00 to $250.00",
     );
     expect(within(high).queryByTestId("m-request-card")).toBeNull();
     // w8j-plain-words (W8i-mb-fakeceiling): the fake files the row the executor files for a
@@ -90,7 +90,7 @@ describe("Inbox screen", () => {
     // daemon words (W8i-mb-capbuttons). Before: "Raise the monthly hard ceiling from ...", with
     // "Confirm" and "Decline", words the service never sends ("ceiling", design section 5).
     expect(within(high).getByTestId("m-request-title")).toHaveTextContent(
-      "Raise the monthly cap to CHF 250.00?",
+      "Raise the monthly cap to $250.00?",
     );
     expect(
       within(high)
@@ -236,7 +236,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     });
     expect(assert).toHaveBeenCalledTimes(1);
     // sk-carried-nc (W8j-pm5-phonebiometric): the answer tapped, not "Confirm: ...?".
-    expect(assert.mock.calls[0]?.[0]).toBe("Approve: Raise the monthly cap to CHF 250.00");
+    expect(assert.mock.calls[0]?.[0]).toBe("Approve: Raise the monthly cap to $250.00");
     h.controller.close();
   });
 
@@ -257,7 +257,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
       text: /biometric confirmation \(Biometrics not enrolled\.\)/,
     });
     expect(bridge.invoke).toHaveBeenCalledWith("assert_biometric", {
-      reason: "Approve: Raise the monthly cap to CHF 250.00",
+      reason: "Approve: Raise the monthly cap to $250.00",
     });
     h.controller.close();
   });
@@ -596,9 +596,9 @@ describe("w8j-plain-words, wave 8: the phone's card says what the desktop's says
     const deskDetails = within(deskCard).getByTestId("request-details");
     expect(deskDetails).not.toHaveAttribute("open");
     expect(within(deskCard).getByTestId("request-title")).toHaveTextContent(
-      "Raise the monthly cap to CHF 250.00?",
+      "Raise the monthly cap to $250.00?",
     );
-    expect(deskText).toContain("From CHF 150.00 to CHF 250.00.");
+    expect(deskText).toContain("From $150.00 to $250.00.");
     cleanup();
 
     // The phone's Inbox for the same request.
@@ -613,8 +613,8 @@ describe("w8j-plain-words, wave 8: the phone's card says what the desktop's says
     expect(card.querySelector("pre")).toBeNull();
     const details = within(card).getByTestId("m-request-details");
     expect(details).not.toHaveAttribute("open");
-    expect((card.textContent ?? "").split("From CHF 150.00 to CHF 250.00.").length - 1).toBe(1);
-    expect(details).toHaveTextContent("From CHF 150.00 to CHF 250.00.");
+    expect((card.textContent ?? "").split("From $150.00 to $250.00.").length - 1).toBe(1);
+    expect(details).toHaveTextContent("From $150.00 to $250.00.");
     // Word for word the desktop's card, but for the phone's own fingerprint line.
     expect(seen(card, ["m-request-high"])).toBe(deskText);
     expect(within(card).getByTestId("m-request-high").textContent).toBe(
@@ -641,7 +641,7 @@ const PHONE_CONTINUE_LINE =
   "Shows a start on your computer with what is left of that session's budget, for your yes.";
 
 describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phoneinbox)", () => {
-  it("shows Continue with its line; the press shows the start's card with the CHF left and sends it after Confirm", async () => {
+  it("shows Continue with its line; the press shows the start's card with the amount left and sends it after Confirm", async () => {
     const h = await createMobileHarness();
     h.service.state.messages.unshift({
       id: "msg_crash",
@@ -664,7 +664,7 @@ describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phonei
         explain: PHONE_CONTINUE_LINE,
         projectId: "proj_game",
         sessionId: "sess_cut",
-        budgetLeft: { usdMicro: 4_000_000, chfMicro: 3_204_999 },
+        budgetLeft: { usdMicro: 3_204_999 },
       },
     });
     const user = userEvent.setup();
@@ -678,9 +678,9 @@ describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phonei
 
     const card = await screen.findByTestId("m-card");
     const text = screen.getByTestId("m-card-text").textContent ?? "";
-    // Whole cents, never more than is left: CHF 3.20 of 3.204999.
+    // Whole cents, never more than is left: $3.20 of 3.204999.
     expect(text).toContain("Change: a session on Space game on your PC.");
-    expect(text).toContain("From no session to running with a budget of CHF 3.20.");
+    expect(text).toContain("From no session to running with a budget of $3.20.");
     expect(card).toHaveTextContent("Commands: session.start");
     expect(postedCalls(h, "/remote/commands")).toHaveLength(0);
 
@@ -702,7 +702,7 @@ describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phonei
           project: "proj_game",
           runner: "pc",
           reason: "Continue after Forerunner closed",
-          budgetChf: 3.2,
+          budgetUsd: 3.2,
         },
       },
     ]);
@@ -711,8 +711,8 @@ describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phonei
 
 /**
  * sk-carried-nc (W8j-pm5-phonebiometric, never cut: money). After the person tapped Reject on
- * "Raise the monthly cap to CHF 250.00?", the fingerprint or face prompt read "Confirm: Raise the
- * monthly cap to CHF 250.00?": the answer sent was Reject, but the person was asked to confirm the
+ * "Raise the monthly cap to $250.00?", the fingerprint or face prompt read "Confirm: Raise the
+ * monthly cap to $250.00?": the answer sent was Reject, but the person was asked to confirm the
  * raise they refused, and one who then tapped Cancel to block the raise sent nothing. The prompt
  * now says the answer it sends and the question it answers, by the button tapped: the web
  * build's prompt (the dialog the phone shows outside the shell) and the shell's (what
@@ -737,7 +737,7 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
     ["Reject", "Approve"],
     ["Approve", "Reject"],
   ] as const) {
-    it(`at 375 px, ${answer}: the prompt reads "${answer}: Raise the monthly cap to CHF 250.00" and ${answer} is sent once it passes`, async () => {
+    it(`at 375 px, ${answer}: the prompt reads "${answer}: Raise the monthly cap to $250.00" and ${answer} is sent once it passes`, async () => {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
       const h = await createMobileHarness();
       const user = userEvent.setup();
@@ -745,12 +745,12 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
       await screen.findAllByTestId("m-request");
       await user.click(within(capCard()).getByRole("button", { name: answer }));
       const dialog = await screen.findByTestId("m-biometric-dialog");
-      // Before: "Confirm: Raise the monthly cap to CHF 250.00?" for either answer.
-      expect(dialog).toHaveTextContent(`${answer}: Raise the monthly cap to CHF 250.00`);
+      // Before: "Confirm: Raise the monthly cap to $250.00?" for either answer.
+      expect(dialog).toHaveTextContent(`${answer}: Raise the monthly cap to $250.00`);
       expect(dialog.textContent ?? "").not.toMatch(/Confirm: /);
       expect(dialog.textContent ?? "").not.toContain(`${other}:`);
       expect(h.controller.state.biometricPrompt?.reason).toBe(
-        `${answer}: Raise the monthly cap to CHF 250.00`,
+        `${answer}: Raise the monthly cap to $250.00`,
       );
       // Cancel sends nothing, whichever answer was tapped.
       await user.click(screen.getByTestId("m-biometric-cancel"));
@@ -759,7 +759,7 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
       // The same answer again, confirmed: the answer the prompt named is the one sent.
       await user.click(within(capCard()).getByRole("button", { name: answer }));
       expect(await screen.findByTestId("m-biometric-dialog")).toHaveTextContent(
-        `${answer}: Raise the monthly cap to CHF 250.00`,
+        `${answer}: Raise the monthly cap to $250.00`,
       );
       await user.click(screen.getByTestId("m-biometric-confirm"));
       await waitFor(() => expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(1));
@@ -770,7 +770,7 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
       h.controller.close();
     }, 20_000);
 
-    it(`at 375 px, ${answer} through the shell: assert_biometric is asked with "${answer}: Raise the monthly cap to CHF 250.00"`, async () => {
+    it(`at 375 px, ${answer} through the shell: assert_biometric is asked with "${answer}: Raise the monthly cap to $250.00"`, async () => {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
       bridge.invoke.mockImplementation(async (cmd: string) => {
         if (cmd === "assert_biometric") {
@@ -789,10 +789,10 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
       await screen.findAllByTestId("m-request");
       await user.click(within(capCard()).getByRole("button", { name: answer }));
       await within(capCard()).findByTestId("m-request-error");
-      // Before: [{ reason: "Confirm: Raise the monthly cap to CHF 250.00?" }].
+      // Before: [{ reason: "Confirm: Raise the monthly cap to $250.00?" }].
       expect(
         bridge.invoke.mock.calls.filter(([cmd]) => cmd === "assert_biometric").map(([, a]) => a),
-      ).toEqual([{ reason: `${answer}: Raise the monthly cap to CHF 250.00` }]);
+      ).toEqual([{ reason: `${answer}: Raise the monthly cap to $250.00` }]);
       expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
       h.controller.close();
     }, 20_000);
@@ -800,7 +800,7 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
 
   it("the prompt's words for typed words, a choice with words, and a cloud runner unlock", () => {
     const cap = {
-      title: "Raise the monthly cap to CHF 250.00?",
+      title: "Raise the monthly cap to $250.00?",
       why: "the monthly cap",
       choices: [
         { label: "Approve", explain: null, tone: "primary", confirm: null, input: null },
@@ -809,16 +809,16 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
       ],
       options: ["approve on device", "reject"],
     } as Pick<HumanRequestView, "title" | "why" | "choices" | "options">;
-    expect(answerPromptText(cap, "Reject")).toBe("Reject: Raise the monthly cap to CHF 250.00");
+    expect(answerPromptText(cap, "Reject")).toBe("Reject: Raise the monthly cap to $250.00");
     expect(answerPromptText(cap, { choice: "Not now", text: "next month" })).toBe(
-      "Not now: Raise the monthly cap to CHF 250.00",
+      "Not now: Raise the monthly cap to $250.00",
     );
-    expect(answerPromptText(cap, "only to CHF 200")).toBe(
-      'Send "only to CHF 200" as your answer to: Raise the monthly cap to CHF 250.00',
+    expect(answerPromptText(cap, "only to $200")).toBe(
+      'Send "only to $200" as your answer to: Raise the monthly cap to $250.00',
     );
     // An older service's card: its options are the buttons.
     expect(answerPromptText({ ...cap, choices: undefined }, "reject")).toBe(
-      "reject: Raise the monthly cap to CHF 250.00",
+      "reject: Raise the monthly cap to $250.00",
     );
     const unlock = { ...cap, title: "Unlock the cloud runner's vault?", choices: [] };
     expect(answerPromptText(unlock, "deny", "Deny")).toBe("Deny: Unlock the cloud runner's vault");
@@ -870,7 +870,7 @@ describe("sk-carried-nc: the phone's plan card lists the tasks, their figures, t
       cost_usd_micro: 12_000,
       applied_at: null,
       // What the daemon priced each task at when it filed the card (the desktop's figures then).
-      plan_figures: { check: 137_500, readme: 150_000 },
+      plan_figures: { check: 110_000, readme: 120_000 },
       proposal: {
         plan: {
           reason: "planned from the brief",
@@ -905,8 +905,8 @@ describe("sk-carried-nc: the phone's plan card lists the tasks, their figures, t
           summary: "Check first.",
           // The plan's own bounded guess: never a figure the card shows (BA-6).
           items: [
-            { key: "check", estimateUsdMicro: 400_000 },
-            { key: "readme", estimateUsdMicro: 300_000 },
+            { key: "check", estimateUsdMicro: 320_000 },
+            { key: "readme", estimateUsdMicro: 240_000 },
           ],
         },
       },
@@ -917,7 +917,7 @@ describe("sk-carried-nc: the phone's plan card lists the tasks, their figures, t
     version: 1,
   };
 
-  it("at 375 px: each task's title, who does it and its CHF, the total and the decision, as the desktop's card says them", async () => {
+  it("at 375 px: each task's title, who does it and its amount, the total and the decision, as the desktop's card says them", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
     const h = await createMobileHarness();
     h.service.state.requests.unshift(structuredClone(plan));
@@ -927,22 +927,22 @@ describe("sk-carried-nc: the phone's plan card lists the tasks, their figures, t
     expect(within(card).getByTestId("m-request-title")).toHaveTextContent(
       'Plan for "Phone check": 2 tasks',
     );
-    // The desktop's card at the service's rate (0.80): about CHF 0.11 and 0.12, CHF 0.23 in all.
+    // As the desktop's card says them: about $0.11 and 0.12, $0.23 in all.
     expect(
       within(card)
         .getAllByTestId("m-plan-task")
         .map((t) => t.textContent),
     ).toEqual([
-      "Check the page loads · tester · about CHF 0.11",
-      "Write the README · writer · about CHF 0.12",
+      "Check the page loads · tester · about $0.11",
+      "Write the README · writer · about $0.12",
     ]);
     expect(within(card).getByTestId("m-plan-total")).toHaveTextContent(
-      "About CHF 0.23 for the 2 tasks.",
+      "About $0.23 for the 2 tasks.",
     );
     expect(within(card).getByTestId("m-plan-decision")).toHaveTextContent(
       "Decision: Keep the page plain HTML with no build step.",
     );
-    // The plan's own guess (CHF 0.32 and 0.24) is not a figure the card shows.
+    // The plan's own guess ($0.32 and 0.24) is not a figure the card shows.
     expect(card.textContent ?? "").not.toMatch(/0\.32|0\.24|0\.56/);
     // The same tasks and figures the desktop's helper reads from the same view.
     const view = intakeCardOf(plan.changeCard);
@@ -951,12 +951,12 @@ describe("sk-carried-nc: the phone's plan card lists the tasks, their figures, t
         headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
       })
     ).json()) as HumanRequestView;
-    expect(body.planTasks?.map((t) => [t.title, t.estimate?.chfMicro])).toEqual([
+    expect(body.planTasks?.map((t) => [t.title, t.estimate?.usdMicro])).toEqual([
       ["Check the page loads", 110_000],
       ["Write the README", 120_000],
     ]);
     expect(view && intakeCardTotal(view, body.planTasks).totalWords).toBe(
-      "About CHF 0.23 for the 2 tasks.",
+      "About $0.23 for the 2 tasks.",
     );
   }, 20_000);
 });

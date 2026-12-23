@@ -5,15 +5,14 @@
  * the deep link and the dedupe key so every producer behaves the same way.
  */
 
-import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
+import { formatUsd } from "@forerunner/billing";
 import type { HumanRequestRow, MessageRow, ReviewRow } from "@forerunner/state";
 import { balancedCut } from "../daemon/quoted-title.ts";
 import { type RequestWordsContext, requestWords } from "../daemon/request-words.ts";
 import { plainPlurals, withoutIds } from "../daemon/task-words.ts";
 import type { KillReport, KillScope } from "../enforcement/killswitch.ts";
 import type { InjectionReport } from "../injection/scan.ts";
-import { chfMicroWords } from "../money-words.ts";
-import { moneyWords } from "../session/money-words.ts";
+import { usdWords } from "../session/money-words.ts";
 import { isNewsLine, stopWords } from "../session/result.ts";
 import {
   isBudgetStopReason,
@@ -251,9 +250,9 @@ export interface SessionEndFacts {
   stopReason: string;
   /**
    * The amount of the outer limit a pause ended the session at (this month's cap, the project's
-   * budget; ADR 0112), in CHF: the budget stop's body says it first.
+   * budget; ADR 0112), in dollars: the budget stop's body says it first.
    */
-  stopCapChfMicro?: number;
+  stopCapUsdMicro?: number;
   summary: string;
   /**
    * The result's lines without what an open Inbox card already says (the runner's
@@ -262,8 +261,6 @@ export interface SessionEndFacts {
    */
   news?: string[];
   spentUsdMicro: number;
-  /** The spend in CHF (the ledger's conversion); the title says CHF (U-074). */
-  spentChfMicro?: number;
   completed: string[];
   needsHuman: string[];
   /**
@@ -282,11 +279,6 @@ export interface SessionEndFacts {
   /** The project's name: the title starts with it (design §5, "Notification"). */
   projectName?: string | null;
   agentName?: string;
-}
-
-/** USD micro-units in CHF micro-units at `rate` (the default rate without one). */
-function chfMicroOf(usdMicro: number, rate: number = DEFAULT_CHF_PER_USD): number {
-  return usdToChfMicro(Math.max(0, Math.round(usdMicro)), rate);
 }
 
 /** A text's non-empty lines, trimmed. */
@@ -360,7 +352,7 @@ export function sessionEnded(humanId: string, r: SessionEndFacts): Notification 
   // R0-16 (U-116): a session that ended at an 80% line says its sentence whole, last, as what to
   // do (`lineBody`). It is taken out of the result's lines first, so it is never the title.
   const level = lineLevelOf(r.stopReason);
-  const line = level ? lineSentence(level, r.stopCapChfMicro, true) : null;
+  const line = level ? lineSentence(level, r.stopCapUsdMicro, true) : null;
   const lines = line
     ? said
         .map((l) =>
@@ -404,14 +396,14 @@ export function sessionEnded(humanId: string, r: SessionEndFacts): Notification 
   };
 }
 
-/** The outer limit's amount, as the budget stop's body says it first ("This month's cap is CHF 0.23."). */
-function limitAmount(stopReason: string, capChfMicro: number | undefined): string {
-  if (typeof capChfMicro !== "number" || capChfMicro <= 0) return "";
+/** The outer limit's amount, as the budget stop's body says it first ("This month's cap is $0.23."). */
+function limitAmount(stopReason: string, capUsdMicro: number | undefined): string {
+  if (typeof capUsdMicro !== "number" || capUsdMicro <= 0) return "";
   switch (stopReason) {
     case MONTH_CAP_STOP:
-      return `This month's cap is ${formatChf(capChfMicro)}.`;
+      return `This month's cap is ${formatUsd(capUsdMicro)}.`;
     case PROJECT_BUDGET_STOP:
-      return `The project's budget is ${formatChf(capChfMicro)}.`;
+      return `The project's budget is ${formatUsd(capUsdMicro)}.`;
     default:
       return "";
   }
@@ -446,21 +438,21 @@ function goOnAfter(stopReason: string, paused = false): string {
  * budget-stop).
  */
 export function budgetStop(humanId: string, r: SessionEndFacts): Notification {
-  const chf = r.spentChfMicro ?? chfMicroOf(r.spentUsdMicro);
+  const usd = r.spentUsdMicro;
   const limit = stopLimitWords(r.stopReason);
   let text = (r.news ?? linesOf(r.summary))
     .join(" ")
     .replace(/The session's budget is used\.\s*/g, "");
   // The title says the limit: its sentence is not said again.
-  if (limit) text = text.split(stopWords(r.stopReason, r.stopCapChfMicro, chf)).join(" ");
+  if (limit) text = text.split(stopWords(r.stopReason, r.stopCapUsdMicro, usd)).join(" ");
   const said = text
     .replace(/\s{2,}/g, " ")
-    // The result's money line ends it ("CHF 0.04.", "Less than CHF 0.01."): the body says it.
-    .replace(/\s*(?:Less than )?CHF \d+\.\d{2}\.\s*$/, "")
+    // The result's money line ends it ("$0.04.", "Less than $0.01."): the body says it.
+    .replace(/\s*(?:Less than )?\$\d+\.\d{2}\.\s*$/, "")
     .trim();
   // L4g-left-3 (l4-starts-carried): one money wording everywhere (W14-6): an amount above zero
-  // never reads "CHF 0.00".
-  const spent = moneyWords(formatChf(chf), chf);
+  // never reads "$0.00".
+  const spent = usdWords(usd);
   return {
     kind: "budget_stop",
     humanId,
@@ -469,7 +461,7 @@ export function budgetStop(humanId: string, r: SessionEndFacts): Notification {
       // fixup-w8-l4-leftovers (L4i-left-28): as the result says: "ended before" while some of the
       // limit was left, "stopped at" once the session spent all of it.
       limit
-        ? outerLimitPassed({ spentChfMicro: chf, stopCapChfMicro: r.stopCapChfMicro })
+        ? outerLimitPassed({ spentUsdMicro: usd, stopCapUsdMicro: r.stopCapUsdMicro })
           ? `stopped at ${limit}`
           : // The title has 60 characters: the share's shorter name keeps it whole.
             `ended before ${r.stopReason === PLAN_SHARE_STOP ? "your subscription's share" : limit} ran out`
@@ -477,7 +469,7 @@ export function budgetStop(humanId: string, r: SessionEndFacts): Notification {
     ),
     body: bodyOf(
       limit
-        ? [limitAmount(r.stopReason, r.stopCapChfMicro), `The session spent ${spent}.`, said]
+        ? [limitAmount(r.stopReason, r.stopCapUsdMicro), `The session spent ${spent}.`, said]
             .filter(Boolean)
             .join(" ")
         : said,
@@ -775,8 +767,6 @@ export interface CalibrationFacts {
   tier?: number;
   reviews?: number;
   costUsdMicro?: number;
-  /** The day's CHF per USD for the cost line; the default rate without it (U-074). */
-  chfPerUsd?: number;
   file?: string | null;
 }
 
@@ -814,7 +804,7 @@ export function criticCalibration(humanId: string, f: CalibrationFacts): Notific
   const lines = [
     `Defects caught ${c ? `${c.defectsCaught}/${c.seededReviewed}` : pct(catchRate)} (${pct(catchRate)}${f.thresholds ? `, gate ${pct(f.thresholds.catchRate)}` : ""}); clean work accepted ${c ? `${c.cleanAccepted}/${c.cleanReviewed}` : pct(passRate)} (${pct(passRate)}${f.thresholds ? `, gate ${pct(f.thresholds.passRate)}` : ""}).`,
     f.drift ? calibrationDriftLine(f.drift) : "",
-    `Review level ${f.tier ?? "?"} on ${f.model ?? "?"}, ${f.reviews ?? "?"} reviews, ${chfMicroWords(chfMicroOf(f.costUsdMicro ?? 0, f.chfPerUsd))}.${f.file ? ` Report: ${f.file}` : ""}`,
+    `Review level ${f.tier ?? "?"} on ${f.model ?? "?"}, ${f.reviews ?? "?"} reviews, ${usdWords(f.costUsdMicro ?? 0)}.${f.file ? ` Report: ${f.file}` : ""}`,
   ].filter((l) => l !== "");
   return {
     kind: "critic_calibration",
@@ -902,7 +892,7 @@ export interface CredentialSwitchFacts {
  * d1109-cred-screens (C5-left-2, CE-12; the owner's 7a: "allow the task to be completed by the
  * API, but in a transparent way"): the person's choice moved work onto the API key by itself:
  * "Quote page: work goes on with your API key", "Your subscription is at its limit until 15:40.
- * Your API key costs money: about CHF 0.40 for what is left." Once per stop (the caller keeps
+ * Your API key costs money: about $0.40 for what is left." Once per stop (the caller keeps
  * that across restarts); it opens the session.
  */
 export function credentialSwitch(humanId: string, f: CredentialSwitchFacts): Notification {

@@ -221,7 +221,7 @@ export function ChatScreen() {
         return;
       }
     }
-    // A01 fixup1 (W8j-lce-budgetround): a change with a CHF of more than two decimals is refused
+    // A01 fixup1 (W8j-lce-budgetround): a change with a amount of more than two decimals is refused
     // here in the one sentence, never relayed to the PC as chat.
     if (intent?.refusal) {
       setError(intent.refusal);
@@ -265,8 +265,8 @@ export function ChatScreen() {
         <Badge tone="info">{active ? active.name : "no project"}</Badge>
       </div>
       <p className="text-xs text-neutral-500">
-        Text goes to your agent on the PC. Say what to change ("switch to…", "give it 15 francs
-        until tomorrow") and you get a change card instead.
+        Text goes to your agent on the PC. Say what to change ("switch to…", "give it $15 until
+        tomorrow") and you get a change card instead.
       </p>
       <ol className="space-y-2" data-testid="m-chat-log">
         {turns.map((t) => (

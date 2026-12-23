@@ -1,9 +1,7 @@
-import { credentialPolicyOf, grantOf, type StopReason } from "@forerunner/billing";
+import { aboutUsd, credentialPolicyOf, grantOf, type StopReason } from "@forerunner/billing";
 import type { Clock } from "@forerunner/platform";
 import type { JsonObject, StateStore } from "@forerunner/state";
-import { chfText } from "../money-words.ts";
 import { continuationGoesOnAt } from "../session/credential-wait.ts";
-import { aboutWords } from "../session/money-words.ts";
 import { keptContinuationOf, keptStartOf, type RouterTaskBilling } from "../wiring/billing-pick.ts";
 import {
   grantStartLine,
@@ -61,7 +59,6 @@ export interface StartCredentialDeps {
   clock: Clock;
   humanId: string;
   billing: Pick<RouterTaskBilling, "firstChoiceStop" | "currentStopOf" | "savedKinds"> | null;
-  chfPerUsd: () => number;
   /** What is left of the monthly cap (null: no cap). */
   monthLeftUsdMicro: () => Promise<number | null>;
 }
@@ -70,7 +67,7 @@ export interface StartCredentialDeps {
  * What the start would do (the review of the fix-up): whether it runs work (something runnable,
  * or a task larger than the work budget) and whether Stop all holds every start. A start that
  * runs nothing, or that Stop all refuses, gets no stopped-first-choice line and no "Use API
- * key": before, the dialog offered it with "about CHF 0.00" and its yes moved every other
+ * key": before, the dialog offered it with "about $0.00" and its yes moved every other
  * project's work and chat onto the key for a start that never ran.
  */
 export interface StartRunsFacts {
@@ -124,10 +121,7 @@ export async function startCredential(
   if (facts.stopped || !(facts.runsWork || continuation || keptStart))
     return { view: { line: null, runOut: null }, offer: null };
   const stop = { reason: first.reason, until: first.until };
-  const about = aboutWords(
-    chfText(Math.max(0, estimateUsdMicro), deps.chfPerUsd()),
-    estimateUsdMicro,
-  );
+  const about = aboutUsd(estimateUsdMicro);
   const row = await deps.store.billingSource.get(first.sourceId).catch(() => undefined);
   const grant = grantOf((row?.limits as JsonObject | undefined)?.grant);
   if (grant && grant.stopKey === first.stopKey)
@@ -222,9 +216,7 @@ export async function startCredential(
  * credential saved. The per-task runs-on lines stay the chooser's.
  */
 export async function planCredentialLine(
-  deps: Pick<StartCredentialDeps, "store" | "clock" | "humanId" | "billing"> & {
-    chfPerUsd?: () => number;
-  },
+  deps: Pick<StartCredentialDeps, "store" | "clock" | "humanId" | "billing"> & {},
   /**
    * l4-cred-screens (L4-creds-15): what the plan's work is planned at (`waitingWorkUsdMicro`
    * over its tasks, within the work budget): said where the API key would do it, as the ask card
@@ -265,10 +257,7 @@ export async function planCredentialLine(
     typeof planUsdMicro === "number"
       ? Math.max(0, planUsdMicro - (held?.usdMicro ?? 0))
       : undefined;
-  const about =
-    typeof left === "number" && left > 0 && deps.chfPerUsd
-      ? aboutWords(chfText(left, deps.chfPerUsd()), left)
-      : undefined;
+  const about = typeof left === "number" && left > 0 ? aboutUsd(left) : undefined;
   const line = planCardLine(
     policy.rule,
     saved,

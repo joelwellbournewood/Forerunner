@@ -38,8 +38,8 @@ const MARKER = "[FR-scen2]";
 const TITLE = "Health endpoint";
 const PHRASE = "health endpoint that answers with the service name";
 const HEALTH = "export const health = () => ({ ok: true, name: 'service' });\n";
-/** CHF 5 per email at 0.8 CHF/USD: the default per-email cap, the session's hard cap. */
-const PER_EMAIL_CAP_USD_MICRO = 6_250_000;
+/** $5 per email: the default per-email cap, the session's hard cap. */
+const PER_EMAIL_CAP_USD_MICRO = 5_000_000;
 
 describe("scenario 2: email task", () => {
   let w: ScenarioWorld;
@@ -287,10 +287,10 @@ describe("scenario 2: email task", () => {
     expect(completion.parsed.text).toContain('Done: Did 1 task: "Health endpoint".');
     expect(completion.parsed.text).toContain(`Pull requests:\n- ${task.pr_url}`);
     expect(completion.parsed.text).toContain(`Session log: forerunner://sessions/${session.id}`);
-    // The cost line holds a whole-centime figure, or, for a cost above zero under a centime,
-    // "less than CHF 0.01" (cloud-runner.md, A01 fix-up 2); never "CHF 0.00".
-    expect(completion.parsed.text).toMatch(/^Cost: (CHF \d+\.\d{2}|less than CHF 0\.01)$/m);
-    expect(completion.parsed.text).not.toMatch(/Cost: CHF 0\.00/);
+    // The cost line holds a whole-cent figure, or, for a cost above zero under a cent,
+    // "less than $0.01" (cloud-runner.md, A01 fix-up 2); never "$0.00".
+    expect(completion.parsed.text).toMatch(/^Cost: (\$\d+\.\d{2}|less than \$0\.01)$/m);
+    expect(completion.parsed.text).not.toMatch(/Cost: \$0\.00/);
     // Both replies are in the agent's sent log, threaded under J's email (T.10). The mail can
     // arrive before its send is logged (it failed once under load with ["ack"] only), so the
     // log is waited for, never read once.

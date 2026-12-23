@@ -137,7 +137,7 @@ export interface ExpiredConfirmation {
   projectId: string | null;
   /** What the card would have changed, in its own words. */
   what: string;
-  /** From and to, when the card changes one value ("CHF 5.00 to CHF 20.00"), else null. */
+  /** From and to, when the card changes one value ("$5.00 to $20.00"), else null. */
   change: string | null;
   source: CommandSource;
 }
@@ -250,7 +250,7 @@ function readbackOf(
   source: CommandSource,
 ): string {
   // A card with its one question reads back as that question (design §5: "Start a session on
-  // Quote page (up to CHF 5.00)?"); the chat shows Yes and No, voice asks for the word. In chat
+  // Quote page (up to $5.00)?"); the chat shows Yes and No, voice asks for the word. In chat
   // and voice a card without one is asked in one line too (review of d1109-chat-guard: after a
   // record, a project switch read back as "Change: the active project. From ... Risk: low.
   // Undo: ..." with "reply yes to the email" while email was off).
@@ -294,7 +294,7 @@ function callOf(step: Step): CommandCall {
 }
 
 /**
- * A card's one value from and to ("CHF 5.00 to CHF 20.00"), as the Update of a lapsed card says
+ * A card's one value from and to ("$5.00 to $20.00"), as the Update of a lapsed card says
  * it beside what it would have changed, or null for a card that changes no single value.
  */
 export function cardChange(card: Pick<ChangeCard, "oldValue" | "newValue">): string | null {
@@ -1752,8 +1752,8 @@ export class CommandExecutor {
             ? `Undone: ${card.what} is back to ${card.oldValue}.`
             : // l4-selftasks-carried (L4f-left-3): after a restart the change's card is gone, but
               // the Undo read back in chat kept what it puts back ("the monthly cap" back to
-              // "CHF 150.00"), so the confirmation says it as it does without a restart. Before:
-              // "Undone: Lowered the monthly cap from CHF 150.00 to CHF 100.00."
+              // "$150.00"), so the confirmation says it as it does without a restart. Before:
+              // "Undone: Lowered the monthly cap from $150.00 to $100.00."
               shown && shown.newValue !== UNDO_UNKNOWN_BEFORE
               ? `Undone: ${shown.what} is back to ${shown.newValue}.`
               : `Undone: ${row.sentence.replace(/\s*Undo\.$/, "")}`,

@@ -82,7 +82,7 @@ describe("w8-github-feed, wave 8: the other Forerunner's work on screen, read fr
       expect(texts).toContain(
         `#${n} "Write the about page in about.md" waits for ada to merge it.`,
       );
-      expect(JSON.stringify(view)).not.toMatch(/CHF|USD|\byou\b/);
+      expect(JSON.stringify(view)).not.toMatch(/\$\d|USD|\byou\b/);
       // Her pull request on Bob's Overview: information with Open on GitHub, no Merge.
       const listing = await bob.client.projectPullRequests(made.id);
       const row = listing.waiting.find((r) => r.number === n);

@@ -227,8 +227,7 @@ from `afterToolCall` with `result.costUsdMicro` for bridged tools, or from a cap
 module). `cost_ledger` has no extension column: a capability module that charges through the
 ledger on behalf of an extension writes `specialist = extensionCostKey(id)` (`extension:<id>`),
 and `ledgerCostByExtension(store.costLedger)` is the `ExtensionRegistryDeps.ledgerCost` that
-sums those rows into the view. Views show `{ usdMicro, chfMicro }` (counter plus ledger) at
-`chfPerUsd()`. Bridged MCP calls carry no price of their own, so a connector's cost stays 0
+sums those rows into the view. Views show `{ usdMicro }` (counter plus ledger). Bridged MCP calls carry no price of their own, so a connector's cost stays 0
 until a capability module charges through the ledger.
 
 ### Catalog format
@@ -297,7 +296,7 @@ const registry = new ExtensionRegistry({
   connectors: new DefaultMcpConnectorFactory(), secrets: secretResolver, tokens: tokenIssuer,
   kill,                                        // connector processes die with stop("all")
   reservedTools: () => builtinTools.names(),   // names no extension may claim
-  events: (e) => sse.broadcast(e), chfPerUsd, ledgerCost: ledgerCostByExtension(store.costLedger),
+  events: (e) => sse.broadcast(e), ledgerCost: ledgerCostByExtension(store.costLedger),
 });
 await registry.start();                       // reconnect enabled connectors; again after kill.resume()
 const gate = new ExtensionGate({ registry, clock, audit: store.auditLog });
@@ -461,7 +460,7 @@ concatenation):
   approval; remove; narrowing by name and by class applies at once (not bridged, tokens
   revoked, shown as granted), widening pends, deny keeps the old grant; ownership: no tool
   outside the prefix via `updatePermissions`, no shadowing of `browser.open` from a URL
-  (installed or not), no built-in tool name; cost in CHF, counter plus ledger rows; connect
+  (installed or not), no built-in tool name; cost, counter plus ledger rows; connect
   error → `error`; `start()` reconnects and is idempotent; add from URL (manifest: two yeses;
   bare endpoint: no connection before the yes, reviewed live after it);
   `HumanRequestExtensionApprovals` round trip with the stage, answered with the options the inbox

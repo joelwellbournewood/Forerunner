@@ -261,8 +261,8 @@ describe("agent loop: a long write gets its tokens the first time (cost, L-15)",
  * Sonnet 5.5 that is the 4,096 floor for any run under about USD 1.70), so the first long write
  * was cut; the cut reply, its complete write_file calls included, was thrown away; and the retry
  * asked four times the limit with no room check and kept it as the floor of every later call.
- * Its worst case passed the line, so a CHF 0.20 coder heard "about a fifth is left" after
- * spending CHF 0.05 and paused with nothing written.
+ * Its worst case passed the line, so a $0.20 coder heard "about a fifth is left" after
+ * spending $0.05 and paused with nothing written.
  */
 describe("w15-run, wave 15: the write cap and the cut-off retry are paid from the money below the line (W15-13)", () => {
   const coderTools = (written: string[]) => {
@@ -348,7 +348,7 @@ describe("w15-run, wave 15: the write cap and the cut-off retry are paid from th
       { reply: { toolCalls: FILES.map(writeCall), usage: { output_tokens: 6_000 } } },
       { reply: { text: "Wrote the four files.\n\nWhere I stopped: done.\n\nLeft to do: nothing" } },
     ];
-    // CHF 0.20, the live task's budget.
+    // $0.20, the live task's budget.
     const r = await coderRun(replies, 250_000);
     expect(r.res.outcome).toBe("completed");
     expect(r.written.sort()).toEqual([...FILES].sort());
@@ -397,7 +397,7 @@ describe("w15-run, wave 15: the write cap and the cut-off retry are paid from th
     for (const c of r.before) expect(c.spent + c.estimate).toBeLessThanOrEqual(r.lineUsd);
   });
 
-  it("F8: a CHF 0.48 research run that has read pages writes its 8 KB file in one call, never cut", async () => {
+  it("F8: a $0.48 research run that has read pages writes its 8 KB file in one call, never cut", async () => {
     const h = harness();
     const pages = [PAGE.slice(0, 48_000), PAGE.slice(0, 48_000), PAGE.slice(0, 48_000)];
     const read: ToolSpec<{ path: string }> = {

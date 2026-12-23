@@ -56,7 +56,6 @@ import { setPersonZone } from "../lib/time.ts";
 import {
   buildPlanCard,
   type CardContext,
-  chfPerUsdFrom,
   inversePlan,
   type MobileChangeCard,
   planAmountProblem,
@@ -121,8 +120,8 @@ export interface MobileSessionInfo {
   expiresAt: string;
   deviceName: string;
   pairedAt: string;
-  /** The human's monthly hard cap in CHF micro, from `/me` when the service sends it; null = unknown. */
-  monthlyCapChfMicro?: number | null;
+  /** The human's monthly hard cap in micro-dollars, from `/me` when the service sends it; null = unknown. */
+  monthlyCapUsdMicro?: number | null;
 }
 
 export interface BiometricPrompt {
@@ -231,8 +230,8 @@ export function needsYouOf(inbox: InboxView): number {
 /**
  * sk-carried-nc (W8j-pm5-phonebiometric, never cut: money): the words of the fingerprint or face
  * prompt before a high-risk answer leaves the phone: the answer this sends and the question it
- * answers, "Reject: Raise the monthly cap to CHF 250.00". Before, every answer read "Confirm:
- * Raise the monthly cap to CHF 250.00?", so a person who tapped Reject was asked to confirm the
+ * answers, "Reject: Raise the monthly cap to $250.00". Before, every answer read "Confirm:
+ * Raise the monthly cap to $250.00?", so a person who tapped Reject was asked to confirm the
  * raise they refused (and one who then cancelled to block it sent nothing). A button's words
  * (the value the card sends, or the choice beside typed words) lead; typed words are quoted;
  * `chosen` names an answer whose value is not words (a cloud runner unlock). At most 200
@@ -930,12 +929,12 @@ export class MobileController {
       const session = this.state.session;
       if (session) {
         const humanName = me.humanName !== undefined ? (me.humanName ?? null) : session.humanName;
-        const monthlyCapChfMicro = me.monthlyCap?.chfMicro ?? null;
+        const monthlyCapUsdMicro = me.monthlyCap?.usdMicro ?? null;
         if (
           humanName !== session.humanName ||
-          monthlyCapChfMicro !== (session.monthlyCapChfMicro ?? null)
+          monthlyCapUsdMicro !== (session.monthlyCapUsdMicro ?? null)
         ) {
-          const next = { ...session, humanName, monthlyCapChfMicro };
+          const next = { ...session, humanName, monthlyCapUsdMicro };
           writeJson(this.env.storage, mobileKey(this.env.installId, SESSION_KEY), next);
           this.patch({ session: next });
         }
@@ -1249,8 +1248,7 @@ export class MobileController {
 
   /**
    * What the preview card knows: the projects' budgets, the human's monthly cap when `/me`
-   * carried one (else unknown, never a guessed constant) and the day's CHF rate as the
-   * service's project money pairs imply it.
+   * carried one (else unknown, never a guessed constant).
    */
   cardContext(): CardContext {
     return {
@@ -1260,17 +1258,9 @@ export class MobileController {
       projects: this.state.projects.map((p) => ({
         id: p.id,
         name: p.name,
-        budgetChfMicro: p.budget.chfMicro,
+        budgetUsdMicro: p.budget.usdMicro,
       })),
-      monthlyCeilingChfMicro: this.state.session?.monthlyCapChfMicro ?? null,
-      // w8f-words-fake (W8h-st5-mobilerate, never cut): the rate the service sends with its
-      // cards (`rate`, one US dollar in CHF) first; else what a budget or spend pair implies.
-      // Before, only those pairs, and with none (no budgets yet) the UI's 0.80 whatever the
-      // service's rate was.
-      chfPerUsd: chfPerUsdFrom([
-        ...this.state.projects.map((p) => p.rate),
-        ...this.state.projects.flatMap((p) => [p.budget, p.spend]),
-      ]),
+      monthlyCeilingUsdMicro: this.state.session?.monthlyCapUsdMicro ?? null,
     };
   }
 
@@ -1281,7 +1271,7 @@ export class MobileController {
 
   /** Send a confirmed plan as ONE remote command for the PC (ADR 0032) and log it. */
   async sendPlan(input: SendPlanInput): Promise<SendPlanResult> {
-    // A01 fixup1 (W8j-lce-budgetround): a CHF with more than two decimals is never sent, whatever
+    // A01 fixup1 (W8j-lce-budgetround): a amount with more than two decimals is never sent, whatever
     // built the plan; the PC would refuse it after the person confirmed a card that said it cut.
     const problem = planAmountProblem(input.plan);
     if (problem) throw new StateApiError("validation", problem, 400);

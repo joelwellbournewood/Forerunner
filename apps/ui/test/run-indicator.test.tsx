@@ -289,7 +289,7 @@ describe("d1109-run-visible: the run indicator under the header (V-2)", () => {
         cancel: false,
         nextProject: null,
         explain:
-          "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it spends at most CHF 8.00 a month of its own budget.",
+          "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it spends at most $8.00 a month of its own budget.",
       },
     ];
     renderApp("/", harness);
@@ -299,7 +299,7 @@ describe("d1109-run-visible: the run indicator under the header (V-2)", () => {
     );
     await user.click(within(bar).getByTestId("run-stop"));
     expect(screen.getByTestId("run-explain")).toHaveTextContent(
-      "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it spends at most CHF 8.00 a month of its own budget.",
+      "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes; it spends at most $8.00 a month of its own budget.",
     );
     expect(screen.queryByTestId("run-stop-after")).toBeNull();
     expect(screen.getByTestId("run-stop-now")).toBeInTheDocument();
@@ -500,15 +500,15 @@ describe("d1109-run-visible: the page of a session that ended to wait (V-5), its
     action: "cancel" as const,
     explain: "Cancel: nothing starts when Claude is back; its tasks wait for your Start.",
     projectId: "proj_atlas",
-    budgetLeft: { usdMicro: 1_500_000, chfMicro: 1_200_000 },
+    budgetLeft: { usdMicro: 1_200_000 },
   };
   const STOPPED = {
     state: "stopped" as const,
     text: 'Stopped to wait for your subscription\'s limit until 15:40: "B" and 1 more wait.',
     action: "continue" as const,
-    explain: "Opens Start with the rest of this session and the CHF 1.20 left of its budget.",
+    explain: "Opens Start with the rest of this session and the $1.20 left of its budget.",
     projectId: "proj_atlas",
-    budgetLeft: { usdMicro: 1_500_000, chfMicro: 1_200_000 },
+    budgetLeft: { usdMicro: 1_200_000 },
   };
   const waited = (h: Harness): SessionView => {
     const s = h.daemon.state.sessions[0] as SessionView;
@@ -538,7 +538,7 @@ describe("d1109-run-visible: the page of a session that ended to wait (V-5), its
       ).toHaveTextContent(STOPPED.text),
     );
     expect(screen.getByTestId("session-wait-explain")).toHaveTextContent(
-      "Opens Start with the rest of this session and the CHF 1.20 left of its budget.",
+      "Opens Start with the rest of this session and the $1.20 left of its budget.",
     );
     // Continue opens Start with what is left of the budget and goes on with this session.
     await user.click(screen.getByTestId("session-wait-continue"));
@@ -797,7 +797,7 @@ describe("d1109-cred-screens, run C: the run indicator's credential forms (CS-7)
       action: "cancel",
       explain: "Cancel: nothing starts when Claude is back; its tasks wait for your Start.",
       projectId: "proj_atlas",
-      budgetLeft: { usdMicro: 1_500_000, chfMicro: 1_200_000 },
+      budgetLeft: { usdMicro: 1_200_000 },
       answer: { label: "Answer", to: "/inbox#card-req_ask" },
     };
     renderApp(`/sessions/${s.id}`, harness);
@@ -1101,7 +1101,7 @@ describe("w8g-own-devices, wave 8: a session on your other computer that is gone
       tasks: { done: 0, failed: 0, paused: 0, needsYou: 0, cancelled: 0, leftForYou: 0 },
       countsWords: null,
       endedWords: null,
-      spent: { usdMicro: 0, chfMicro: 0 },
+      spent: { usdMicro: 0 },
       spentWords: null,
       startedBy: null,
     } as unknown as Parameters<typeof sessionRowLine>[0];

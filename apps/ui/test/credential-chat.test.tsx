@@ -15,7 +15,7 @@ const HOLD =
   "Your Claude subscription is at its limit until 15:40, so I have not answered. I can still add and change tasks.";
 const ONE_OFF = {
   label: "Use API key",
-  explain: "Answers this question on your API key: about CHF 0.02.",
+  explain: "Answers this question on your API key: about $0.02.",
 };
 
 async function heldChat(where: "chat" | "conversation") {
@@ -42,7 +42,7 @@ describe("d1109-cred-screens, run C: chat's one-off press under a hold reply (CS
       const press = await within(scope).findByTestId(`${where}-one-off`);
       expect(press).toHaveTextContent("Use API key");
       expect(within(scope).getByTestId(`${where}-one-off-explain`)).toHaveTextContent(
-        "Answers this question on your API key: about CHF 0.02.",
+        "Answers this question on your API key: about $0.02.",
       );
       expect(within(scope).getByText(HOLD)).toBeInTheDocument();
       // A hold reply is no answer to think longer about.
@@ -120,7 +120,6 @@ describe("d1109-cred-screens, run C: the Inbox's ask card (CS-8)", () => {
         reason: "limit",
         until: "2026-10-31T14:00:00.000Z",
         estimate_usd_micro: 400_000,
-        chf_per_usd: 0.8,
         filed_at: "2026-10-31T09:00:00.000Z",
         applied_at: null,
       },
@@ -145,7 +144,7 @@ describe("d1109-cred-screens, run C: the Inbox's ask card (CS-8)", () => {
       .getAllByTestId("option-explain")
       .map((e) => e.textContent ?? "");
     expect(explains).toHaveLength(2);
-    expect(explains[0]).toMatch(/^Your work and chat use your API key until 15:00: about CHF /);
+    expect(explains[0]).toMatch(/^Your work and chat use your API key until 15:00: about \$/);
     expect(explains[1]).toMatch(/^Nothing moves until 15:00/);
     await user.click(options[0] as HTMLElement);
     await screen.findByTestId("done-line");

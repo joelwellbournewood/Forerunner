@@ -80,7 +80,7 @@ describe("w8j-start-truth, wave 8: the Start dialog never says the default is fi
     // Another figure typed: the hint names the default beside it, not "filled in".
     await user.type(budget, "3");
     expect(dialog).not.toHaveTextContent("The project's default is filled in.");
-    expect(dialog).toHaveTextContent("The project's default is CHF 5.00.");
+    expect(dialog).toHaveTextContent("The project's default is $5.00.");
   });
 
   it("Continue fills in what is left of the session's budget at once: it needs no start check for that", async () => {
@@ -92,7 +92,7 @@ describe("w8j-start-truth, wave 8: the Start dialog never says the default is fi
         projectId="proj_atlas"
         continues={{
           sessionId: "sess_1",
-          budget: { usdMicro: 1_500_000, chfMicro: 1_200_000 },
+          budget: { usdMicro: 1_200_000 },
         }}
       />,
       harness,
@@ -112,7 +112,7 @@ describe("w8j-start-truth, wave 8: the Start dialog never says the default is fi
 /**
  * W8i-ma-dialogopens (never cut: a Start that does more than its dialog says). On the bench,
  * after a Redo with GitHub back, the dialog said only 'This session runs "Write the about page in
- * about.md" (about CHF 0.02).' while the session also opened the kept pull request of another
+ * about.md" (about $0.02).' while the session also opened the kept pull request of another
  * task, which the header ("1 pull request opens later") and Next said. The dialog named such pull
  * requests only when nothing else ran.
  */
@@ -151,7 +151,7 @@ describe("w8j-start-truth, wave 8: the Start dialog names every pull request the
     await waitFor(() =>
       expect(plan.textContent).toMatch(
         new RegExp(
-          `^This session runs "${titleOf(harness, "task_3")}" \\(about CHF \\d+\\.\\d\\d\\)\\. It also opens the waiting pull request of "${titleOf(harness, "task_1")}" if GitHub answers; that costs nothing\\.$`,
+          `^This session runs "${titleOf(harness, "task_3")}" \\(about \\$\\d+\\.\\d\\d\\)\\. It also opens the waiting pull request of "${titleOf(harness, "task_1")}" if GitHub answers; that costs nothing\\.$`,
         ),
       ),
     );
@@ -174,16 +174,15 @@ describe("w8j-start-truth, wave 8: the Start dialog names every pull request the
 
 /**
  * fixup-w8j-start-truth (review blocking 1, validation rule 3; W8j-chf-queuedstart). The Start
- * dialog asks the start check with the CHF typed (`budgetChfMicro`) and sizes its plan from the
- * answer. The fake answers at the daemon's rate as the daemon does; the real-daemon twin is
- * "GET start-check with budgetChfMicro (CHF 8.00) at …" in real-daemon-budgets.test.ts. At 1.25, a
- * task larger than the work of the CHF 5.00 default (USD 3.20) fits that of CHF 8.00 (USD 5.12).
+ * dialog asks the start check with the amount typed (`budgetUsdMicro`) and sizes its plan from the
+ * answer; the real-daemon twin is "GET start-check with budgetUsdMicro ($8.00) ..." in
+ * real-daemon-budgets.test.ts. A task of $5.00 is larger than the work of the $5.00 default
+ * ($4.00, a fifth is kept for reviews) and fits that of $8.00 ($6.40).
  */
-describe("w8j-start-truth, wave 8: the Start dialog sizes its plan with the CHF typed (W8j-chf-queuedstart)", () => {
-  it("at 1.25, the default says the task is larger than the work budget; with 8 typed, the dialog asks with CHF 8.00 and the plan runs it", async () => {
+describe("w8j-start-truth, wave 8: the Start dialog sizes its plan with the amount typed (W8j-chf-queuedstart)", () => {
+  it("the default says the task is larger than the work budget; with 8 typed, the dialog asks with $8.00 and the plan runs it", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
-    harness.daemon.state.chfPerUsd = 1.25;
     harness.daemon.state.requests = harness.daemon.state.requests.filter(
       (r) => r.projectId !== "proj_atlas",
     );
@@ -197,8 +196,8 @@ describe("w8j-start-truth, wave 8: the Start dialog sizes its plan with the CHF 
     }
     const big = harness.daemon.state.tasks.find((t) => t.id === "task_3");
     if (!big) throw new Error("fixture changed");
-    big.estimate = { usdMicro: 4_000_000, chfMicro: 5_000_000 };
-    big.budget = { usdMicro: 0, chfMicro: 0 };
+    big.estimate = { usdMicro: 5_000_000 };
+    big.budget = { usdMicro: 0 };
     // What the dialog asks the start check, as the daemon reads the query.
     const asked: URLSearchParams[] = [];
     const { app } = harness.daemon;
@@ -213,22 +212,20 @@ describe("w8j-start-truth, wave 8: the Start dialog sizes its plan with the CHF 
     const dialog = await screen.findByTestId("start-session-dialog");
     const budget = within(dialog).getByLabelText(/Session budget/);
     await waitFor(() => expect(budget).toHaveValue("5.00"));
-    // The default: asked with no figure; the task is larger than the work of CHF 5.00.
-    expect(asked[0]?.has("budgetChfMicro")).toBe(false);
+    // The default: asked with no figure; the task is larger than the work of $5.00.
     expect(asked[0]?.has("budgetUsdMicro")).toBe(false);
     expect(await within(dialog).findByTestId("start-session-oversized")).toHaveTextContent(
-      `"${big.title}" needs about CHF`,
+      `"${big.title}" needs about $`,
     );
     await user.clear(budget);
     await user.type(budget, "8");
-    // The CHF typed goes to the daemon as typed, never as USD at a rate the UI guessed.
-    await waitFor(() => expect(asked.at(-1)?.get("budgetChfMicro")).toBe("8000000"));
-    expect(asked.at(-1)?.has("budgetUsdMicro")).toBe(false);
+    // The amount goes to the daemon as typed.
+    await waitFor(() => expect(asked.at(-1)?.get("budgetUsdMicro")).toBe("8000000"));
     await waitFor(() =>
       expect(within(dialog).queryByTestId("start-session-oversized")).not.toBeInTheDocument(),
     );
     expect(within(dialog).getByTestId("start-session-plan").textContent).toMatch(
-      new RegExp(`^This session runs "${big.title}" \\(about CHF \\d+\\.\\d\\d\\)\\.$`),
+      new RegExp(`^This session runs "${big.title}" \\(about \\$\\d+\\.\\d\\d\\)\\.$`),
     );
     expect(within(dialog).getByTestId("confirm-start-session")).toBeEnabled();
   });

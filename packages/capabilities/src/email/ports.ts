@@ -22,7 +22,6 @@ import type {
   EmailIdentity,
   EventSink,
   IdentityPort,
-  RatePort,
   StartCloudSessionPort,
 } from "./types.ts";
 
@@ -150,14 +149,7 @@ export class FakeApprovalPort implements EmailApprovalPort {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Rates, events, cloud sessions
-
-export class FixedRate implements RatePort {
-  constructor(private readonly rate: number) {}
-  async chfPerUsd(): Promise<number> {
-    return this.rate;
-  }
-}
+// Events, cloud sessions
 
 export class StoreEventSink implements EventSink {
   constructor(

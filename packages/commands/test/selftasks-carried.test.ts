@@ -267,8 +267,8 @@ describe("l4-selftasks-carried, run L4: the redirect guards judge a note by who 
 
 /**
  * L4f-left-3: an Undo read back in chat is confirmed with the same sentence before and after a
- * restart: "Undone: the monthly cap is back to CHF 150.00." (after a restart it read the change
- * log row's "Undone: Lowered the monthly cap from CHF 150.00 to CHF 100.00.").
+ * restart: "Undone: the monthly cap is back to $150.00." (after a restart it read the change
+ * log row's "Undone: Lowered the monthly cap from $150.00 to $100.00.").
  */
 describe("l4-selftasks-carried, run L4: an Undo read back in chat says what is back, also after a restart (L4f-left-3)", () => {
   it("the same confirmation without a restart and after one", async () => {
@@ -276,7 +276,7 @@ describe("l4-selftasks-carried, run L4: an Undo read back in chat says what is b
       const w = await world();
       const lowered = await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 100 },
+        params: { scope: "month", amountUsd: 100 },
         ctx: w.ctx(),
         confirmation: { kind: "tap", by: { kind: "human", id: w.human.id } },
       });
@@ -306,7 +306,7 @@ describe("l4-selftasks-carried, run L4: an Undo read back in chat says what is b
       });
       expect(r.status, `restart: ${restart}`).toBe("done");
       expect((r as { sentence: string }).sentence, `restart: ${restart}`).toBe(
-        "Undone: the monthly cap is back to CHF 150.00.",
+        "Undone: the monthly cap is back to $150.00.",
       );
       await w.store.close();
     }
@@ -470,9 +470,9 @@ describe("l4-selftasks-carried, run L4: a value read back in chat that moved sin
   }> = [
     {
       label: "the monthly cap",
-      asked: { name: "budget.set", params: { scope: "month", amountChf: 100 } },
-      elsewhere: { name: "budget.set", params: { scope: "month", amountChf: 120 } },
-      line: /^The monthly cap is CHF 120\.00 now, not CHF 150\.00 as I read it back\. Nothing was changed; ask again if you still want it\.$/,
+      asked: { name: "budget.set", params: { scope: "month", amountUsd: 100 } },
+      elsewhere: { name: "budget.set", params: { scope: "month", amountUsd: 120 } },
+      line: /^The monthly cap is \$120\.00 now, not \$150\.00 as I read it back\. Nothing was changed; ask again if you still want it\.$/,
     },
     {
       label: "the email mode",
@@ -519,7 +519,7 @@ describe("l4-selftasks-carried, run L4: a value read back in chat that moved sin
       const w = await world();
       const asked = await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 100 },
+        params: { scope: "month", amountUsd: 100 },
         ctx: w.ctx({ source: "chat" }),
       });
       if (asked.status !== "pending") throw new Error(JSON.stringify(asked));
@@ -586,7 +586,7 @@ describe("fixup-l4-selftasks-carried, run L4: a close is told once whatever happ
     });
     const asked = await executor.execute({
       name: "budget.set",
-      params: { scope: "month", amountChf: 400 },
+      params: { scope: "month", amountUsd: 400 },
       ctx: w.ctx({ source: "ui" }),
     });
     if (asked.status !== "pending") throw new Error(JSON.stringify(asked));

@@ -405,7 +405,6 @@ const ChangeCardBase = z.looseObject({
   impact: z
     .looseObject({
       costUsdMicro: z.number().optional(),
-      costChfMicro: z.number().optional(),
       risk: z.enum(RISK_LEVELS).default("low"),
     })
     .default({ risk: "low" }),

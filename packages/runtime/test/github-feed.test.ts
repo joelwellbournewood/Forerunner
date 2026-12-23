@@ -273,7 +273,7 @@ describe("w8-github-feed, wave 8: what the other Forerunner does, read from GitH
       // announcement ends in 30 min.').
       'Works on "Write the about page in about.md" and holds about.md for 30 more min.',
     ]);
-    expect(JSON.stringify(view)).not.toMatch(/CHF|USD|\$\d/);
+    expect(JSON.stringify(view)).not.toMatch(/\$\d|USD/);
     expect(bob.told).toEqual([
       'ada\'s Forerunner works on "Team site" too: its work shows under On GitHub.',
     ]);

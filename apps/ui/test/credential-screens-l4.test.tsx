@@ -47,7 +47,7 @@ describe("l4-cred-screens, run L4: Change the allowance wherever the share's wai
       action: "cancel",
       explain: "Cancel: nothing starts by itself then; its tasks wait for your Start.",
       projectId: "proj_atlas",
-      budgetLeft: { usdMicro: 1_500_000, chfMicro: 1_200_000 },
+      budgetLeft: { usdMicro: 1_200_000 },
       answer: ALLOWANCE,
     };
     renderApp(`/sessions/${s.id}`, harness);

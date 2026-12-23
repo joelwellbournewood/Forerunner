@@ -13,11 +13,11 @@ describe("w8g-start-money, wave 8: a refusal quoted in the start-failed warning 
     expect(
       startFailedWarning(
         "The plan you approved for Garden",
-        "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.",
+        "That is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.",
         ORELSE,
       ),
     ).toBe(
-      "The plan you approved for Garden could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.",
+      "The plan you approved for Garden could not be started: that is more than what is left of your monthly cap ($1.60). Give the session less, or raise the cap in Settings.",
     );
   });
 

@@ -271,13 +271,13 @@ critic at effort max, ADR 0028 amendment of 2026-10-26; tests in `test/loop-call
   a coder that wrote a whole file in one `write_file` call stopped at 4096 tokens mid-call and
   the loop took it for the end: the run "completed", empty, and the task failed with "no
   changes were made in the worktree". l4-money-pause (L4-money-106, live check 4: a writer's
-  one-file reply cut with nothing to show, CHF 0.05 spent and no line for it): each cut emits a
+  one-file reply cut with nothing to show, $0.05 spent and no line for it): each cut emits a
   typed `reply_cut` RunEvent (`maxTokens`, `where`, `kept`, the call's `costUsdMicro`, `retry`),
   which the executor's `onEvent` makes a line of the session's log (`replyCutWords`,
   budget-pause.ts): "The writer's reply was cut off at its length limit, so nothing of it could be
-  used (CHF 0.05); it was asked again." (with kept calls: "... (CHF 0.05): the call it was writing
+  used ($0.05); it was asked again." (with kept calls: "... ($0.05): the call it was writing
   did not run, and it was asked to make it again."; at the last try: "... again, so nothing of it
-  could be used (CHF 0.05)."). A run that can write files and is cut off before it said anything
+  could be used ($0.05)."). A run that can write files and is cut off before it said anything
   hears the one-file-per-call note, not "Answer again, more briefly." (`cutOffNote`'s
   `writesFiles`), and the loop's warning no longer names a cap the next call may not get. The
   budget card's clause for a cut and the bench stand-in's max_tokens mode are not built yet.
@@ -396,8 +396,8 @@ three options: adopt,"), and the chat turn and the intake take no first token fr
 `ttftMs` is the time to the cut when no token came: the Performance view showed a first token at
 30 s for chat and 5 min for planning where none came; `conversation.test.ts`,
 `voice-route.test.ts` and `performance-route.test.ts`, "l3-money-engine, run L3"). Before, the abort branch kept the cost in the run's total only: after Stop now during
-the reviewer's first call the Tasks row and the drawer read CHF 0.01 while the session, Costs
-and the month read CHF 0.00, and the ledger under-reported what the provider billed (`loop.test.ts`,
+the reviewer's first call the Tasks row and the drawer read $0.01 while the session, Costs
+and the month read $0.00, and the ledger under-reported what the provider billed (`loop.test.ts`,
 "a call the kill switch cuts off keeps the input tokens" and "l3-money-engine, run L3";
 `real-daemon-budgets.test.ts`, "l3-money-engine, run L3", L3-run-5). The bench's stand-in sends the
 input side on `message_start` too (`role-player.ts`), so a stopped stand-in call is booked as a
@@ -518,10 +518,8 @@ skipped `unavailable`, so a subscription at its cap and an API key at its limit 
 `unavailable` rather than real work booked to a stand-in). The plan allowance
 (`src/setup/plan-allowance.ts`, ADR 0044 item 8) is resolved most explicit first:
 `ComposeOptions.billing.planUsdMonthly`, `FORERUNNER_PLAN_USD_MONTHLY`, `config.json`'s
-`subscription.planChfMonthly` at the day's rate (what Settings, the setup question or
-`fr setup --plan-chf-monthly` kept), else its `subscription.planUsdMonthly` (an operator's
-`fr setup --plan-usd-monthly`, or an earlier version's), else `DEFAULT_PLAN_CHF_MONTHLY`
-(CHF 40.00, its USD at the day's rate: sk-carried-nc), so the caps' plan level always exists; a human-set value updates the row at the next
+`subscription.planUsdMonthly` (what Settings, the setup question or `fr setup --plan-usd-monthly`
+kept), else `DEFAULT_PLAN_USD_MONTHLY` ($40.00), so the caps' plan level always exists; a human-set value updates the row at the next
 compose, the default only fills a row that has none; `RuntimeApp.billing.planAllowance` and the
 compose log say which applies (`describePlanAllowance`). `RuntimeApp.billingSourceId` is the
 loop paths' default source (the key when there is one); their calls are booked to the source
@@ -715,12 +713,10 @@ base model's rung, so the critic's retry ladder (`tierOfRun`) escalates from Opu
 the default rung. The daemon passes `pricingFor` (every loop run priced at the model its
 records name, from the table in force: its own rung, or the variant; before this every loop run
 was priced at the sonnet rung) and `pricingTable`, and lists `project.fast_mode` per project in
-`GET /settings` with `fastModeDescription(table in force, day's rate)`: what the flag is and
-its effect both ways with the two rates (`fastModeEffect(on, table, chfPerUsd)`, the same text
+`GET /settings` with `fastModeDescription(table in force)`: what the flag is and
+its effect both ways with the two rates (`fastModeEffect(on, table)`, the same text
 the change card and the change log sentence carry: the daemon's command loop gets the table in
-force through `CommandPorts.pricingTable` and the rate through `CommandPorts.chfPerUsd`). The
-rates read in CHF at the day's rate with "about", never in the provider's USD (W15-47, ADR 0057
-amendment 2026-11-09); the surcharge factor comes from the USD rows. The conversation agent, intake planning and the model watch's
+force through `CommandPorts.pricingTable`); the surcharge factor comes from the table's rows. The conversation agent, intake planning and the model watch's
 evals do not read the flag. None of them runs on Opus by default (ADR 0057). Tests:
 `test/fast-mode.test.ts`; for the critic, `packages/critic/test/fast-mode.test.ts`.
 
@@ -822,7 +818,7 @@ and the proxied provider when selected, and records `tokens_before_compression`,
 `tokens_after_compression`, `context_transforms` and `headroom_used` on the Run row through the
 run repo. `composeRuntime` wires `headroomFromEnv(env)` (or `opts.headroom` in tests), the
 manager (settings from the project row) and a `CostLedger` over the store that the cost view
-uses to price the savings (`costView(store, filter, chfPerUsd, rt.costLedger)`).
+uses to price the savings (`costView(store, filter, rt.costLedger)`).
 
 Not adopted for 1.0 (ADR 0003): JSON array thinning and old-turn summarisation (phase 4), ML and
 AST compression, CCR, output shaping. The Extensions-panel entry for installing Headroom is not
@@ -837,18 +833,11 @@ order are the GitHub token, the Anthropic API key, the subscription token
 (`--subscription-token`, `FORERUNNER_SUBSCRIPTION_TOKEN`; skipped when the Anthropic step
 already stored a `sk-ant-oat…` token; format-checked only, no request, ADR 0044) and, once a
 subscription source exists, the plan allowance (w8j-carried-rest, W8j-chf-setupallowance: the
-question asks "Enter an amount of CHF" with the default, CHF 40.00 a month at every rate,
-`planAllowanceQuestion()`, and takes "160", "160,50" or "CHF 160",
-`parsePlanChfMonthly`; `--plan-chf-monthly` the same; more than two decimals ("160.005") is
-refused in `CHF_TWO_DECIMALS`, the question keeping the default and saying why, the flag a
-`validation` error (A01 fix-up 1; before, it was rounded to CHF 160.01; test
-`plan-allowance-route.test.ts` "160.005 at the setup question ..."); both kept as the CHF typed,
-`subscription.planChfMonthly`, with `planUsdMonthly` its USD at FORERUNNER_CHF_PER_USD or 0.80,
-`chfPerUsdOfEnv`, as a Settings save keeps them; `--plan-usd-monthly` and
-`FORERUNNER_PLAN_USD_MONTHLY` are an operator's explicit USD, written as `planUsdMonthly` alone;
-else the default USD 50; a bad flag or environment value, or both flags at once, is a
-`validation` error before any credential is stored; test: `test/plan-allowance-route.test.ts`
-"w8j-carried-rest, wave 8: an allowance typed at setup is the CHF typed"); the summary's
+question asks for an amount in dollars with the default, $40.00 a month, `planAllowanceQuestion()`,
+and takes "160", "160,50" or "$160", `parsePlanUsdMonthly`; `--plan-usd-monthly` the same; more than
+two decimals is refused in `TWO_DECIMALS`, the question keeping the default and saying why, the flag a
+`validation` error before any credential is stored; kept as `subscription.planUsdMonthly`, as a
+Settings save keeps it; test: `test/plan-allowance-route.test.ts`); the summary's
 "Billing sources:" line names the sources the next start registers and the allowance with its
 origin; `--email <address>` and `--human-id <id>` name the human this install binds to on a
 shared store, written to `config.json` as `humanEmail` (lower case, format-checked) and
@@ -932,16 +921,15 @@ principal, `<agent>_imap_password` for another agent). Test: `secret-store-route
 
 **The subscription allowance's routes** (`src/setup/plan-allowance-routes.ts`, shapes in
 `src/setup/types.ts`, U-052), mounted next to the setup routes: `GET /settings/plan-allowance`
-(`PlanAllowanceView`: `subscription` (a token is saved), the allowance in force in USD and in
-CHF at `rt.chfPerUsd()`, its `origin` (`default`, `config`, or `env`/`option` from compose),
+(`PlanAllowanceView`: `subscription` (a token is saved), the allowance in force, its `origin` (`default`, `config`, or `env`/`option` from compose),
 `overridden` when `FORERUNNER_PLAN_USD_MONTHLY` or the composition decides, `stopShare` from the
-row's `planShareCap`); `POST /settings/plan-allowance { chfMonthly }` (positive, at most
-100,000, at most two decimals: more is 400 `validation` with `details.reason` `chf_decimals` and
-nothing kept, A01 fix-up 1; converted to USD at the day's rate, rounded to cents; written to `config.json`'s
+row's `planShareCap`); `POST /settings/plan-allowance { usdMonthly }` (positive, at most
+100,000, at most two decimals: more is 400 `validation` with `details.reason` `usd_decimals` and
+nothing kept; written to `config.json`'s
 `subscription.planUsdMonthly`, created through `runSetup` when missing, and to the subscription
 row's `limits.planUsdMicro`; `rt.billing.planAllowance` follows; a `settings.plan_allowance`
 audit row; 400 for a bad amount, 409 while the environment decides). Test:
-`plan-allowance-route.test.ts` (the default in CHF, a save, the row and the file, a restart,
+`plan-allowance-route.test.ts` (the default, a save, the row and the file, a restart,
 the environment override).
 
 **The Claude order's routes** (`src/daemon/billing-order-routes.ts`, shapes in
@@ -951,7 +939,7 @@ next to the command routes: `GET /settings/billing-order` (`BillingOrderView`: `
 per real source `kind`, `name`, `via` (`claude_code` or `api`), `usable` and why not
 (`blocked`: `disabled`, `no_credential`, `resting` with `restingUntil`, `allowance` at the plan
 share's stop line, `monthly_cap`), the subscription's `planShare` and `planShareCap`, and
-`monthSpent` / `monthlyCap` in USD and CHF at the day's rate); `POST /settings/billing-order
+`monthSpent` / `monthlyCap`); `POST /settings/billing-order
 { order }` (each kind once, 1 to 3; stored through the registry's `settings.set billing_order`
 with a tap, so Changes lists it with Undo; one `settings.billing_order` audit row with the old
 and new order; 400 for an empty list, an unknown kind or a kind twice). The view's
@@ -1048,8 +1036,8 @@ failed and is tried again, the larger task of D4 came back ready: `takeHeld` too
 task (L3-run-2, live check 3): its new item records the attempt, marked `again: true`
 (`PlanItem.again`), and adds nothing to the plan's `estimateUsdMicro`, which stays the figure the
 person was shown on the plan line and in the Start dialog. Before, each retry's estimate was added
-to it, and the session review said "the work cost CHF 0.12 against an estimate of CHF 0.21" where
-every screen had said about CHF 0.11, with a "Plan lists the same task twice" finding for the
+to it, and the session review said "the work cost $0.12 against an estimate of $0.21" where
+every screen had said about $0.11, with a "Plan lists the same task twice" finding for the
 runner's own retry (`session-keeps-going.test.ts`, "l3-money-engine, run L3"; the session review
 counts each task once, `critic.md`). A task skipped for a peer, a claim, the usage limit or the sandbox is not taken again in
 the same session (`notAgain`). At autonomy 0 and 1 only the approved plan's tasks (and their
@@ -1071,13 +1059,13 @@ session stopped after 7 s, or one that planned nothing, threw the person's brief
 lines, from the tasks as they stand at the end (`collectEndState`): what needs the person ("X"
 needs your decision (Inbox); "X" failed: <reason> (a reason cut at a word ends in its "…", never "….", W15-52); Waiting for Docker: "X"), what happened (Did
 N tasks: names; "X" waits for review; Merged N pull requests; Nothing could run: "X" waits on
-"Y", which failed; Nothing could run: "X" needs about CHF 1.20, more than this session's work
-budget of CHF 0.32, when the plan left every ready task out for its estimate (W6-23: before, "no
-task is ready" beside "this session's CHF 0.40 was used", though nothing was spent; the "Left for
+"Y", which failed; Nothing could run: "X" needs about $1.20, more than this session's work
+budget of $0.32, when the plan left every ready task out for its estimate (W6-23: before, "no
+task is ready" beside "this session's $0.40 was used", though nothing was spent; the "Left for
 next time ... was used" line is not written then)), then how it ended, what is next and the money (Stopped by you; Left for next
-time: "X" (about CHF 0.43); this session's CHF 0.90 was used; "X" is ready to continue; This
-session left N reviewed pull requests for you to merge; N tasks wait on it; Nothing left; CHF
-0.80). The pull requests are the session's own, said as what it did ("This session left N ...
+time: "X" (about $0.43); this session's $0.90 was used; "X" is ready to continue; This
+session left N reviewed pull requests for you to merge; N tasks wait on it; Nothing left; 
+$0.80). The pull requests are the session's own, said as what it did ("This session left N ...
 for you to merge"; w8i-redo-minor-a, W8h-wr7-gistscope: "This session" since 2026-12-03, so the
 count does not read as disagreeing with the header's, which counts the project's: "Left 1
 reviewed pull request for you to merge." stood beside "Done: all 2 tasks. 2 pull requests wait
@@ -1085,10 +1073,10 @@ for you to merge." after a Start that only opened a kept pull request; `withoutR
 drops either form from a stored result): before
 (review, 2026-11-02) "N reviewed pull requests wait for you to merge" stood next to the
 Overview's list of every PR that waits now, which has earlier sessions' and Forerunner's docs
-PRs too, and stayed after a merge on GitHub. Names in quotes, up to three then "and N more", CHF, no zero
+PRs too, and stayed after a merge on GitHub. Names in quotes, up to three then "and N more", dollars, no zero
 counts, no ids. `summary_cache.last_session.outcome` (`LastSessionOutcome`: done, failed with
 reason, needsYou, leftOver, waiting with what each waits on, waitingForDocker, stopReason,
-spentChfMicro) is what the Overview and Chat should read instead of parsing text;
+spentUsdMicro) is what the Overview and Chat should read instead of parsing text;
 `summary_cache.next_steps` is the ready tasks then the waiting ones, by title (it was the skipped
 ids, empty whenever the plan ran). The Inbox gets one line per session (`sessionUpdateLine`:
 "Quote page: did 5 tasks: …"), none for a session that ran nothing or only filed its plan; the
@@ -1177,7 +1165,7 @@ reason is the hooks' git-folder refusal (`isGitFolderRefusal`, U-114, ADR 0126) 
 read-only for a task)": the path is inside the folder, so "outside the project's folder" would
 be untrue (`executor-brief.test.ts`). The stream of `GET /sessions/:id/events`
 sends the row as a `session.changed` frame whenever its steps, spend or status change, so the
-session page's steps and spend move during a run (before: "Steps 0 / 200" and "CHF 0.00" until
+session page's steps and spend move during a run (before: "Steps 0 / 200" and "$0.00" until
 the end). The end of the session still writes the ledger's total.
 
 **Done means done (`closeFinishedWork` in `session/result.ts`, design §4.13).** At the end, a
@@ -1262,7 +1250,7 @@ continuation queued behind another project's session as `queued` with `goesOn` (
 the session on ...").
 
 **Credential words (L4-creds-25).** `views.ts`' By credential words pass `moneyWords` (never
-"CHF 0.00" above zero). `useApiKeyExplain` has a refused form that says the step ("until you sign
+"$0.00" above zero). `useApiKeyExplain` has a refused form that says the step ("until you sign
 in again") without the budget clause, so it fits 100 characters; `stoppedNowLine` under ask with
 no card open says "you are asked before your API key is used".
 
@@ -1311,14 +1299,12 @@ on a row nothing in this process runs ends it the same way (`endDeadSession`, st
 session's id. What the ended session did before it died is kept (the leftovers of wave 7):
 its `session.ended` event carries `completed` (the tasks its runs worked on that are done) and
 `spentUsdMicro` (the cost ledger's rows for the session, else the row's count), so its last
-line reads "Interrupted: Forerunner closed: 1 done. CHF 0.03." instead of "nothing done. CHF
-0.00."; the row's `spent_usd_micro` is set to the same ledger sum when the ledger has rows, as
+line reads "Interrupted: Forerunner closed: 1 done. $0.03." instead of "nothing done. 
+$0.00."; the row's `spent_usd_micro` is set to the same ledger sum when the ledger has rows, as
 the runner's own end writes it (the fix-up of R-recovery: the live counter misses what only
 the ledger books, such as the critic's review, so the session page's "Spent of this session's
-budget" and `GET /sessions` read CHF 0.00 above an end line of CHF 0.01; tested across two
-restarts in `session-recovery.test.ts`; with no ledger rows the CHF it keeps is the row's count
-at the day's rate, `RecoveryDeps.chfPerUsd`, which compose and the Stop routes pass, as the
-session page converts, not the built-in 0.8); and it becomes the project's `summary_cache.last_session` (`recordLastSession`: its
+budget" and `GET /sessions` read $0.00 above an end line of $0.01; tested across two
+restarts in `session-recovery.test.ts`; with no ledger rows it keeps the row's count); and it becomes the project's `summary_cache.last_session` (`recordLastSession`: its
 summary, stop reason and a `LastSessionOutcome` with what it did and left ready) unless a later
 session of the project already ended, so the Overview never reads "No session yet" after a
 crash (`session-recovery.test.ts`, composed twice on one home).
@@ -1364,7 +1350,7 @@ its title and status). `session.planned` carries both lists, and the summary nam
 when a `session.promised` follows, `session.planned` carries `promised`, its task count, and the
 Plan line says only how the tasks were chosen, "Plan: the first session you approved with the
 project plan, in its order.", so the session's size is said once, by "It promised 3 tasks, about
-CHF 0.34."; StaticPlanner's first-session summary counts nothing, since its items are the
+$0.34."; StaticPlanner's first-session summary counts nothing, since its items are the
 approved tasks that are ready now, not what the person approved):
 "Left out for budget: "Title" (about $5.00); this session's work budget was $1.60. …" and
 "Waiting on other tasks: "B" waits on "A" (cancelled); … A cancelled, failed or missing task is
@@ -1406,7 +1392,7 @@ Taken, it joins the plan row (a versioned change, reason 'took "X", larger than 
 work budget, with what is left') with its planned figure set to that room (the session review
 measures what it was allowed to spend; `plan.oversized.roomUsdMicro`), the log says it once
 (`TOOK_LARGER_EVENT` = `session.took_larger`, a person line: 'Took "X", larger than this
-session's work budget, with about CHF 2.80 left.') and `session.planned` carries `oversized`.
+session's work budget, with about $2.80 left.') and `session.planned` carries `oversized`.
 A larger task that becomes ready during the session is held the same way when none is held or
 taken (the one it took, back ready, is held again); any other waits (`one_large`). At autonomy 0
 and 1 the plan the person approves names it (`approvalItems`: the plan id, the card's steps,
@@ -1446,21 +1432,21 @@ takes from `leftOutForBudget`. `one_large` is gone. `planned(p)` (the approval a
 1) lists the larger task with its whole figure and the `after_large` tasks after it. The Start
 check reports `oversized.before` and `oversized.comesAfter` (the `after_large` titles, then the
 `later` ones) and its `room` is what the tasks before it in the order leave; `oversize-words.ts`
-says 'after "A" it works with about CHF 2.80' (`before`), `comesAfterSentence` ('"B" comes after
+says 'after "A" it works with about $2.80' (`before`), `comesAfterSentence` ('"B" comes after
 it: it runs if "Build the shop" leaves budget, else in your next session.', the dialog's amber
 note and chat's read-back through `oversizedWarning`), `waitsForNextSessionSentence` (the
 result's '"B" waits for your next session: "Build the shop" used the rest of this one.'; since
 l4-money-pause, run L4, L4-money-102, with what the larger task left of the work budget,
-`ResultFacts.workLeftChfMicro` from `budget.workRemainingUsdMicro()`, and the one task's estimate:
-'"B" (about CHF 0.06) waits for your next session: "Compare ..." left CHF 0.03 of this one.',
-"used the rest" only under half a centime). A pause at the session's work budget ends the session
+`ResultFacts.workLeftUsdMicro` from `budget.workRemainingUsdMicro()`, and the one task's estimate:
+'"B" (about $0.06) waits for your next session: "Compare ..." left $0.03 of this one.',
+"used the rest" only under half a cent). A pause at the session's work budget ends the session
 only when it cannot take more work (`roomAfterPause` in the runner): "end" once the budget takes
 no new work (a call refused at the session's cap, or the spend at the work line: the stop reason
 `budget_exceeded`), "room" when the room left is less than the smallest `after_large` task (the
 session ends with no budget stop: "Ended: 1 paused" and the sentence above), else "go_on": the
 loop goes on and the re-plan takes the `after_large` tasks that fit, keeping a task that still
 does not fit `after_large` behind it (before: every such pause ended the session as "the budget
-is used", at CHF 0.23 of a CHF 0.32 work budget in live check 4's LC-C7) and
+is used", at $0.23 of a $0.32 work budget in live check 4's LC-C7) and
 `oversizedPlanClause(title, alone, after)`. **Continue next time:** `continuableTasks(store,
 project)` (budget-card.ts) are the needs_human tasks whose open budget card `continuesAtStart`
 (source `session`, `session_budget` or `specialist_limit`, `no_progress` not true); the start's
@@ -1676,7 +1662,7 @@ timestamp under the schedule id) and a restarted daemon waits out the rest of th
 (the weekly model watch, ADR 0089). `SchedulerDeps.refresh` runs before every tick (an error is
 logged, never fatal): the daemon re-reads the settings that decide the monthly jobs' schedules
 there, so a change by any route, command or device applies at the next tick. `state-ports.ts` adapts
-the store to the enforcement ports: ledger rows with CHF at the day's rate, audit rows, and
+the store to the enforcement ports: ledger rows, audit rows, and
 approvals as HumanRequests whose "yes"/"no" answers resolve the pending tool call (matched by
 `change_card.key`: the hooks' SHA-256 key of the canonical raw input, `ApprovalRequest.key`,
 while `change_card.input` is the card's copy with long strings cut; a row written under the
@@ -2667,10 +2653,10 @@ the plan and never caps a run: before U-042 the brief took `estimate || budget |
 run stopped at the estimate while the Tasks tab showed the budget. A task whose budget is spent
 runs nothing and returns `paused` with the spend and what to do; a run that stops at a budget
 returns `paused` too (ADR 0112, below; before, `needs_human` at the task's own cap and
-`budget_exceeded` at the session's). `taskView(t, chf, specialistLimit)` carries the cap to the Tasks tab
+`budget_exceeded` at the session's). `taskView(t, specialistLimit)` carries the cap to the Tasks tab
 (`cap`, `capSource`: `task_budget`, `specialist_limit`, or `unknown` when neither a budget nor
-a runnable specialist is known), which shows "of CHF x budget" or "no budget; each run stops
-at CHF y (the coder's limit)" (polish-words, later #74: the specialist as the session log names
+a runnable specialist is known), which shows "of $x budget" or "no budget; each run stops
+at $y (the coder's limit)" (polish-words, later #74: the specialist as the session log names
 it, `specialistName`; none for Agent's choice). Tests: `task-budget-cap.test.ts` (past the estimate within the
 budget, no budget, the budget reached mid-run, a spent budget, the session's own stop),
 `real-daemon-*.test.ts` and `tasks.test.tsx` in `apps/ui`.
@@ -2689,10 +2675,10 @@ is refused before it starts, with the floor as the card's estimate (the floor: i
 its review needs (`workRunCapOf(task, specialistLimit, reviewRoom)`: R + W, R from
 `PlanItem.reviewRoomUsdMicro`, the runner's `reviewRoomOf` = `planner.reviewPartOf(task)` plus the
 port's `worstUsdMicro`, kept only when it is at most half of what is left); `runCapSource` comes
-from that work cap, and `budgetLineWords` and `pauseSentence` name the room (" (CHF 0.04 of the
-task's budget is kept for its review)", "; CHF 0.04 is kept for its review", ", less the CHF 0.04
+from that work cap, and `budgetLineWords` and `pauseSentence` name the room (" ($0.04 of the
+task's budget is kept for its review)", "; $0.04 is kept for its review", ", less the $0.04
 kept for its review"). The early return for a spent budget says "The critic sent it back, and its
-budget of CHF x is spent (CHF y so far): Continue in the Inbox gives it more for the changes the
+budget of $x is spent ($y so far): Continue in the Inbox gives it more for the changes the
 critic asked for." after a send-back with open findings. `runCapOf` and `TaskView.cap` stay what
 is left of the budget. Tests: `task-budget-all.test.ts` (composed through `composeRuntime` and the
 Messages API stand-in priced as Sonnet 5.5, restarts included) and `task-budget-room.test.ts`.
@@ -2700,16 +2686,15 @@ Messages API stand-in priced as Sonnet 5.5, restarts included) and `task-budget-
 **A task stopped at its own cap asks the person once (`session/budget-card.ts`; live walk 2,
 B2).** Before, the `needs_human` above had no card: the session's result said '"Contact page"
 needs your decision (Inbox).' while the Inbox said "Nothing needs you", the Tasks tab said
-"Paused" and the reason spoke dollars on a CHF screen. Now the executor's result carries
+"Paused". Now the executor's result carries
 `budgetStop` (`BudgetStop`: the cap, what the task spent in all its runs, `task_budget` or
-`specialist_limit`, the specialist) and words its summary in CHF (`LoopTaskExecutorDeps.chfPerUsd`,
-"The run stopped at its budget of CHF 0.40: it spent CHF 0.40, and its next step would have gone
+`specialist_limit`, the specialist) and words its summary ("The run stopped at its budget of $0.40: it spent $0.40, and its next step would have gone
 over.", since the hooks stop a run before a call that would pass its cap; "after spending" only
-when it spent the whole cap); the card's body says the same ("So far it spent CHF 0.24; its next
+when it spent the whole cap); the card's body says the same ("So far it spent $0.24; its next
 step would have gone over the budget."); the runner sets the
-task's reason to the card's sentence ('"Contact page" stopped at its budget of CHF 0.01.') and
+task's reason to the card's sentence ('"Contact page" stopped at its budget of $0.01.') and
 files one blocking card (`fileBudgetStopCard`, key `task:budget_stop`, options **Raise the
-budget** and **Cancel task**, reused while open; budget-resume made it **Continue (CHF N
+budget** and **Cancel task**, reused while open; budget-resume made it **Continue ($N
 more)**, below). `syncBudgetStopAnswers` (in `RuntimeApp.syncApprovals`) applies the answer
 once; a task that moved on is recorded `task_moved_on`. The
 reader is `budgetStopAnswer` (`wiring/request-answers.ts`), the words `budgetCard` in
@@ -2717,8 +2702,8 @@ reader is `budgetStopAnswer` (`wiring/request-answers.ts`), the words `budgetCar
 `budgetPauseLabel` names an outer limit: "Paused at this month's cap", "Paused at the project's
 budget", ...; before, "Needs your decision: its budget is used") (`cardKindOf` → `budget`; the
 UI offers Answer, Edit and Cancel). `budgetStopTitle` names the limit from `BudgetStop.source`
-('"X" stopped at this month's cap of CHF 150.00'). Tests:
-`continuity-budget.test.ts` (one card, the result, the Tasks tab and the Inbox agree, CHF only,
+('"X" stopped at this month's cap of $150.00'). Tests:
+`continuity-budget.test.ts` (one card, the result, the Tasks tab and the Inbox agree,
 the card across a restart, Continue runs the task to done), `task-budget-cap.test.ts`,
 the phase 1 gate, `inbox.test.tsx` and `real-daemon-tasks.test.ts` ("continuity") in `apps/ui`.
 
@@ -2736,7 +2721,7 @@ budget-stop; the owner's decision of 2026-11-02).**
   below that call's worst case, `firstCallUsdMicro`; or an outer cap) carries it as
   `details.line` (`wrapUpLineIn` reads it), so both drivers still emit `budget_line` before the
   run ends. Before (review of budget-stop), such a run said no line at all: live check 3's
-  CHF 0.02 on the coder's Sonnet is one, since 4 096 output tokens alone cost USD 0.041.
+  $0.02 on the coder's Sonnet is one, since 4 096 output tokens alone cost USD 0.041.
   `precheck`'s optional `lineEstimateUsdMicro` (the loop's tokens-only worst case, passed as
   `beforeModelCall`'s third argument) fixes the line and decides the wrap-up while every cap gets
   the whole estimate, web searches included ('web-search', ADR 0107 point 4 amended 2026-11-08:
@@ -2757,7 +2742,7 @@ budget-stop; the owner's decision of 2026-11-02).**
   the line that applied (`applied`), and `wrap_up_sent` its `lineUsdMicro` and
   `reserveUsdMicro`. `wrapUpLineOf(runId)` is still the start line; `wrapUpLineNow(runId)` is the
   line at the run's last step, which a helper's share stops at (`helpers/run.ts`, HL-4). Before,
-  task Q's researcher kept CHF 0.08 (two first calls) while its context grew to about 77,000
+  task Q's researcher kept $0.08 (two first calls) while its context grew to about 77,000
   tokens, and its wrap-up step alone cost USD 0.20. `budget.test.ts` (the F7 cases),
   `wrap-up.test.ts` (the SDK path) and `loop-research-budget.test.ts` test it.
 - *The message.* Only a run that asks for it hears it (`RunRequest.wrapUp` /
@@ -2773,17 +2758,17 @@ budget-stop; the owner's decision of 2026-11-02).**
   `budget_line` (cap, reserve, line, the first call's worst case, `saveOnly`) at the first call
   and `wrap_up_sent`, and report `wrapUpSent`. The executor turns both into session-log lines
   (`TaskStep` `note` → `task.step`, Details; `budgetLineWords`, `wrapUpSentWords`): "This run may
-  spend CHF 0.40: before a step that could take it past CHF 0.32 it is told to wrap up, keeping at
-  least CHF 0.08 to finish." (F7: the reserve grows with the run's context, so the start line
+  spend $0.40: before a step that could take it past $0.32 it is told to wrap up, keeping at
+  least $0.08 to finish." (F7: the reserve grows with the run's context, so the start line
   names the least it keeps; the wrap-up line names the line that applied and, when its reserve
-  grew past the start line's, says so: "Told the researcher to wrap up: it spent CHF 0.16 of
-  CHF 0.37, and its next step could take it past CHF 0.21, keeping CHF 0.15 to finish."),
-  "... too little to wrap up (two steps may cost CHF 0.02): it pauses at its budget and keeps its
+  grew past the start line's, says so: "Told the researcher to wrap up: it spent $0.16 of
+  $0.37, and its next step could take it past $0.21, keeping $0.15 to finish."),
+  "... too little to wrap up (two steps may cost $0.02): it pauses at its budget and keeps its
   work.", "This run may spend
-  CHF 0.02, less than its first step may cost (CHF 0.05): it pauses at its budget
-  before that step.", and "Told the coder to wrap up: it spent CHF 0.02 of CHF 0.15, and its next
-  step could take it past CHF 0.07." (W15-16: the start line said "at CHF 0.07" and the run was
-  told at CHF 0.02; both lines now name the real trigger, spend plus the next step's worst
+  $0.02, less than its first step may cost ($0.05): it pauses at its budget
+  before that step.", and "Told the coder to wrap up: it spent $0.02 of $0.15, and its next
+  step could take it past $0.07." (W15-16: the start line said "at $0.07" and the run was
+  told at $0.02; both lines now name the real trigger, spend plus the next step's worst
   case). l4-money-pause, run L4 (L4-money-103, ADR 0112 amended 2026-11-22): the run's cap also
   takes what the project's budget and the month's cap still allow at their stop lines
   (`EnforcementHooks.outerRemainder`, read through the caps port's own `check`: what is left less
@@ -2793,27 +2778,27 @@ budget-stop; the owner's decision of 2026-11-02).**
   (`reviewRoomOf`, now priced for a task without a budget of its own too) is kept inside it when
   it can hold both (BA-4's rule), the token, the wrap-up line and the reserve follow it, and the
   start line has words of its own, whole within the session log's 200 characters with every
-  figure: "This run may spend CHF 0.20, the rest of the project's budget after CHF 0.04 for its
-  review: it is told to wrap up before a step could pass CHF 0.16, keeping at least CHF 0.04
+  figure: "This run may spend $0.20, the rest of the project's budget after $0.04 for its
+  review: it is told to wrap up before a step could pass $0.16, keeping at least $0.04
   to finish." (no "after ..." when no room is kept; a save-only run "so it pauses and keeps its
   work"; review of L4-money-103: the first wording ran past 200 characters and was cut on screen,
   "... keeping a reserve of…"; `budget-pause.test.ts` checks every form's length); a pause names that limit's own cap ('"X" paused before the project's
   budget ran out', the row "Paused before the project's budget ran out"; before: "This run may
-  spend CHF 1.20" and a hard stop at CHF 0.06). The hooks' caps check stays the backstop. `limitWords`, `wrapUpSentWords`, the budget card's title and the flagged-search note
+  spend $1.20" and a hard stop at $0.06). The hooks' caps check stays the backstop. `limitWords`, `wrapUpSentWords`, the budget card's title and the flagged-search note
   (`flaggedSearchNote`, executor.ts) name the specialist in words (`saidByName`: "the writer", never "writer-marketing"; W15-43, W15B-78).
-  `limitWords`, `wrapUpSentWords` and the executor's `chfText` read an amount under a
-  centime as "less than CHF 0.01" (W15-16). No
-  "save only" (P7-1), and an amount above zero under a centime reads "less than CHF 0.01", never
-  "CHF 0.00" (`moneyWords` in `session/money-words.ts`, W14-6: the run's lines, the session's end
-  line, a task's cost in the log and the result's cost line "Less than CHF 0.01."). W15-74 (wave
+  `limitWords` and `wrapUpSentWords` read an amount under a
+  cent as "less than $0.01" (W15-16). No
+  "save only" (P7-1), and an amount above zero under a cent reads "less than $0.01", never
+  "$0.00" (`moneyWords` in `session/money-words.ts`, W14-6: the run's lines, the session's end
+  line, a task's cost in the log and the result's cost line "Less than $0.01."). W15-74 (wave
   15 run B): every budget and estimate a person reads follows the same rule, an estimate through
-  `aboutWords` ("about CHF 0.40", or "less than CHF 0.01" with no "about"): the budget card's
-  title, button and reasons (`budget-card.ts` `chfText`), the card's Continue line
-  (`request-words.ts` `chfAt`), the session log's start and plan lines (`event-lines.ts`,
+  `aboutWords` ("about $0.40", or "less than $0.01" with no "about"): the budget card's
+  title, button and reasons (`budget-card.ts`), the card's Continue line
+  (`request-words.ts`), the session log's start and plan lines (`event-lines.ts`,
   `views.ts`), the result's "Left for next time" and "Nothing could run" lines and the stop at a
   project's budget or the month's cap (`stopLimitWords`), and the Start check's "needs ...". With
-  two or more amounts under a centime the wrap-up note says it once: "Told the coder to wrap up: it
-  may spend less than CHF 0.01, and its next step could leave too little to finish." (W15B-77).
+  two or more amounts under a cent the wrap-up note says it once: "Told the coder to wrap up: it
+  may spend less than $0.01, and its next step could leave too little to finish." (W15B-77).
   The brief says what the two headings are for
   (`WRAP_UP_BRIEF_LINE`). Every brief also says today's date in the person's time zone
   (`todayLine`: "Today's date is 2026-11-09 (Europe/Zurich).", UTC when none is known; W15-31),
@@ -2838,14 +2823,14 @@ budget-stop; the owner's decision of 2026-11-02).**
   into its handoff (`RunHandoff.replyCut`, `{ times, costUsdMicro }`, kept in the run's `{ handoff }`
   artifact); `fileBudgetStopCard` stores it as the card's `reply_cut` (`cardHandoff`), and the
   card's words (`request-words.ts` `replyCutSentence`) say "One of its replies was cut off at its
-  length limit (CHF 0.05)." as the second item under "Where it stopped" when the run wrote its
+  length limit ($0.05)." as the second item under "Where it stopped" when the run wrote its
   note, or as that list's one item when it did not (`budgetCard`'s `shownLists`), whatever the
   body's first sentence says (a spend, the checks): the body keeps its two sentences ("It stopped
   before it wrote anything. Ready again once ..."; design section 5 rule 1). The review of the
   area found the body three sentences, the cut first, and the cut left out beside a spend
   sentence (fixup B2; `budget-pause.test.ts` "the card's words: the cut under 'Where it
   stopped' ...", `apps/ui/test/redo-minor-b-w8i.test.tsx` at 375 and 1280 px). Before, live check
-  4's writer paid CHF 0.05 for a reply nothing of which could be used and its card said only "It
+  4's writer paid $0.05 for a reply nothing of which could be used and its card said only "It
   stopped before it wrote anything." Tests: `budget-pause.test.ts` "the budget card names a reply
   that was cut off" (through the runner and the executor), the real-daemon cases "the budget card
   names a reply cut off at its length limit" (through the Messages API stand-in's max_tokens mode,
@@ -2932,20 +2917,20 @@ budget-stop; the owner's decision of 2026-11-02).**
   budget, the specialist's limit, or `session` when the session's work budget was smaller),
   `session`, `task`, `project`, `month` and `plan` (the subscription's share) name themselves;
   Claude Code's own `error_max_budget_usd` is level `run`. `limitWords` and `pauseSentence` word
-  the run's sentence ("The run stopped at this month's cap of CHF 150.00: it spent CHF 0.40, and
-  its next step would have gone over."; "The run paused before its budget of CHF 0.40 ran out:
-  it spent CHF 0.33 and listed 2 things left to do."); the session log says it of the task.
+  the run's sentence ("The run stopped at this month's cap of $150.00: it spent $0.40, and
+  its next step would have gone over."; "The run paused before its budget of $0.40 ran out:
+  it spent $0.33 and listed 2 things left to do."); the session log says it of the task.
 - *Routing.* The runner never reviews a `paused` result and counts no try. A pause at the task's
   own limit, the project's budget, the month's cap or the subscription's share moves the task to
   `needs_human` with today's budget card (`fileBudgetStopCard`, its title naming the limit); the
   last three then end the session (`stopEndsSession`) with the limit's own stop reason
   (`budgetStopReasonOf` in `session/stop-words.ts`: `budget_month`, `budget_project`,
   `budget_plan`; `isBudgetStopReason` says whether a reason is a budget stop) and its amount
-  (`LastSessionOutcome.stopCapChfMicro`, `SessionResult.stopCapChfMicro`; none for the
+  (`LastSessionOutcome.stopCapUsdMicro`, `SessionResult.stopCapUsdMicro`; none for the
   subscription's share, a fraction and no amount: before the leftovers of wave 7 the share was
   stored converted as if it were USD). The session's words
   name it: the badge "Stopped at this month's cap" (`sessionStatusText`, also the log's end
-  line), the result's "Stopped at this month's cap of CHF 0.23." (`stopWords`, also the Inbox
+  line), the result's "Stopped at this month's cap of $0.23." (`stopWords`, also the Inbox
   Update and the chat's facts), a stopped review's "the session stopped at this month's cap"
   (`reviewStopWords`), and the urgent `budget_stop` notification ("<Project>: stopped at this
   month's cap", the amounts first in its body and what helps: raise the monthly spending cap,
@@ -3019,8 +3004,8 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
 - *One card per pause (`session/budget-card.ts`).* The runner moves every `paused` result with a
   `budgetStop` to `needs_human` and files `fileBudgetStopCard` at the first stop of any kind (a
   session-budget stop included: C-36's `sessionBudgetStops`, `SESSION_BUDGET_STOP_OPTIONS` and
-  the second-stop card are gone): title `budgetStopTitle` ('"X" paused at its budget of CHF
-  0.40'; a run that heard the wrap-up, `stoppedBy: "wrap_up"`, '"X" paused before its budget ran
+  the second-stop card are gone): title `budgetStopTitle` ('"X" paused at its budget of 
+  $0.40'; a run that heard the wrap-up, `stoppedBy: "wrap_up"`, '"X" paused before its budget ran
   out', "the writer's limit per run", "this session's budget": the amounts are the card's first
   sentence, so the title, the task's reason and the notification's title stay whole within 60
   characters; L3-research-2), the run's note and to-do list on the card (`done`, `left`, whole as
@@ -3033,8 +3018,8 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
   needs beyond what is left, a work pause its estimate left plus one critic call's worst case, a
   review that waits its review part plus the refused call's worst case, so one Continue is
   enough; `BudgetStopCardInput.needsUsdMicro`). The card also stores `room_usd_micro`, what the
-  run kept for its review (BA-4), which its first sentence names ("It spent CHF 0.56 of its
-  budget of CHF 0.80, keeping CHF 0.10 for its review."). A stop at
+  run kept for its review (BA-4), which its first sentence names ("It spent $0.56 of its
+  budget of $0.80, keeping $0.10 for its review."). A stop at
   the session's budget ends the session like the outer limits (`stopEndsSession`). A result
   `budget_exceeded` without `budgetStop` (an executor from before ADR 0112) still releases the
   task to ready and ends the session.
@@ -3042,7 +3027,7 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
   and the older cards' "Raise the budget", "Raise its budget", "Raise session budget") or
   `cancel`. Continue adds `continue_usd_micro` to `max(budget, spent)` (or, for a stop at the
   session's budget, gives the session that much) and starts it at once through `resumeWork(...,
-  { budgetUsdMicro })`; its outcome line is 'Gave "X" CHF 0.40 more: a session started.'. Cancel
+  { budgetUsdMicro })`; its outcome line is 'Gave "X" $0.40 more: a session started.'. Cancel
   cancels it and calls the `setAside` port (`PrTaskExecutor.setAsideWork`), the card recording
   `set_aside` or `kept` for its line. An older card (`raise_to_usd_micro`) keeps its meaning.
 - *Limits no Continue lifts (`wakeBudgetWaits`).* Right after `budget.set` writes a project
@@ -3075,8 +3060,8 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
   ...; left: a, b" cut the note and the items mid-phrase and ran them together, "Two pages define
   hint:…; left: ... gives its…, The list isn't exhaustive. ...…."; now, after a wrap-up, the body's
   first sentence says what it spent as the session's line does, `pausedSpendSentence`: "It spent
-  CHF 0.09 of its budget of CHF 0.15.", "It has no budget of its own: it may spend CHF 3.00 per
-  run.", "This session's budget was CHF 5.00."; the note and the to-do list are the view's `lists`
+  $0.09 of its budget of $0.15.", "It has no budget of its own: it may spend $3.00 per
+  run.", "This session's budget was $5.00."; the note and the to-do list are the view's `lists`
   (`RequestListWords`, `HumanRequestView.lists`, `pausedWorkLists`): "Where it stopped" with the
   note's first sentence whole (`firstSentences`: a sentence ends at ".", "!" or "?" before a
   capital, so "HTMLElement.popover" stays inside one) and "Left to do" with each item whole, up to
@@ -3086,16 +3071,16 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
   before it could say where it stood; its work so far is kept."), then how it goes on or what waits
   on it; Continue's explanation names the amount; Cancel's "Drops it; its work is set aside until
   you reopen it; ..."; a Settings link at the outer limits); the session result: the builder
-  `paused` appended to `RESULT_LINE_BUILDERS` (`pausedSentences`: '"X" paused at its budget of CHF
-  0.40: continue or cancel it in the Inbox.'; a run that heard the wrap-up, `before` on the entry
+  `paused` appended to `RESULT_LINE_BUILDERS` (`pausedSentences`: '"X" paused at its budget of 
+  $0.40: continue or cancel it in the Inbox.'; a run that heard the wrap-up, `before` on the entry
   (the runner sets it from the card's `stopped_by`, L3-research-2): '"X" paused before its budget
-  of CHF 0.15 ran out: continue or cancel it in the Inbox.', and the Sessions list's gist '"X"
-  paused before its budget of CHF 0.15 ran out.' (`sessionGist`), the session page's "Tasks in
-  this session" row "Paused before its budget of CHF 0.15 ran out" (`hereOf`; a hard stop keeps
-  "Paused at its budget of CHF 0.15") and the chat's fact 'Paused: "X" before its budget of CHF
-  0.15 ran out' (`lastSessionBlock`; review of l3-handoff-checks: the row and the fact said
+  of $0.15 ran out: continue or cancel it in the Inbox.', and the Sessions list's gist '"X"
+  paused before its budget of $0.15 ran out.' (`sessionGist`), the session page's "Tasks in
+  this session" row "Paused before its budget of $0.15 ran out" (`hereOf`; a hard stop keeps
+  "Paused at its budget of $0.15") and the chat's fact 'Paused: "X" before its budget of 
+  $0.15 ran out' (`lastSessionBlock`; review of l3-handoff-checks: the row and the fact said
   "at" right beside the result's "before"); at a limit no Continue lifts, `waits` on the entry,
-  '"X" paused at the project's budget of CHF 0.01: it goes on by itself once that limit is raised
+  '"X" paused at the project's budget of $0.01: it goes on by itself once that limit is raised
   or resets.', since its card offers only Cancel; a mix points to the cards), fed by
   `LastSessionOutcome.paused` (tasks with an open budget card, out of `needsYou`; the runner sets
   `waits` from the card's source, `!offersContinue`) and passed on as `SessionResult.paused` (ids,
@@ -3206,7 +3191,7 @@ the first two describes, and their `real-daemon-*.test.ts` and `tasks.test.tsx` 
   is aborted (after the page was opened: no lease, no checks, no critic run), and the critic's
   own run gets the review's signal (`CriticService`, `critic.md`). Before, a Cancel about
   0.1 s into the review (while the page was opened) stopped the review's controller, but the
-  critic's run started afterwards on no signal and ran on to an accept, spending CHF 0.03,
+  critic's run started afterwards on no signal and ran on to an accept, spending $0.03,
   and the files left the folder only once that review ended (`real-daemon-sessions.test.ts`, "Cancel
   in the first moment of 'Being reviewed'").
 - **Stop now, Stop all or Quit during the review put the task back to Ready.** The critic's
@@ -3347,7 +3332,7 @@ calibrate [--force]`, `fr jobs handover <project> [--force]`, `fr jobs reports` 
   Inbox gets (`formatHandoverReport`, also `fr jobs handover`'s print; W8h-st5-handoverreport)
   names things as the person does: 'Handover test on <project>: a fresh agent with no memory
   tried "<seed>" in the session of 10:00.' (`sessionTime`, the person's zone at the run), then
-  "It made the change in pull request #3. It cost CHF 0.40." / "It did not make the change." /
+  "It made the change in pull request #3. It cost $0.40." / "It did not make the change." /
   the Claude stop's sentence, the stuck lines, and 'Filed the docs task "Docs: where the handover
   agent got stuck (<date>)"; it runs at your next Start.' (`docsTaskTitle`). No session or docs
   task id, no raw state, no report path (the ids and the file stay in the report's JSON). The
@@ -3890,11 +3875,11 @@ the task's reason, the notification and the result say the work is done, '"X" is
 waits for room in its budget' (`budgetStopTitle(..., { reviewWaits: true })`, the room by source
 from `session/review-room-words.ts`: "in this session's budget", "in the project's budget", "under
 this month's cap"), `PausedTask.reviewWaits` gives the result's '"X" is done; its review waits for
-room in its budget of CHF 0.15: continue or cancel it in the Inbox.', the row reads "Review waits
+room in its budget of $0.15: continue or cancel it in the Inbox.', the row reads "Review waits
 for room in its budget" (`budgetPauseLabelOf`) and the session's task list "Done; its review waits
-for room in ..."; before, all of them said "paused at its budget of CHF 0.15" at CHF 0.08 spent),
+for room in ..."; before, all of them said "paused at its budget of $0.15" at $0.08 spent),
 the line `REVIEW_PAUSED_EVENT` ('"X" is done; its review waits for room in the project's
-budget of CHF 0.01.', `reviewPausedWords`; w8-journey, W8b-left-42, 2026-11-30: this quote read
+budget of $0.01.', `reviewPausedWords`; w8-journey, W8b-left-42, 2026-11-30: this quote read
 the line before L4i-left-31 changed it), and a stop at the session's budget or an
 outer limit ends the session there; no try is counted and no ladder card is filed. A
 credential's refusal gives the task back to ready (`restoreStatus`, attempt unchanged) with the
@@ -4064,7 +4049,7 @@ waits on you" while 4 tasks waited on it).
   case (before: the stored "yes" and "no" with no line). Once answered, such a card (a Settings
   confirmation too) says what came of it (`changeCardOutcome`, from the stored `verdict`; phase
   C leftover C-29, before every one read "Answered."): a yes its done sentence ("Raised the
-  monthly cap from CHF 100 to CHF 900."), a no "You said no; nothing changed.", a yes the
+  monthly cap from $100 to $900."), a no "You said no; nothing changed.", a yes the
   registry refused "Not changed: <why>.".
 - **GET /inbox** returns the open cards, then the last `INBOX_ANSWERED_KEPT` (20) answered or
   withdrawn ones for the Inbox's Answered list (an open plan card with `planTasks`, U-078 and
@@ -4424,7 +4409,7 @@ records `applied` from its card's `sentence`. Both sentences, the applied one an
 (`verdict: confirmed`, the card's `sentence`), lose the spoken "Undo." they end in for voice
 (`withoutSpokenUndo`; design section 5 rule 6: never "Undo." as text): the stored card and the
 change log keep it, and the Undo is on Changes (review fixup B1: the Done line and the Answered
-list read '... to CHF 3.00. Undo.' with no link). Tests: `real-daemon-tasks.test.ts`
+list read '... to $3.00. Undo.' with no link). Tests: `real-daemon-tasks.test.ts`
 "w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed" (also after a
 restart; a second case answers a project budget's Yes in the Inbox and confirms a monthly cap on
 this PC through POST /commands/:id/confirm) and its twin in
@@ -4467,10 +4452,10 @@ Forerunner tries again." for `unreachable` (W15-70: `ResultFacts.checksPendingPr
 requests for you to merge." counts only what waits for the person (`openPrs`). A session whose
 only work the person cancelled while it ran or was reviewed says 'You cancelled "X"; nothing else
 ran.' before its cost (W15-59: `LastSessionOutcome.cancelled`, the builder "cancelled by you";
-it said only "CHF 0.01."); the Update leaves it out (`NOT_NEWS`: the person's own click is no
+it said only "$0.01."); the Update leaves it out (`NOT_NEWS`: the person's own click is no
 news, design §5 rule 11). The same for a task the person paused (Pause or Stop on the Tasks tab)
 while the session ran it, still paused by them at its end (l4-starts-sessions, L4-money-214, live
-check 4 L4-l3-8: "CHF 0.01." alone, the Sessions row "Nothing finished." and the status note
+check 4 L4-l3-8: "$0.01." alone, the Sessions row "Nothing finished." and the status note
 "Ended: 1 task needs you."): `LastSessionOutcome.pausedByYou` (the runner's `pausedByYou`, which
 also keeps it out of `needsYou`), 'You paused "X"; nothing else ran.' (with a cancel in one
 sentence: 'You cancelled "A" and paused "B"; nothing else ran.'), not news; the status note's
@@ -5010,7 +4995,7 @@ intent parser behind one object. `contextFor(turn)` builds the `CommandContext` 
 caller: the human as actor, the principal, the active project (`activeProjectOf`), the
 human's time zone, the paired device, the conversation session for the activity event, and
 the source (`SOURCE_OF`: `chat` for text and the phone, `voice` for voice, `ui` for the
-settings screen's route calls). The daemon's ports are the CHF rate, the price table, the
+settings screen's route calls). The daemon's ports are the price table, the
 session ports (`sessionCommandPorts`, `sessionPausePorts`), `stopTask` (a chat or voice
 pause, stop or cancel of a running task stops its run at once through `KillSwitch.stopTask`, as
 the Tasks tab's route does, U-039), `allowSessions` (`session.resume`: `KillSwitch.resume()` and
@@ -5036,7 +5021,7 @@ whatever its risk, ADR 0030 item 2; the human stays `humanId`, whose yes confirm
 temporary changes after a restart; `stop()` cancels the timers. `sessionCapFromSettings` is
 how the scheduler's `startSession` reads the cap the registry wrote (a temporary override
 while its window is open, else `session_cap_usd_micro`), so a session started by the
-scheduler honours "give it 20 francs tonight" (spec Q.12). `sessionCommandPorts` builds the
+scheduler honours "give it 20 dollars tonight" (spec Q.12). `sessionCommandPorts` builds the
 registry's `startSession` and `kill` ports over the scheduler, the kill switch and the
 store's sessions: `session.start` answers `{ outcome: started | queued | deferred, startId,
 sessionId }`. With `wait` (compose passes the daemon's `events` and clock; phase E) a started
@@ -5174,7 +5159,7 @@ the Status row's note is the status board's (`DocsRoutesDeps.statusNote`,
 `StatusBoard.words(...).docsNote`: "In the app; also on GitHub: issue #12", or why the status
 stays in the app; below, "The status issue"). The entry is named by when the session started
 (`### Session started 2026-11-15 05:46 UTC`, `sessionWords`, never its id) and the runner's
-`note` says how it ended and what it spent ("Done. Spent CHF 0.24."): the person's own record,
+`note` says how it ended and what it spent ("Done. Spent $0.24."): the person's own record,
 in the app only (R11: before, with the status pull request on, the note was pushed to GitHub).
 Without a repository the file in the project's folder is updated and the
 session's work is committed with it (`statusInFolder`: "Did "<task>", …", after a `.gitignore`
@@ -5350,7 +5335,7 @@ each comes from: `conversation` (the person's agents' conversation sessions, `ch
 `chat.reply` through `event.ofTypes`, the newest 20,000 lines; this conversation's project and the
 one outside any project, another project's only when named or `all`), `sessions` (the project's
 listed sessions of the person's agents, the newest 500, worded by d1109-sessions'
-`sessionRowView`: gist, how it ended, CHF), `tasks` (every task with its status in design §2's
+`sessionRowView`: gist, how it ended, cost), `tasks` (every task with its status in design §2's
 words, earlier titles from task.update's change log rows, its merge from the merge record of the
 pull request the task has, classified by `mergeStandOf` in `project-facts.ts`, the function the
 `# Your files` facts use (`repositoryFacts`): "Its pull request was merged on 4 Nov.", "... was
@@ -5370,7 +5355,7 @@ memory port's `recall` with the principal's grant only; the critic's no-fix plac
 `..`, an absolute path, a link out of the doc root and anything but README.md and docs/*.md with
 `NOT_A_DOCUMENT`), `changes` (the change log rows of the person and the app, the newest 1,000, in
 the Changes page's words: `changeRowViews` in `src/daemon/change-rows.ts`, the function GET
-/changes uses, and `changeRowWords`), `spending` (the ledger's CHF for the window, the work and
+/changes uses, and `changeRowWords`), `spending` (the ledger's sum for the window, the work and
 the chat apart, by day when opened). Scope: the conversation's project by default, another of the
 person's projects when named, all for `all` or the conversation outside any project, always
 through d1109-chat-guard's `scopeOf`; another person's lines, cards, sessions and private lessons
@@ -5478,7 +5463,7 @@ if it will switch models and do an expensive task, it should warn/ask first."
   coder's words) kept "why does X keep failing?" from ever offering the stronger model (U-094).
   The facts' `thinking_longer` then says "asks the person first".
 - *The ask rule* (`asksFirst`): a switch of model, an estimate (or the floor) above the person's
-  amount (`chat_ask_above`, CHF 0.10 unset, 0 asks always; read from `notify_prefs`), or a chat
+  amount (`chat_ask_above`, $0.10 unset, 0 asks always; read from `notify_prefs`), or a chat
   credential that is not the person's first (`ConversationDeps.chatCredential`; the compose reads
   the routed provider's `peek` against the person's order) asks first: the tool answers
   `ASK_RESULT` and ends the quick pass (`endRun`; live-early W8j-lce-quickask: before, the model
@@ -5495,7 +5480,7 @@ if it will switch models and do an expensive task, it should warn/ask first."
   room) (fixup-d1109-chat-depth: before, also at most twice the median, so cheap past answers made
   a pass wrap up early); one after a yes, Think it through's press included, at min(the line's "at
   most", the room). "At most" is
-  twice the estimate rounded up to the centime (`atMostOf`), never below the floor. The floor is
+  twice the estimate rounded up to the cent (`atMostOf`), never below the floor. The floor is
   three worst cases of the pass's first call (`PASS_FLOOR_CALLS`, the loop's own estimate: input
   as sent plus the whole cap); below it nothing runs. The estimate is the median of the last 20
   answers on that rung and model (`recentPasses`, from the conversation session's rows), else
@@ -5526,10 +5511,10 @@ if it will switch models and do an expensive task, it should warn/ask first."
   that is older than the daemon's start is "Forerunner closed before answering this.".
 - *The row* (`chat.reply`): `depth`, `passes [{depth, model, effort, durationMs, costUsdMicro}]`,
   `why`, `offer`, `capLine`, `closer` (Think it through's figures under a quick typed model
-  answer whose turn ran no command: never under a command's sentence), `footer` (`footerWords`: "Thought it through with Sonnet · 34 s · CHF 0.06"), `stopped`,
+  answer whose turn ran no command: never under a command's sentence), `footer` (`footerWords`: "Thought it through with Sonnet · 34 s · $0.06"), `stopped`,
   `ttftMs: null` for a longer answer; `readTranscript` reads them back. Performance measures a
   longer answer as "Chat, thorough answers" on its total time (`eventSample`).
-- *The facts* gain `thinking_longer` in `# Now` (volatile): "goes ahead up to CHF 0.10 on this
+- *The facts* gain `thinking_longer` in `# Now` (volatile): "goes ahead up to $0.10 on this
   model", "asks the person first", "not on a spoken turn" or "not now (the caps leave too
   little)".
 - A timed-out turn says `TIMEOUT_REPLY` ("I ran out of time before I could answer. Ask again, or
@@ -5543,48 +5528,39 @@ medians, the failed reply, caching with the prompt-cache stand-in, the exact rol
 "d1109-chat-depth, run C" (the claim guard's reset frame, no Think it through under a change);
 the fixup's `chat-depth.test.ts` blocks "a failed task's card listed in full", "the claim guard's
 step resets the live text", "Think it through never under a change", the yes after a newer ask
-line, Stop after a change, the CHF 1.00 amount, the pass budget whatever the medians and Answer
+line, Stop after a change, the $1.00 amount, the pass budget whatever the medians and Answer
 now; `budget.test.ts` `SessionBudget.wrapUpNow`.
 
 **l4-chat-depth (run L4, 2026-11-22): Thinking longer on the real model, every line true.**
-- *How a yes is judged (L4-chat-201).* The stored "at most" is the CHF on the line: `atMostOf`
-  rounds the larger of twice the estimate and the floor up to the centime
-  (`usdMicroOfCentimes`). A Go ahead, a typed yes or Think it through's press asks again only
-  when the model changed or the floor, in whole centimes, is above what the line showed
+- *How a yes is judged (L4-chat-201).* The stored "at most" is the amount on the line: `atMostOf`
+  rounds the larger of twice the estimate and the floor up to the cent. A Go ahead, a typed yes or Think it through's press asks again only
+  when the model changed or the floor, in whole cents, is above what the line showed
   (`yesCovers`); the pass then runs with the yes's "at most" capped by the room. Before, a floor
   above twice the estimate was stored unrounded, and the Go ahead's own turn (its history one ask
   longer) measured a floor a few hundred micro-USD above it: after one cheap stronger answer
   anywhere on the install (the estimate is the median across the one conversation session), every
   later Go ahead showed the same ask again and made no call (live check 4, LC-C14).
-  A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
-  own figure): the offer and the closer also keep `atMostChfMicro`, the CHF the line said
-  (`atMostChfOf`: the "at most" in centimes rounded up, as `askLine` and
-  `thinkItThroughExplain` say it); a yes is judged and budgeted in that CHF at today's rate
-  (`yesUsdMicro`, `usdMicroOfCentimes`), so the hand-over step says the line's figure and the pass
-  spends no more CHF than the person accepted, whatever the rate did between the ask and the Go
-  ahead (the transcript's Think it through line says the same). Before, the yes kept the USD of
-  the offer's day: offered at 0.80 with "at most CHF 0.04", a Go ahead at 1.25 said "at most CHF
-  0.07" and could spend it. A row stored before keeps its USD (`chat-depth.test.ts` 'A01: a Go
-  ahead after the rate moved ...', `chat-depth-words.test.ts` 'A01: a Go ahead budgets the CHF
-  ...').
+  A01 (W8j-lce-quotematch, rule cost-quote-anchor): the offer and the closer also keep
+  `atMostUsdMicro`, the amount the line said; a yes is judged and budgeted in it, so the hand-over
+  step says the line's figure and the pass spends no more than the person accepted. (`chat-depth.test.ts`, `chat-depth-words.test.ts`, "A01".)
   live-early (W8j-lce-goaheadfloor, 2026-12-07, a regression of the above): an accepted offer
   (Go ahead, a typed yes, Think it through's press) is measured, and runs, on the conversation as
   it was when offered: `historyOf` leaves out the offered turn (`AcceptedOffer.transcriptId`), so
   its floor is the floor the line was made from and the closer look never reads its own ask. The
   offer and the closer keep the rung's price (`priceUsdMicro`, the price of `PRICE_PROBE`, a
   million tokens in and out); a yes asks again only when the model changed, or the price changed
-  and the floor in whole centimes is above the line. An offer stored before the price was kept is
+  and the floor in whole cents is above the line. An offer stored before the price was kept is
   judged on the floor as before. Before, the Go ahead's own turn measured the floor on a history
-  one long question and one ask longer: at a centime's edge of a long history it crossed the line
-  ("at most CHF 0.18", then the same ask with "at most CHF 0.19" and no call, 2 of 4 first presses
+  one long question and one ask longer: at a cent's edge of a long history it crossed the line
+  ("at most $0.18", then the same ask with "at most $0.19" and no call, 2 of 4 first presses
   on the real model). Tests: `real-daemon-chat-truth.test.ts` "Go ahead under the app's
-  stronger-model ask ... at every centime edge of a long history at the table's prices" (the
+  stronger-model ask ... at every cent edge of a long history at the table's prices" (the
   stand-in as `anthropic` with the ladder's ids, so the price table prices it; ten histories
-  across a centime; one stronger call and no second ask each, cost within the line);
+  across a cent; one stronger call and no second ask each, cost within the line);
   `chat-depth.test.ts` L4-chat-201 "the offer keeps the rung's price ...", "a price change that
   the line's 'at most' still covers ..." and "an offer stored before the price was kept ...".
 - *Who writes the ask (L4-chat-202).* The facts' `thinking_longer` names who acts:
-  "available: call answer_thoroughly; the app goes ahead up to CHF 0.10 on this model" or
+  "available: call answer_thoroughly; the app goes ahead up to $0.10 on this model" or
   "available: call answer_thoroughly; the app asks the person with the cost (never ask in your own
   words)"; `ANSWER_THOROUGHLY_DESCRIPTION` ends 'Never offer a stronger model or ask "Should I go
   ahead?" yourself: call this tool, and the app writes the ask with its cost.' (before: a
@@ -5617,7 +5593,7 @@ now; `budget.test.ts` `SessionBudget.wrapUpNow`.
   reply." in "Thinking longer".
 - *The closer look is told what it is (L4-chat-203).* The thorough request's `# Now` carries
   `this_answer` (`thoroughFact`: "the closer look on Sonnet that the person said yes to (at most
-  CHF 0.57)", "the longer look on this model that the person asked for (...)" or "... that the
+  $0.57)", "the longer look on this model that the person asked for (...)" or "... that the
   quick answer handed over (...)", the figure being the pass's budget) in place of the quick
   pass's `thinking_longer`, and `CHAT_THOROUGH_RULES` opens with "You are the closer look ...
   answer_thoroughly and the "Thinking longer" section are the quick answer's, not yours: never
@@ -5635,7 +5611,7 @@ now; `budget.test.ts` `SessionBudget.wrapUpNow`.
   reads the project's cap line from the composed `chatRoom` (a project budget of USD 0.001:
   "A closer look would pass this project's budget, so this is the quick answer.", no thorough
   call; it fails when the project's room is left out) and Costs' "Planning and chat" row growing
-  with each chat turn (`GET /costs?projectId`). Stop with its Undo, "Chat asks first" at CHF 1.00,
+  with each chat turn (`GET /costs?projectId`). Stop with its Undo, "Chat asks first" at $1.00,
   the ask again after a price change and Answer now have their cases in `chat-depth.test.ts`.
 
 **The history leaves out a quoted record's words (L3-left-6).** An earlier reply whose own words
@@ -6370,9 +6346,9 @@ already:
 
 | Module | Construction in `compose.ts` | Enforced where |
 | --- | --- | --- |
-| Extensions (`src/extensions`, spec K.6, L.5) | `ExtensionRegistry` over `store.extension` and `store.auditLog`, the built-in catalog plus `FORERUNNER_EXTENSION_CATALOG_URL`, `HumanRequestExtensionApprovals`, `DefaultMcpConnectorFactory` (tests inject an in-memory one), `SecretResolver` over the vault, the `TokenIssuer` as revoker, `chfPerUsd`, `ledgerCost` (ledger rows whose `specialist` is `extension:<id>`). `registry.start()` reconnects enabled connectors at compose (when `startServices` is on); `close()` closes them. | `DaemonHooks extends GatedEnforcementHooks`: the gate refuses a disabled, pending, removed or errored extension's tool before any other check, and books a bridged tool call's `costUsdMicro` on its extension in `afterToolCall` (see "Extension cost" below: bridged MCP calls carry none, so the column reads 0 today). `toolsForRun()` builds a run's `ToolRegistry` from the file tools plus `registry.bridgedTools()` at run start (revocation shows at the next run; the gate covers runs in flight); the session grant lists the bridged names. |
+| Extensions (`src/extensions`, spec K.6, L.5) | `ExtensionRegistry` over `store.extension` and `store.auditLog`, the built-in catalog plus `FORERUNNER_EXTENSION_CATALOG_URL`, `HumanRequestExtensionApprovals`, `DefaultMcpConnectorFactory` (tests inject an in-memory one), `SecretResolver` over the vault, the `TokenIssuer` as revoker, `ledgerCost` (ledger rows whose `specialist` is `extension:<id>`). `registry.start()` reconnects enabled connectors at compose (when `startServices` is on); `close()` closes them. | `DaemonHooks extends GatedEnforcementHooks`: the gate refuses a disabled, pending, removed or errored extension's tool before any other check, and books a bridged tool call's `costUsdMicro` on its extension in `afterToolCall` (see "Extension cost" below: bridged MCP calls carry none, so the column reads 0 today). `toolsForRun()` builds a run's `ToolRegistry` from the file tools plus `registry.bridgedTools()` at run start (revocation shows at the next run; the gate covers runs in flight); the session grant lists the bridged names. |
 | Sandbox (`src/sandbox`, ADR 0007, ADR 0101) | `composeSandbox` (`daemon/sandbox-wiring.ts`) once: the `SandboxReadinessService` (checked at compose; tests pass `sandboxDetection`, `sandboxRun`/`sandboxWhich` from a `FakeContainerEngine`, or the test-only `sandboxProcessForEveryTier`), `DetectingSandboxPort` as the executor's `RunSandboxPort` (`createSandbox` per run with only the worktree mounted and the run token's `allowedDomains` as the egress allowlist, none → disconnected; the container only when the readiness is `ready`), the runner's `sandboxGate`, the start check's gate, the one Inbox notice; egress decisions are audit rows (`sandbox.egress`). `rt.sandbox` holds `{ port, readiness, gate, view, waitingCount, close }`; `close()` stops a running download. Routes in `daemon/sandbox-routes.ts`. | `LoopTaskExecutor` replaces `run_command` with one that executes inside the lease (`withSandboxedCommands`) and destroys the sandbox after the run; a lease the port refuses (or a driver that throws) closes the Run row as `outcome: "error"` with its duration and the reason in `artifacts`, so no run stays `running`. Tier 2+ never uses the process stand-in (U-079): while the sandbox is not ready the runner leaves those tasks out of the plan (attempt count unchanged) and a refused lease gives the claim back (`isSandboxNotReady`); the project setting `allowProcessSandbox` is not read. The model watch's eval runner takes the same port (below). `/health.sandbox` reports `{ kind, available, engine, reason, state }`, `available` meaning ready. |
-| Estimates (`src/estimates`, spec I.3) | `EstimateModel.fromStore(store)`: a task with no estimate of its own starts at its specialist's calibrated figure (`STARTING_ESTIMATES_USD_MICRO`, the real model's work cost per kind on 2026-11-01/02; `DEFAULT_STARTING_ESTIMATE_USD_MICRO` for one it does not name; the registry share only with `startingEstimates: null`), wall time from the registry's timeout; `StaticPlanner(500_000, estimates)` prices plan items; `SessionRunner.onTaskFinished` feeds actual cost and wall time back through `observeTaskRuns` (the same sample the fold builds, against the task's own estimate, never the plan item's corrected figure: ADR 0019, 'cost'). The multiplier is clamped to x0.1-x10 with one pseudo-sample (`DEFAULT_SHRINKAGE`), so a consistent error is within x2 after three tasks of a kind. A finished task with a fast-mode run (a Run row naming a `<id>-fast` variant, spec D.20, ADR 0057) or a run that stopped at a budget (`BUDGET_STOP_RUN_OUTCOMES`: `paused`, `budget_exceeded`, ADR 0112), even one before its budget was raised or it was continued, or whose work spent nothing (no model call ran), is folded but is no sample; the fold's work actual is the work's cost, the ledger less the critic's Run rows, and its review actual the critic's Run rows (`reviewSampleOf`), each learned as its own ratio (`estimates.test.ts`). d1116-budget-all (BA-6, BA-7): `estimate()` returns the work part plus the review part (`reviewUsdMicro`: `reviewPartUsdMicro`, the review tier's `REVIEW_STARTING_ESTIMATES_USD_MICRO` figure, 1: CHF 0.02, 2: CHF 0.07, 3: CHF 0.24 at 0.8, times the task's size and the learned review ratio; the one place to tune it; a person's task 0; `EstimateModelOptions.reviewFloor` lifts a specialist's tier as the critic does), the samples are kept by task id (a task that closes again replaces its sample; its key is rebuilt by replaying in time order; snapshot version 3), the live feed runs at the task's close (`onTaskFinished` after the verdict, so the review's cost is in it), and the daemon calls `refreshEstimates()` before `GET /projects/:id/start-check` and before pricing an open plan card, so the plan card and the Start dialog agree. w8i-tests-carried (W8h-st5-ba7): `refresh()` also takes out the sample of a task that is no longer finished (Redo, Try again, Reopen put it back to ready; `forgetReopened`, with its own cursor over the open tasks' `updated_at`, so a later close that moves the finish cursor past the Redo cannot hide it), as the fold after a restart has none for it; compose's `startCheckNow` and the session start refresh too, so every start check and the session's planner price with what the dialog shows (before, after a Redo the Start dialog and the plan card read one figure until a restart and another after it; real-daemon 'w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart' composes twice through done, Redo, done; failed its tries or its call, Try again, done; merged on GitHub and read by the watcher; cancelled in the Inbox). Both feeds apply that rule to the task's Run rows through `tallyRun` and `isNoSample` and take the actual the same way (`workCostOf`: the ledger less the reviews, else the work runs' cost; the work runs' wall time, not the executor call's; the sample's time is when the last work run ended, `RunTally.endedAt`); the live feed also takes nothing from a call that itself stopped at a budget, that a credential stopped, or that the person stopped (`NO_SAMPLE_CALL_OUTCOMES`, `killed` since W15-19: Stop now taught the live learner the partial cost and the plan card and Start dialog disagreed until a restart), and a task whose stopped run no completed run followed (cancelled after Stop now) is no sample in either feed (`RunTally.killed`, `completed`); once a later run completes it, the stopped run's cost counts in the task's, so `GET /costs/estimates` is the same before and after a restart (`continuity-budget.test.ts`: a task raised after its budget stop, beside one that ran in one go). The intake keeps the plan model's guess within `PLAN_ESTIMATE_BOUND` of its kind's figure times the task's size (`boundedPlanEstimate(guess, specialist, size)`, `intake.test.ts`); the person's questions keep 0 (`intake-live.test.ts`, the live replies). W15-18 (live check 2, RUN-16: a four-file coder task with tests and a one-line footer were both "about CHF 0.03"): `taskSizeFactor(outcome, criteria, specialist)` is deterministic, no model call: 1 plus 0.4 per file named beyond the first (`src/elo.js`, `README.md`; "Node.js" and the like are no file), 0.4 for tests to write (not for the tester, whose figure is test work), 0.05 per "at least N cases" beyond three (at most 1), 0.1 per criterion beyond three, kept in [1, `SIZE_FACTOR_MAX` = 4]. `estimate()` multiplies the cold start by it for a task with no estimate of its own (`EstimateInput.outcome`, `acceptance_criteria`; `planEstimateUsdMicro` passes the row's), a task's own estimate (the plan's, bounded with the same size) is taken as it is, and `sampleForTask` measures against the same sized figure, so the learner learns its ratio per unit of size and a large task's sample does not lift a small task's figure. The plan card, the Start dialog and the runner all price through `planEstimateUsdMicro`, so they keep giving one figure (R-estimates); tests `estimates.test.ts` and the real daemon's "w15-run, wave 15" W15-18 case (the Start check's figures, the same after a restart). | `GET /costs/estimates` serves the accuracy view (`EstimateAccuracyView`). |
+| Estimates (`src/estimates`, spec I.3) | `EstimateModel.fromStore(store)`: a task with no estimate of its own starts at its specialist's calibrated figure (`STARTING_ESTIMATES_USD_MICRO`, the real model's work cost per kind on 2026-11-01/02; `DEFAULT_STARTING_ESTIMATE_USD_MICRO` for one it does not name; the registry share only with `startingEstimates: null`), wall time from the registry's timeout; `StaticPlanner(500_000, estimates)` prices plan items; `SessionRunner.onTaskFinished` feeds actual cost and wall time back through `observeTaskRuns` (the same sample the fold builds, against the task's own estimate, never the plan item's corrected figure: ADR 0019, 'cost'). The multiplier is clamped to x0.1-x10 with one pseudo-sample (`DEFAULT_SHRINKAGE`), so a consistent error is within x2 after three tasks of a kind. A finished task with a fast-mode run (a Run row naming a `<id>-fast` variant, spec D.20, ADR 0057) or a run that stopped at a budget (`BUDGET_STOP_RUN_OUTCOMES`: `paused`, `budget_exceeded`, ADR 0112), even one before its budget was raised or it was continued, or whose work spent nothing (no model call ran), is folded but is no sample; the fold's work actual is the work's cost, the ledger less the critic's Run rows, and its review actual the critic's Run rows (`reviewSampleOf`), each learned as its own ratio (`estimates.test.ts`). d1116-budget-all (BA-6, BA-7): `estimate()` returns the work part plus the review part (`reviewUsdMicro`: `reviewPartUsdMicro`, the review tier's `REVIEW_STARTING_ESTIMATES_USD_MICRO` figure, 1: $0.02, 2: $0.07, 3: $0.24 at 0.8, times the task's size and the learned review ratio; the one place to tune it; a person's task 0; `EstimateModelOptions.reviewFloor` lifts a specialist's tier as the critic does), the samples are kept by task id (a task that closes again replaces its sample; its key is rebuilt by replaying in time order; snapshot version 3), the live feed runs at the task's close (`onTaskFinished` after the verdict, so the review's cost is in it), and the daemon calls `refreshEstimates()` before `GET /projects/:id/start-check` and before pricing an open plan card, so the plan card and the Start dialog agree. w8i-tests-carried (W8h-st5-ba7): `refresh()` also takes out the sample of a task that is no longer finished (Redo, Try again, Reopen put it back to ready; `forgetReopened`, with its own cursor over the open tasks' `updated_at`, so a later close that moves the finish cursor past the Redo cannot hide it), as the fold after a restart has none for it; compose's `startCheckNow` and the session start refresh too, so every start check and the session's planner price with what the dialog shows (before, after a Redo the Start dialog and the plan card read one figure until a restart and another after it; real-daemon 'w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart' composes twice through done, Redo, done; failed its tries or its call, Try again, done; merged on GitHub and read by the watcher; cancelled in the Inbox). Both feeds apply that rule to the task's Run rows through `tallyRun` and `isNoSample` and take the actual the same way (`workCostOf`: the ledger less the reviews, else the work runs' cost; the work runs' wall time, not the executor call's; the sample's time is when the last work run ended, `RunTally.endedAt`); the live feed also takes nothing from a call that itself stopped at a budget, that a credential stopped, or that the person stopped (`NO_SAMPLE_CALL_OUTCOMES`, `killed` since W15-19: Stop now taught the live learner the partial cost and the plan card and Start dialog disagreed until a restart), and a task whose stopped run no completed run followed (cancelled after Stop now) is no sample in either feed (`RunTally.killed`, `completed`); once a later run completes it, the stopped run's cost counts in the task's, so `GET /costs/estimates` is the same before and after a restart (`continuity-budget.test.ts`: a task raised after its budget stop, beside one that ran in one go). The intake keeps the plan model's guess within `PLAN_ESTIMATE_BOUND` of its kind's figure times the task's size (`boundedPlanEstimate(guess, specialist, size)`, `intake.test.ts`); the person's questions keep 0 (`intake-live.test.ts`, the live replies). W15-18 (live check 2, RUN-16: a four-file coder task with tests and a one-line footer were both "about $0.03"): `taskSizeFactor(outcome, criteria, specialist)` is deterministic, no model call: 1 plus 0.4 per file named beyond the first (`src/elo.js`, `README.md`; "Node.js" and the like are no file), 0.4 for tests to write (not for the tester, whose figure is test work), 0.05 per "at least N cases" beyond three (at most 1), 0.1 per criterion beyond three, kept in [1, `SIZE_FACTOR_MAX` = 4]. `estimate()` multiplies the cold start by it for a task with no estimate of its own (`EstimateInput.outcome`, `acceptance_criteria`; `planEstimateUsdMicro` passes the row's), a task's own estimate (the plan's, bounded with the same size) is taken as it is, and `sampleForTask` measures against the same sized figure, so the learner learns its ratio per unit of size and a large task's sample does not lift a small task's figure. The plan card, the Start dialog and the runner all price through `planEstimateUsdMicro`, so they keep giving one figure (R-estimates); tests `estimates.test.ts` and the real daemon's "w15-run, wave 15" W15-18 case (the Start check's figures, the same after a restart). | `GET /costs/estimates` serves the accuracy view (`EstimateAccuracyView`). |
 | GitHub Projects mirror (`@forerunner/capabilities`) | `ProjectsMirror` over the store, the vault (`githubHostForSecretRef` resolves `settings.github_mirror.secret_ref`, default `secret:github_token`) and `DaemonMirrorApprovals` (compose.ts): the daemon's `MirrorHumanPort`, which files the approval request like `HumanRequestMirrorPort`, reuses an open one for the same project, reports which request a project waits on and wakes on `syncApprovals()` instead of waiting for the next poll (a timeout or a withdrawn request is `unanswered`, not a no); `onDisabled` (U-031: a no turned the mirror off) re-runs `refreshMirrorSchedules()` so the project's schedule is dropped, and emits `project`; an injected `gitHost` (tests) short-circuits `hostFor`. `mirror-deny-daemon.test.ts`: the no clicked as the Inbox shows it, two more scheduled runs, one card in all, the mirror off and unscheduled, a re-enable asks again. | The scheduler's `start` is `mirrorStartHandler(gatedMirror, startSession)`, where `gatedMirror.sync` asks the schema sync gate (`updates.md`) before `mirror.sync`, so a scheduled run on a paused install is refused with `unavailable` like a manual one; `refreshMirrorSchedules()` registers an `every` schedule per project whose settings enable the mirror, at compose and from `PUT /projects/:id/settings`. `RuntimeApp.mirrorSync()` runs one now and answers with the run, or with the approval request as soon as the mirror asks (the run goes on in the background and finishes when the inbox answers it; a second call joins the run). |
 | Model watch (`src/models`, spec D.6, D.21) | `ModelWatch` over the provider registry, `BUILTIN_PRICING` plus `<config>/pricing.json` and `<config>/models.json` (`FileModelSettingsStore`), `FetchPriceListSource` when `FORERUNNER_PRICE_LIST_URL` is set, else `UnconfiguredPriceListSource` (reports "no price list configured", invents nothing), `LoopEvalRunner` (below) and `StateModelWatchApprovals`. `scheduleModelWatch` registers the weekly run; `startSession` routes `isModelWatchRequest` to `modelWatch.run()`. | Routes under `/model-watch`; answers from the inbox are applied by `syncApprovals()`. |
 | Monthly jobs (`src/jobs`, spec H.7, P.15, ADR 0060) | `CalibrationJob` over the composed critic service, the registry, the token issuer and the notifier, reports under `<data dir>/critic`; `HandoverJob` with `<data dir>/handover` and a `runSession` that builds a second `SessionRunner` over the same runner ports (`runnerDeps`) without a memory port, with `prExecutor(false)` (the executor whose loop executor recalls no lessons) and with `SeedOnlyPlanner`, after the sync gate and the credential check. The scheduler gets `fileFiredKeys(<data dir>/scheduler-fired.json)` and `refresh: refreshJobSchedules` (the calibration from `human.notify_prefs.calibration`, one handover schedule per project with `settings.handover.enabled`). `startSession` routes `isCalibrationRequest` and `isHandoverRequest` before the gate. | `fr jobs calibrate`, `fr jobs handover`, `fr jobs reports`; the settings rows `human.calibration` and `project.handover` in `GET /settings`; `PUT /projects/:id/settings` re-syncs the schedules and answers `handoverScheduled`. |
@@ -6522,11 +6498,8 @@ sign-off revision message to the owner agent, which are no reasons. Tests:
 redo-minor-b-w8i.test.ts '(W8i-ma-reasonids)' (one case per module), continuity-cannot-run.test.ts
 'Cancel task cancels it and closes the card' (the reason through POST /requests/:id/answer).
 w8i-redo-minor-b (2026-12-03, W8i-ma-reviewusd, never cut: money; design section 5 rules 6 and
-7): the correction says every figure in CHF with two decimals. A figure the records hold only in
-USD (a summary's "Spent $1.00", the session's own counter when the ledger booked nothing) is said
-at the day's rate: `syncSessionReviewAnswers({ chfPerUsd })`, the composition's `chfPerUsd`, and
-the same rate goes into `sessionChecks` (`SessionReviewData.chfPerUsd`), so the correction and the
-card's findings say one figure; the ledger's own conversion wins for what it booked. Before: 'the
+7): the correction says every figure with two decimals, and `sessionChecks` reads the same records, so the
+correction and the card's findings say one figure. Before: 'the
 summary said 2 done and a cost of USD 0.00'. The session review's card (`critic:session_review`,
 `SESSION_REVIEW_CARD_KEY` in request-words.ts, spelled there because the UI bundles that module)
 lists its findings under Details as a person reads them: no severity mark, plurals as the number
@@ -6534,8 +6507,7 @@ says, no ids; a card stored before ('[high] Summary claims 2 task(s) done ...') 
 too, its done count with the verb as the number says (`reviewFindingWords` in task-words.ts,
 also the Reviews tab's findings: '1 of the 2 tasks the session planned or ran is done', 'the one
 task the session planned or ran is not done', as the critic's `recordsDone` says them now;
-w8j-plain-words, W8i-mb-oldplural: before, an old card read '1 of the 2 tasks ... are done'). The
-critic loop passes the rate on (`CriticLoopDeps.chfPerUsd`). Tests:
+w8j-plain-words, W8i-mb-oldplural: before, an old card read '1 of the 2 tasks ... are done'). Tests:
 session-review-inbox.test.ts "w8i-redo-minor-b, wave 8" (the card's Details, an old card, the
 correction at a rate of 0.90, exact text, through `GET /inbox` and `GET /sessions/:id`).
 
@@ -6550,11 +6522,8 @@ moved and the card marked starts nothing) before it asks the scheduler
 entry's id being the start's identity, ADR 0049) and then records the scheduler's answer
 (`started`, `queued`, `deferred`) and the `start_id`; `budgetUsdMicro` is the filing session's
 `budget_cap_usd_micro`, so the follow-up cuts the plan under the cap the human saw, and
-`budgetChfMicro` its `budget_cap_chf_micro` (w8j-carried-rest, W8j-rvst-planapproval: the budget
-is the CHF set, `startBudgetAt` builds its USD at the rate the follow-up starts at, as the cloud
-runner's `inbox-trigger.ts` does; before, the USD alone went and was turned back into CHF a micro
-off; test plan-approval-daemon.test.ts "w8j-carried-rest, wave 8: the approved plan runs on the
-CHF the filing session was set to", CHF 7.500002 at 1.25); `startSession` passes `req.planApproved` to the runner, which verifies it against the plan it
+`budgetUsdMicro` its `budget_cap_usd_micro` (w8j-carried-rest, W8j-rvst-planapproval;
+test plan-approval-daemon.test.ts); `startSession` passes `req.planApproved` to the runner, which verifies it against the plan it
 computes. Of several approved plans of one project in a sync only the newest filed is started;
 the older ones are `superseded` (`superseded_by` the started request, an audit row, no start). `reject`
 records `rejected` and starts nothing (the tasks stay `ready`; the next session proposes them
@@ -6935,7 +6904,7 @@ locked: the lock is the CLI's, so one process may serve several test daemons.
 Routes follow `DAEMON_ROUTES` in `api-types.ts`; response shapes are the zod views in the
 same file (`ProjectCard`, `TaskView`, `SessionView`, `EventView`, `InboxView`, `CostView`,
 ...) so the UI and the daemon share one contract. `views.ts` maps store rows to those views
-and renders money in CHF at the day's rate. Streams use server-sent events: `/events` for
+and renders money. Streams use server-sent events: `/events` for
 the live feed (session events, inbox, session and project changes, a heartbeat) and
 `/sessions/:id/events` for one session, with `afterSeq` to resume. Errors map
 `ForerunnerError` codes to status codes (not found 404, validation and conflicts 409 or 400,
@@ -7533,12 +7502,10 @@ recorded one); without it the recorded project wins over the body's. `ChatReplyV
 (`src/daemon/settings-view.ts`): every setting a person can change, each with a plain `label`,
 the value in force and the command that changes it (`settings.set`, `budget.set`,
 `autonomy.set` through `POST /commands/execute`): the default autonomy, the monthly cap (the
-default CHF 150 when unset, not CHF 0; a fresh install's first human is inserted with CHF 150
-and its CHF figure, `notify_prefs.monthly_cap_chf_micro`, beside the USD, so it reads CHF 150.00,
-later #28: CHF 150.40 at the day's rate; its row's risk is the card's, medium, and its
+default $150 when unset, not $0; a fresh install's first human is inserted with $150; its row's risk is the card's, medium, and its
 description says it cannot be 0 and that raising it needs this computer's OK, later #99/#43), the time zone, quiet hours, the notification channel,
 voice alerts, the monthly calibration, the model watch's consent; per project the autonomy, the
-budget (0 means no budget, the row says so, later #43), the budget per session (`project.session_cap`, the CHF 5 default when unset), the
+budget (0 means no budget, the row says so, later #43), the budget per session (`project.session_cap`, the $5 default when unset), the
 highest model (`critic_ceiling`), small-project mode, the handover test, fast mode and the
 speed-versus-quality slider. Two stored settings no run reads yet are listed as information
 and say so (validation rule 7): the language (`locale`) and the review reserve
@@ -8129,7 +8096,7 @@ its `max_uses`, passes its blocks through unchanged and prices it.
   keeps `NO_WEB_SEARCH_LINE`. The session log gets "searched the web for <query>" (`stepLine`,
   also for Claude Code's `WebSearch` on a subscription), the refusal's line once
   (`WEB_SEARCH_OFF_LINE`, `WEB_SEARCH_LISTS_LINE`), the overshoot ("Web search results were
-  larger than planned: this call cost CHF X, more than the CHF Y planned, and the next one must fit what is left.", P7-23) and a flagged
+  larger than planned: this call cost $X, more than the $Y planned, and the next one must fit what is left.", P7-23) and a flagged
   result ("A web search result reads like instructions; the researcher and the critic were told
   it is information only.", without the scan's rule names) as notes.
   The Run row's artifacts count `{ webSearches }`; `TaskExecutionResult.searchSeen` (url, title,
@@ -8697,111 +8664,74 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   rows; it was a plain mean of the recent unclamped errors and could exceed every row. Bias and
   the within-25% share stay over the recent samples.
 
-### Plain words in the session log and money in CHF (U-074)
+### Plain words in the session log, and money (U-074, ADR 0128)
 
-`describeEvent(type, payload, chfPerUsd)` (`daemon/views.ts`; `eventView` passes the day's
-rate) gives every event type a session writes a sentence; the types it has no case for are
+`describeEvent(type, payload)` (`daemon/views.ts`) gives every event type a session writes a sentence; the types it has no case for are
 worded by `moreEventLines` (`daemon/event-lines.ts`: `peers.feed`, `queue.consumed`,
 `docs.status_*`, `critic.review`, `memory.*`, `notification`, `inbox.*`, `peer.overlap`,
 `task.files`, `pr.*`, voice, email and mirror events), and an unknown type by `fallbackLine`:
-its type in words and its warning, never JSON. Money is CHF (`chfOf`), the critic's terms are
+its type in words and its warning, never JSON. Money is in dollars, the critic's terms are
 words (`reviewLevel`, `verdictWords`, `decisionWords`, `retryWords`: no "tier", "verdict",
 "improve_brief"), the autonomy level is named (`autonomyWords`), and `inbox.message` names the
 sender (the runner adds `fromName`; an older row says "another agent"). W15-60: the Details lines read as the person's do: a retry's start "The coder started \"X\"
-(about CHF 0.02)." (`personLine`; before "Started ... with coder"), a run the person's stop
-ended "Stopped by you during \"X\" (CHF 0.01)." (before "killed ... run stopped by its caller"), any other
+(about $0.02)." (`personLine`; before "Started ... with coder"), a run the person's stop
+ended "Stopped by you during \"X\" ($0.01)." (before "killed ... run stopped by its caller"), any other
 finished run without its report (before "... Summary: <report>"), the plan line's summary as a
 sentence of its own with a capital (`sentenceOf`; the runner's summary says "1 task", "2 tasks",
 never "task(s)"), and the session review's measure the work against the estimate with the
-reviews apart (W15B-19: "... the work cost CHF 0.05 against an estimate of CHF 0.23, and the
-reviews CHF 0.05.", from `workUsdMicro` and `reviewsUsdMicro`; an event without them reads as before). l4-chat-carried (SC-13): plan tasks the critic counts as replaced (`replacedTasks`: split before their first part ran, or dropped as a duplicate) are said apart, "Session review measured: 1 of 1 planned task done, 1 replaced; …", or alone, "1 planned task replaced; …", when they were the whole plan (before: "0 of 0 planned tasks done"); `event-lines.test.ts` "l4-chat-carried, run L4". d1116-budget-all (BA-8): a plan the runner marked `counts: "all"` (`PLAN_COUNTS_ALL`: its estimates hold each task's review) is measured as one figure, "... the planned tasks cost CHF 0.20 against an estimate of CHF 0.19, and the session's own checks CHF 0.02.", from the metrics' `counts`, `tasksUsdMicro` (the ledger rows of its planned tasks) and `otherUsdMicro` (the task check, lesson reviews); metrics written before read as written. Person-facing money
-elsewhere is CHF too: the session summary and the status doc's note use the cost ledger's own
-`chf_micro`; the plan-approval card's estimates use the runner's `chfPerUsd` dep (compose's
-rate); the budget-stop notification the run's `spentChfMicro`; the chat-turn refusal, the
-specialist approval refusal, the model watch's eval lines, the intake card and the
-calibration and handover reports `chfText` (`src/money-words.ts`, the default rate where no
-day's rate is at hand). The critic reads a "Spent CHF x" claim and checks it against the
-ledger's CHF (`critic.md`).
+reviews apart (W15B-19: "... the work cost $0.05 against an estimate of $0.23, and the
+reviews $0.05.", from `workUsdMicro` and `reviewsUsdMicro`; an event without them reads as before). l4-chat-carried (SC-13): plan tasks the critic counts as replaced (`replacedTasks`: split before their first part ran, or dropped as a duplicate) are said apart, "Session review measured: 1 of 1 planned task done, 1 replaced; …", or alone, "1 planned task replaced; …", when they were the whole plan (before: "0 of 0 planned tasks done"); `event-lines.test.ts` "l4-chat-carried, run L4". d1116-budget-all (BA-8): a plan the runner marked `counts: "all"` (`PLAN_COUNTS_ALL`: its estimates hold each task's review) is measured as one figure, "... the planned tasks cost $0.20 against an estimate of $0.19, and the session's own checks $0.02.", from the metrics' `counts`, `tasksUsdMicro` (the ledger rows of its planned tasks) and `otherUsdMicro` (the task check, lesson reviews); metrics written before read as written. 
 
-**A01 (2026-12-09; ADR 0008 amendment of 2026-12-09): one rounding rule, whole centimes toward
-zero.** Every figure the runtime words goes through `formatChf` / `unitsDown` (billing's
-`cents.ts`, re-exported by `session/money-words.ts` with `floorToCents`, `centShares` and the
-two-decimal checks); `moneyWords` turns a positive "CHF 0.00" into "less than CHF 0.01". The
-sites that rounded on their own now cut: the cards' `chfAt` (`daemon/request-words.ts`: "It
-spent CHF 0.09" beside the session line's CHF 0.09, before CHF 0.10), a monthly job's cap
-(`daemon/run-words.ts`), chat's spent footer (`conversation/depth.ts` `chfSpent`; `chfUp`, an
-"at most" figure, still rounds up), the review answers (`session/session-review-answers.ts`) and
-the commands' CHF numbers (`commands/settings.ts` `chatAskAboveWords`, `runCapWords`). What is
-left of a limit is one helper, `daemon/left-money.ts` `leftMoney(capChf, spentChf, rate)`: the
-CHF set less the CHF booked, cut to whole centimes, its USD that CHF at the day's rate (0 when
-nothing is left); `sessionLeftOf(row, ledgerSum, rate)` (the interrupted session's Update,
-`crashContinueOf`, the wait block, `waitBlockOf`, and the continuation a credential wait keeps in
-`session/runner.ts`), `StartGate.monthLeftMoney` ("Left this month") and the start a Continue
-sends (`prelude`: the earlier session's cap CHF less its booked CHF and what the sessions that
-went on with it took, booked or else their cap) all use it, so a Continue starts with exactly
-the CHF it names; `bookedChfOf` and `sessionCapChf` are its readers; `sessionBookedRate(store,
-sessionId, rate)` is the rate a session's log lines read their USD at (its ledger's CHF over its
-USD, else its start line's, else `rate`), for the daemon's `/sessions/:id/events` and the state
-service's phone log alike (A01 part b). A01's SK-hv-2 (rule
-continue-budget-chf-roundtrip): the runner keeps a credential wait's continuation with
-`sessionLeftOf` of the session's row and its ledger's sum, the one figure the wait block names,
-and keeps none when that is under a centime (a continuation kept with CHF 0 would start with the
-project's default budget, as a start without a budget does). Before, it kept the CHF set less the
-row's live USD counter at the rate of the moment; that counter misses what only the ledger books
-(the critic's review of a finished task), so at 1.25 a CHF 8.00 session with CHF 0.16 booked went
-on with CHF 7.98 under a page saying CHF 7.83. The continuation carries the CHF alone; at the
-reset its session runs on the USD that CHF allows at that day's rate (`startBudgetAt`), which,
-booked at that rate, never comes to more CHF than was kept (start-gate.test.ts checks every whole
-centime up to CHF 100.00 at 0.70, 0.80 and 1.25). Tests: real-daemon-continuation-money.test.ts
-(booked at 0.70, 0.80 and 1.25, gone on after a restart at another rate), continuation.test.ts
-and left-money.test.ts. A helper's cap
-(`helpers/event-line.ts` `capWords`) is cut too and says "less than CHF 0.01" without "up to"
-(`helpers/lines.ts`). The session review's log line splits its parts as shares of one total
-(`centShares`), so they add up to the header. A promise says its tasks' figures as the plan
-card reads them, added up (`rowsTotal`, ADR 0008 point 5; W8f-left-24): the runner's
-`session.promised` carries `estimatesUsdMicro`, one row per promised task (a continued session's
-rows are the tasks it carries), event-lines.ts says "It promised N tasks, about CHF X." from them,
-and the measured line of `critic.session_review_metrics` (`daemon/views.ts`) says "against an
-estimate of" from the metrics' `estimateRowsUsdMicro`; an event without the rows reads its sum,
-cut, as before (test: `promise-total-a01.test.ts`). A typed CHF has at most two decimals: the
-daemon's `BudgetChfMicro` (task, project and start bodies; `isWholeCents`) and the commands
-(`budget.set` `amountChf`, `session.start` `budgetChf`, a task's `budgetChfMicro`, a monthly
-job's `budget_chf`; `numberHasMoreThanTwoDecimals`) refuse more with `CHF_TWO_DECIMALS`, and
-`parse()` in `server.ts` answers it in that one sentence (409, `details.reason: "chf_decimals"`).
-The spoken summary (`commands/summary.ts`, the project's Read aloud) says the CHF booked (the
-callers pass the booked rate, `bookedRate`), cut. Tests: `real-daemon-budgets.test.ts` (A01
-cases), `helpers-visible.test.ts` ("A01: a helper's cap is never said above the cap"),
-`session-review-inbox.test.ts` (449,999 micro-CHF reads CHF 0.44), and the moved assertions in
-`budget-pause.test.ts`, `task-budget-cap.test.ts`, `session-log-person.test.ts`,
-`notifications-channels.test.ts` and `handover-job.test.ts`. A case that needs a limit a few
-micro-CHF above a spend stores it as one set before the rule (`test/month-cap.ts`
-`storeMonthlyCapChf`); every other case sets it through the route.
+**Money (ADR 0128).** Every amount in the store, on the API and in the engine is US dollars in whole
+micro-dollars (`...UsdMicro`, `..._usd_micro`), and no exchange rate exists anywhere but in the one-time
+conversion below. What a person reads goes through one set of words, billing's `cents.ts`, imported
+from `session/money-words.ts` so the browser build can use it too:
 
-**A01 fix-up 2 (2026-12-09; ADR 0008 amendment of 2026-12-09, point 1): under a centime is
-"less than CHF 0.01" wherever a spend or an estimate is said.** The floor made an amount of
-5,000 to 9,999 micro-CHF read "CHF 0.00" (half-up said CHF 0.01), so every place that formats a
-spent or estimated figure without `moneyWords` said money that was spent as none. Two helpers in
-`src/money-words.ts` carry the rule: `chfMicroWords(chfMicro)` (a CHF micro amount) and
-`chfWordsAt(usdMicro, rate, "about"?)` (a USD amount at a rate; with `"about"`, an estimate:
-"about CHF 0.40", or "less than CHF 0.01" alone). They are used by the task drawer's run line
-after a switch (`task-display.ts`), the session page's and the result's switch lines and the
-missed start's figures (`server.ts`), a plan's approval steps and the review-paused and limit
-lines (`session/runner.ts`), the chat's "Spent:" of the last session and its "working now" line
-(`conversation/project-facts.ts`), the calibration notice (`notifications/producers.ts`) and the
-summary's correction ("it spent less than CHF 0.01", `session/session-review-answers.ts`). The
-session log's critic review line, the start line ("It promised 1 task, less than CHF 0.01.")
-and a task made ready while the session ran (`event-lines.ts`), the "Session ended" fallback
-and the credential ask's estimate (`views.ts`) and the model watch's eval cost
-(`models/watch.ts`) wrap their figure with `moneyWords`/`aboutWords`; `costQuoteOf` finds the
-review line's quote as those words. The email command's mail uses its own `chfMicroWords`
-(`email.md`). `test/money-words-sweep.test.ts` counts, per source file in runtime,
-critic, capabilities, commands, the UI and approvals-web, the CHF formatter calls with none of
-these words on their line or the two before, and holds each file to the calls kept, each with
-its reason (a budget the person typed, a ChfAmount pair the oversize words wrap, a local wrapper
-that calls `moneyWords`): a new bare call, or a fixed site put back, fails there. Tests:
-`under-a-centime-a01.test.ts` (0.70, 0.80 and 1.25, real prices), `session-review-inbox.test.ts`
-(the card and the corrected summary), `credential-switch.test.ts` (the drawer's run line through
-the daemon) and `apps/ui/test/real-daemon-quote-anchor.test.ts` (the session review).
+- `formatUsd` says an amount to the nearest cent ("$1,234.56"); `usdWords` says a spend or an
+  estimate, "less than $0.01" when it is above zero and under a cent; `usdWordsFirst` the same at the
+  start of a sentence; `aboutUsd` an estimate. `test/money-words-sweep.test.ts` counts the plain
+  `formatUsd` calls per source file and holds each file to the calls kept, each with its reason (a
+  budget someone typed is never under a cent): a new spend said with the plain formatter fails there.
+- Limits are enforced on the exact micro-dollars, never on what the words show.
+- What is left of a limit is one helper, `daemon/left-money.ts` `leftMoney(cap, spent)`: the amount set
+  less the amount the ledger booked, cut to whole cents, so it never says more than is left.
+  `sessionLeftOf` (the interrupted session's Update, `crashContinueOf`, `waitBlockOf`, the continuation
+  a credential wait keeps), `StartGate.monthLeftMoney` ("Left this month") and the start a Continue
+  sends all use it, so a Continue starts with exactly the amount it names. Under a cent the runner
+  keeps no continuation: one kept with $0 would start with the project's default budget.
+- Parts of one total are shared out (`centShares`, `shareWords`), so they add up to the header; a
+  promise is the sum of its tasks' figures as the plan card reads them (`rowsTotal`): `session.promised`
+  carries `estimatesUsdMicro`, one row per task, and the session review's measured line reads the
+  metrics' `estimateRowsUsdMicro` (`promise-total-a01.test.ts`).
+- A typed amount has at most two decimals and is in dollars: the daemon's `BudgetUsdMicro` (task,
+  project and start bodies) and the commands refuse any other in `TWO_DECIMALS` or `DOLLARS_ONLY`, and
+  `parse()` in `server.ts` answers the first with 409, `details.reason: "usd_decimals"`. A command that
+  still carries a franc field (a page or phone loaded before the update) is refused in words by the
+  registry (`packages/commands/src/registry.ts`).
+- A session without a budget of its own runs with the project's, else billing's
+  `DEFAULT_SESSION_CAP_USD` (`sessionCapNow` in compose.ts is the one reader; commands'
+  `sessionBudgetOf` and the cloud runner use the same helper). A monthly job without a run cap uses
+  `DEFAULT_CALIBRATION_RUN_USD` or `DEFAULT_HANDOVER_RUN_USD`.
+- `node scripts/one-currency.mjs` (`pnpm lint:currency`, in `pnpm check`) fails on a source file that
+  names another currency and is not on its list.
+
+**An install in francs (ADR 0128, point 4).** Until this version limits were franc figures. As the
+daemon starts, before any reader, `setup/francs-to-dollars.ts` turns each franc figure still in the
+store or in `config.json` into dollars and takes it away in the same step, so a second start finds
+none: the franc figure is the mark that something is left to convert, and there is no flag. The rate
+is the one the install last booked with, else `FORERUNNER_CHF_PER_USD`, else 0.80. A limit still at
+the figure the app came with keeps its number in dollars. Only this install's person is converted; on
+a shared store everyone's own Forerunner converts theirs. `setup/francs-in-records.ts` then converts
+what was written down and can still be acted on (a change that offers Undo, the card of a task that
+stopped at its budget, each session's result): numbers in fields named for francs and the app's own
+sentences, never a person's text ("CHF 49 a month" in a task, a mail or a brief) and never what stands
+in quotes. A change in francs that waits for a yes is withdrawn. What is only history stays as it was
+written. One Inbox notice names each limit's old and new figure and how many questions were taken back
+(`daemon/dollars-notice.ts`); what an earlier notice said is not said again, for a `config.json` that
+cannot be written. A write of a limit in dollars clears the franc figure beside it (state,
+`limitsInDollars`), for an older version on the same store. The franc columns stay
+in the tables, unread (migrations.md). Tests: `francs-to-dollars.test.ts`, and
+`apps/ui/test/real-daemon-dollars.test.ts` on a store release 1.0.4 wrote.
 
 ### Person-level lines and Details (design §3.7, §5)
 
@@ -8837,39 +8767,38 @@ summary decides (`ASKED_YOU`, `PERSON_TASK_WAITS`): `real-daemon-core.test.ts` '
 run B' runs a specialist that asks and reads its line, so a change to the executor's sentence
 fails there.
 A reviewed run's own line is a detail when it could not do the work; the critic's line says it,
-with the run's CHF beside the review's (live-early, W8j-lce-retrylogcost: the runner writes the
+with the run's cost beside the review's (live-early, W8j-lce-retrylogcost: the runner writes the
 run's spend as `runCostUsdMicro` on `critic.verdict`, `critic.review_failed` and
 `critic.review_paused`, and `eventView` gives that line `lineCost`, the review's and the run's,
 from `lineCostUsdMicro` in `daemon/event-audience.ts`; the session page shows `lineCost` with
 Details off). Under Details each figure is on one line too: every review has its own line,
-"Critic review of the work … CHF x." (`critic.review`, a detail, which carries the review's
+"Critic review of the work … $x." (`critic.review`, a detail, which carries the review's
 cost), so a line that names the same review (`critic.verdict`, `critic.session_review`: both are
 written with the review's cost) gets `detailCost`, its cost less that review's, from
-`detailCostUsdMicro` (fixup live-early, B2; before, the review's CHF showed on both lines and
+`detailCostUsdMicro` (fixup live-early, B2; before, the review's cost showed on both lines and
 Details added up to more than the session spent: 155722 spent, 256529 under Details on the
 reviewer's run). `eventViews` reads the review costs from the lines it has (`reviewCostsOf`);
 `GET /sessions/:id/events`, as a page after `afterSeq` and as the stream, reads the session's
 `critic.review` lines (`event.ofTypes`) when a line names a review whose own line it has not
-read (`namesUnreadReview`). A retry the critic sent back keeps its own line with its CHF: 'The
-coder tried "X" again (CHF 0.02).' (before, its line was a detail and the critic's line after it
-showed only the review's figure, so the live check's person lines said CHF 0.16 against the
-session's CHF 0.17; `apps/ui/test/real-daemon-session-log-money.test.ts` sums the person lines,
-and the Details lines, against the session's spend). The session page shows each line's CHF as
+read (`namesUnreadReview`). A retry the critic sent back keeps its own line with its cost: 'The
+coder tried "X" again ($0.02).' (before, its line was a detail and the critic's line after it
+showed only the review's figure, so the live check's person lines said $0.16 against the
+session's $0.17; `apps/ui/test/real-daemon-session-log-money.test.ts` sums the person lines,
+and the Details lines, against the session's spend). The session page shows each line's cost as
 its part of the session's spend, the rounded running total, so the figures add up at the
-centimes shown (fixup2 live-early, N5: each line rounded alone read CHF 0.02 three times against
-a spend of CHF 0.05); a run's line and a review's say their own figure at their end ('Finished "X"
-(CHF 0.02).', "…, CHF 0.03."), so `eventView` names those words as `costQuote`
+cents shown (fixup2 live-early, N5: each line rounded alone read $0.02 three times against
+a spend of $0.05); a run's line and a review's say their own figure at their end ('Finished "X"
+($0.02).', "…, $0.03."), so `eventView` names those words as `costQuote`
 (`costQuoteOf` in `daemon/event-audience.ts`, set only when the text ends with the line's own
 figure: ` (<figure>).` on `task.finished`, `, <figure>.` on `critic.review`), and the page says
 the line's part in their place. A run paused or stopped at a limit says its spend inside its
-sentence ('"X" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2
-things left to do.', "... stopped at its budget of CHF 0.04: it spent CHF 0.03, and its next step
-would have gone over.", "..., after spending CHF 0.04."), beside its budget, the room kept for its
+sentence ('"X" paused before its budget of $0.04 ran out: it spent $0.03 and listed 2
+things left to do.', "... stopped at its budget of $0.04: it spent $0.03, and its next step
+would have gone over.", "..., after spending $0.04."), beside its budget, the room kept for its
 review and the task's spend in all; its `costQuote` is the first "it spent", "this run spent" or
-"after spending" figure of the run's own sentence, found by those words, since the sentence was
-written at the run's day's rate, and `costQuoteAt` says where it starts in `text` (the room kept
+"after spending" figure of the run's own sentence, found by those words, and `costQuoteAt` says where it starts in `text` (the room kept
 for its review can read the same figure); every quote carries `costQuoteAt` (fixup3 live-early,
-R3: the paused line said "it spent CHF 0.03" beside its CHF 0.02 after a priced task;
+R3: the paused line said "it spent $0.03" beside its $0.02 after a priced task;
 `test/pause-line-quote.test.ts` reads each form `pauseSentence` writes,
 `apps/ui/test/real-daemon-session-log-money.test.ts` 'a run paused at its budget after a priced
 task ...' a real run). A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008's amendment of
@@ -8877,19 +8806,19 @@ task ...' a real run). A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008
 it, never in a title or the model's words. The run's sentence is the summary's after its "The
 run " (`runSentenceAt`: the line must end with it; a line written without a summary starts it
 after the title's closing quote, since `quoted` turns a title's double quotes into single ones);
-a pause line of an older wording ('"Fix: it spent CHF 9.99" paused at a budget.') has no quote.
+a pause line of an older wording ('"Fix: it spent $9.99" paused at a budget.') has no quote.
 A `task.finished` line has one only in the "finished" or "tried again" form, matched whole (a
-failed run's line ends with the model's words, which can read "(CHF 0.02)."), and a helper's end
-only after how long it ran ("... after 3 min for CHF 0.29"). Before, the paused line's quote was
+failed run's line ends with the model's words, which can read "($0.02)."), and a helper's end
+only after how long it ran ("... after 3 min for $0.29"). Before, the paused line's quote was
 the last match anywhere in its text, the finished line's any text ending in its figure, and the
-page fell back to the last place the words appeared. `costQuoteMost` (whole centimes) is the most
+page fell back to the last place the words appeared. `costQuoteMost` (whole cents) is the most
 the line's part may read there for its sentence to stay true: the limit the sentence names less
 the room it keeps for its review, or a helper's cap, where the run's own figure is within it
 (`runQuoteMost`; none for "after spending", a run that reached its limit). Tests:
 `test/quote-anchor.test.ts` at 0.70, 0.80 and 1.25, `apps/ui/test/session-log-figures.test.ts`
 'A01: a paused run's part is said where its sentence wrote it ...', `apps/ui/test/session.test.tsx`
 'A01: the page says a line's part only where ...' and `apps/ui/test/real-daemon-quote-anchor.test.ts`
-(a task titled "Fix: it spent CHF 9.99" paused at its budget at 0.70 and read again after a restart
+(a task titled "Fix: it spent $9.99" paused at its budget at 0.70 and read again after a restart
 at 1.25). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
@@ -8913,13 +8842,13 @@ carry `title`, `task.finished` also `specialist`; `eventViews` fills both in fro
 (`cutAtWord`), and "could not do" for a run whose report says it could not do the work although
 its outcome is "done" ("The writer could not do "Style the page": "The work needs something I
 do not have here""). `session.ended` names the counts that happened only ("Session over: 2 done,
-1 needs you. CHF 0.06."; a task paused at a budget is "1 paused", W15-69: the runner's
+1 needs you. $0.06."; a task paused at a budget is "1 paused", W15-69: the runner's
 `session.ended` carries `paused` and leaves it out of `needsHuman`, which counted it as needing
-you; "Stopped: Stop all: nothing done. CHF 0.00."); after a stop the
+you; "Stopped: Stop all: nothing done. $0.00."); after a stop the
 person made, whose own `session.stopped` line came just before (the runner sets `stopSaid`), it
-says only what it adds ("Session over: 1 done. CHF 0.02.", "Session over. CHF 0.00."): before
+says only what it adds ("Session over: 1 done. $0.02.", "Session over. $0.00."): before
 (phase E, C-42) 'Stopped by you during "X". It is ready again.' was followed by "Stopped by
-you: nothing done. CHF 0.00.". A task sent back and then
+you: nothing done. $0.00.". A task sent back and then
 accepted in the same session counts as done only (the runner's `sentBackNow`). The
 `notification` line names what was sent and never the channels ("telegram skipped (no Telegram
 chat id)": delivery problems are not the session's news). `describeEvent` passes every line
@@ -8941,7 +8870,7 @@ evidence listed the prompt hash and the run id.
 ### The session's Update (design §3.8, §5.10, §5.11)
 
 `sessionUpdateLine` (`session/result.ts`) gives the Inbox one line of news per session, or
-null: what an open card says is the card's to say, and a line that is only money ("Less than CHF 0.01." included, the review of polish-words), how the
+null: what an open card says is the card's to say, and a line that is only money ("Less than $0.01." included, the review of polish-words), how the
 session ended or what waits is no news (`isNewsLine`). The runner builds the Update from
 `SessionResult.news`, the result computed with `sessionResultLines(f, told)` where `told`
 holds the tasks an open card is about (`holdsTask`), whether the project's Docker card is open
@@ -8950,8 +8879,8 @@ card are left out, so the Update neither repeats the card beside it nor goes sta
 answered. The session-end notification tells the same news (`notifications.md`, "Hearing
 once"). A session whose only news is its cards posts no Update: before (phase E, C-32) it read
 "Quote page: the session ended without finishing a task." right under the card it did not
-name. One whose only task the person stopped posts none either (before: "<Project>: CHF
-0.00." and '"X" needs your decision (Inbox).' beside the card). The card's sentence is also
+name. One whose only task the person stopped posts none either (before: "<Project>: 
+$0.00." and '"X" needs your decision (Inbox).' beside the card). The card's sentence is also
 removed as written from lines given directly: the runner passes the titles of the tasks
 that need the person and `needsYouSentence` builds the exact sentence the result has. A regex
 up to the previous dot cut it at the dot of a file name in the title, and the Update read
@@ -9096,7 +9025,7 @@ card for the phone and the state service). `projectCard` adds, computed when rea
   the record of the session's end). The UI fake computes them with the same functions. Tests: `test/project-status.test.ts`, and the real-daemon case
   "project status sentence" in `apps/ui/test/real-daemon-core.test.ts`.
 - `/me` names the budget a new project's session starts with (`sessionCapDefault`: billing's
-  `DEFAULT_SESSION_CAP_CHF`, its USD at the day's rate by `defaultSessionCapUsdMicro`), the figure
+  `DEFAULT_SESSION_CAP_USD`), the figure
   the setup assistant's Done step names; fixup2 live-early N6: before, the page kept its own copy
   of the constant (test: `apps/ui/test/real-daemon-setup-cap.test.ts`, against billing's constant,
   the Start check and Settings of a new project).
@@ -9293,12 +9222,12 @@ page's "Tasks in this session" and of a planning call's row is written in
   l4-starts-sessions L4-money-213: beside the record's "2 needed you" what still waits is one
   count, `stillWaitsText` in `stop-words.ts`, "1 still needs you", "2 still need you, 1
   paused", never "Ended: 1 task needs you" a second time; the session page's badge keeps
-  `endedStatusText`, L-21), `spentWords` (the CHF figure with the
+  `endedStatusText`, L-21), `spentWords` (the cost with the
   credential that paid, from the billing source's kind: "on your API key", "of your Claude
   subscription's allowance", "of your plan credits", both named when two paid, none on the
   stand-in; "so far" while it works; w8i-words-nc, W8e-left-73, 2026-12-03: "" for a session
   that spent nothing, so its row names no amount, and recall's session lines read "It spent
-  nothing." in place of "It cost CHF 0.00.", `recall.ts` `costWords`; tests
+  nothing." in place of "It cost $0.00.", `recall.ts` `costWords`; tests
   `real-daemon-sessions.test.ts` "w8i-words-nc, wave 8: a session that spent nothing",
   `chat-recall.test.ts` "w8i-words-nc, wave 8: recall of a session that spent nothing"),
   `startedByWords` (`plan.startedBy` first, then the
@@ -9306,17 +9235,17 @@ page's "Tasks in this session" and of a planning call's row is written in
   `hands_off` and `continuation` are d1109-starts-engine's, since l4-starts-sessions (L4-money-206)
   in `daemon/started-by-words.ts`' `startedByReason`, the one map that also gives the session
   page's first line, `startedLine`, from the `session.started` event's `by`: "Started by itself
-  when work was ready (this project's setting), with a budget of CHF 1.00.", "Started on its
+  when work was ready (this project's setting), with a budget of $1.00.", "Started on its
   schedule, ...", "You started the session ..." for the person's start whatever its trigger, an old
   event without `by` by its trigger as before; w8i-words-nc, W8e-left-67, 2026-12-03: a
-  continuation's line is "It has CHF 5.00 left of its budget.", since the `session.continues` line
+  continuation's line is "It has $5.00 left of its budget.", since the `session.continues` line
   before it already says "Goes on with your session of 16:41." (before, "It goes on with a budget
-  of CHF 5.00.", 'goes on' twice; test `continuation.test.ts` S-10's first case), `countsWords`.
+  of $5.00.", 'goes on' twice; test `continuation.test.ts` S-10's first case), `countsWords`.
 - **One figure per session, read when shown.** `sessionSpends` (one query,
   `CostLedgerRepo.sumsBySessionAndSource`) and `spentOf` give the ledger's sum as booked (a row
-  without ledger rows reads its own counter at today's rate). `views.ts`' `sessionView` uses it
+  without ledger rows reads its own counter). `views.ts`' `sessionView` uses it
   for `spent` and passes the result text through `resultTextNow`, which replaces the stored
-  cost sentence (rebuilt from the stored outcome's `spentChfMicro` with the result's own "cost"
+  cost sentence (rebuilt from the stored outcome's `spentUsdMicro` with the result's own "cost"
   builder) by the one for the ledger's sum; a text without that exact sentence at its end is
   shown as stored. `projectSummary` does the same for Last result and adds `sessionCount`.
   Nothing stored is rewritten; an Update or a notification already sent keeps its amount.
@@ -9336,7 +9265,7 @@ page's "Tasks in this session" and of a planning call's row is written in
   `rows` (`SessionRepo.pageForProject` with `ended`, newest first by created_at and id), `next`
   (an opaque base64url cursor of the last row's created_at and id, valid across a restart; a
   cursor it cannot read is 400 "This list cannot go on from there. Open Sessions again."),
-  `chat` ("Chat about this project: CHF 0.30." from `CostLedgerRepo.chatSpendForProject`, first
+  `chat` ("Chat about this project: $0.30." from `CostLedgerRepo.chatSpendForProject`, first
   page only, when above zero); 404 "No such project.". `GET /sessions/:id/tasks`
   (`sessionTasksView`): the tasks the session worked on in the order it first ran them, what
   happened to each there, `now` (its `taskDisplay` label when its key differs) and the ledger's
@@ -9562,7 +9491,7 @@ their history to read. Every sentence is in `daemon/join-words.ts` (light, as
 moves in `project.join` (commands.md).
 
 - **The facts** (`JoinDeps` on `RuntimeApp.joinDeps`: the store, the person and agent ids, the
-  repository index, `identities`, `keptWaitWhen` and `chfPerUsd`). `sharedLinkOf(deps, project)`
+  repository index, `identities`, and `keptWaitWhen`). `sharedLinkOf(deps, project)`
   lists the other projects here that use one of its links (`projectsUsing`; the locator spelled
   as the oldest project spells it) and `sharesRepositoryWith` is the Overview's line
   (`ProjectCard.sharesRepositoryWith`, `sharedLinkSentence`: '"Site" and "Kite club" both work in
@@ -9575,7 +9504,7 @@ moves in `project.join` (commands.md).
   time, else `keptStartOf`, else `summary_cache.start_pending`). Each refusal is one sentence
   that says what to do first.
 - **The dialog's facts** (`joinPreview(deps, project, withIds)`, `JoinPreviewView`): per project
-  its counts (tasks open and done, open pull requests), spend so far in CHF, its budgets
+  its counts (tasks open and done, open pull requests), spend so far, its budgets
   (`sessionBudgetWords`, `projectBudgetWords`), who merges (repository projects only) and
   Research reads; the moves line, the stays line and the setting that applies.
 - **Work together for a project already here** (w8-together, OJ-11, W8-join-1/-2, ADR 0117
@@ -9602,7 +9531,7 @@ moves in `project.join` (commands.md).
   at}` (`joinedIntoOf`), the kept one has `settings.joined_from` (the index's keeper). Its card
   has `joinedInto` and the status line kind `joined` ('Joined into "Site" on 9 Nov.' with Open
   it, `project-status.ts`); the kept card `includesWorkOf`. `costView` adds `joinedSpend` ('Spent
-  in "Kite club" before it joined: CHF 3.20'), and its By task gives each task now in the project
+  in "Kite club" before it joined: $3.20'), and its By task gives each task now in the project
   its whole figure from `costLedger.byTaskOf` (the moved task's earlier rows stay booked to the
   closed project; the project's other rows as booked; d1116-budget-all BA-9), while the totals stay
   the project's own, `projectSessionsView` adds `joined` on its first
@@ -9736,8 +9665,8 @@ sentences from it); `daemon/run-indicator.ts` reads the store and re-exports the
   being drafted and the chat's conversation row are not sessions here (`isIntakeSession`); the
   critic's monthly calibration (a session on no project) is: "Forerunner · the critic's monthly
   check on known examples" with `explain` (`calibrationExplain`: on the API key "... it spends at
-  most CHF 8.00 a month of its own budget.", on the Claude plan "... it runs on your Claude plan,
-  within CHF 8.00 a month at API prices."), stoppable with Stop now and Stop all
+  most $8.00 a month of its own budget.", on the Claude plan "... it runs on your Claude plan,
+  within $8.00 a month at API prices."), stoppable with Stop now and Stop all
   (`runCalibration` registers it with the kill switch; `running.stopCalibration`).
 - **The words** (`runText`, at most 80 characters, titles shortened by `runFit`): 'Quote page ·
   the coder works on "Style the page"', '... · the critic checks "X"', '... · picks the next
@@ -9861,7 +9790,7 @@ and fixes it as the autonomy level allows. The pieces:
   stays at "Making the changes…". Tests: real-daemon-tasks.test.ts "l4-chat-carried, run L4" (both
   crash points, composed again on one home, read from `GET /inbox` and `GET /changes`).
 - **What the person reads**: the check's line in the session log (`session.task_checked`:
-  'Checked the task list after "Create the page": no change (CHF 0.03).'), each change's
+  'Checked the task list after "Create the page": no change ($0.03).'), each change's
   sentence, the result's 'Changed 2 tasks: split "Style the page"; added "Check the links".',
   and the one Update ('Quote page: did 3 tasks; changed 2 tasks.').
 
@@ -9890,12 +9819,9 @@ policy (SC-14), and one check of a project runs at a time (`withTaskCheckLock`).
 
 What a task check cost (A01, SK-hv-17, 2026-12-09; ADR 0008's amendment of that day): the
 session's "Checked the task list after ..." line (`checkAtBoundary`) and chat's "Checking the
-tasks cost ..." footer (`fixTasksInChat`) say `checkCostChf(store, run, rate)`: the CHF the cost
-ledger booked for the check's run (`costLedger.sum({ runId })`, `bookedChfOf`), its USD at the
-rate only when the ledger has no row. Before, the run's USD at today's rate (CHF 0.02 at 0.70
-and CHF 0.05 at 1.25 for a check booked as CHF 0.03 at 0.80). Tests: task-check.test.ts 'A01: the
-task check's line says the CHF its call booked (SK-hv-17)'; chat-fix-tasks.test.ts 'A01: chat's
-"Checking the tasks cost" says the CHF the check booked (SK-hv-17)'.
+tasks cost ..." footer (`fixTasksInChat`) say what the cost ledger booked
+for the check's run (`costLedger.sum({ runId })`, `bookedUsdOf`), the run's own count only when the
+ledger has no row. Tests: task-check.test.ts and chat-fix-tasks.test.ts (SK-hv-17).
 
 The results loop composes several pending task changes of one model turn into one card
 (`CommandLoop.recompose`): the separate cards are marked `chat_only` and cancelled, so the Inbox
@@ -9948,13 +9874,13 @@ hiding what it left out. What changed, item by item:
 - **The check's line is a person line** (L4-selftasks-108): `TASK_CHECKED_EVENT` lives in
   `daemon/event-audience.ts` (the runner re-exports it) and is in `PERSON_EVENT_TYPES`; a check
   that made no call (`called: false`) stays a detail. The runner books the check's cost on the
-  line's own row (`emit`'s cost), so the session page shows its CHF and the person-level lines
+  line's own row (`emit`'s cost), so the session page shows its cost and the person-level lines
   add up to the session's spend.
 - **What it left out is quoted** (L4-selftasks-103, ADR 0119 point 4): `FenceResult.quotes`
   (`CheckQuote`: the scanner-flagged evidence lines first, verbatim, then the model's `flagged`
   entries marked `by: "agent"`) is kept whether or not the set changes anything. A check with no
   change writes `quotedPhrase(first)` into its line ('Checked the task list after "X": no change;
-  a line of the report reads like an instruction and was left out ("…") (CHF 0.01).'; a model's
+  a line of the report reads like an instruction and was left out ("…") ($0.01).'; a model's
   entry reads 'the agent's check noted: "…"', never "a line of the report"); the event's
   payload carries `flagged`. In chat (`task-fix-tool.ts`) the reply says only
   `FIX_LEFT_OUT_SAID`; the quote is in the footer (`fixQuoteFooter`), which is never part of the
@@ -10235,7 +10161,7 @@ log's lines stay in `session/credential-words.ts`); the shapes are in
 - **The ask card's figure** (CS-8): the ask's estimate (compose's `ask`) adds the claimed and
   in-progress tasks' remaining estimates to the runnable ones (the task whose run met the stop is
   claimed while the card is filed), never above the session's work budget; `askCardWords` reads
-  "about CHF 0.40", "less than CHF 0.01" alone, or ", at a cost per use" with no figure known.
+  "about $0.40", "less than $0.01" alone, or ", at a cost per use" with no figure known.
 - **The runs-on line under "next" or a yes** (CS-10's walk; the review of the fix-up):
   `chooserBatch` gives a resting first choice up for the next saved credential that is not
   resting and can do the task (as the pick does) when the preset goes on with the next one, or
@@ -10413,7 +10339,7 @@ line, the Run rows, the result, the page's line, Costs, the notification, and co
   live check 4's L4-creds-8): after Cancel on a session waiting to go on, chat's "summary" and the
   facts the chat model reads (the first message's "Last session" and `session_last`) said "...;
   then your session goes on." while the Overview said "...; then it runs at your next Start.".
-  `lastSessionNow(store, project, chf)` (`conversation/project-facts.ts`) runs the stored
+  `lastSessionNow(store, project)` (`conversation/project-facts.ts`) runs the stored
   `last_session.summary` through `resultAfterWait` before either reads it, and the commands'
   `ports.resultNow` (composed here) does the same for `chatProjectSummary`. Tests: the real
   daemon's "l4-chat-answers, run L4" ("... a cancelled wait's result ..., also after a restart").
@@ -10474,7 +10400,7 @@ reply) and the real-daemon describe "l4-cred-engine, run L4".
 `session-list.test.ts` (d1109-sessions, ADR 0116): the words of the list as exact strings (each
 at most 100 characters, no id, no "intake", no USD), the two ended statuses, the started-by words
 and `resultTextNow`; a composed runtime on a home on disk runs a session that finishes one task,
-fails one after its retries and pauses one at its budget of CHF 0.40, and one the person stops
+fails one after its retries and pauses one at its budget of $0.40, and one the person stops
 mid-task, composes the runtime again and reads the same rows (with an older row's fallback); and
 a session that worked 2 minutes before its daemon died reads 2 min three days later, with its
 figure equal to its page's. The routes are tested through the UI's client in
@@ -11719,7 +11645,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   one Update (`lapsedCardUpdate`, loop/answered-cards.ts).
 - **A review that waits, in the chat's facts (l4-chat-carried, L4c-left-5).** The `# Last
   session` block (`lastSessionBlock`, project-facts.ts) says 'Review waits: "X" is done; its
-  review waits for room in its budget of CHF 0.40' for a paused item with `reviewWaits` (the
+  review waits for room in its budget of $0.40' for a paused item with `reviewWaits` (the
   Result line and the card say the work is done), never 'Paused: "X" at its budget'.
   conversation-agent 1.5.3 names the line in its facts list. Tests:
   `test/chat-carried-sentences.test.ts`, which also asserts every "fix the tasks" sentence and
@@ -11778,7 +11704,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   asks: '"X" needs your answer.' [Open it]), `limit` (a budget card at this month's cap, the
   project's budget or the subscription's share with no Continue and no question:
   `outerLimitHold(card, resetDay)` takes the card title's limit words and adds what changes it,
-  '"X" paused at the project's budget of CHF 0.06; raise it in Settings.' [Open Settings],
+  '"X" paused at the project's budget of $0.06; raise it in Settings.' [Open Settings],
   '...; raise it in Settings, or it resets on 1 December', '...; it resets on 1 December, or
   raise the share in Settings') or `paused` (the person's own pause: '"B" waits on "A", which you
   paused.' [Open Tasks]). `heldBlocker` builds the sentence; `start-blocked.ts` `heldFacts(store,
@@ -11792,8 +11718,8 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   says that outcome's line; `task.transition`'s ask to ready now reads it back as Resume and
   Reopen do (before: no line at all).
 - **Money words in the status note and the budget-stop notification (L4g-left-3).** runner.ts
-  `endedNote` and `producers.budgetStop` use `moneyWords` ("Spent less than CHF 0.01."); the
-  notification's strip of the result's money line also takes "Less than CHF 0.01.".
+  `endedNote` and `producers.budgetStop` use `moneyWords` ("Spent less than $0.01."); the
+  notification's strip of the result's money line also takes "Less than $0.01.".
 - **The project's own start waits (L4g-left-4).** `ProjectCard.startWait` is `goes_on` (a
   continuation: the run indicator carries it with Cancel) or `kept` (a Start kept for the reset:
   the project's line carries it with Cancel), from `startsWaitOf`; the header then offers no
@@ -11820,7 +11746,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
 
 - **Each waiting dependency says what holds it (blocking 2).** `held-words.ts` `heldDependency(h)`
   gives the Start dialog's waiting list `{ why, state, advice }` for a dependency that waits on the
-  person: "paused at the project's budget of CHF 0.06" with "Raise the project's budget in
+  person: "paused at the project's budget of $0.06" with "Raise the project's budget in
   Settings, or change what it waits for on the Tasks tab." (`outerLimitHold` now also returns
   `limit` and `raise`: "Raise the monthly cap in Settings", "Raise the share in Settings"),
   "which you paused" or "which is paused" with 'Resume "A", or change what it waits for on the
@@ -11883,7 +11809,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
 - Tests: packages/runtime/test/chat-fix-tasks.test.ts 'l4-chat-final, run L4' (composed twice on
   one store), task-proposal-sync.test.ts, pr-answers-takeout.test.ts, chat-final.test.ts,
   chat-carried-sentences.test.ts; chat-depth.test.ts and conversation-memory.test.ts assert the
-  exact stopped line "You stopped this answer: under CHF 0.01 spent." (L4h-left-2).
+  exact stopped line "You stopped this answer: under $0.01 spent." (L4h-left-2).
 
 ## l4-github-carried (run L4, 2026-11-24): Close, Try again, branch names, take-outs, merged-through words
 
@@ -12094,7 +12020,7 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   per policy, a compose twice while held, and the task's own budget binding first).
 - **An outer-limit stop's words** (L4i-left-28): the session status, the result's line and the
   review's stopped reason say the session ended before the limit ran out ("Ended before the
-  project's budget ran out", "Ended before this month's cap of CHF 0.23 ran out.", "the session
+  project's budget ran out", "Ended before this month's cap of $0.23 ran out.", "the session
   ended before this month's cap ran out") (`stop-words.ts` `sessionStatusText`, `result.ts`
   `stopWords`, `task-display.ts` `reviewStopWords`). The fixup made it one rule for the task
   too: `session/review-room-words.ts` (a leaf, so the UI's fake reads it) has
@@ -12105,9 +12031,9 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   project's budget ran out") and the outcome's `before` (runner.ts reads the rule; the result,
   the session's task rows and the Sessions row read `before` through `pausedBefore`) all follow
   it. Only a run that went past the limit (a call billed more than it was checked for, which the
-  stand-in's `FORERUNNER_BENCH_USAGE` does) says "paused at the project's budget of CHF 0.06";
+  stand-in's `FORERUNNER_BENCH_USAGE` does) says "paused at the project's budget of $0.06";
   then the session's words say "Stopped at the project's budget" too: `outerLimitPassed` (the
-  outcome's `spentChfMicro` against `stopCapChfMicro`) feeds `stopWords`, `sessionStatusText` /
+  outcome's `spentUsdMicro` against `stopCapUsdMicro`) feeds `stopWords`, `sessionStatusText` /
   `endedStatusText` (the badge, the Sessions row, the docs note), the `limitPassed` flag on
   `session.ended` (the log's end line) and the `budget_stop` notification's title. Cards filed
   before keep their stored titles.
@@ -12118,13 +12044,13 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   list's `countsOf` / `countsWords` count them apart (`tasks.reviewWaits` in the row, absent when
   none), and the runner's `session.ended` carries `reviewWaits` for the log's end line: the badge
   says "Ended: 1 review waits for room", the row "1 done, 1 review waits for room", the end line
-  "Session over: 1 done, 1 review waits for room. CHF 0.03.", and a session that did only that
-  task reads '"X" is done; its review waits for room in its budget of CHF 0.01.'. The log line is
-  '"X" is done; its review waits for room in the project's budget of CHF 0.01.'
+  "Session over: 1 done, 1 review waits for room. $0.03.", and a session that did only that
+  task reads '"X" is done; its review waits for room in its budget of $0.01.'. The log line is
+  '"X" is done; its review waits for room in the project's budget of $0.01.'
   (`reviewPausedWords`), as the row and the card say.
 - **No "budget used" sentence with room left** (L4i-left-30): the result's "Left for next time"
-  says "this session's CHF 5.00 was used" only when the session's own budget ended it or its
-  work budget has less than a centime left; else "it did not fit this session's work budget after
+  says "this session's $5.00 was used" only when the session's own budget ended it or its
+  work budget has less than a cent left; else "it did not fit this session's work budget after
   the tasks before it.".
 - **Mixed work under "then the other one"** (L4i-left-32): `billing.waits.waitingTasks` (compose)
   reads each ready task's own pick, read only, and lists the tasks that wait for a credential
@@ -12134,9 +12060,9 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   tasks' runs-on lines and says "the work waits for it." when every task waits.
 - **A run that goes on after a pause** (L4i-left-58, L4-money-110): the runner marks its
   `task.finished` `continued`, and `eventAudience` keeps that line for the person, so the
-  person's lines carry its CHF. live-early (W8j-lce-retrylogcost): a reviewed retry the critic
-  sent back keeps its line too ('The coder tried "X" again (CHF 0.02).'), and a run that could
-  not do the work has its CHF on the critic's line (`lineCost`); see "the session log" above.
+  person's lines carry its cost. live-early (W8j-lce-retrylogcost): a reviewed retry the critic
+  sent back keeps its line too ('The coder tried "X" again ($0.02).'), and a run that could
+  not do the work has its cost on the critic's line (`lineCost`); see "the session log" above.
 - **The session plan card** (L4i-left-27): `requestWords` shows the `plan:` card's options as
   "Approve" ("Starts the session with these tasks, in this order.") and "Reject" ("Nothing runs;
   the tasks stay ready and your next session asks again."); the stored options stay `approve`
@@ -12383,7 +12309,7 @@ brief's GitHub sections as a separate figure (see the area's report).
   Tests: `apps/ui/test/two-installs-feed-tail.test.ts` "W8d-left-9" (two homes through the UI's
   client), `test/project.test.tsx` "w8-feed-tail, wave 8" (the fake daemon's `heldByOthers`).
 - `daemon/project-status.ts`: a task paused at a limit no answer lifts reads 'Waiting for you:
-  "X" paused at the project's budget of CHF 0.06; raise it in Settings' with Open Settings
+  "X" paused at the project's budget of $0.06; raise it in Settings' with Open Settings
   (`outerLimitHold`, W8b-left-21). `views.ts` `mergedSinceLine` says a pull request closed
   without merging ('Since then: #4 was closed without merging.', L4i-left-9).
 - `session/peers.ts`: an accepted task whose pull request waits for Merge counts as open.
@@ -12487,7 +12413,6 @@ brief's GitHub sections as a separate figure (see the area's report).
   `QUIT_REASON`) reads "Forerunner closed before the plan from your brief was drafted.", as a
   crash does, never "Planning was stopped before it finished." (W8c-left-13).
 
-
 ## w8-feed-tail (2026-11-29): whose pull request it is, what GitHub shows after a merge
 
 - **One rule for another Forerunner's pull request** (W8d-left-2, D-W8-37):
@@ -12530,7 +12455,7 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
 - **A session that spent nothing shows no money** (W8d-left-20, design section 5 rule 5): the
   result's `cost` builder (`session/result.ts`) leaves the money out whenever the session spent
   nothing, whatever it ended on (before, only a session that ended to wait for its credential;
-  a session that only held a task read '"X" needs your decision (Inbox). CHF 0.00.'). A result
+  a session that only held a task read '"X" needs your decision (Inbox). $0.00.'). A result
   with nothing else to say is `NOTHING_RAN` ("Nothing ran."), never empty; it is no news for
   an Update (`NOT_NEWS`), and `sessionResultLines(f, told)` never adds it. w8i-tests-carried
   (W8e-left-74): no daemon path is known to reach it (it stays as the last resort): a session
@@ -12551,7 +12476,7 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   page follows the rule (the fix-up's review found it): the log's end line
   (`daemon/event-lines.ts` `session.ended`, which recovery's end goes through too) reads
   "Session over: 1 needs you." with no figure when `spentUsdMicro` is 0 (an amount above zero
-  keeps "CHF 0.04." or "Less than CHF 0.01."), and a task row's `spentWords`
+  keeps "$0.04." or "Less than $0.01."), and a task row's `spentWords`
   (`session-list.ts`, GET /sessions/:id/tasks) is empty when the session spent nothing on it, so
   the Session page shows no figure there. Tests: `test/w8-carried-tail.test.ts`,
   `apps/ui/test/sessions-tab.test.tsx` "w8-carried-tail, wave 8" and
@@ -12639,7 +12564,7 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   `startForPerson` (`session/resume-work.ts`) records `start: "refused"` with `start_refused` on
   the card, which `request-words.ts` `startWords` says ("no session started. Nothing can run
   until ..."; above the month's cap in one clause since the fix-up: "no session started, as it
-  needs more than what is left of your monthly cap (CHF 1.60)"). `quietStart` (prepared work, the plan-approval sync), the hands-off sweep, a kept
+  needs more than what is left of your monthly cap ($1.60)"). `quietStart` (prepared work, the plan-approval sync), the hands-off sweep, a kept
   start firing at the reset (dropped with `dropKeptStart`) and the resume after a credential
   came back ask `moneyRefusal`; `startSession` asks it for every start whose `by` is not
   `person` (a schedule, a continuation, a late answer). `rt.startCheck` and `refusedStart` read
@@ -12684,17 +12609,17 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   left of its budget (`reviewOnlyPriceUsdMicro`, `estimates/model.ts`) by the runner's
   `priceNow`, the plan item (`StaticPlanner.plan`'s `reviewWaits`) and the Start dialog's check
   (`startCheck`'s `priced`); the plan line and the session review measure that figure. Before,
-  each priced the whole estimate less the kept work (CHF 0.06 for a CHF 0.02 review). Tests:
+  each priced the whole estimate less the kept work ($0.06 for a $0.02 review). Tests:
   `test/task-budget-all.test.ts` "w8-start-money, wave 8" (the Start dialog, the plan line and
   the session review after a restart; W8b-left-27's learned estimate re-taught mid-session: the
   promise's figure is the session review's) and `apps/ui/test/real-daemon-start-check.test.ts`
   "w8-start-money, wave 8" (GET /projects/:id/start-check). The fake daemon keeps no kept result
   for a review, so it has no such task to price.
 - **A review under an outer limit is sized to it** (W8b-left-44): the check of the L4i reviewer's
-  card (a pause at the project's budget of CHF 0.06 whose figures showed room left) found that a
+  card (a pause at the project's budget of $0.06 whose figures showed room left) found that a
   task without a budget of its own was reviewed with no budget of its own: the critic's first
-  call asked the hooks for its worst case (CHF 0.09) and the review waited on a card although
-  CHF 0.05 was left for a CHF 0.02 review whose smallest first call is CHF 0.04. Now
+  call asked the hooks for its worst case ($0.09) and the review waited on a card although
+  $0.05 was left for a $0.02 review whose smallest first call is $0.04. Now
   `SessionRunnerDeps.outerRemainder` (the hooks' `outerRemainder`, as the executor caps a run)
   sizes the review to what is left of the project's budget or the month's cap, as under the
   task's own budget (BA-3): below its smallest first call it is not started (no critic Run row,
@@ -12838,7 +12763,7 @@ and composes again.
 
 - W8e-left-8 (ADR 0118 amended 2026-11-30): `StartGate.monthPause(req)` gives, for a start that
   names no budget whose project's session budget is above what is left of the month's cap, "This
-  month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month
+  month's cap has $1.60 left: the work pauses there until you raise the cap or the month
   ends." `refusals()` returns it as `GatePassed.monthPause`. `GET /projects/:id/start-check`
   without a budget, `POST /sessions`' answer and the phone's plain `start` row carry it as
   `monthPause`; a start that names a budget is refused at step 6 instead, as before.
@@ -12856,9 +12781,9 @@ and composes again.
 - W8e-left-9: the credential wake's money refusal for a kept start or continuation
   (`missKeptStart`, compose.ts) drops it with its one log line and records on the project's
   `summary_cache` (`start_missed`, session/start-missed.ts) the fact behind the line "Not
-  started at 10:02: this month's cap has CHF 2.40 left" (`StartsWait` kind `missed`,
+  started at 10:02: this month's cap has $2.40 left" (`StartsWait` kind `missed`,
   project-status.ts) and the first Next line "Your Start at 10:02 did not run: this month's cap
-  has CHF 2.40 left, below its CHF 4.00 budget." (views.ts; the words are computed when read,
+  has $2.40 left, below its $4.00 budget." (views.ts; the words are computed when read,
   see the fixup section below). The next start of the project clears it (`dropStartMissed` in
   compose's start path). It survives a restart. In tests, `SimulatedClock.set` is async: await it,
   or the scheduler's ticks never reach the reset.
@@ -12885,8 +12810,8 @@ and composes again.
   `missedWordsOf` in server.ts, for `GET /projects/:id`'s status line (`StartsWait` kind
   `missed`) and `GET /projects/:id/summary`'s first Next line (`projectSummary`'s
   `startMissedNext` fact): while what is left of the month's cap now is below the budget, "Not
-  started at 10:02: this month's cap has CHF 2.40 left" and "Your Start at 10:02 did not run:
-  this month's cap has CHF 2.40 left, below its CHF 4.00 budget." with the figure left now; once
+  started at 10:02: this month's cap has $2.40 left" and "Your Start at 10:02 did not run:
+  this month's cap has $2.40 left, below its $4.00 budget." with the figure left now; once
   it fits (the cap raised, the month turned), no line, and Next says "Your Start at 10:02 did not
   run: the month's cap had too little left then." The resume after a credential came back
   (`onGrant`, caller "credential back") records it through `missKeptStart` too. Before, the words
@@ -12894,7 +12819,7 @@ and composes again.
 - A start that names no budget and is kept for a credential's reset (`POST /sessions`, the phone's
   plain `start` row) is measured at its time (`missKeptStart`), so it never pauses at the cap: its
   answer's `monthPause` is `GatePassed.monthKept`, "It starts then only if this month's cap has its
-  CHF 5.00 budget left (CHF 2.40 now)." (`monthKeptSentence`), not the pause sentence.
+  $5.00 budget left ($2.40 now)." (`monthKeptSentence`), not the pause sentence.
   `RemoteCommandWatcher`'s `checkStart` answer carries it as `monthKept`.
 
 ## Your data and devices stay yours (w8f-own-devices, 2026-11-30, ADR 0123 amendment)
@@ -13455,14 +13380,14 @@ W8e-left-11's real-daemon case compared payload numbers (the `session.promised` 
 `estimateUsdMicro` against the sum of `planTasks[].estimateUsdMicro`) and had an "or says it
 changed" branch matching /changed from the plan card's/, a sentence no code writes, so it passed
 whatever the start line said. Now it reads the start line's text through GET
-/sessions/:id/events ('It promised 2 tasks, about CHF 0.26.') and the card's figure as the card
+/sessions/:id/events ('It promised 2 tasks, about $0.26.') and the card's figure as the card
 shows it (`intakeCardTotal` from InboxPage.tsx over GET /inbox), and asserts the exact line. The
 code never reprices between the card and Approve and start (both read the learned estimate
 then), so the 'changed' branch is gone. A mutation that prices the start line 10% higher fails
-the case ('It promised 2 tasks, about CHF 0.29.' against '... CHF 0.26.'); the old case passed it.
-A01 (2026-12-09) found the case red at the whole-centime rule: the card added its rows cut (CHF
-0.25) while the start line cut the sum (CHF 0.26). Both now say the rows' total (`rowsTotal`), so
-the same plan reads 'It promised 2 tasks, about CHF 0.25.'.
+the case ('It promised 2 tasks, about $0.29.' against '... $0.26.'); the old case passed it.
+A01 (2026-12-09) found the case red: the card added its rows cut (
+$0.25) while the start line cut the sum ($0.26). Both now say the rows' total (`rowsTotal`), so
+the same plan reads 'It promised 2 tasks, about $0.25.'.
 
 ### A task that waits for GitHub starts no session by itself (W8g-ghw2-handsoff)
 
@@ -13484,8 +13409,8 @@ named, then a task made ready beside it starts one).
 `GET /kill` left out a stopped project whose Continue where it stopped would be kept for a
 credential's reset (its blocker `startable`, the Start button "Start at 09:30"), so the person
 learned only after the reset, from the missed line, that the cap refused it. Now `monthPause` says
-for it "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left
-(CHF 2.40 now)." (`startGate.monthKeptAt(req, startLabel)`, words `monthKeptAtSentence` in
+for it "A session of Atlas starts at 09:30 only if this month's cap has its $5.00 budget left
+($2.40 now)." (`startGate.monthKeptAt(req, startLabel)`, words `monthKeptAtSentence` in
 daemon/start-words.ts), when the project's session budget is above what is left; the first stopped
 project with a sentence speaks. ADR 0118 has a dated amendment. Tests:
 real-daemon-start-check.test.ts "w8g-start-money, wave 8: the stopped bar says a kept Continue's
@@ -13495,7 +13420,7 @@ kept with `monthKeptSentence`); start-money-w8g.test.tsx (the bar's exact text o
 ### The missed-start line says what to do and never hides Stuck (W8f-left-26)
 
 `startMissedWords`' status reads "Not started at 10:02: raise this month's cap in Settings" (old:
-"Not started at 10:02: this month's cap has CHF 2.40 left"), within 80 characters also with a day
+"Not started at 10:02: this month's cap has $2.40 left"), within 80 characters also with a day
 in the time; the figure left now is said once, in Next. `projectStatusLine` gives it Open Settings
 (`/settings`) and checks it after Stuck, Docker and a credential's wait, just before the Ready
 lines (before: right after the other start waits, with no action). Tests:
@@ -13515,15 +13440,15 @@ and kept answer, and GET /kill read (before: `FAKE_SESSION_CAP_USD_MICRO` whatev
 
 The warnings of plan-approval.ts and late-approval.ts (`warnStartFailed`) quoted a refusal said in
 whole sentences after a colon, so they ran to three sentences with two things to do ("The plan you
-approved for X could not be started: That is more than what is left of your monthly cap (CHF
-1.60). Give the session less, or raise the cap in Settings. Start the agent by hand; it will
+approved for X could not be started: That is more than what is left of your monthly cap (
+$1.60). Give the session less, or raise the cap in Settings. Start the agent by hand; it will
 propose the plan again."), and the late answer's quoted the whole task title. Both now use
 `startFailedWarning(head, error, orElse)` (session/start-failed-words.ts): the refusal's first
 sentence as the reason (lower case after the colon when it starts with a common word, figures and
 quoted names kept whole, `refusalParts`), then one thing to do: the refusal's own next sentence when it starts with a verb, or
 the warning's ("Start the agent by hand; ..."). The late answer names the task with `shortTitle(60)`.
 The doc comment's "the the" is fixed. Exact text: "The plan you approved for Plan cap could not be
-started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or
+started: that is more than what is left of your monthly cap ($1.60). Give the session less, or
 raise the cap in Settings." Tests: real-daemon-start-check.test.ts "w8g-start-money, wave 8: a start
 that could not follow an answer is said in two sentences" (GET /inbox through the client: a plan
 approved while the cap is below the project's budget, the approval sync's start refused; a late
@@ -13531,7 +13456,7 @@ answer's follow-up with a long title); start-failed-words.test.ts.
 
 ### The month's cap refusal has one source (W8f-left-30)
 
-`monthRefusalSentence(leftChf)` (daemon/month-words.ts, no imports so the UI bundles it) is the
+`monthRefusalSentence(left)` (daemon/month-words.ts, no imports so the UI bundles it) is the
 start gate's `monthRefusal` text and the Start dialog's inline refusal of a typed budget, so the
 dialog says what to do as the daemon does; the fake daemon's 409 uses it too.
 
@@ -13750,7 +13675,7 @@ project the feed reads (a repository with its status issue on) whose last read (
 configured host and token, conditional reads; no model money), waited for at most
 `FEED_START_WAIT_MS` (5 s; a GitHub that does not answer leaves the last read, marked failed, so
 kept waits hold). Before, the check answered from the board's earlier read, so the dialog could
-say 'This session runs "X" (about CHF 0.02)' for a task the session's own fresh read then held
+say 'This session runs "X" (about $0.02)' for a task the session's own fresh read then held
 (the other's pull request for the same work, its merge, or a wait read since), and the session
 ran nothing. The dialog's budget field asks the check again as it is typed; within 10 s those
 checks answer from the read just made. The fake daemon answers from its state, which has no
@@ -13910,7 +13835,7 @@ passes the claim device) reaches recall (`RecallDeps.deviceId`, passed on as `se
 your other computer, last seen at 09:05' and no "It is working now." for a gone one, "It is
 working on your other computer now." (or "your cloud runner") for one seen lately. `# Working
 now` reads, exactly: '- A session on Club site is running on your other computer: "Fix the menu"
-(the coder); started 5 min ago, 3 steps, CHF 0.00 spent. This computer cannot stop it.' and, once
+(the coder); started 5 min ago, 3 steps, $0.00 spent. This computer cannot stop it.' and, once
 its computer is gone, '- A session on Club site is on your other computer, last seen at 09:05:
 "Fix the menu" (the coder); nothing here knows that it still works, and this computer cannot stop
 it.' Before, chat was told "is running" and "It is working now." for it. Tests:
@@ -13958,20 +13883,7 @@ session".
 
 ## The start-money tail (w8g-start-tail, 2026-12-02)
 
-### The plan card's CHF is the daemon's rate (W8g-sm2-rate, never cut)
-
-`planTaskViews` (daemon/plan-tasks.ts) takes the daemon's rate (`PlanTasksDeps.chfPerUsd`,
-server.ts passes `rt.chfPerUsd()`) and sends each plan task's figure as Money as well
-(`planTasks[].estimate`, `{ usdMicro, chfMicro }` at that rate; null where `estimateUsdMicro` is
-null; absent without the rate, as from an older service). The Inbox's plan card shows that CHF
-(apps.md), so the card and Approve and start's start line ("It promised 2 tasks, about CHF
-0.41.", event-lines.ts at the same rate) say one figure. Before, the card converted the USD
-figures at the UI's default of 0.80 while the start line used the daemon's rate
-(FORERUNNER_CHF_PER_USD, read in compose.ts into `lastRate`): with the variable at 1.25 the card
-said CHF 0.26 and the start line CHF 0.41 for one plan. Tests: real-daemon-budgets.test.ts
-"w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)" (composed with
-FORERUNNER_CHF_PER_USD=1.25: the rows and total as the card shows them, then the start line);
-start-tail-w8h.test.tsx (the card at the fake's `state.chfPerUsd`).
+### The plan card's figures on the phone (W8j-pm5-phoneplan)
 
 The phone's plan card (sk-carried-nc W8j-pm5-phoneplan, 2026-12-04, never cut): the phone reads
 the card from the state service, which has no registry, credentials or learned estimates. When
@@ -13979,9 +13891,8 @@ the intake files a plan card it keeps each task's figure on it as GET /inbox pri
 (`change_card.plan_figures`, task key to micro-USD; `IntakeDeps.planFigures`, wired in compose.ts
 to `planTaskViews` over `planEstimateUsdMicro` with the brief's GitHub sections, the same call
 server.ts makes; `planFiguresOf` leaves out the person's tasks and tasks with no figure). A
-failure keeps none. `storedPlanTaskViews(row, chfPerUsd)` (daemon/plan-tasks.ts) is that card's
-`planTasks` for such a reader: each task's kept figure (0 for the person's questions) with its
-CHF at the reader's rate, who the plan names, and nothing of where it runs or of notes (null). A
+failure keeps none. `storedPlanTaskViews(row)` (daemon/plan-tasks.ts) is that card's
+`planTasks` for such a reader: each task's kept figure (0 for the person's questions), who the plan names, and nothing of where it runs or of notes (null). A
 card with no kept figures (filed before) gives null, as an older service. The desktop keeps
 pricing the card now (`planTaskViews`); the two differ only once a task closes between the
 filing and the reading and the learned estimates move. Tests: real-daemon-sessions.test.ts
@@ -13993,12 +13904,12 @@ figure and the total the desktop's card says" (the stand-in's plan: the service 
 
 `monthKeptAtSentence` (daemon/start-words.ts, `GET /kill`'s `monthPause` for a stopped project
 whose Continue would be kept for a credential's reset) now reads "Continue starts Atlas at 09:30
-if this month's cap has CHF 5.00 left (CHF 2.40 now)." Its subject is the button, so it is true
+if this month's cap has $5.00 left ($2.40 now)." Its subject is the button, so it is true
 before the press (Allow sessions again starts nothing), and it is at most 100 characters (design
 section 5 rule 1): a name that does not fit is cut at a word (`shortTitle`), and with room for
 fewer than twelve characters the line names none ("Continue starts at Tue 1 Dec, 09:30 if ...").
-Old: "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF
-2.40 now)." (104 characters, over 120 with a long name or a day). The kept answer's own
+Old: "A session of Atlas starts at 09:30 only if this month's cap has its $5.00 budget left (
+$2.40 now)." (104 characters, over 120 with a long name or a day). The kept answer's own
 `monthKeptSentence` ("It starts then only if ...") is unchanged: it is said after the press.
 Tests: packages/runtime/test/start-tail-words.test.ts (exact text, long names and days, every
 case at most 100); real-daemon-start-check.test.ts's W8f-left-25 case and start-money-w8g.test.tsx's
@@ -14163,7 +14074,6 @@ Already true on this branch: w8h-github-words' fixup (0a9a6d11, W8g-ghw2-lastres
 packages/runtime/test/github-wait.test.ts "the pull requests a Start opened, or found GitHub still
 not answering for: one sentence each, at most three names".
 
-
 ## w8h-start-tests (wave 8, W8h, 2026-12-02)
 
 ### The test helper `settleSessions` says what it saw (W8h-flake-win)
@@ -14173,19 +14083,6 @@ it says to its 20 s failure ("still waiting after 20 s for the session to end (.
 that waits for a session's end on the scheduler's state, not only before a close, says where it
 stood. Why the UI suite's real-daemon cases now wait this way: testing.md, "Real-time waits on
 real work, and the watcher's tick in a case that polls".
-
-### The daemon's rate on the project card (W8h-st2-typedbudget)
-
-`ProjectCard.rate` (api-types.ts, appended and optional; views.ts `projectCard`): one US dollar in
-CHF at the daemon's rate, `money(1_000_000, chfPerUsd)` (FORERUNNER_CHF_PER_USD or the day's).
-GET /projects and GET /projects/:id carry it. It is the pair the project page hands New task, the
-drawer's Edit and the Start dialog, so a CHF budget the person types reaches the daemon in USD at
-the daemon's rate. Before, they used the project's budget as the pair, and a project with no budget
-of its own (Money 0/0, the default) carries no rate, so the UI's 0.80 was used: with the daemon at
-1.25 a typed CHF 1.00 was stored as USD 1.25 and read back as CHF 1.56. A card the state service
-serves has no `rate`; the UI then falls back to the first Money pair that carries one. Tests:
-real-daemon-budgets.test.ts "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's
-rate".
 
 ### Kept work is here only where its session ran (W8h-st2-nodevice)
 
@@ -14278,7 +14175,7 @@ a start check lapses its claim, so the words must come from the session, not the
 ### A gone computer's Sessions row says no "so far" (W8h-od3-sofar, never cut)
 
 `sessionRowView` passes `working: working && !gone.gone` to `spentWords`, so the row of a session
-whose computer was not seen lately reads "05:46 · under a minute · CHF 0.00", never "CHF 0.00 so
+whose computer was not seen lately reads "05:46 · under a minute · $0.00", never "$0.00 so
 far" (the words promised work that goes on). This computer's working rows and the other
 computer's seen rows keep "so far".
 
@@ -14446,52 +14343,11 @@ at most three named, titles shortened as every waiting line shortens them). Befo
 github-wait.test.ts "w8j-start-truth, wave 8: the sentence for the kept pull requests a Start
 opens beside its work"; the dialog's cases are in apps.md.
 
-w8j-start-truth (2026-12-04, W8j-chf-queuedstart and W8j-rvchf-sessioncap, never cut; ADR 0008's
-amendment of 2026-12-04): a session's budget is the CHF the person typed, and its USD is built at
-the rate of the moment the session starts. Root cause: the Start dialog sent USD at the rate of the
-press, the daemon kept that USD on a kept start (`KeptStart.budgetUsdMicro`) and on a queued
-`StartRequest`, and the session row stored USD only, so CHF 8.00 typed at 0.80 and started after a
-restart at 1.25 ran on USD 10.00 (CHF 12.50) and every screen said CHF 12.50.
-- `startBudgetAt(req, rate)` (session/triggers.ts) is the one helper: `budgetChfMicro` wins, else
-  `budgetUsdMicro`; it returns the CHF and the USD at that rate through `budgetAt`. A USD named
-  beside the CHF stands when it is that CHF's at the rate already (fixup2 of helpers-visible,
-  2026-12-08, money): a Continue's rest (the prelude's USD left, its CHF at the rate) runs on that
-  USD; before, the CHF alone was read back, and at 0.80 a USD no CHF micro reaches came back one
-  micro-USD more than was left (start-gate.test.ts "a start's USD that is its CHF's at the rate
-  stands", real-daemon-sessions.test.ts L4-money-207). A USD of another rate (a kept or queued
-  start) still gives way to the CHF; the fake daemon's POST /sessions does the same. POST /sessions
-  calls it as the body arrives (so the gate, the month check and the refusals read the USD of
-  now); `runSession`, `personStart` and `missKeptStart` (compose.ts) call it again when the start
-  starts; the cloud runner's start calls it too. `StartRequest.budgetChfMicro` rides the queue
-  and `sameStart` compares it.
-- `KeptStart.budgetChfMicro` (wiring/billing-pick.ts) is what a kept start stores; `keptOf` reads
-  one an earlier version stored with `budgetUsdMicro` only at `BUDGET_FILL_CHF_PER_USD` (0.80).
-  The start gate's `prelude` keeps a continuation's left as CHF (`budgetChfOfUsd` of the USD left),
-  and the runner keeps a credential wait's continuation as the CHF set less the CHF its ledger
-  booked, cut to whole centimes (`sessionLeftOf`, A01's SK-hv-2).
-- The runner writes `session.budget_cap_chf_micro` (migration 0013, runner option
-  `budgetCapChfMicro`) and puts `budgetCapChfMicro` on the `session.started` payload;
-  `startedCapChf` (daemon/event-lines.ts) says that CHF in the started line, else the USD at the
-  day's rate for an event an earlier version wrote. `sessionCapMoney` (daemon/views.ts) and
-  `sessionLeftOf` (daemon/left-money.ts) give the session view's `budgetCap`, the run bar's
-  `waitBlock.budgetLeft` and Continue's `budgetLeft` from the CHF column (the CHF set less the CHF
-  booked, cut to whole centimes).
-- GET /projects/:id/start-check takes `budgetChfMicro` beside `budgetUsdMicro` and builds the USD
-  the same way (`budgetChfMicro` wins when both come). `StartSessionBody.budgetChfMicro`
-  (daemon/api-types.ts) is the new field. Its real-daemon case (fixup-w8j-start-truth, validation
-  rule 3): real-daemon-budgets.test.ts "GET start-check with budgetChfMicro (CHF 8.00) at …", at
-  1.25 and 0.70 through the UI's client: the session budget is CHF 8.00 at the day's rate (USD 6.40
-  / 11.43), a task larger than the work of the CHF 5.00 default is the plan with it and the
-  dialog's larger task without it, and a USD figure sent beside the CHF is ignored. It fails when
-  the route reads another query name.
-Tests (all fail on the base): real-daemon-budgets.test.ts "w8j-start-truth, wave 8: a session's
-budget is the CHF typed, at the rate of the day it runs": kept at 0.80 with CHF 8.00, started after
-a restart
-at 1.25 (row USD 6.40 / CHF 8.00, session view `budgetCap`, started line "CHF 8.00") and then read at
-0.70 (USD 11.43), and the reverse; a kept start an earlier version stored as USD 10.00 runs on CHF
-8.00 at 1.25; a session that ended to wait at its limit reads CHF 8.00 and its left after a restart
-at 1.25, and its continuation runs on CHF 8.00 (USD 6.40). The fake daemon (apps/ui/test/
-fake-daemon.ts) takes `budgetChfMicro` on POST /sessions and on the start check the same way.
+w8j-start-truth (W8j-chf-queuedstart): `StartRequest.budgetUsdMicro` rides the queue (`sameStart`
+compares it) and a kept start (`KeptStart.budgetUsdMicro`), and `GET /projects/:id/start-check` takes
+it, so the Start dialog's answer is for the amount typed (real-daemon-budgets.test.ts "GET start-check
+with budgetUsdMicro"). The runner writes it on the session row and on `session.started`
+(`startedCapUsd`, daemon/event-lines.ts, says it in the started line).
 
 w8j-start-truth (2026-12-04, W8i-mb-alldone): a Start that waited for the session that did the
 project's last task finds every task done; its result (session/result.ts, the "nothing could run"
@@ -14516,20 +14372,6 @@ GitHub ..." line the same way while its unread mark is set. Tests: on-github.tes
 and 375 px, and "Read" again once GitHub answers); real-daemon-repository.test.ts's
 W8g-feed2-cutline case and two-installs-feed-tail.test.ts's now expect "Last read ..." under the
 unread line and "Read ..." after a read that works (both changed for this item).
-
-### The default monthly cap is stored at the daemon's rate (W8h-st5-capshown, never cut)
-
-compose.ts `configuredChfPerUsd(opts, env)`: the composer's `chfPerUsd`, else
-FORERUNNER_CHF_PER_USD, else 0.80. The first start's default monthly cap (CHF 150, beside its CHF
-figure) is stored in USD at it, the fixed rate source uses it and so does the first rate before the
-source answers. Before, the cap was stored at 0.80 whatever the variable said, so with 1.25
-Settings read CHF 150.00 (the stored CHF figure) while GET /me's `monthlyCap` and the Start
-dialog's "Left this month" read CHF 234.38 (USD 187.50 at 1.25), and the cap in force was the
-larger. A store made before this fix with the variable set keeps its USD figure until the person
-sets the cap (budget.set stores both again). Test: real-daemon-budgets.test.ts "w8f-words-fake, wave
-8: the default monthly cap at the daemon's rate" (Settings, /me and the start check say CHF 150.00,
-the row holds USD 120, also after a restart; failed before with 234375000 for /me and the month
-left).
 
 ### What the model reads of your other computer names your other computer (W8g-feed2-recall-login, never cut)
 
@@ -14612,7 +14454,7 @@ after). `snippetOf` (exported) centres a hit's 160 characters on the word of the
 fewest of the search's records hold (the earliest on a tie); before, around the first word found,
 so "page croissant" showed the page's first lines. A questions card's hit detail
 (`questionsDetail`) gives the answers alone, in their order ("Answer: Old town and the station
-quarter; CHF 5.00; Until 14:00."), and cuts the questions to the room they leave in the snippet
+quarter; $5.00; Until 14:00."), and cuts the questions to the room they leave in the snippet
 (never below 30 characters); what came of it follows only where it fits. Before, the questions
 took up to 120 characters and each answer repeated its question, so a card that asked three lost
 its later answers. The golden set also runs with the status kind's records beside the seeded
@@ -14726,16 +14568,6 @@ before, `"[^"\n]*"` found such a title mid-name, so after Use API key the rewrit
 real-daemon-tasks.test.ts 'w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with
 quotes whole'.
 
-**An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
-compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still
-the default a store made before 7818717 stored (CHF figure 150 in `notify_prefs.monthly_cap_chf_micro`
-beside USD 187.50, the amount at 0.80) is stored again in USD at `configuredChfPerUsd` (USD 120
-at 1.25), so Settings, GET /me and the start check give one figure. Any other pair is a cap the
-person set with budget.set (which stores both) and stays as set; nothing is written when the
-rate is 0.80. No migration: one row update at start, logged and skipped on a failure. Test:
-real-daemon-budgets.test.ts 'w8i-words-nc, wave 8: an old store's default monthly cap' (a store made
-at 0.80 opened twice at 1.25; a lowered cap stays as set).
-
 **The line when every task waits for GitHub stays true once GitHub answers (W8h-wr7-ghwaitline, never cut).**
 `projectStatusLine`'s branch for tasks that could not begin (display key `github`) reads
 `githubWaitStatus(n)` (daemon/project-status.ts): "1 task runs at your next Start once GitHub
@@ -14822,36 +14654,6 @@ every microtask after it has run) and the GitHub feed's close (the step just aft
 not have begun). With `await syncSettled()` taken out of close the case fails at once
 (`feedClosed: true`, `storeClosed: true`), whatever the machine's speed.
 
-**The default monthly cap carries a mark; no other cap is raised at start (W8i-wnc-capsibling, never cut).**
-The session lead's decision of 2026-12-03 03:50 UTC: "a monthly cap is never raised at start
-unless it is known to be the untouched default". compose's first start stores the default
-(CHF 150 at `configuredChfPerUsd`) with a mark: the USD amount it stored it at, in
-`notify_prefs.monthly_cap_default_usd_micro` (`MONTHLY_CAP_DEFAULT_KEY`, packages/commands
-budget.ts); budget.set and its Undo clear it. `defaultCapAtRate` stores a cap again at the
-daemon's rate (and marks the new amount) only when its mark is its present USD amount: a store
-made at 1.25 (USD 120) and started with no rate set now says CHF 150.00 on Settings, GET /me and
-the start check, enforced at USD 187.50. A cap lowered by its USD amount alone (start-gate's
-cases) no longer matches its mark and is never raised. An unmarked store keeps W8h-wf6-capmigrate's
-rule (the 0.80 pair of a store made before 7818717), now only when it lowers the cap. Every other
-cap keeps its USD amount, and Settings (settings-view.ts `capMoney`) and budget.set's sentences
-(`monthlyCeilingOf`) give the stored CHF figure only while it is that amount at the daemon's rate
-(`capChfShown`, half a centime of slack), else the amount at the rate, as GET /me and the start
-check do. No migration (the mark is a `notify_prefs` key). The fake daemon has one rate and needs
-no change. Tests: real-daemon-budgets.test.ts 'w8i-carried-minor, wave 8: the default monthly cap is
-stored again at a new rate, and no other cap is raised' (made at 1.25 and started twice with no
-rate; a cap the person set, then 1.25 and 0.70; the default lowered by its USD amount, then 0.70),
-and the W8h-wf6-capmigrate case 'a cap the person set ... stays as set' now asserts Settings and
-GET /me both say CHF 156.25 (before, Settings said the stored CHF 100.00). The fixup of
-2026-12-03 (review of 83739a81) adds the paths those cases did not walk, each failing without its
-line: the W8h-wf6-capmigrate old-store case takes the mark off after its first start (a store
-made before this version has none), so it fails when the unmarked branch never lowers; 'an old
-store's default (no mark) ... started at 0.70: never raised' fails when it raises; 'the person sets
-the cap back to CHF 150 at the rate the default was stored at' fails without budget.set's clear;
-'the Undo of a lowered cap puts CHF 150 back ... also when the store kept the mark through the
-change' fails without the Undo's clear (an earlier version's change keeps the mark, so only the
-Undo's own clear is tested there). packages/commands/test/monthly-cap-mark.test.ts holds the same
-two clears and `capChfShown` at the command boundary.
-
 **Every reader of the live estimates reads them as the Start dialog does (W8i-tc-estlag, never cut).**
 w8i-tests-carried refreshed the live estimates (`refreshEstimates`: the tasks closed outside a
 session folded, a task Redo, Try again or Reopen opened again taken out) before the Start dialog,
@@ -14868,8 +14670,8 @@ sample is out; done again: counted once). The fixup of 2026-12-03 (review of 837
 per other reader. The ask card: credential-ask-figure.test.ts 'w8i-carried-minor, wave 8: the ask
 card reads the estimates as the Start dialog does after a Redo' (cred-world; a done task redone
 while the session's next run is held, then the subscription's limit at the following run: the card's
-"about CHF x" is the Start dialog's figure; without the ask's fold it said CHF 0.35 beside the
-dialog's CHF 0.52). Chat's start warning: real-daemon 'after a Redo, 'start a session' in chat
+"about $x" is the Start dialog's figure; without the ask's fold it said $0.35 beside the
+dialog's $0.52). Chat's start warning: real-daemon 'after a Redo, 'start a session' in chat
 reads back the larger-task warning ...' (a work budget between the redone task's learned and
 cold figures). It is fresh by two paths, the start gate's check in `session.start`'s plan and its
 own fold: either alone keeps the case green, both removed fail it. The kept start
@@ -14994,100 +14796,6 @@ Undo anywhere in the chain takes its part out. Test: join-lessons.test.ts 'w8i-c
 8: a lesson follows a chain of joins'. Not built: NB's L4-chat-101 (the app's own recall after a
 second absence claim; see the area's report).
 
-**The monthly cap is the CHF figure the person set, at any rate (w8i-fake-drift, W8i-chf-anchor, never cut, 2026-12-03).**
-ADR 0008 point 2 (amended 2026-12-03) and the session lead's decision of 2026-12-03 08:15 UTC: the
-cap is its CHF figure and every reader builds the USD it compares against from that figure at the
-day's rate with `monthlyCapAt` (packages/commands): `DynamicCaps` (each budget check; its fourth
-argument is the daemon's `chfPerUsd`), the start gate's `monthLeftUsdMicro` (start check, POST
-/sessions, the phone's Start, chat's start, Continue), a session's startup checklist (the brief's
-budget line and the 80% warning; `ChecklistInput.chfPerUsd`, the runner passes its rate), the
-credential ask card's room, `wakeLimitWaits`' month limit, chat's room and one-off offer, the
-specialist approval's testing share (`SpecialistApprovalDeps.chfPerUsd`), GET /me's `monthlyCap`
-and Settings' `human.monthly_cap` row. Before, each read the row's USD amount, so CHF 100.00 set
-at 0.80 (USD 125) allowed and showed CHF 156.25 at 1.25. At start, `monthlyCapAtStart` (it
-replaces `defaultCapAtRate`) stores the USD amount at the daemon's rate beside the figure (for
-readers outside the daemon), takes off the old `monthly_cap_default_usd_micro` mark, and gives a row
-with no CHF figure its figure once, at that start's rate; a cap of 0 is left alone. The first
-start stores CHF 150 with no mark. Tests: apps/ui/test/real-daemon-budgets.test.ts 'w8i-fake-drift,
-wave 8: the monthly cap is the CHF figure the person set, at any rate' (CHF 100 at 0.80, then 1.25
-and 0.70 with spend and a refused start; the default at both rates; three old-store rows), the
-W8h-wf6-capmigrate and W8i-wnc-capsibling cases rewritten to the rule; test/dynamic-caps.test.ts
-and test/checklist-month-cap.test.ts. Cases that lowered the cap by its USD amount alone now set it
-as the person does, in CHF through budget.set (test/month-cap.ts `setMonthlyCapChf`; the
-real-daemon file has its own); a raise in a world with no desktop row is confirmed on a paired
-desktop. The session budget follows the same rule: `sessionCapFromSettings` (loop/commands.ts)
-takes the day's rate as its fourth argument and builds the USD of the project's session budget
-(`session_cap_chf_micro`) and of a budget set until a time (the override's `cap_chf_micro`) from
-the CHF figure; every compose caller passes `chfPerUsd()` (the start gate's `sessionCapOf`, a
-session's cap, chat's room, the ask card), and commands' `sessionBudgetOf` does the same for
-budget.set, Settings and session.start. A row with no CHF figure, or a caller with no rate, keeps
-its USD amount. Tests: real-daemon-budgets.test.ts 'a project's session budget set at CHF 8.00 at
-0.80, started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
-test/session-cap-rate.test.ts. The project budget, task budgets, plan share and wrap-up line are
-not built this way yet (listed in the area's report).
-
-**Every budget the person sets is the CHF set (w8j-chf-budgets, 2026-12-03; ADR 0008's amendment of
-2026-12-03).** compose opens the store with `chfPerUsd` (the daemon's rate), so the project, task
-and billing source repositories build each budget's USD from its CHF as a row is read; the
-planner, the runner, the caps hook, the budget card and the views read that pair (`budgetAt`).
-POST /projects, POST /projects/:id/tasks and PUT /tasks/:id take `budgetChfMicro` (wins over
-`budgetUsdMicro`). The plan allowance resolves through `configPlanAllowance(subscription, rate)`:
-`config.json`'s `planChfMonthly` at the day's rate, else its `planUsdMonthly`
-(`planAllowanceOfChf`; the billing object's `planAllowance` is a getter, the route sets it).
-`seedBillingSources` writes `planChfMicro` beside `planUsdMicro`. A monthly job's run cap is
-`jobBudgetUsdMicro(settings, rate)` (jobs/calibration.ts): `budget_chf` at the rate, else
-`budget_usd`; `calibrationSettingsOf` and `handoverSettingsOf` take the rate, and settings-view
-shows a stored `budget_chf` as set. The wrap-up line follows: a run's cap is its budget's USD at
-the rate, so `budgetLineWords` reads back the CHF set and `wrapUpText`'s share is the share of
-the CHF. The Start dialog's session budget (`budgetUsdMicro` on POST /sessions) stays USD, used
-at once. The index re-exports `defaultSessionCapUsdMicro` for callers without the billing package.
-Tests: real-daemon-budgets.test.ts "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.25 (project
-and task budgets, old-store restarts, the allowance, a job's run cap), test/budget-pause.test.ts
-("the wrap-up line follows the budget's CHF"), test/plan-allowance-route.test.ts.
-
-**A store an earlier version wrote reads the CHF set (w8j-chf-budgets, the old-store check of
-2026-12-04; ADR 0008's amendment of 2026-12-04).** The earlier version's Settings kept a job's run
-cap and the allowance as USD only, so at 1.25 they read CHF 9.38 (set 6), CHF 6.25 (set 4) and CHF
-250.00 (set 160). `jobRunChf(settings)` (jobs/calibration.ts) is a job's run cap as the CHF set:
-`budget_chf`, else a `budget_usd` alone at 0.80 (`BUDGET_FILL_CHF_PER_USD`, migration 0012's rate);
-`jobBudgetUsdMicro` and settings-view's `withRunChf` both read it, so Settings and the run's cap
-agree. `fillPlanChfOfSettingsSave` (setup/plan-allowance-routes.ts) runs in compose before the
-allowance is worked out: config.json with `planUsdMonthly` and no `planChfMonthly`, and a newest
-`settings.plan_allowance` audit row that stored that USD, gets the CHF that save typed
-(`planChfMonthly`); the billing row then keeps `planChfMicro` (`seedBillingSources`) and
-`planAllowanceSetAt` stays. A USD given another way matches no save and stays the USD given.
-Tests: real-daemon-budgets.test.ts "w8j-chf-budgets, wave 8: a store an earlier version wrote reads
-the CHF the person set", test/plan-allowance-route.test.ts "an allowance an earlier version saved
-reads the CHF typed".
-
-**A monthly job's default run cap is CHF (w8j-carried-rest, W8j-chf-jobdefaults; ADR 0008's
-amendment "a monthly job's default run cap is CHF").** With no run cap set the calibration ran on
-USD 10 and the handover test on USD 5, so Settings said CHF 12.50 and CHF 6.25 at 1.25. The
-defaults are `DEFAULT_CALIBRATION_RUN_CHF` (8, jobs/calibration.ts) and `DEFAULT_HANDOVER_RUN_CHF`
-(4, jobs/handover.ts); `jobDefaultUsdMicro(chf, rate)` builds their USD at the day's rate (at 0.80
-without one, so `DEFAULT_CALIBRATION_SETTINGS.budgetUsdMicro` is still 10_000_000).
-`calibrationSettingsOf` and `handoverSettingsOf` use it for a value with no cap (the missing-value
-path included). settings-view's `withRunChf(value, defaultChf, rate)` sends `budget_chf` (the
-default when none is set) and `budget_usd` at the rate on both rows, so the dialog
-(`runChfInitial(value, defaultChf)` in apps/ui SettingsFields.tsx) opens at the CHF and sends the
-USD of the CHF typed at the day's rate; the calibration row's description names CHF 8.00 at every
-rate. The calibration session's `budgetChfMicro` is `calibrationRunChfMicro(prefs)`, the CHF as
-set (before, the USD at the rate turned back). Test: real-daemon-budgets.test.ts "w8j-carried-rest,
-wave 8: the monthly jobs' default run caps are CHF" (0.70, 0.80, 1.25: Settings' rows and
-description, and the caps `calibrationSettingsOf` and `handoverSettingsOf` give).
-
-**The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
-compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:
-`sessionCapFromSettings` with the day's rate and, for a project with no session budget,
-`defaultSessionCapUsdMicro(chfPerUsd())` from `@forerunner/billing` (CHF 5.00 at the rate). The
-Start dialog's figure, a start, the credential ask card, the kept start, the kept-start refusal,
-the start gate's `sessionCapOf` and POST /sessions' check all read it; commands' `sessionBudgetOf`
-and the cloud runner use the same helper. Before, the default was a USD constant
-(`DEFAULT_SESSION_CAP_USD_MICRO`, USD 6.25): at 1.25 Settings said CHF 5.00 while the Start dialog
-and the session's cap were CHF 7.81. Tests: real-daemon-budgets.test.ts 'w8i-redo-words, wave 8: the
-default session budget is CHF 5.00 at any rate' (0.70, 0.80, 1.25: Settings, the Start dialog,
-the session's row and the Sessions view), runner.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
-
 **The result names at most three tasks held by others' pull requests (w8i-redo-words, W8h-ghwd-lefttoothers, 2026-12-03).**
 `leftToOthersLines` (session/result.ts) groups the tasks a Start left to another Forerunner's pull
 request by kind (`same_work`, `needs_files`, `same_work_merged`) and says each kind in one sentence,
@@ -15128,7 +14836,7 @@ Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):
 - the Overview's `changedFiles` (views.ts) leaves out the `task.files` of such a task (before,
   "Changed by the last session: offline.md" for a change that is nowhere any more).
 `monthKeptAtSentence` (start-words.ts) always names the project: with no room for twelve
-characters of the name it leaves out "(CHF 2.40 now)" instead (before, the name, so with several
+characters of the name it leaves out "($2.40 now)" instead (before, the name, so with several
 stopped projects the bar did not say which one). Tests: real-daemon-github-waits.test.ts
 'w8g-start-tail, wave 8: kept work for GitHub that is gone ...' (holdgone, changed for this design),
 test/redo-words-w8i .test.ts, test/start-tail-words.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
@@ -15237,10 +14945,10 @@ session/review-room-words.ts, sources/repository-words.ts). The guard now reads 
 
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is
-`reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of CHF 0.08 may leave too little for its
+`reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of $0.08 may leave too little for its
 review, which then waits for Continue." under the task's row, never its title again; the Start dialog keeps
 `reviewMayWaitLine` with the title. `planCardLine` under ask says "<head>: your API key needs your yes (about
-CHF 0.25)." and drops the figure when the line would run over `PLAN_CARD_LINE_MAX` (100; before, "you are asked
+$0.25)." and drops the figure when the line would run over `PLAN_CARD_LINE_MAX` (100; before, "you are asked
 before your API key is used (...)" ran 104 to 117). The weekly memory consolidation card, the rejected lessons'
 warning, the session review's correction and the CI Update say their plurals in words ("1 proposed change", "all
 2 checks passed"), never "(s)". Tests: credential-policy-view.test.ts, writing-rules.test.ts, loop-memory.test.ts,
@@ -15561,7 +15269,7 @@ by Quit" (the push held at GitHub, the session's end slowed by 1.5 s, the runtim
 the session's log read "Stopped: Forerunner was closed", never "Interrupted", and the one pull
 request is open).
 
-## One sentence for one fact, the CHF as set (w8j-plain-words, 2026-12-04)
+## One sentence for one fact (w8j-plain-words, 2026-12-04)
 
 **A Start that found every task done says "Ended: nothing was left to run" (W8j-rvst-nothingran,
 never cut).** A Start that waited behind the session doing the project's last task ran nothing.
@@ -15577,52 +15285,17 @@ reads it from the handoff, so the session page, its Sessions row and the end lin
 Test: real-daemon-sessions.test.ts "w8j-plain-words, wave 8: ... a Start that found every task
 done".
 
-**The start check's CHF is built from the CHF (W8j-fxst-floorfirst, never cut: money).**
-`startCheck` takes the session budget's CHF (`sessionBudgetChfMicro`) beside its USD and returns
-`sessionBudgetChfMicro` and `workBudgetChfMicro` (the CHF less `round(CHF × reserve share)`).
-`startCheckNow` (compose.ts) passes the CHF asked, else the project's CHF from its settings
-(`sessionCapFromSettings(...).chfMicro`, new), else the default CHF 5.00; `GET
-/projects/:id/start-check` passes the typed CHF (`startBudgetAt(...).chfMicro`) and builds
-`sessionBudget` and `workBudget` from those CHF figures. The oversize and left-out sentences and
-the chat's oversize warning read the same CHF (`workBudgetChfOf`, oversize-view.ts), and so does
-the session result's `workBudgetChfMicro` (runner.ts) when the session has a CHF cap. Before, CHF
-8.00 at 0.70 gave a work budget of CHF 6_399_999 micro (the floored USD turned back). The USD the
-work may use is unchanged. Test: real-daemon-sessions.test.ts "GET start-check at %s with CHF %i".
-
-sk-carried-nc (2026-12-04, W8j-rvpw-floorpaths, never cut: money): every Start reader goes through
-that one CHF-first check, `startCheckNow(projectId, usd?, chf?)`. Before, only the dialog's route
-passed the CHF; chat's refusal check (`startBlocked`, through the start gate), its larger-task
-warning (`startWarning`, which built its own check with fewer deps), the start gate's
-`deps.startCheck` (every start: POST /sessions, chat, the phone, Approve and start, Continue), the
-kept start's reader (`startKeptWhen`) and POST /sessions' "Use API key" path asked with the USD
-only, so their sentences turned the floored USD back (CHF 6_399_999 micro for CHF 8.00 at 0.70).
-The CHF set now goes with the USD: `CommandPorts.startBlocked` takes `opts.budgetChfMicro`,
-`startWarning` and `keepStart` a third `budgetChfMicro` (chat's `StartPlan.budgetChf`, the CHF
-typed or the project's), `StartGateDeps.startCheck` a third `budgetChfMicro` (the request's), and
-chat's `startSession` request carries `budgetChfMicro` as POST /sessions does, so the session runs
-on the CHF set (`startBudgetAt`) and a kept chat start keeps that CHF, not the USD turned back.
-Test: packages/runtime/test/start-check-chf-readers.test.ts (composed at 0.70, the module's
-`startCheck` wrapped to record each check a reader reads: the dialog, chat with CHF 8 and with
-the default, the gate, POST /sessions and its "Use API key" path each read exactly 6_400_000 and
-4_000_000 micro-CHF; before, the readers other than the dialog read none and fell back to the USD).
+**Every Start reader asks one check (W8j-fxst-floorfirst, W8j-rvpw-floorpaths).** `startCheckNow(projectId,
+usd?)` (compose.ts) answers the dialog's route, chat's refusal and larger-task warning, the start gate,
+the kept start's reader and POST /sessions' "Use API key" path, with the amount asked, else the
+project's budget; `workBudgetUsdMicro` is that less the reserve share, and the oversize and left-out
+sentences read it (`workBudgetUsdOf`, oversize-view.ts).
 
 sk-carried-nc (2026-12-04, W8j-rvpw-appliedcap, never cut: money, test only): the case that
-reads the Inbox line of a confirmed monthly cap ("Raised the monthly cap from CHF 150.00 to CHF
-250.00.") now also reads what was stored, so the line and the cap cannot drift apart: the human
-row's `notify_prefs.monthly_cap_chf_micro` is the CHF set and `monthly_cap_usd_micro` its USD at
-the rate of the change (USD 312.50 at 0.80), and GET /me's `monthlyCap` says both. Started again
-at 1.25, the CHF set stays and its USD is built again at that rate (USD 200.00, stored by
-`monthlyCapAtStart` and read back), per ADR 0008 point 2. Test: real-daemon-tasks.test.ts "a change
+reads the Inbox line of a confirmed monthly cap ("Raised the monthly cap from $150.00 to 
+$250.00.") now also reads what was stored, so the line and the cap cannot drift apart: the human
+row's `notify_prefs.monthly_cap_usd_micro` is the amount set, and GET /me's `monthlyCap` says it. Test: real-daemon-tasks.test.ts "a change
 whose sentence ends in Undo ...".
-
-**A start line an earlier version wrote reads its session's CHF (W8j-mg3-startedline, never
-cut).** `GET /sessions/:id/events` and its stream fill a `session.started` event's missing
-`budgetCapChfMicro` from the session row (`withStartedChf`, views.ts; migration 0013 filled the
-row's CHF, and a session's cap never changes after its start). Before, the line turned the USD
-into CHF at the day's rate: a CHF 7.00 session started at 0.80 read "CHF 10.94" at 1.25 beside a
-meter that read CHF 7.00. Test: real-daemon-sessions.test.ts "a session an earlier version started
-(its started line USD only) says the CHF it was set to at every rate, after a restart". ADR 0008's
-amendment of 2026-12-04 (w8j-plain-words) records both.
 
 **No request id in a commit, a model's tool result or the Updates screen (W8i-mb-commitid,
 W8i-mb-modelid, W8i-mb-watchid).** The commit that records the Inbox answers in a project's
@@ -15675,48 +15348,12 @@ Quit waits for a Merge pressed in the app" (the record and `client.task` reason 
 the process ends and after the restart, with no `retryWaiting` by hand) and hooks.test.ts
 "sk-carried-nc, SK: afterToolCall books an answered call".
 
-**W8j-rvcr-allowdefault, W8j-rvcr-allowformat (never cut: a money figure).** The plan
-allowance's default was `DEFAULT_PLAN_USD_MONTHLY` (USD 50) said at the day's rate, so Settings
-and the setup question offered CHF 62.50 at 1.25 and CHF 35.00 at 0.70. `setup/plan-allowance.ts`
-now has `DEFAULT_PLAN_CHF_MONTHLY` (40): `resolvePlanAllowance(candidates, chfPerUsd)` builds the
-default with `planAllowanceOfChf` at the rate given (compose passes `lastRate`, the Settings
-route its view's rate, the wizard and `wiring/billing-pick.ts` `chfPerUsdOfEnv`), so the seeded
-row keeps `planChfMicro` and the store rebuilds its USD each day. `isEarlierDefault(limits)` (USD
-50, no CHF) marks a row an earlier version seeded with the old default; `billing-pick` does not
-count it as the row's own value, so it gets the CHF default. `chfAMonth(chfMicro)` ("CHF 160.00 a
-month") is the one way the question (`planAllowanceQuestion()`, no rate argument now), the
-accepted and refused summaries and `describePlanAllowance` say an allowance; Settings already
-says it the same way. `DEFAULT_PLAN_USD_MONTHLY` stays for `isEarlierDefault` only. The tests are
-the sk-carried-nc describes in `test/plan-allowance-route.test.ts` and `apps/ui/test/real-daemon-budgets.test.ts`.
+**W8j-mg4-loglines.** What was spent is always read from the ledger's own sum (`bookedMoney(sum)`,
+views.ts; `bookedUsdOf`): the project's spend, a task's, the Costs view, the drawer's runs, the
+Continue sentence, a credential's month and "Left this month".
 
-**W8j-mg4-loglines (never cut: a money figure).** ADR 0008 point 2 (amendment of 2026-12-04,
-sk-carried-nc): a figure of what was spent reads the CHF booked with it, never the USD at today's
-rate. `views.ts` has `bookedMoney(sum, rate)` (a ledger sum's `chf_micro` when it has entries;
-the USD at `rate` without any), `bookedRate(sum, rate)` (the sum's CHF over its USD) and
-`bookedRates(store, sessionIds, rate)` (one lookup per session, one query per 500). Readers:
-`projectView` spend, `taskView` spent (`spentChfMicro` beside `spentUsdMicro`, from `byTaskOf`'s
-CHF in `projectTaskViews`), `costView` (totals, buckets, by task and by credential at
-`bookedMoney`, by specialist at the window's `bookedRate`), the task drawer's runs
-(`task-display.ts` `sessionRatesOf`, a copy because task-display may not import views) and
-`GET /projects/:id/runs` (`bookedRates`), `sessionLeftOf(s, ledgerSum, rate)` (the Continue
-sentence, the credential wait and its kept continuation), `PlanUsage.monthChfMicro` (billing-pick
-`planUsageOf`) for Settings' `monthSpent`, `StartGate.monthLeftMoney` for the start check's
-`monthLeft` and the month sentences (`leftWords` in `start-gate.ts`; `startMissedNow` takes
-`leftChfMicro`). The session page's lines (`GET /sessions/:id/events` and its SSE frames) read at
-`bookedRateOf(sessionId)`: the session's booked rate, else the rate its `session.started` line
-stored (`budgetCapChfMicro` over `budgetCapUsdMicro`), else today's. Stored text (a summary, an
-Update already sent) is never rewritten. Test: real-daemon-budgets.test.ts "sk-carried-nc, SK: what
-was spent reads the CHF booked with it at every later rate" (on the base it read CHF 0.02, 0.01,
-0.11, 8400, 19600 and 149980400 at 0.70).
-
-The start gate's refusals compare with the same figure: `monthLeftUsdMicro` is
-`monthLeftMoney().usdMicro`, the CHF left (the CHF set less the CHF booked) at today's rate, so a
-session budget is refused exactly above the "Left this month" the check shows. Before, the USD
-left was the cap's USD at today's rate less the USD spent: CHF 100 set, USD 37.50 spent at 0.80
-and read at 1.25 showed CHF 70.00 left but refused every budget above CHF 53.13. Tests:
-real-daemon-budgets.test.ts "W8i-chf-anchor" cases (USD 40 at 1.25 then USD 40 at 0.70: CHF 22.00
-left, was CHF 44.00; the fake's month figures at 1.25: CHF 70.00 left, USD 56) and
-fake-drift-w8i.test.tsx "CHF 100 set, then the rate moves to 1.25".
+The start gate's refusals compare with the same figure (`monthLeftMoney().usdMicro`), so a session
+budget is refused exactly above the "Left this month" the check shows.
 
 ## Stop while a session prepares (sk-stopfix, 2026-12-06)
 
@@ -15836,7 +15473,6 @@ answer is not "stopped", waits for the agent to be free and checks the session e
 "Stopped by you". With the kill registered 400 ms after `session.started` (the review's experiment)
 it fails at once ("expected +0 to be 1"; without that check, "expected 'stopped' not to be
 'stopped'"), in 3.4 s.
-
 
 ## Silent waits on GitHub (U-112, 2026-12-14)
 
@@ -16018,7 +15654,7 @@ the result says what held it at its last try (the reason says the same).
 Cases: 'live-early fixup 4: GitHub's rate limit at the critic's accept ...' in
 `apps/ui/test/real-daemon-github-limit.test.ts` (GitHub unreachable while the coder works, then the
 stand-in's secondary limit on the open at the critic's call; a restart between; failed before with
-'...it opens at your next Start once the limit lifts.\nNothing left. CHF 0.01.'), and the builder's
+'...it opens at your next Start once the limit lifts.\nNothing left. $0.01.'), and the builder's
 case in `packages/runtime/test/github-wait.test.ts`.
 
 ### The Last result says a limit-held pull request once beside Next (live-early fixup 4, 2026-12-07)
@@ -16055,7 +15691,7 @@ for its limit), now also through one helper for the counts, `keptPullRequestsWai
   A Start whose new task was done while GitHub's limit refused an earlier session's kept pull
   request said 'Did 1 task: "New". GitHub's limit on changes is reached until ..., so the pull
   request of "Kept" did not open: ... This session left 1 reviewed pull request for you to merge.
-  Nothing left. CHF 0.01.' The runner now gives the result `ResultFacts.prsWaitingToOpen`, the
+  Nothing left. $0.01.' The runner now gives the result `ResultFacts.prsWaitingToOpen`, the
   project's done tasks whose pull request waits to open at the session's end (`endState.all`
   through `keptPullRequestsWaiting`, here or on the other computer, this session's or an earlier
   one's), and "Nothing left." is not said while one waits. `prWaits` goes through the same helper.
@@ -16076,7 +15712,7 @@ its gone check (`openOrKeepWaiting`), and the UI's fake daemon (its Next and `pu
 Cases: 'live-early fixup 4: a Start that does a new task while GitHub's limit holds an earlier kept
 pull request' in `apps/ui/test/real-daemon-github-limit.test.ts` (the stand-in's secondary limit
 refuses only the first pull request the Start opens, `times: 1`; failed before with '... Nothing
-left. CHF 0.01.', then, with the hold file removed, with the whole limit sentence in the Last
+left. $0.01.', then, with the hold file removed, with the whole limit sentence in the Last
 result), and the builder's, the helper's and `limitResultNow`'s cases in
 `packages/runtime/test/github-wait.test.ts`.
 
@@ -16266,14 +15902,14 @@ source"). A failed read counts as no room. The caps, the refusals and the start 
 (`helpers-room.test.ts`, which finds each boundary through the start check's route and by
 running sessions: the task's budget on the API key and on the subscription, the session's
 budget, and the Start estimate with and without a helper's sample;
-`real-daemon-helpers-visible.test.ts` "a task budget of CHF 0.012 ... promises a helper only if
-the run can start one" and "a coder task with no budget of its own in a session of CHF 0.02"). The
+`real-daemon-helpers-visible.test.ts` "a task budget of $0.012 ... promises a helper only if
+the run can start one" and "a coder task with no budget of its own in a session of $0.02"). The
 plan card's own call (`server.ts`, GET /inbox: the plan's tasks and the project's session work
 budget handed to `lineFor`) is read through the route too (fixup3 of helpers-visible, item G):
 `helpers-room.test.ts` "the plan card says the coder's line only where its task has room in the
 project's session budget" puts the card on the same side of the Start dialog's boundary, and
 `real-daemon-helpers-visible.test.ts` "the plan card promises helpers only where its tasks have
-room in the project's session budget" reads the card at CHF 0.02, CHF 20 and CHF 0.02 again
+room in the project's session budget" reads the card at $0.02, $20 and $0.02 again
 through the UI's client; each fails when the card's call drops the tasks or the session's budget. The estimates count a helper row's
 cost in its task's work cost and keep `helperShare(specialist)` over the newest 20 samples.
 `task.late_cost` (`LATE_COST_EVENT`) says what a stopped run reported after it returned, and
@@ -16295,7 +15931,7 @@ running helper row as killed like any other. Tests: `helpers-records.test.ts`,
 
 Tests: `helpers-core.test.ts` (token, closed list, hooks backstop, brief), `helpers-copy.test.ts`
 (the copy, its git data, the sweep, the parent's `.git` byte for byte), `helpers-run.test.ts`
-(every refusal at the centime edge and every way a helper ends, with real tokens, budget and
+(every refusal at the cent edge and every way a helper ends, with real tokens, budget and
 copy), `helpers-composed.test.ts` (the composed daemon on an API key and on Claude Code: money
 invariants task = runs = ledger, session = ledger, person lines with Details off and on, and
 `helper_used`, for every way a helper ends: finished, refused near the cap, its share spent,
@@ -16350,28 +15986,24 @@ fence), folds the ask and the asker's word onto their own lines (`clauseOf`, as 
 a cap in USD as its cost line ("Stopped at its cap of USD 0.1000"; before, "its cap of " with no
 figure). The injection suite's `to_critic` cases play it through the real critic (`testing.md`).
 fixup2 of helpers-visible (item C): a helper stopped by one of the person's limits names it with
-its CHF figure, as the session's own end does ("The coder's helper stopped at this month's cap of
-CHF 0.01 after ..."; the drawer's "Stopped at this month's cap of CHF 0.01"). `run.ts`
+its figure, as the session's own end does ("The coder's helper stopped at this month's cap of
+$0.01 after ..."; the drawer's "Stopped at this month's cap of $0.01"). `run.ts`
 `stopCapOf` keeps the cap the drivers' `budget_exceeded` refusal named (`error.capUsdMicro`, the
 hooks' month or project cap, `SessionBudget`'s session cap) for the month, project, session and
 task levels, never for its own share (its line says its own cap) or the subscription's share; it
 travels as `stoppedByCapUsdMicro` on the step, the `helper.finished` payload and the
 `helper_result` artifact, and `helperCapWords(stoppedBy, cap, limit)` says it at the session's
 rate (an event without it reads as before). Tests: `helpers-visible.test.ts` "a helper stopped by
-a limit of the person's names that limit with its CHF figure, on every reader" (the log line,
+a limit of the person's names that limit with its figure, on every reader" (the log line,
 `describeEvent`, the drawer) and `real-daemon-helpers-visible.test.ts` "a helper stopped by this
 month's cap" (the month's cap lowered in Settings while the helper's first call is answered; the
-line and the drawer say the CHF that `GET /me` shows).
-U-104 part A's suite run: the log and the drawer read a session's money at its booked rate (its
-ledger's CHF over its USD, each entry rounded), a hair under the day's, so the person's CHF 0.01
-(USD 0.0125 at 0.8) read back as CHF 0.00999 and was cut to "less than CHF 0.01". The helper now
-keeps the cap's CHF at the day's rate when it stops (`stoppedByCapChfMicro`, from the executor's
-`chfPerUsd` port, on the step, the `helper.finished` payload and the `helper_result` artifact),
-as the session's end keeps `stopCapChfMicro`, and `limitWordsOf` (`helpers/event-line.ts`) says
+line and the drawer say what `GET /me` shows).
+The helper keeps the cap that stopped it (`stoppedByCapUsdMicro`, on the step, the
+`helper.finished` payload and the `helper_result` artifact), as the session's end keeps `stopCapUsdMicro`, and `limitWordsOf` (`helpers/event-line.ts`) says
 that figure on every reader; an event or row without it reads its USD as before. Test:
 `helpers-visible.test.ts` "a limit of the person's that stopped a helper reads as Settings shows
 it, at any booked rate"; across a restart, `real-daemon-helpers-visible.test.ts` "a helper stopped
-by this month's cap: ... the same after a restart" (the line and the drawer read the stored CHF
+by this month's cap: ... the same after a restart" (the line and the drawer read the stored figure
 after the daemon starts again on the same home).
 
 **The used measure (HL-12).** `helpers/used.ts` runs once the asker's run ended:
@@ -16588,15 +16220,15 @@ ended "Done". Now (the owner's route (i): new tasks wait):
   and title, `capUsdMicro` and `spentUsdMicro` unless `plan`, `text`), a person event
   (`event-audience.ts`) whose line is its `text` (`event-lines.ts`): `outerLineLogText` in
   `session/stop-words.ts` ('"Write the second page" did not start: no new task starts past 80% of
-  this month's cap of CHF 1.00; raise it in Settings, or wait for next month.'; up to three
+  this month's cap of $1.00; raise it in Settings, or wait for next month.'; up to three
   titles, then "and N more"; the cap at the session's rate). A session that skipped tasks there
   ends `completed` with stop reason `budget_month_line`, `budget_project_line` or
   `budget_plan_line` (`lineStopReasonOf`, `lineLevelOf`; not a budget stop for
   `isBudgetStopReason`, the session row stays `completed`, a person's stop at the end still wins
-  as `stopped_by_message`) and `stopCapChfMicro` for the month and the project. The badge is
+  as `stopped_by_message`) and `stopCapUsdMicro` for the month and the project. The badge is
   `lineStatusText` ("Stopped at 80% of this month's cap"), the result's stop sentence and the Inbox
   Update's added sentence `lineSentence(level, cap, true)` ("No new task started past 80% of
-  this month's cap of CHF 1.00: raise it in Settings, or wait for next month."; the project's
+  this month's cap of $1.00: raise it in Settings, or wait for next month."; the project's
   "raise it in Settings."; the share's "press Start next month, or raise its allowance first."),
   and the leftover line says '"X" did not start.' instead of "is ready to continue"
   (`result.ts`). The ways out are `lineWayOut`'s. Nothing starts by itself past a line (the
@@ -16647,7 +16279,7 @@ cap or the project's budget no new task starts (U-116)", and "this month past it
 project past its line"), `tasks.test.tsx` ("U-116") and the state API's `push.test.ts` (the
 three warnings with their ways out). One case changed with the rule:
 `budget-pause.test.ts`'s third case under "a stop at the month's cap names the month" began a new
-task at 90% of the month's cap (CHF 0.01 left, "too little to wrap up") and woke it after a raise.
+task at 90% of the month's cap ($0.01 left, "too little to wrap up") and woke it after a raise.
 That start no longer happens, so the case now asserts that the task does not start (no run, the
 line's words, its row) and runs the same budget-resume checks on the two tasks the case's earlier
 runs paused at the cap; the month's "too little to wrap up" words with nothing kept for a review

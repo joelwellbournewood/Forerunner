@@ -17,7 +17,7 @@ The runtime is the same code in every run mode; only the storage adapter and the
 | Agent runtime | `packages/runtime` | Capability tokens, enforcement hooks, agent drivers (in-process loop, Claude Agent SDK), model ladder, briefs, context layer, sandboxes, sessions, the `fr` CLI |
 | Commands | `packages/commands` | One registry for every action; intent parsing, change cards, risk-based confirmation, change log and undo (spec Q) |
 | Shared state | `packages/state` (schema, migrations, SQLite and Postgres adapters, repositories, claims) and `services/state-api` (Hono over Postgres, realtime, receipts, device auth, GitHub mirror) | Source of truth for tasks, messages, claims, costs, reviews, decisions |
-| Billing | `packages/billing` | Billing sources, routing policy, pricing, CHF rates, cost ledger, caps, estimate tracking |
+| Billing | `packages/billing` | Billing sources, routing policy, pricing, cost ledger, caps, estimate tracking |
 | Memory | `packages/memory` | Lessons in three scopes, retrieval under a token budget, consolidation, promotion |
 | Critic | `packages/critic` | Independent review by tier, findings, verdicts, calibration |
 | Voice | `packages/voice` | STT, TTS, VAD, the voice loop, latency measurement, providers |
@@ -61,7 +61,7 @@ staged by the runtime itself (ADR 0015); "Update and restart" ends the daemon wi
    open a PR through the git host adapter, request a critic review at the task's tier.
 5. Every model call passes `beforeModelCall` (kill state, wall clock, steps, caps) and every tool call
    passes `beforeToolCall` / `afterToolCall` (allowlist, paths, domains, autonomy, secrets, injection
-   wrapping, audit). Costs go to the ledger in USD micro-units with CHF at the day's rate.
+   wrapping, audit). Costs go to the ledger in US dollars (whole micro-dollars).
 6. Session end: docs, task states, memory, project summary, cost ledger updated; handoff message to the
    peer; notification to the human.
 

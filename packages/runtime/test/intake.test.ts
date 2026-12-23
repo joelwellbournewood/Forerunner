@@ -307,13 +307,13 @@ describe("PM intake (A.2): the brief becomes docs, milestones, tasks and a first
         expect.objectContaining({ key: "ci", estimateUsdMicro: coderBand }),
       ]);
       // d1116-budget-all (BA-6): the card's stored words name no figure; its rows and total are
-      // the daemon's, the Start dialog's figures with each task's review. Before: "(~CHF 0.12)"
-      // after the plan and "1. Scaffold the repository (~CHF 0.10)".
+      // the daemon's, the Start dialog's figures with each task's review. Before: "(~$0.12)"
+      // after the plan and "1. Scaffold the repository (~$0.10)".
       expect(row.why).toContain("a first-session plan of 2 tasks. Approve");
-      expect(row.why).not.toContain("CHF");
+      expect(row.why).not.toMatch(/\$|USD|CHF/);
       const firstLine = row.steps.find((st) => st.startsWith("First session:")) ?? "";
       expect(firstLine).toContain("1. Scaffold the repository");
-      expect(firstLine).not.toContain("CHF");
+      expect(firstLine).not.toMatch(/\$|USD|CHF/);
       // W8-guide-3 (D-W8-9): the numbered name the reply gave is the day's name on the card.
       expect(Object.keys(prop.docs)).toContain("docs/decisions/2026-03-05-stack.md");
       expect(Object.keys(prop.docs)).not.toContain("docs/decisions/0001-stack.md");

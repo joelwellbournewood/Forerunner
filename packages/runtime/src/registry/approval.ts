@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { DEFAULT_CHF_PER_USD, type PricingTable } from "@forerunner/billing";
-import { monthlyCapAt } from "@forerunner/commands";
+import type { PricingTable } from "@forerunner/billing";
 import { type Clock, errorMessage, ForerunnerError, join, log } from "@forerunner/platform";
 import type { HumanRequestRow, JsonObject, StateStore } from "@forerunner/state";
 import { loadEvalTasksLite, PROCESS_SANDBOX_REFUSED } from "../models/eval-runner.ts";
 import type { EvalRunnerPort, EvalRunOutcome } from "../models/watch.ts";
-import { chfText } from "../money-words.ts";
 import type { EffortLevel } from "../provider/types.ts";
+import { usdWords } from "../session/money-words.ts";
 import { isPidAlive } from "../update/lock.ts";
 import { specialistAnswer } from "../wiring/request-answers.ts";
 import {
@@ -174,11 +173,6 @@ export interface SpecialistApprovalDeps {
   onPromoted?: (def: SpecialistDef) => void;
   /** Whether a process id is alive (default: `isPidAlive`, signal 0); injected by tests. */
   processAlive?: (pid: number) => boolean;
-  /**
-   * W8i-chf-anchor: the day's CHF per USD the monthly cap's CHF figure is built at
-   * (`monthlyCapAt`); 0.80 (the documented default) when none is given.
-   */
-  chfPerUsd?: () => number;
 }
 
 export type SpecialistApplyOutcome =
@@ -1096,7 +1090,7 @@ export class SpecialistApprovals {
           : "";
       return keep(
         "over_budget",
-        `its eval set may spend up to ${chfText(ceiling)}; the approval eval budget is ${chfText(budget)}${left}`,
+        `its eval set may spend up to ${usdWords(ceiling)}; the approval eval budget is ${usdWords(budget)}${left}`,
       );
     }
     if (record) {
@@ -1284,9 +1278,7 @@ export class SpecialistApprovals {
   private async evalBudget(): Promise<{ budget: number; shareLeft: number | null }> {
     const perRun = this.deps.evalBudgetUsdMicro ?? DEFAULT_APPROVAL_EVAL_BUDGET_USD_MICRO;
     const human = await this.deps.store.human.get(this.deps.humanId);
-    const cap = human
-      ? monthlyCapAt(human, this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD).usdMicro
-      : 0;
+    const cap = human?.monthly_cap_usd_micro ?? 0;
     const share = Math.floor(cap * APPROVAL_TESTING_SHARE);
     if (share <= 0) return { budget: perRun, shareLeft: null };
     const rows = await this.deps.store.auditLog.list({

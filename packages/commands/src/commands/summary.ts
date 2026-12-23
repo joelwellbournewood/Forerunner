@@ -1,4 +1,4 @@
-import { unitsDown } from "@forerunner/billing/cents";
+import { usdWords } from "@forerunner/billing/cents";
 import { ForerunnerError } from "@forerunner/platform";
 import type { JsonObject, ProjectRow } from "@forerunner/state";
 import { z } from "zod";
@@ -36,11 +36,7 @@ interface SummaryCache {
 }
 
 /** Plain text for TTS: name, goal, stage, last session, the next three steps, questions, spend. */
-export function spokenProjectSummary(
-  p: SpokenSummaryProject,
-  spendUsdMicro: number,
-  chfPerUsd: number,
-): string {
+export function spokenProjectSummary(p: SpokenSummaryProject, spendUsdMicro: number): string {
   const s = (p.summary_cache ?? {}) as SummaryCache;
   const next = Array.isArray(s.next_steps) ? s.next_steps.filter((x) => typeof x === "string") : [];
   const open = typeof s.open_questions === "number" ? s.open_questions : 0;
@@ -52,9 +48,8 @@ export function spokenProjectSummary(
     last ? `Last session: ${last}` : "No session yet.",
     next.length ? `Next: ${next.slice(0, 3).join("; ")}.` : "",
     `${open} open question${open === 1 ? "" : "s"}.`,
-    // A01 (ADR 0008; SK-hv-17): the CHF booked (callers pass the booked rate), in whole
-    // centimes toward zero; before, the USD at the day's rate, rounded half-up.
-    `Spent ${(unitsDown(Math.max(0, Math.round(spendUsdMicro * chfPerUsd)), 2) / 100).toFixed(2)} francs.`,
+    // A01 (ADR 0008; SK-hv-17): the amount booked.
+    `Spent ${usdWords(spendUsdMicro)}.`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -113,14 +108,7 @@ function notAloudWords(reason: string | undefined): string {
 
 async function textOf(ctx: Parameters<CommandDef<SummarySpeakParams>["run"]>[1], p: ProjectRow) {
   const spend = await ctx.store.costLedger.sum({ projectId: p.id });
-  const today = await ctx.ports.chfPerUsd(ctx.clock.nowIso());
-  // SK-hv-17: the CHF the ledger booked, as the project's header says it (its rate is the
-  // booked CHF over the USD); nothing booked yet reads at today's rate.
-  const booked =
-    spend.entries > 0 && spend.usd_micro > 0 && spend.chf_micro > 0
-      ? spend.chf_micro / spend.usd_micro
-      : today;
-  return spokenProjectSummary(await withResultNow(ctx, p), spend.usd_micro, booked);
+  return spokenProjectSummary(await withResultNow(ctx, p), spend.usd_micro);
 }
 
 /**

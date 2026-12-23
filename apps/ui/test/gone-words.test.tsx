@@ -40,7 +40,7 @@ function liveEvents(harness: Harness): StreamOptions {
  * sentences). Once the person's other computer was not seen within the claim's TTL, the run bar,
  * the session page's badge and the Sessions row said when it was last seen, yet the task its
  * session held read "Running" (with Stop, "Its run stops now") on its Tasks row, in its drawer and
- * in the session page's "Tasks in this session"; the Sessions row read "CHF 0.00 so far"; and the
+ * in the session page's "Tasks in this session"; the Sessions row read "$0.00 so far"; and the
  * session page kept the run's present-tense budget line under "Its task when last seen". The
  * fake daemon builds each as the daemon does (real-daemon-core.test.ts 'w8f-words-fake, wave 8: a
  * task your gone computer's session holds is never called running').
@@ -58,7 +58,7 @@ const GONE_LABEL = "On your other computer, last seen at 09:05";
 const GONE_DETAIL =
   "Your other computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes on if it wakes.";
 const RUN_LINE =
-  "This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping at least CHF 0.48 to finish.";
+  "This run may spend $2.40: before a step that could take it past $1.92 it is told to wrap up, keeping at least $0.48 to finish.";
 
 const rowOf = async (id: string) =>
   (await screen.findAllByTestId("task-row")).find(
@@ -84,7 +84,7 @@ function otherComputersSession(harness: Harness, where: "gone" | "seen"): Sessio
     status: "running",
     startedAt: "2026-11-30T09:00:00.000Z",
     endedAt: null,
-    budgetCap: money(4_000_000),
+    budgetCap: money(3_200_000),
     spent: money(0),
     stepCap: 200,
     steps: 0,
@@ -106,7 +106,7 @@ function otherComputersSession(harness: Harness, where: "gone" | "seen"): Sessio
       sessionId: s.id,
       seq: 1,
       type: "task.started",
-      text: `The writer started "${task.title}" (about CHF 0.03).`,
+      text: `The writer started "${task.title}" (about $0.03).`,
       payload: { taskId: "task_3", title: task.title, specialist: "writer" },
     },
     {
@@ -223,27 +223,27 @@ describe("w8f-words-fake, wave 8: a gone computer's session says nothing of what
       setWidth(width);
       const harness = createHarness();
       // w8i-words-nc (W8e-left-73): a session that spent nothing names no amount, so this one
-      // has spent something (before: "CHF 0.00 on your API key").
-      otherComputersSession(harness, "gone").spent = money(500_000);
+      // has spent something (before: "$0.00 on your API key").
+      otherComputersSession(harness, "gone").spent = money(400_000);
       renderApp("/projects/proj_atlas/sessions", harness);
       const tab = await screen.findByTestId("sessions-tab");
       const live = await within(tab).findByTestId("session-row-working");
       const line = within(live).getByTestId("session-row-line");
-      expect(line).toHaveTextContent(/ · 5 min · CHF 0\.40 on your API key$/);
+      expect(line).toHaveTextContent(/ · 5 min · \$0\.40 on your API key$/);
       expect(line).not.toHaveTextContent("so far");
     });
 
     it(`W8h-od3-sofar at ${width} px: a working row of this computer still says 'so far'`, async () => {
       setWidth(width);
       const harness = createHarness();
-      // w8i-words-nc (W8e-left-73): with something spent (before: "CHF 0.00 so far ...").
-      otherComputersSession(harness, "seen").spent = money(500_000);
+      // w8i-words-nc (W8e-left-73): with something spent (before: "$0.00 so far ...").
+      otherComputersSession(harness, "seen").spent = money(400_000);
       harness.daemon.state.runsElsewhere = {};
       renderApp("/projects/proj_atlas/sessions", harness);
       const tab = await screen.findByTestId("sessions-tab");
       const mine = await within(tab).findByTestId("session-row-working");
       expect(within(mine).getByTestId("session-row-line")).toHaveTextContent(
-        / · CHF 0\.40 so far on your API key$/,
+        / · \$0\.40 so far on your API key$/,
       );
     });
   }

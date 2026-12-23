@@ -1,8 +1,7 @@
-import { formatChf } from "@forerunner/billing";
+import { usdWords } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import type { HumanRequestRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
-import { moneyWords } from "../session/money-words.ts";
 import { elsewhereOf, goneComputerStatus, isIntakeSession, namesOf } from "../session/recovery.ts";
 import {
   type LastSessionOutcome,
@@ -46,9 +45,9 @@ import { shortTitle, withoutIds } from "./task-words.ts";
  * in `startedByWords`; d1109-onerepo-join adds the joined project's line in
  * `projectSessionsView`; d1109-run-visible makes `workingWords` read its run view.
  *
- * Money: one figure per session, the cost ledger's CHF as booked, read when shown (ADR 0008,
+ * Money: one figure per session, the cost ledger's, read when shown (ADR 0008,
  * U-074): the list row, the session page's "Spent of this session's budget" and the result's
- * cost sentence on the session page and the Overview all read `spentOf`, so a rate change, a
+ * cost sentence on the session page and the Overview all read `spentOf`, so a
  * restart, a recovery or a stopped run's late booking never leaves two amounts for one session.
  * No stored text is rewritten (`resultTextNow` replaces the cost sentence when the text is
  * shown); an Update or a notification already sent keeps the amount it said.
@@ -285,7 +284,7 @@ export function sessionGist(r: SessionRecord): string {
     const limits = [...new Set(r.paused.map((t) => t.limit).filter(Boolean))];
     const at = limits.length === 1 && limits[0] ? limits[0] : "a budget";
     // fixup-w8-l4-leftovers (L4i-left-31): done tasks whose review waits for room are said as
-    // their rows say it (before: '"X" paused at its budget of CHF 0.01.').
+    // their rows say it (before: '"X" paused at its budget of $0.01.').
     if (r.paused.every((t) => t.reviewWaits))
       return fitted(titles(r.paused), (names) =>
         r.paused.length === 1
@@ -543,7 +542,6 @@ export function startedByWords(row: Pick<SessionRow, "plan" | "trigger">): strin
 /** One session's spend, as the ledger booked it, and the kinds of credential that paid. */
 export interface SessionSpend {
   usdMicro: number;
-  chfMicro: number;
   entries: number;
   /** Billing-source kinds with spend (`api_key`, `subscription`, `plan_credits`, `fake`). */
   kinds: string[];
@@ -557,9 +555,8 @@ export async function sessionSpends(
   const out = new Map<string, SessionSpend>();
   if (!sessionIds.length) return out;
   for (const s of await store.costLedger.sumsBySessionAndSource(sessionIds)) {
-    const cur = out.get(s.sessionId) ?? { usdMicro: 0, chfMicro: 0, entries: 0, kinds: [] };
+    const cur = out.get(s.sessionId) ?? { usdMicro: 0, entries: 0, kinds: [] };
     cur.usdMicro += s.usd_micro;
-    cur.chfMicro += s.chf_micro;
     cur.entries += s.entries;
     if (s.sourceKind && s.usd_micro > 0 && !cur.kinds.includes(s.sourceKind))
       cur.kinds.push(s.sourceKind);
@@ -569,16 +566,15 @@ export async function sessionSpends(
 }
 
 /**
- * The one figure of a session: the ledger's sum as booked (its CHF at each booking's rate);
- * a row with no ledger row at all reads its own counter at today's rate.
+ * The one figure of a session: the ledger's sum as booked (its amount at each booking's rate);
+ * a row with no ledger row at all reads its own counter.
  */
 export function spentOf(
-  spend: Pick<SessionSpend, "usdMicro" | "chfMicro" | "entries"> | undefined,
+  spend: Pick<SessionSpend, "usdMicro" | "entries"> | undefined,
   row: Pick<SessionRow, "spent_usd_micro">,
-  chfPerUsd: number,
 ): Money {
-  if (spend && spend.entries > 0) return { usdMicro: spend.usdMicro, chfMicro: spend.chfMicro };
-  return { usdMicro: row.spent_usd_micro, chfMicro: Math.round(row.spent_usd_micro * chfPerUsd) };
+  if (spend && spend.entries > 0) return { usdMicro: spend.usdMicro };
+  return { usdMicro: row.spent_usd_micro };
 }
 
 const CREDENTIAL_ORDER = ["api_key", "subscription", "plan_credits"] as const;
@@ -589,19 +585,19 @@ const CREDENTIAL_NAME: Record<(typeof CREDENTIAL_ORDER)[number], string> = {
 };
 
 /**
- * "CHF 0.80 on your API key", "CHF 0.80 of your Claude subscription's allowance" (a subscription
- * is measured against its allowance, never charged), "CHF 0.80 of your plan credits", "CHF 0.80
- * on your API key and your Claude subscription" when both paid, "less than CHF 0.01 on your API
- * key"; no credential words on the stand-in. `working`: "CHF 0.40 so far on your API key".
+ * "$0.80 on your API key", "$0.80 of your Claude subscription's allowance" (a subscription
+ * is measured against its allowance, never charged), "$0.80 of your plan credits", "$0.80
+ * on your API key and your Claude subscription" when both paid, "less than $0.01 on your API
+ * key"; no credential words on the stand-in. `working`: "$0.40 so far on your API key".
  */
 export function spentWords(
-  spend: { chfMicro: number; kinds?: readonly string[] },
+  spend: { usdMicro: number; kinds?: readonly string[] },
   opts: { working?: boolean } = {},
 ): string {
   // w8i-words-nc (W8e-left-73; design section 5 rule 5): a session that spent nothing names no
-  // amount (before, "CHF 0.00" on its row beside a summary that names none).
-  if (spend.chfMicro <= 0) return "";
-  const amount = `${moneyWords(formatChf(spend.chfMicro), spend.chfMicro)}${opts.working ? " so far" : ""}`;
+  // amount (before, "$0.00" on its row beside a summary that names none).
+  if (spend.usdMicro <= 0) return "";
+  const amount = `${usdWords(spend.usdMicro)}${opts.working ? " so far" : ""}`;
   const kinds = CREDENTIAL_ORDER.filter((k) => (spend.kinds ?? []).includes(k));
   if (kinds.length === 0) return amount;
   if (kinds.length === 1) {
@@ -615,12 +611,12 @@ export function spentWords(
 }
 
 /** The result's cost sentence for an amount, as the result's own builder writes it. */
-function costSentence(chfMicro: number): string {
+export function costSentence(usdMicro: number): string {
   const builder = RESULT_LINE_BUILDERS.find((b) => b.name === "cost");
   const [s] =
     builder?.build(
       {} as ResultFacts,
-      { spentChfMicro: chfMicro } as LastSessionOutcome,
+      { spentUsdMicro: usdMicro } as LastSessionOutcome,
       undefined,
     ) ?? [];
   return s ?? "";
@@ -628,19 +624,19 @@ function costSentence(chfMicro: number): string {
 
 /**
  * A stored session result as it reads now (design §5 rule 4; ADR 0116): its cost sentence,
- * rebuilt from the stored outcome's `spentChfMicro` with the result's own builder, is replaced
+ * rebuilt from the stored outcome's `spentUsdMicro` with the result's own builder, is replaced
  * by the one for the ledger's sum. A text without that exact sentence at its end (a row from
  * before run C, a row without a stored outcome) is shown as stored: the screen shows the
  * ledger's figure beside it. Nothing stored is rewritten.
  */
 export function resultTextNow(
   text: string,
-  outcome: Pick<LastSessionOutcome, "spentChfMicro"> | null | undefined,
-  chfMicroNow: number,
+  outcome: Pick<LastSessionOutcome, "spentUsdMicro"> | null | undefined,
+  usdMicroNow: number,
 ): string {
-  if (!outcome || typeof outcome.spentChfMicro !== "number") return text;
-  const stored = costSentence(outcome.spentChfMicro);
-  const now = costSentence(chfMicroNow);
+  if (!outcome || typeof outcome.spentUsdMicro !== "number") return text;
+  const stored = costSentence(outcome.spentUsdMicro);
+  const now = costSentence(usdMicroNow);
   if (!stored || stored === now) return text;
   const lines = text.split("\n");
   const last = lines[lines.length - 1] ?? "";
@@ -734,7 +730,6 @@ export interface ProjectSessionsOptions {
   limit?: number;
   /** The `next` of the page before. */
   before?: string | null;
-  chfPerUsd: number;
   /** The tasks a session left waiting that still wait now (the daemon's `stillBlocked`). */
   blockedNow?: (handoff: unknown) => Promise<EndedWaits>;
   /**
@@ -751,7 +746,6 @@ export async function sessionRowView(
   row: SessionRow,
   ctx: {
     spend?: SessionSpend;
-    chfPerUsd: number;
     tasks?: readonly TaskRow[];
     cachedOutcome?: LastSessionOutcome | null;
     blockedNow?: (handoff: unknown) => Promise<EndedWaits>;
@@ -769,7 +763,7 @@ export async function sessionRowView(
       ? Math.max(0, Date.parse(gone.lastSeen) - Date.parse(row.started_at ?? row.created_at))
       : null;
   const planning = isIntakeSession(row);
-  const spent = spentOf(ctx.spend, row, ctx.chfPerUsd);
+  const spent = spentOf(ctx.spend, row);
   const record = planning || working ? null : await sessionRecord(store, row, ctx.cachedOutcome);
   const counts = record
     ? countsOf(record)
@@ -794,9 +788,9 @@ export async function sessionRowView(
     endedWords: listEndWords(row, waits, counts.needsYou),
     spent,
     // w8f-words-fake (W8h-od3-sofar, never cut): "so far" says the work goes on, which nothing
-    // here knows of a gone computer's session ("CHF 0.00 so far" read on its row).
+    // here knows of a gone computer's session ("$0.00 so far" read on its row).
     spentWords: spentWords(
-      { chfMicro: spent.chfMicro, kinds: ctx.spend?.kinds ?? [] },
+      { usdMicro: spent.usdMicro, kinds: ctx.spend?.kinds ?? [] },
       { working: working && !gone?.gone },
     ),
     startedBy: startedByWords(row),
@@ -864,7 +858,6 @@ export async function projectSessionsView(
   const view = (row: SessionRow) =>
     sessionRowView(store, row, {
       ...(spends.get(row.id) ? { spend: spends.get(row.id) as SessionSpend } : {}),
-      chfPerUsd: opts.chfPerUsd,
       ...(tasks ? { tasks } : {}),
       cachedOutcome: cachedFor(row.id),
       ...(opts.blockedNow ? { blockedNow: opts.blockedNow } : {}),
@@ -892,10 +885,10 @@ export async function projectSessionsView(
     }
   const chatSpend = before ? null : await store.costLedger.chatSpendForProject(projectId);
   const chat =
-    chatSpend && chatSpend.entries > 0 && chatSpend.chf_micro > 0
+    chatSpend && chatSpend.entries > 0 && chatSpend.usd_micro > 0
       ? {
-          spent: { usdMicro: chatSpend.usd_micro, chfMicro: chatSpend.chf_micro },
-          words: `Chat about this project: ${moneyWords(formatChf(chatSpend.chf_micro), chatSpend.chf_micro)}.`,
+          spent: { usdMicro: chatSpend.usd_micro },
+          words: `Chat about this project: ${usdWords(chatSpend.usd_micro)}.`,
         }
       : null;
   return { projectId, count, working, rows: ended, next, chat, joined };
@@ -993,9 +986,7 @@ export async function sessionTasksView(
     const here = hereOf(record, t.id, runningId, goneWords);
     const display = taskDisplay(t, ctx);
     const b = spendByTask.get(t.id);
-    const spent: Money = b
-      ? { usdMicro: b.usd_micro, chfMicro: b.chf_micro }
-      : { usdMicro: 0, chfMicro: 0 };
+    const spent: Money = b ? { usdMicro: b.usd_micro } : { usdMicro: 0 };
     return {
       id: t.id,
       title: t.title,
@@ -1004,9 +995,9 @@ export async function sessionTasksView(
       now: here.key !== null && display.key === here.key ? null : display.label,
       spent,
       // fixup-w8-carried-tail (W8d-left-20's sibling, design section 5 rule 5): a task this
-      // session spent nothing on shows no figure (before, "CHF 0.00" on the row of a task that
+      // session spent nothing on shows no figure (before, "$0.00" on the row of a task that
       // only waited on the access hold); the running task's figure appears with its first call.
-      spentWords: spent.chfMicro > 0 ? moneyWords(formatChf(spent.chfMicro), spent.chfMicro) : "",
+      spentWords: spent.usdMicro > 0 ? usdWords(spent.usdMicro) : "",
     };
   });
   return { sessionId, projectId: row.project_id, tasks };

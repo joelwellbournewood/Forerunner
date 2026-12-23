@@ -1,4 +1,3 @@
-import { DEFAULT_CHF_PER_USD } from "@forerunner/billing";
 import {
   isSessionReviewRequest,
   loadSessionReviewData,
@@ -8,7 +7,7 @@ import {
 } from "@forerunner/critic";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type { FindingRow, HumanRequestRow, JsonObject, StateStore } from "@forerunner/state";
-import { chfMicroWords } from "../money-words.ts";
+import { usdWords } from "../session/money-words.ts";
 
 /**
  * The answers of session review requests (spec H.6; U-033), applied from
@@ -39,12 +38,6 @@ export interface SessionReviewAnswerDeps {
   store: StateStore;
   clock: Clock;
   humanId: string;
-  /**
-   * w8i-redo-minor-b (W8i-ma-reviewusd, design section 5 rule 7): the day's rate (CHF per USD),
-   * for the figures the ledger did not convert (the session's own counter, a summary's dollar
-   * claim). Absent: the default rate.
-   */
-  chfPerUsd?: () => number;
 }
 
 export async function syncSessionReviewAnswers(
@@ -105,15 +98,10 @@ async function findingsOf(store: StateStore, row: HumanRequestRow): Promise<Find
   return reviewId ? store.finding.forReview(reviewId) : [];
 }
 
-/**
- * The person reads CHF (U-074; design section 5 rule 7), two decimals. A figure the records hold
- * only in USD is said at the day's rate (w8i-redo-minor-b, W8i-ma-reviewusd: before, 'the summary
- * said 2 done and a cost of USD 0.00').
- */
-// A01 (W8j-lce-reviewround): whole centimes toward zero, as every money line (ADR 0008);
-// before, `toFixed(2)` said 449,999 micro-CHF as CHF 0.45. A01 fix-up 2: an amount above zero
-// under a centime reads "less than CHF 0.01" (`moneyWords`), never "it spent CHF 0.00".
-const chf = (micro: number): string => chfMicroWords(micro);
+// A01 (W8j-lce-reviewround): whole cents toward zero, as every money line (ADR 0008);
+// before, `toFixed(2)` said 449,999 micro-dollars as $0.45. A01 fix-up 2: an amount above zero
+// under a cent reads "less than $0.01" (`moneyWords`), never "it spent $0.00".
+const usd = (micro: number): string => usdWords(micro);
 
 async function apply(deps: SessionReviewAnswerDeps, row: HumanRequestRow): Promise<string> {
   const { store, clock } = deps;
@@ -135,28 +123,14 @@ async function apply(deps: SessionReviewAnswerDeps, row: HumanRequestRow): Promi
   const findings = (await findingsOf(store, row)).filter((f) => f.status === "open");
   let correction: string | null = null;
   if (answer === "correct") {
-    const day = deps.chfPerUsd?.();
     const data = await loadSessionReviewData(store, sessionId);
-    const checks = sessionChecks({ ...data, ...(day && day > 0 ? { chfPerUsd: day } : {}) });
+    const checks = sessionChecks({ ...data });
     const m = checks.metrics;
-    // The ledger's own conversion where it booked the spend, else the day's rate, as the
-    // review's findings say it.
-    const rate =
-      data.ledgerUsdMicro && data.ledgerChfMicro
-        ? data.ledgerChfMicro / data.ledgerUsdMicro
-        : day && day > 0
-          ? day
-          : DEFAULT_CHF_PER_USD;
-    const atRate = (usdMicro: number): string => chf(Math.round(usdMicro * rate));
     const said = [
       m.claimedDone !== null ? `${m.claimedDone} done` : null,
-      m.claimedCostChfMicro !== null
-        ? `a cost of ${chf(m.claimedCostChfMicro)}`
-        : m.claimedCostUsdMicro !== null
-          ? `a cost of ${atRate(m.claimedCostUsdMicro)}`
-          : null,
+      m.claimedCostUsdMicro !== null ? `a cost of ${usd(m.claimedCostUsdMicro)}` : null,
     ].filter((x): x is string => x !== null);
-    const spent = m.actualChfMicro !== null ? chf(m.actualChfMicro) : atRate(m.actualUsdMicro);
+    const spent = usd(m.actualUsdMicro);
     // w8i-redo-minor-a (W8i-fd-requestid): no request id in words the person reads (design
     // section 5); the card itself records that this answer was applied (`applied_at`).
     correction = `Corrected after the session review: by the records, ${m.doneTasks} of the tasks the session planned or ran ${m.doneTasks === 1 ? "is" : "are"} done (${m.plannedDoneTasks} of ${m.plannedTasks} planned) and it spent ${spent}${said.length ? `; the summary said ${said.join(" and ")}` : ""}.`;

@@ -347,7 +347,7 @@ Indexes:
 
 ### cost_ledger
 
-Every charge: USD and CHF, tokens, and what it was for. The ledger is the truth for caps.
+Every charge: US dollars, tokens, and what it was for. The ledger is the truth for caps.
 
 Carries the common columns (see Invariants).
 
@@ -362,8 +362,8 @@ Carries the common columns (see Invariants).
 | `billing_source_id` | text | yes |  |  | Billing source charged. |
 | `kind` | text (`api`, `subscription`, `plan_credits`) | no |  |  | Charge kind. |
 | `usd_micro` | money | no |  |  | Amount in micro-USD. |
-| `chf_micro` | money | no | `0` |  | Amount in micro-CHF at the day's rate. |
-| `rate_chf_per_usd` | real | no | `0` |  | Exchange rate used. |
+| `chf_micro` | money | no | `0` |  | No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only. |
+| `rate_chf_per_usd` | real | no | `0` |  | No longer written or read (ADR 0128): the exchange rate used. |
 | `plan_usage_share` | real | yes |  |  | Share of the plan limit consumed (subscriptions). |
 | `model` | text | no |  |  | Model id. |
 | `specialist` | text | yes |  |  | Specialist name, for breakdowns. |
@@ -693,7 +693,7 @@ Carries the common columns (see Invariants).
 | `settings` | json | no | `{}` |  | Per-project knobs: speed_quality_offset, critic_ceiling, escalation caps, reserve share. |
 | `small_project_mode` | bool | no | `false` |  | One milestone, flat task list, critic tier 0 by default. |
 | `active` | bool | no | `true` |  | False when archived or paused for scheduling purposes. |
-| `budget_chf_micro` | money | no | `0` |  | The project budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget. |
+| `budget_chf_micro` | money | no | `0` |  | No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only. An amount above 0 is a limit still to convert, which the app does once as it starts. |
 
 Indexes:
 
@@ -807,7 +807,7 @@ Carries the common columns (see Invariants).
 | `cache_read_tokens` | int | no | `0` |  | Prompt-cache read tokens. |
 | `cache_write_tokens` | int | no | `0` |  | Prompt-cache write tokens. |
 | `cost_usd_micro` | money | no | `0` |  | Cost in micro-USD. |
-| `cost_chf_micro` | money | no | `0` |  | Cost in micro-CHF at the day's rate. |
+| `cost_chf_micro` | money | no | `0` |  | No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only. |
 | `ttft_ms` | int | yes |  |  | Time to first token. |
 | `duration_ms` | int | yes |  |  | Wall-clock duration. |
 | `outcome` | text | no | `""` |  | Outcome label (success, failed, timeout, ...). |
@@ -910,7 +910,7 @@ Carries the common columns (see Invariants).
 | `device_id` | text | yes |  | `device.id` | Device that ran it. |
 | `headroom_saved_tokens` | int | no | `0` |  | Tokens the Headroom proxy saved during the session. |
 | `reason` | text | no | `""` |  | Reason for the last change to the plan (versioned with author; spec B.5). |
-| `budget_cap_chf_micro` | money | no | `0` |  | The session's budget as the person set it, in micro-CHF: the stored value (migration 0013, w8j-start-truth, ADR 0008's amendment of 2026-12-04). `budget_cap_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no cap. |
+| `budget_cap_chf_micro` | money | no | `0` |  | No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only. An amount above 0 is a limit still to convert, which the app does once as it starts. |
 
 Indexes:
 
@@ -994,7 +994,7 @@ Carries the common columns (see Invariants).
 | `branch` | text | yes |  |  | Working branch name. |
 | `reason` | text | no | `""` |  | Reason for the last change (versioned with author). |
 | `claimed_device` | text | yes |  |  | Device row of the runtime holding the claim, the desktop's or the cloud runner's (migration 0011, W8-own-4, ADR 0123): one person's two runtimes run as one agent, so the holder is `claimed_by` and this; NULL for a claim made with no device or written before 0011. |
-| `budget_chf_micro` | money | no | `0` |  | The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own. |
+| `budget_chf_micro` | money | no | `0` |  | No longer written or read (ADR 0128): the figure in Swiss francs, before the app counted in US dollars only. An amount above 0 is a limit still to convert, which the app does once as it starts. |
 | `skills` | json | yes |  |  | The skills the project manager named for the task from its specialist's skills on in the project (migration 0014, skills-agents SK-27, ADR 0124's amendment of 2026-12-06): NULL for every skill on for the specialist (a task a person or chat wrote, and every task stored before 0014), [] for none, a list of skill names for those. A run loads only names on for its specialist when it starts. |
 | `skills_seen` | json | yes |  |  | The skills the plan saw for the task's specialist in its project and did not name in `skills` (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan from what the planning call was shown, kept on its card as `skills_shown`; POST /projects/:id/plan from what is on as it is stored; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it after the planner was asked and joins the task's run; one in `on` stays out. |
 | `folder_work` | text | yes |  |  | Whether the task's work is in the project's folder on this computer (migration 0017, W1, ADR 0127): 'in', and Take this work out can take it out; 'out', the person took it out and can put it back; NULL for a task of a GitHub project, one that changed no file, one whose cancel set its work aside, and every task stored before 0017. Written without a new `version` (`task.setFolderWork`). |

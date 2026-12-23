@@ -1,12 +1,4 @@
-import {
-  CostLedger,
-  credentialPolicyOf,
-  DEFAULT_CHF_PER_USD,
-  FixedRateSource,
-  formatChf,
-  rowsTotal,
-  usdToChfMicro,
-} from "@forerunner/billing";
+import { aboutUsd, CostLedger, credentialPolicyOf, formatUsd } from "@forerunner/billing";
 import type { CommandDef } from "@forerunner/commands";
 import { spokenProjectSummary, staticRisk } from "@forerunner/commands";
 import { NO_ACTION_GIVEN, saidByName } from "@forerunner/critic";
@@ -28,7 +20,6 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
-import { budgetAt } from "@forerunner/state/budget-chf";
 import {
   capEffort,
   DEFAULT_LADDER,
@@ -44,7 +35,6 @@ import {
   tierOfModel,
 } from "../models/ladder.ts";
 import { type AgentModelConfig, modeOverride, specialistOverride } from "../models/run-settings.ts";
-import { chfText } from "../money-words.ts";
 import { priorityLevel } from "../priority.ts";
 import type { EffortLevel } from "../provider/types.ts";
 import type { Registry } from "../registry/types.ts";
@@ -53,7 +43,7 @@ import { CREDENTIAL_ASK_KEY } from "../session/credential-ask.ts";
 import { CREDENTIAL_REFUSED_KEY, goesOnAtWords } from "../session/credential-wait.ts";
 import { runCapOf } from "../session/executor.ts";
 import { lastResultBesideNext, PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
-import { aboutWords, centShares, moneyWords } from "../session/money-words.ts";
+import { rowsTotal, shareWords, usdWords } from "../session/money-words.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
 import { recordPlaceOf } from "../session/person-questions.ts";
 import { type PreparedContext, undoneDependencies } from "../session/prepared-work.ts";
@@ -116,7 +106,6 @@ import {
 } from "./event-audience.ts";
 import {
   autonomyWords,
-  chfOf,
   cutAtWord,
   decisionWords,
   eventAudience,
@@ -128,7 +117,7 @@ import {
   reviewLevel,
   sessionReviewWords,
   skipReason,
-  startedCapChf,
+  startedCapUsd,
   verdictWords,
 } from "./event-lines.ts";
 import type { HeldByOther } from "./held-by-others.ts";
@@ -185,81 +174,18 @@ export function agentView(a: AgentRow): AgentView {
   };
 }
 
-export function money(usdMicro: number, chfPerUsd: number): Money {
-  return { usdMicro, chfMicro: Math.round(usdMicro * chfPerUsd) };
+export function money(usdMicro: number): Money {
+  return { usdMicro };
 }
 
-/**
- * sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): what was spent, as booked. Each ledger
- * entry keeps its CHF at the rate of its own day (`chf_micro`, `rate_chf_per_usd`), and a figure
- * of spent money is their sum, so it never moves when the rate does. A sum with no entry (an
- * earlier version's counter) reads at `chfPerUsd`, as before.
- */
-export function bookedMoney(
-  sum: { usd_micro: number; chf_micro: number; entries: number },
-  chfPerUsd: number,
-): Money {
-  return sum.entries > 0 && (sum.chf_micro > 0 || sum.usd_micro === 0)
-    ? { usdMicro: sum.usd_micro, chfMicro: sum.chf_micro }
-    : money(sum.usd_micro, chfPerUsd);
+/** What was spent: the ledger's sum. */
+export function bookedMoney(sum: { usd_micro: number; entries: number }): Money {
+  return money(sum.usd_micro);
 }
 
-/**
- * sk-carried-nc (W8j-mg4-loglines): the rate a session's money was booked at, for the USD its
- * log lines carry (a session's end, a review's cost, an estimate): its ledger's CHF over its USD,
- * so each line reads as the meter beside it, at every later rate. A session with nothing booked
- * yet reads at `chfPerUsd` (today's, the rate it books at).
- */
-export function bookedRate(
-  sum: { usd_micro: number; chf_micro: number; entries: number },
-  chfPerUsd: number,
-): number {
-  return sum.entries > 0 && sum.usd_micro > 0 && sum.chf_micro > 0
-    ? sum.chf_micro / sum.usd_micro
-    : chfPerUsd;
-}
-
-/**
- * sk-carried-nc (W8j-mg4-loglines): the booked rate of each of these sessions (`bookedRate` of
- * its ledger's sum), in one query per 500 sessions, for the USD a run row carries (the task
- * drawer's runs, a project's runs): a run reads at the rate its session's money was booked at.
- */
-export async function bookedRates(
-  store: Pick<StateStore, "costLedger">,
-  sessionIds: Iterable<string | null | undefined>,
-  chfPerUsd: number,
-): Promise<(sessionId: string | null | undefined) => number> {
-  const ids = [...new Set([...sessionIds].filter((id): id is string => !!id))];
-  const sums = new Map<string, { usd_micro: number; chf_micro: number; entries: number }>();
-  for (const s of ids.length
-    ? await store.costLedger.sumsBySessionAndSource(ids).catch(() => [])
-    : []) {
-    const cur = sums.get(s.sessionId) ?? { usd_micro: 0, chf_micro: 0, entries: 0 };
-    cur.usd_micro += s.usd_micro;
-    cur.chf_micro += s.chf_micro;
-    cur.entries += s.entries;
-    sums.set(s.sessionId, cur);
-  }
-  return (id) => {
-    const sum = id ? sums.get(id) : undefined;
-    return sum ? bookedRate(sum, chfPerUsd) : chfPerUsd;
-  };
-}
-
-/**
- * A session's budget as money: the CHF the person set (`budget_cap_chf_micro`, migration 0013)
- * and its USD at the day's rate, as the store reads it. w8j-start-truth (W8j-rvchf-sessioncap):
- * the CHF is the stored figure, never the USD turned back at the day's rate (a 1-micro drift).
- * A row an earlier version wrote without CHF reads as before.
- */
-export function sessionCapMoney(
-  s: Pick<SessionRow, "budget_cap_usd_micro" | "budget_cap_chf_micro">,
-  chfPerUsd: number,
-): Money {
-  const chf = s.budget_cap_chf_micro ?? 0;
-  return chf > 0
-    ? { usdMicro: s.budget_cap_usd_micro, chfMicro: chf }
-    : money(s.budget_cap_usd_micro, chfPerUsd);
+/** A session's budget as money: the amount the person set. */
+export function sessionCapMoney(s: Pick<SessionRow, "budget_cap_usd_micro">): Money {
+  return money(s.budget_cap_usd_micro);
 }
 
 /**
@@ -350,7 +276,6 @@ export interface ProjectCardFacts {
 export async function projectCard(
   store: StateStore,
   projectId: string,
-  chfPerUsd: number,
   humanId: string,
   facts?: ProjectCardFacts,
 ): Promise<ProjectCard> {
@@ -450,10 +375,8 @@ export async function projectCard(
       : null,
     health,
     needsYou,
-    // sk-carried-nc (W8j-mg4-loglines): the CHF booked, never the USD at today's rate.
-    spend: bookedMoney(spend, chfPerUsd),
-    // w8j-chf-budgets: the CHF set, and the USD it allows at the day's rate.
-    budget: budgetAt(p, chfPerUsd),
+    spend: bookedMoney(spend),
+    budget: money(p.budget_usd_micro),
     waitingOnYou: waiting,
     latestCriticGrade: latest?.grade ?? null,
     lastSessionAt: last?.ended_at ?? null,
@@ -489,8 +412,6 @@ export async function projectCard(
       : {}),
     joinedInto: joined,
     includesWorkOf: includes,
-    // W8h-st2-typedbudget: the daemon's rate, for a CHF amount typed for one of its tasks.
-    rate: money(1_000_000, chfPerUsd),
   };
 }
 
@@ -607,7 +528,6 @@ export function withoutReadyClause(text: string): string {
 export async function projectSummary(
   store: StateStore,
   projectId: string,
-  chfPerUsd: number,
   facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers" | "heldWhy" | "moneyLine"> & {
     /**
      * w8f-start-money (W8e-left-9), fixup: a kept start the month's cap refused at its time, in
@@ -654,8 +574,6 @@ export async function projectSummary(
   const spoken = spokenProjectSummary(
     { ...p, summary_cache: shownCache as typeof p.summary_cache },
     spend.usd_micro,
-    // SK-hv-17: the CHF booked, as the header says it (before: the USD at today's rate).
-    bookedRate(spend, chfPerUsd),
   );
   // Design §3.4 "Next", computed when shown (§5 rule 4): the open tasks in run order, each
   // with its status in words, at most three, then "and N more".
@@ -729,7 +647,7 @@ export async function projectSummary(
     ? resultTextNow(
         lastSummary,
         s.last_session.outcome ?? outcomeOfHandoff(lastRow?.handoff),
-        lastRow ? spentOf(lastSpend, lastRow, chfPerUsd).chfMicro : 0,
+        lastRow ? spentOf(lastSpend, lastRow).usdMicro : 0,
       )
     : "";
   const lastText = joinedTo ? withoutReadyClause(lastTextNow) : lastTextNow;
@@ -764,8 +682,7 @@ export async function projectSummary(
     // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time, first.
     next: shownNext,
     openQuestions: s.open_questions ?? 0,
-    // sk-carried-nc (W8j-mg4-loglines): the CHF booked, never the USD at today's rate.
-    spend: bookedMoney(spend, chfPerUsd),
+    spend: bookedMoney(spend),
     spoken,
     // The Overview's "All 3 sessions" (d1109-sessions): the Sessions list's own count.
     sessionCount: await store.session.listedCountForProject(p.id),
@@ -780,7 +697,6 @@ export async function projectSummary(
  */
 export function taskView(
   t: TaskRow,
-  chfPerUsd: number,
   specialistLimit?: (name: string) => number | undefined,
   /**
    * The status in words (`taskDisplay`) and the place in the run order, when known; `spentUsdMicro`:
@@ -791,8 +707,6 @@ export function taskView(
     runOrder?: number;
     check?: TaskCheck | null;
     spentUsdMicro?: number;
-    /** sk-carried-nc (W8j-mg4-loglines): the CHF the ledger booked for it (each entry's own). */
-    spentChfMicro?: number;
     /** W8b-left-14: what a task made ready meets now (`preparedExplain`). */
     readyClause?: string;
   } = {},
@@ -815,15 +729,14 @@ export function taskView(
     claimedBy: t.claimed_by,
     claimExpires: t.claim_expires,
     dependsOn: t.depends_on,
-    // w8j-chf-budgets (W8j-chf-task): the CHF set, and the USD it allows at the day's rate.
-    budget: budgetAt(t, chfPerUsd),
-    estimate: money(t.est_cost_usd_micro, chfPerUsd),
-    actual: money(t.actual_cost_usd_micro, chfPerUsd),
+    budget: money(t.budget_usd_micro),
+    estimate: money(t.est_cost_usd_micro),
+    actual: money(t.actual_cost_usd_micro),
     spent:
-      extra.spentUsdMicro !== undefined && extra.spentChfMicro !== undefined
-        ? { usdMicro: extra.spentUsdMicro, chfMicro: extra.spentChfMicro }
-        : money(extra.spentUsdMicro ?? t.actual_cost_usd_micro, chfPerUsd),
-    cap: money(cap?.usdMicro ?? 0, chfPerUsd),
+      extra.spentUsdMicro !== undefined
+        ? { usdMicro: extra.spentUsdMicro }
+        : money(extra.spentUsdMicro ?? t.actual_cost_usd_micro),
+    cap: money(cap?.usdMicro ?? 0),
     capSource: cap?.source ?? "unknown",
     specialist: t.specialist,
     attempt: t.attempt,
@@ -842,7 +755,6 @@ export function taskView(
 
 export function runView(
   r: RunRow,
-  chfPerUsd: number,
   task?: TaskRow,
   verdict?: { id: string; verdict: string } | null,
 ): RunView {
@@ -859,7 +771,7 @@ export function runView(
     billingSourceId: r.billing_source_id,
     tokensIn: r.tokens_in,
     tokensOut: r.tokens_out,
-    cost: money(r.cost_usd_micro, chfPerUsd),
+    cost: money(r.cost_usd_micro),
     ttftMs: r.ttft_ms,
     durationMs: r.duration_ms,
     outcome: r.outcome,
@@ -907,7 +819,6 @@ export async function stillBlocked(store: StateStore, handoff: unknown): Promise
 export function sessionView(
   s: SessionRow,
   agentName: string,
-  chfPerUsd: number,
   current: SessionView["currentTask"] = null,
   /** The tasks it left waiting that still wait now (`stillBlocked`); absent: as it left them. */
   blockedNow?: number | EndedWaits,
@@ -918,7 +829,7 @@ export function sessionView(
    */
   extra: { spend?: SessionSpend; planning?: PlanningFacts } = {},
 ): SessionView {
-  const spent = spentOf(extra.spend, s, chfPerUsd);
+  const spent = spentOf(extra.spend, s);
   const planning = isIntakeSession(s);
   const planningFacts: PlanningFacts =
     extra.planning ??
@@ -936,7 +847,7 @@ export function sessionView(
     status: s.status,
     startedAt: s.started_at,
     endedAt: s.ended_at,
-    budgetCap: sessionCapMoney(s, chfPerUsd),
+    budgetCap: sessionCapMoney(s),
     spent,
     stepCap: s.step_cap,
     steps: s.steps,
@@ -947,7 +858,7 @@ export function sessionView(
     // review's correction wrote "(request <id>)" before) reads without it (design section 5).
     summary: planning
       ? planningGist(planningFacts)
-      : withoutIds(resultTextNow(s.summary, outcomeOfHandoff(s.handoff), spent.chfMicro)),
+      : withoutIds(resultTextNow(s.summary, outcomeOfHandoff(s.handoff), spent.usdMicro)),
     handoff: s.handoff,
     runner: s.runner,
     // How it ended, in words (session-engine, design §3.7).
@@ -975,7 +886,6 @@ export function sessionView(
  */
 export function eventViews(
   rows: readonly EventRow[],
-  chfPerUsd: number,
   reviewed: ReadonlyMap<string, number> = reviewCostsOf(rows),
 ): EventView[] {
   const named = new Map<string, { title: string; specialist: string }>();
@@ -989,7 +899,7 @@ export function eventViews(
       });
     const known = taskId ? named.get(taskId) : undefined;
     if (!known || (typeof p.title === "string" && (p.specialist || e.type !== "task.finished")))
-      return eventView(e, chfPerUsd, reviewed);
+      return eventView(e, reviewed);
     const filled = {
       ...p,
       title: typeof p.title === "string" ? p.title : known.title,
@@ -997,48 +907,21 @@ export function eventViews(
         ? { specialist: known.specialist }
         : {}),
     };
-    const text = describeEvent(e.type, filled, chfPerUsd);
+    const text = describeEvent(e.type, filled);
     const {
       costQuote: _own,
       costQuoteAt: _at,
       costQuoteMost: _most,
       ...view
-    } = eventView(e, chfPerUsd, reviewed);
-    const quote = costQuoteOf(
-      e.type,
-      filled,
-      e.cost_usd_micro,
-      chfOf(e.cost_usd_micro, chfPerUsd),
-      text,
-    );
+    } = eventView(e, reviewed);
+    const quote = costQuoteOf(e.type, filled, e.cost_usd_micro, usdWords(e.cost_usd_micro), text);
     return { ...view, text, ...(quote ?? {}) };
   });
 }
 
 /**
- * w8j-plain-words (W8j-mg3-startedline): a `session.started` event an earlier version wrote
- * carries only the USD of the session's budget, so its line turned that USD into CHF at the day's
- * rate ("CHF 10.94" at 1.25 for a CHF 7.00 session started at 0.80) while the meter beside it read
- * the row's CHF. Its session's row holds the CHF set (migration 0013 fills it, and a session's cap
- * never changes after its start), so such an event reads that CHF. An event that names its CHF,
- * and a row without one, read as before.
- */
-export function withStartedChf(
-  rows: readonly EventRow[],
-  capChfMicro: number | null | undefined,
-): EventRow[] {
-  if (!(typeof capChfMicro === "number" && capChfMicro > 0)) return [...rows];
-  return rows.map((e) => {
-    if (e.type !== "session.started") return e;
-    const p = (e.payload ?? {}) as Record<string, unknown>;
-    if (typeof p.budgetCapChfMicro === "number" && p.budgetCapChfMicro > 0) return e;
-    return { ...e, payload: { ...p, budgetCapChfMicro: capChfMicro } as EventRow["payload"] };
-  });
-}
-
-/**
  * fixup live-early (B2): what each review of the session cost, by review id, from its own line
- * (`critic.review`, "Critic review of the work … CHF x."). A line that names the same review
+ * (`critic.review`, "Critic review of the work … $x."). A line that names the same review
  * shows under Details only what is beyond it (`detailCostUsdMicro`).
  */
 export function reviewCostsOf(rows: readonly EventRow[]): Map<string, number> {
@@ -1070,24 +953,14 @@ export function namesUnreadReview(
  * One line of a session's log. `reviewed` (the session's review costs by review id,
  * `reviewCostsOf`) gives a line that names a review its Details figure (`detailCost`).
  */
-export function eventView(
-  e: EventRow,
-  chfPerUsd: number,
-  reviewed?: ReadonlyMap<string, number>,
-): EventView {
+export function eventView(e: EventRow, reviewed?: ReadonlyMap<string, number>): EventView {
   const payload = (e.payload ?? {}) as Record<string, unknown>;
   const lineUsdMicro = lineCostUsdMicro(e.type, payload, e.cost_usd_micro);
   const detailUsdMicro = detailCostUsdMicro(e.type, payload, e.cost_usd_micro, reviewed);
-  const text = describeEvent(e.type, payload, chfPerUsd);
+  const text = describeEvent(e.type, payload);
   // fixup2 live-early (N5): the words the text says the line's own cost in, which the session
   // page says its part of the spend in, and where it starts (`costQuoteOf`).
-  const quote = costQuoteOf(
-    e.type,
-    payload,
-    e.cost_usd_micro,
-    chfOf(e.cost_usd_micro, chfPerUsd),
-    text,
-  );
+  const quote = costQuoteOf(e.type, payload, e.cost_usd_micro, usdWords(e.cost_usd_micro), text);
   const level: EventView["level"] = /error|failed/.test(e.type)
     ? "error"
     : /escalat/.test(e.type) || payload.escalation
@@ -1103,12 +976,10 @@ export function eventView(
     type: e.type,
     text,
     payload: e.payload,
-    cost: money(e.cost_usd_micro, chfPerUsd),
+    cost: money(e.cost_usd_micro),
     ...(quote ?? {}),
-    ...(lineUsdMicro !== e.cost_usd_micro ? { lineCost: money(lineUsdMicro, chfPerUsd) } : {}),
-    ...(detailUsdMicro !== e.cost_usd_micro
-      ? { detailCost: money(detailUsdMicro, chfPerUsd) }
-      : {}),
+    ...(lineUsdMicro !== e.cost_usd_micro ? { lineCost: money(lineUsdMicro) } : {}),
+    ...(detailUsdMicro !== e.cost_usd_micro ? { detailCost: money(detailUsdMicro) } : {}),
     // w8f-own-devices (W8e-left-34): a session's end the restart wrote reads when it ended (the
     // last moment it worked), not when the restart wrote the line.
     at:
@@ -1122,19 +993,15 @@ export function eventView(
 
 /**
  * The session log's sentence for an event (spec K.3; design §3.7, §5): plain words, money in
- * CHF at `chfPerUsd` (U-074). A person-level event (`eventAudience`) reads the way a person
+ * dollars (U-074). A person-level event (`eventAudience`) reads the way a person
  * follows a session (`personLine`); the rest are worded here or by `moreEventLines`
  * (`event-lines.ts`) for Details, and an unknown type by `fallbackLine`: never raw JSON, never
  * "(s)", never a notification channel that was not set up.
  */
-export function describeEvent(
-  type: string,
-  p: Record<string, unknown>,
-  chfPerUsd: number = DEFAULT_CHF_PER_USD,
-): string {
+export function describeEvent(type: string, p: Record<string, unknown>): string {
   // Whatever a line quotes (a warning, a reason the runner wrote) is read without ids and
   // with plurals as the number says.
-  return plainPlurals(withoutIds(lineOf(type, p, chfPerUsd)));
+  return plainPlurals(withoutIds(lineOf(type, p)));
 }
 
 /** A clause as a sentence of its own: a capital first, a full stop last (W15-60). */
@@ -1143,39 +1010,38 @@ function sentenceOf(text: string): string {
   return t ? `${t.charAt(0).toUpperCase()}${t.slice(1)}.` : "";
 }
 
-function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): string {
+function lineOf(type: string, p: Record<string, unknown>): string {
   if (eventAudience(type, p) === "person") {
-    const line = personLine(type, p, chfPerUsd);
+    const line = personLine(type, p);
     if (line) return line;
   }
   const s = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
   const n = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : 0);
-  const chf = (k: string) => chfOf(n(k), chfPerUsd);
   const count = (k: string, one: string, many = `${one}s`) => `${n(k)} ${n(k) === 1 ? one : many}`;
   switch (type) {
     case "session.started":
-      return `Session started (${s("trigger")}), budget ${startedCapChf(p, chfPerUsd)}, ${n("stepCap")} steps, autonomy ${autonomyWords(n("autonomy"))}.`;
+      return `Session started (${s("trigger")}), budget ${startedCapUsd(p)}, ${n("stepCap")} steps, autonomy ${autonomyWords(n("autonomy"))}.`;
     case "session.brief":
       return `State brief ready: ${n("unread")} unread, ${count("ready", "ready task")}${Array.isArray(p.warnings) && p.warnings.length ? `, warnings: ${(p.warnings as string[]).join("; ")}` : ""}.`;
     case "session.planned": {
       // W15-60: the plan's summary is a sentence of its own, with a capital (before: "Plan: 1
-      // task, about CHF 0.02. the first session you approved...").
+      // task, about $0.02. the first session you approved...").
       const summary = s("summary") ? ` ${sentenceOf(cutAtWord(plainLine(s("summary")), 120))}` : "";
       // D4 (d1109-oversize-start): the task larger than the work budget the session takes after
       // the work that fits, with what is left (or, alone, until that budget is used).
       const big = (p.oversized ?? null) as Record<string, unknown> | null;
       if (big && typeof big.title === "string") {
         const est = typeof big.estimateUsdMicro === "number" ? big.estimateUsdMicro : 0;
-        const larger = `"${big.title}" (${aboutWords(chfOf(est, chfPerUsd), est)}), larger than this session's work budget`;
+        const larger = `"${big.title}" (${aboutUsd(est)}), larger than this session's work budget`;
         if (n("items") === 0)
           return `Plan: ${larger}: it works until that budget is used.${summary}`;
-        return `Plan: ${count("items", "task")}, ${aboutWords(chf("estimateUsdMicro"), n("estimateUsdMicro"))}, then ${larger}, with what is left.${summary}`;
+        return `Plan: ${count("items", "task")}, ${aboutUsd(n("estimateUsdMicro"))}, then ${larger}, with what is left.${summary}`;
       }
       // l4-money-pause, run L4 (L4-github-110): with the promise's line after it, the session's
       // size is said there, once; this line says how the tasks were chosen.
       const how = sentenceOf(cutAtWord(plainLine(s("summary")), 120));
       if (n("promised") > 0 && how) return `Plan: ${how.charAt(0).toLowerCase()}${how.slice(1)}`;
-      return `Plan: ${count("items", "task")}, ${aboutWords(chf("estimateUsdMicro"), n("estimateUsdMicro"))}.${summary}`;
+      return `Plan: ${count("items", "task")}, ${aboutUsd(n("estimateUsdMicro"))}.${summary}`;
     }
     case "session.paused":
       return `Paused: ${s("reason")}.`;
@@ -1185,20 +1051,20 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
       return `Running the plan you approved (${count("items", "task")}).`;
     case "task.started":
       // W15-60: a retry's start (a detail) reads as a first attempt's does: "The coder started
-      // "X" (about CHF 0.02)." (before: 'Started "X" with coder (about ...)', the registry key).
+      // "X" (about $0.02)." (before: 'Started "X" with coder (about ...)', the registry key).
       return (
-        personLine(type, { ...p, again: false }, chfPerUsd) ??
-        `Started "${s("title")}" (${aboutWords(chf("estimateUsdMicro"), n("estimateUsdMicro"))}).`
+        personLine(type, { ...p, again: false }) ??
+        `Started "${s("title")}" (${aboutUsd(n("estimateUsdMicro"))}).`
       );
     case "task.finished":
       // W15-60: a run the person's stop ended (a detail: their stop's own line says it) reads
       // "Stopped by you during ...", never "killed ... run stopped by its caller"; every other
       // outcome as the person's line, never the report's text ("Summary: ...").
       if (s("outcome") === "killed")
-        return `Stopped by you during "${s("title") || "the task"}"${n("costUsdMicro") > 0 ? ` (${moneyWords(chf("costUsdMicro"), n("costUsdMicro"))})` : ""}.`;
+        return `Stopped by you during "${s("title") || "the task"}"${n("costUsdMicro") > 0 ? ` (${usdWords(n("costUsdMicro"))})` : ""}.`;
       return (
-        personLine(type, p, chfPerUsd) ??
-        `Finished "${s("title") || "the task"}" (${moneyWords(chf("costUsdMicro"), n("costUsdMicro"))}).`
+        personLine(type, p) ??
+        `Finished "${s("title") || "the task"}" (${usdWords(n("costUsdMicro"))}).`
       );
     case "task.claims_released":
       return `Put ${count("count", "task")} back to ready: their claim had lapsed or no agent held it.`;
@@ -1234,7 +1100,7 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
       return `Error: ${s("code")} ${s("message")}`;
     case "session.ended":
       // The summary's six categories (U-072); `needsHuman` is absent on events before it.
-      return `Session ended: ${s("status")} (${s("stopReason").replace(/_/g, " ")}), spent ${moneyWords(chf("spentUsdMicro"), n("spentUsdMicro"))}: ${countsList(
+      return `Session ended: ${s("status")} (${s("stopReason").replace(/_/g, " ")}), spent ${usdWords(n("spentUsdMicro"))}: ${countsList(
         {
           done: n("completed"),
           failed: n("failed"),
@@ -1271,31 +1137,21 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
         replaced > 0 && k("plannedTasks") === 0
           ? `${replaced} planned ${replaced === 1 ? "task" : "tasks"} replaced`
           : `${k("plannedDoneTasks")} of ${k("plannedTasks")} planned ${k("plannedTasks") === 1 ? "task" : "tasks"} done${replaced > 0 ? `, ${replaced} replaced` : ""}`;
-      const money = (key: string) => moneyWords(chfOf(k(key), chfPerUsd), k(key));
+      const money = (key: string) => usdWords(k(key));
       // A01 with W8f-left-24: the estimate as the start line says it, its tasks' figures cut to
-      // whole centimes and added up (`rowsTotal`); metrics written before read their sum cut.
+      // whole cents and added up (`rowsTotal`); metrics written before read their sum cut.
       const rows = Array.isArray(m.estimateRowsUsdMicro)
         ? (m.estimateRowsUsdMicro as unknown[]).filter(
             (x): x is number => typeof x === "number" && Number.isFinite(x),
           )
         : null;
-      const estimateWords = rows
-        ? moneyWords(
-            formatChf(
-              rowsTotal(rows.map((u) => usdToChfMicro(Math.max(0, Math.round(u)), chfPerUsd))),
-            ),
-            k("estimateUsdMicro"),
-          )
-        : money("estimateUsdMicro");
+      const estimateWords = rows ? usdWords(rowsTotal(rows)) : money("estimateUsdMicro");
       // A01 (W8j-lce-reviewround): the parts of what the session spent are shares of one total,
-      // cut as the log's shares are (`centShares`), so they add up to the header's figure; before,
-      // each was rounded on its own and the line could say a centime more than the session spent.
-      const parts = (keys: readonly string[]) => {
-        const shares = centShares(keys.map((key) => Math.round(k(key) * chfPerUsd)));
-        return keys.map((key, i) => moneyWords(formatChf(shares[i] ?? 0), k(key)));
-      };
+      // cut as the log's shares are (`shareWords`), so they add up to the header's figure; before,
+      // each was rounded on its own and the line could say a cent more than the session spent.
+      const parts = (keys: readonly string[]) => shareWords(keys.map((key) => k(key)));
       // W15B-19: the work against the estimate, the reviews named apart (the estimate is the
-      // work's: W15-18). Before: "CHF 0.10 spent of a CHF 0.23 estimate", reviews included.
+      // work's: W15-18). Before: "$0.10 spent of a $0.23 estimate", reviews included.
       // d1116-budget-all (BA-8): a plan whose estimates hold the reviews: one figure, the
       // planned tasks' whole cost, against it; the session's own checks named apart. Metrics
       // written before read as written.
@@ -1327,7 +1183,7 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
     case "memory.recorded":
       return `Memory: recorded ${count("recorded", "lesson")} (${n("merged")} merged, ${n("rejected")} rejected).`;
     default:
-      return moreEventLines(type, p, chfPerUsd) ?? fallbackLine(type, p);
+      return moreEventLines(type, p) ?? fallbackLine(type, p);
   }
 }
 
@@ -1370,7 +1226,7 @@ export function messageView(m: MessageRow, fromName: string): MessageView {
 export async function crashContinueOf(
   store: StateStore,
   m: Pick<MessageRow, "type" | "project_id" | "body" | "created_at">,
-  opts: { chfPerUsd: number; projectWorks: (projectId: string) => Promise<boolean> },
+  opts: { projectWorks: (projectId: string) => Promise<boolean> },
 ): Promise<MessageView["action"] | undefined> {
   if (m.type !== "info" || !m.project_id || !m.body.startsWith(INTERRUPTED_UPDATE_LEAD))
     return undefined;
@@ -1396,15 +1252,14 @@ export async function crashContinueOf(
   const endedAt = m.created_at;
   if (sessions.some((s) => s.id !== ended.id && s.created_at > endedAt && !isIntakeSession(s)))
     return undefined;
-  // A01 (W8j-mgsk-leftcent): what is left is the CHF set less the CHF booked, cut to whole
-  // centimes; nothing to continue with under a centime. SK-hv-2: the one figure of the session's
+  // A01 (W8j-mgsk-leftcent): what is left is the amount set less the amount booked, cut to whole
+  // cents; nothing to continue with under a cent. SK-hv-2: the one figure of the session's
   // wait block and of its continuation (`sessionLeftOf`).
   const budgetLeft = sessionLeftOf(
     ended,
     await store.costLedger.sum({ sessionId: ended.id }).catch(() => null),
-    opts.chfPerUsd,
   );
-  if (budgetLeft.chfMicro <= 0) return undefined;
+  if (budgetLeft.usdMicro <= 0) return undefined;
   const released = ((ended.handoff ?? {}) as { released?: unknown }).released;
   const ids = Array.isArray(released)
     ? released.filter((x): x is string => typeof x === "string")
@@ -1421,7 +1276,7 @@ export async function crashContinueOf(
   return {
     kind: "continue",
     label: "Continue",
-    explain: `Opens Start with the rest of your last session and the ${formatChf(budgetLeft.chfMicro)} left of its budget.`,
+    explain: `Opens Start with the rest of your last session and the ${formatUsd(budgetLeft.usdMicro)} left of its budget.`,
     projectId: m.project_id,
     sessionId: ended.id,
     budgetLeft,
@@ -1673,21 +1528,14 @@ async function credentialRefusedFor(
     const ask = askId ? await store.humanRequest.get(askId).catch(() => undefined) : undefined;
     const askCard = (ask?.change_card ?? {}) as {
       estimate_usd_micro?: unknown;
-      chf_per_usd?: unknown;
     };
     if (ask?.status === "open" && typeof askCard.estimate_usd_micro === "number")
       return {
         category: known,
         rule: "ask",
         other: "api_key",
-        // A01 fix-up 2: under a centime "less than CHF 0.01", as the card's own words say it.
-        estimateChf: moneyWords(
-          chfText(
-            askCard.estimate_usd_micro,
-            typeof askCard.chf_per_usd === "number" ? askCard.chf_per_usd : undefined,
-          ),
-          askCard.estimate_usd_micro,
-        ),
+        // A01 fix-up 2: under a cent "less than $0.01", as the card's own words say it.
+        estimateUsd: usdWords(askCard.estimate_usd_micro),
       };
     return { category: known, rule: "wait", other: null };
   }
@@ -1718,7 +1566,6 @@ export async function requestViews(
 export async function costView(
   store: StateStore,
   filter: { projectId?: string; from?: string; to?: string; humanId?: string },
-  chfPerUsd: number,
   ledger?: Pick<CostLedger, "savings">,
 ): Promise<CostView> {
   const f = {
@@ -1731,20 +1578,10 @@ export async function costView(
   const bucket = async (by: "model" | "specialist" | "task_id" | "project_id") => {
     const rows = await store.costLedger.breakdown(by as never, f);
     return rows.map(
-      (b: {
-        key: string | null;
-        usd_micro: number;
-        chf_micro?: number;
-        entries?: number;
-        count?: number;
-      }) => ({
+      (b: { key: string | null; usd_micro: number; entries?: number; count?: number }) => ({
         key: b.key ?? "(none)",
         label: b.key ?? "(none)",
-        // sk-carried-nc (W8j-mg4-loglines): the CHF booked, never the USD at today's rate.
-        cost: bookedMoney(
-          { usd_micro: b.usd_micro, chf_micro: b.chf_micro ?? 0, entries: b.entries ?? 0 },
-          chfPerUsd,
-        ),
+        cost: bookedMoney({ usd_micro: b.usd_micro, entries: b.entries ?? 0 }),
         runs: b.entries ?? b.count ?? 0,
         accepted: null as number | null,
         tries: undefined as number | undefined,
@@ -1773,7 +1610,7 @@ export async function costView(
         ).map((b) => ({
           key: b.key ?? "(none)",
           label: b.key ?? "(none)",
-          cost: bookedMoney(b, chfPerUsd),
+          cost: bookedMoney(b),
           runs: b.entries,
           accepted: null as number | null,
           tries: undefined as number | undefined,
@@ -1796,14 +1633,11 @@ export async function costView(
     f,
     byTask.map((b) => b.key).filter((k) => k !== "(none)"),
   );
-  // sk-carried-nc (W8j-mg4-loglines): a figure the runs carry in USD only reads at the rate the
-  // window's money was booked at, so the rows add up to the total beside them at every rate.
-  const windowRate = bookedRate(totals, chfPerUsd);
   const bySpecialist = facts.bySpecialist.length
     ? facts.bySpecialist.map((s) => ({
         key: s.key,
         label: s.label,
-        cost: money(s.usdMicro, windowRate),
+        cost: money(s.usdMicro),
         runs: s.runs,
         accepted: s.accepted,
         ...(s.accepted === null ? {} : { tries: s.tries, waiting: s.waiting }),
@@ -1856,14 +1690,14 @@ export async function costView(
   }
   // Savings (ADR 0003 section 3): read from the Run rows and priced at read time by the billing
   // ledger; "estimated" for compression, "measured" for cache reads, never netted against spend.
-  const savings = await (ledger ?? savingsLedger(store, chfPerUsd)).savings({
+  const savings = await (ledger ?? savingsLedger(store)).savings({
     ...(f.projectId ? { projectId: f.projectId } : {}),
     ...(f.humanId ? { humanId: f.humanId } : {}),
     ...(f.from ? { from: f.from } : {}),
     ...(f.to ? { to: f.to } : {}),
   });
   // OJ-07 (d1109-onerepo-join): each project closed into this one keeps its spend booked to it
-  // (the ledger is never rewritten); the kept project's Costs names it, as booked, in CHF.
+  // (the ledger is never rewritten); the kept project's Costs names it, as booked, in dollars.
   const joinedSpend: NonNullable<CostView["joinedSpend"]> = [];
   if (filter.projectId) {
     const kept = await store.project.get(filter.projectId);
@@ -1875,11 +1709,8 @@ export async function costView(
       joinedSpend.push({
         projectId: row.id,
         name: row.name,
-        spent: { usdMicro: spent.usd_micro, chfMicro: spent.chf_micro },
-        words: spentBeforeJoinSentence(
-          row.name,
-          moneyWords(formatChf(spent.chf_micro), spent.chf_micro),
-        ),
+        spent: { usdMicro: spent.usd_micro },
+        words: spentBeforeJoinSentence(row.name, usdWords(spent.usd_micro)),
       });
     }
   }
@@ -1892,15 +1723,11 @@ export async function costView(
       b.kind as string,
     ]),
   );
-  const perKind = new Map<
-    string,
-    { usd: number; chf: number; entries: number; share: number | null }
-  >();
+  const perKind = new Map<string, { usd: number; entries: number; share: number | null }>();
   for (const b of await store.costLedger.breakdown("billing_source_id", f)) {
     const kind = (b.key ? kinds.get(b.key) : undefined) ?? "other";
-    const cur = perKind.get(kind) ?? { usd: 0, chf: 0, entries: 0, share: null };
+    const cur = perKind.get(kind) ?? { usd: 0, entries: 0, share: null };
     cur.usd += b.usd_micro;
-    cur.chf += b.chf_micro;
     cur.entries += b.entries;
     const share = b.plan_usage_share;
     if (typeof share === "number") cur.share = Math.max(cur.share ?? 0, share);
@@ -1910,26 +1737,23 @@ export async function costView(
     .filter(([, v]) => v.usd > 0)
     .sort((a, b) => b[1].usd - a[1].usd || a[0].localeCompare(b[0]))
     .map(([kind, v]) => {
-      const cost = bookedMoney(
-        { usd_micro: v.usd, chf_micro: v.chf, entries: v.entries },
-        chfPerUsd,
-      );
+      const cost = bookedMoney({ usd_micro: v.usd, entries: v.entries });
       const share = kind === "subscription" ? v.share : null;
-      // l4-cred-screens (L4-creds-25): an amount above zero never reads "CHF 0.00" (design §5
-      // rule 7), as the joined spend above: "Your API key: less than CHF 0.01".
-      const chf = moneyWords(formatChf(cost.chfMicro), cost.chfMicro);
+      // l4-cred-screens (L4-creds-25): an amount above zero never reads "$0.00" (design §5
+      // rule 7), as the joined spend above: "Your API key: less than $0.01".
+      const usd = usdWords(cost.usdMicro);
       return {
         kind,
         cost,
         share,
         words:
           kind === "other"
-            ? `Not tied to a credential: ${chf}`
-            : costByCredentialWords(kind, chf, share),
+            ? `Not tied to a credential: ${usd}`
+            : costByCredentialWords(kind, usd, share),
       };
     });
   return {
-    totals: bookedMoney(totals, chfPerUsd),
+    totals: bookedMoney(totals),
     planUsageShare: (totals as { plan_usage_share?: number | null }).plan_usage_share ?? null,
     byCredential,
     byModel,
@@ -1941,9 +1765,8 @@ export async function costView(
       cacheTokens: savings.cache.cacheReadTokens,
       compression: {
         usdMicro: savings.compression.usd_micro,
-        chfMicro: savings.compression.chf_micro,
       },
-      cache: { usdMicro: savings.cache.usd_micro, chfMicro: savings.cache.chf_micro },
+      cache: { usdMicro: savings.cache.usd_micro },
     },
     // The period the figures cover: the filter's, else the first and the last entry's.
     from: filter.from ?? facts.first ?? "",
@@ -2222,14 +2045,13 @@ async function costFacts(
 }
 
 /** A savings-only ledger over the store when the daemon did not hand one in (tests, CLI). */
-function savingsLedger(store: StateStore, chfPerUsd: number): Pick<CostLedger, "savings"> {
+function savingsLedger(store: StateStore): Pick<CostLedger, "savings"> {
   const ledgerStore = new StateLedgerStore(store);
   return new CostLedger({
     sink: ledgerStore,
     query: ledgerStore,
     runs: ledgerStore,
     sessions: ledgerStore,
-    rates: new FixedRateSource(chfPerUsd),
     clock: store.clock,
   });
 }

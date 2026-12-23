@@ -164,20 +164,18 @@ assistant again; pasting a new key there replaces the old one, and the replaced 
 from the next request without a restart (the check result says "In use from the next
 request"). Until Claude is connected your agent cannot start work.
 
-**Budget.** The monthly cap and the per-session cap start at CHF 150 and CHF 5. They are
+**Budget.** The monthly cap and the per-session cap start at $150 and $5. They are
 enforced by the program, not by the agent: a session that would exceed them stops. Change
 them in Settings.
 
 **Claude subscription allowance.** With a Claude subscription, open Settings → **Claude
-subscription allowance** and enter, in CHF a month, how much API-equivalent use your plan
+subscription allowance** and enter, in dollars a month, how much API-equivalent use your plan
 covers. Claude does not tell Forerunner how much of your plan it has used, so Forerunner
 estimates it against this amount and stops subscription work at 95% of it (an API key takes
-over when one is saved). The default is CHF 40.00 a month, low on purpose: a Max plan
+over when one is saved). The default is $40.00 a month, low on purpose: a Max plan
 covers much more, and with the default its work stops early. `fr setup` from a source checkout
-asks the same question in CHF (or takes `--plan-chf-monthly 160`) and keeps the CHF you type, so
-it reads the same in Settings whatever the exchange rate. `--plan-usd-monthly` and the
-`FORERUNNER_PLAN_USD_MONTHLY` environment variable are for an operator who wants a fixed USD
-amount.
+asks the same question (or takes `--plan-usd-monthly 200`). The `FORERUNNER_PLAN_USD_MONTHLY`
+environment variable sets it for an operator.
 
 **Which Claude credential first.** With both saved, Settings → **Claude: which to use first**
 lists them in the order every call uses them, with **Move up** / **Move down**, how each is

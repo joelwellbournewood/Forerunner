@@ -156,7 +156,7 @@ export function signoffAnswer(answer: JsonValue | null): SignoffAnswer | null {
 
 /**
  * The answer of a budget card (`session/budget-card.ts`) as one of its options, or null:
- * "Continue (CHF 0.40 more)" (or "continue", "go on", and the words of the cards filed before
+ * "Continue ($0.40 more)" (or "continue", "go on", and the words of the cards filed before
  * budget-resume: "Raise the budget", "Raise its budget", "Raise session budget", "try again")
  * gives it that much more and starts the session that continues it; "Cancel task" cancels it.
  */

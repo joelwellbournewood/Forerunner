@@ -572,7 +572,7 @@ describe("core loop routes", () => {
     const parsed = await json(
       await req("/commands/parse", {
         method: "POST",
-        body: JSON.stringify({ text: "switch to pharmawatch and give it 20 francs tonight" }),
+        body: JSON.stringify({ text: "switch to pharmawatch and give it 20 dollars tonight" }),
       }),
     );
     expect((parsed.commands as Json[]).map((c) => c.name)).toEqual([
@@ -605,7 +605,7 @@ describe("core loop routes", () => {
         await req("/commands/execute", {
           method: "POST",
           body: JSON.stringify({
-            commands: [{ name: "budget.set", params: { scope: "session", amountChf: 20 } }],
+            commands: [{ name: "budget.set", params: { scope: "session", amountUsd: 20 } }],
             wordsUsed: "slider: session budget 20",
           }),
         }),
@@ -626,9 +626,9 @@ describe("core loop routes", () => {
       ),
     );
     expect(confirmed.status).toBe("done");
-    expect(confirmed.sentence).toContain("CHF 20");
+    expect(confirmed.sentence).toContain("$20");
     expect((await rt.store.project.mustGet(projectId)).settings.session_cap_usd_micro).toBe(
-      25_000_000,
+      20_000_000,
     );
     // The settings screen path: the card was shown and tapped; no pending card.
     const tapped = CommandResultViewSchema.parse(
@@ -636,7 +636,7 @@ describe("core loop routes", () => {
         await req("/commands/execute", {
           method: "POST",
           body: JSON.stringify({
-            commands: [{ name: "budget.set", params: { scope: "session", amountChf: 25 } }],
+            commands: [{ name: "budget.set", params: { scope: "session", amountUsd: 25 } }],
             wordsUsed: "slider: session budget 25",
             confirm: "tap",
           }),
@@ -657,7 +657,7 @@ describe("core loop routes", () => {
     expect(undone.status).toBe("done");
     expect(undone.sentence).toContain("Undone");
     expect((await rt.store.project.mustGet(projectId)).settings.session_cap_usd_micro).toBe(
-      25_000_000,
+      20_000_000,
     );
     const undoable = (await jsonList(await req("/changes?undoable=true"))).map((c) =>
       ChangeLogView.parse(c),
@@ -672,7 +672,7 @@ describe("core loop routes", () => {
         await req("/commands/execute", {
           method: "POST",
           body: JSON.stringify({
-            commands: [{ name: "budget.set", params: { scope: "month", amountChf: 500 } }],
+            commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 500 } }],
             wordsUsed: "raise the monthly cap",
           }),
         }),
@@ -714,7 +714,7 @@ describe("core loop routes", () => {
       ),
     );
     expect(ok.status).toBe("done");
-    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(625_000_000);
+    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(500_000_000);
     const cancelled = CommandResultViewSchema.parse(
       await json(await req("/commands/none/cancel", { method: "POST" })),
     );
@@ -740,7 +740,7 @@ describe("core loop routes", () => {
             commands: [
               {
                 name: "budget.set",
-                params: { scope: "session", amountChf: 30, project: projectId },
+                params: { scope: "session", amountUsd: 30, project: projectId },
               },
             ],
             wordsUsed: "slider",
@@ -757,7 +757,7 @@ describe("core loop routes", () => {
           body: JSON.stringify({
             humanId: rt.human.id,
             agentId: rt.agent.id,
-            text: "set the session budget for pharmawatch to 30 francs",
+            text: "set the session budget for pharmawatch to 30 dollars",
           }),
         }),
       ),
@@ -781,7 +781,7 @@ describe("core loop routes", () => {
           body: JSON.stringify({
             humanId: rt.human.id,
             agentId: rt.agent.id,
-            text: "set the session budget for pharmawatch to 30 francs",
+            text: "set the session budget for pharmawatch to 30 dollars",
             source: "voice",
           }),
         }),
@@ -943,14 +943,14 @@ describe("a solo daemon's own desktop device", () => {
     const me = await json(await req("/me"));
     expect(me.desktopDeviceId).toBe(desktop?.id);
 
-    const ask = async (amountChf: number) => {
+    const ask = async (amountUsd: number) => {
       const r = CommandResultViewSchema.parse(
         await json(
           await req("/commands/execute", {
             method: "POST",
             body: JSON.stringify({
-              commands: [{ name: "budget.set", params: { scope: "month", amountChf } }],
-              wordsUsed: `Settings: human.monthly_cap to ${amountChf}`,
+              commands: [{ name: "budget.set", params: { scope: "month", amountUsd } }],
+              wordsUsed: `Settings: human.monthly_cap to ${amountUsd}`,
               source: "ui",
             }),
           }),
@@ -995,11 +995,11 @@ describe("a solo daemon's own desktop device", () => {
     expect(theirs.reason).toBe("the device belongs to someone else");
     expect((await jsonList(await req("/commands/pending"))).map((p) => p.id)).toContain(first);
     expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(capBefore);
-    expect(capBefore).not.toBe(750_000_000);
+    expect(capBefore).not.toBe(600_000_000);
     // The id `/me` names performs the change.
     const ok = await confirm(first, { answer: "device", deviceId: me.desktopDeviceId });
     expect(ok.status).toBe("done");
-    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(750_000_000);
+    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(600_000_000);
     // The pending id is the card's `human_request` row: its answer names the device.
     const row = await rt.store.humanRequest.mustGet(first);
     expect(row.status).toBe("answered");
@@ -1015,7 +1015,7 @@ describe("a solo daemon's own desktop device", () => {
     const second = await ask(700);
     const mapped = await confirm(second, { answer: "device" });
     expect(mapped.status).toBe("done");
-    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(875_000_000);
+    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(700_000_000);
     const audit = (await rt.store.auditLog.list()).filter(
       (r) => r.tool === "daemon.confirm_device",
     );
@@ -1032,7 +1032,7 @@ describe("a solo daemon's own desktop device", () => {
     const third = await ask(800);
     const literal = await confirm(third, { answer: "device", deviceId: "desktop" });
     expect(literal.status).toBe("done");
-    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(1_000_000_000);
+    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(800_000_000);
     const audit2 = (await rt.store.auditLog.list()).filter(
       (r) => r.tool === "daemon.confirm_device",
     );
@@ -1070,6 +1070,6 @@ describe("a solo daemon's own desktop device", () => {
     const fourth = await ask(900);
     const noBio = await confirm(fourth, { answer: "device", deviceId: phone.id });
     expect(noBio.status).toBe("refused");
-    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(1_000_000_000);
+    expect((await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro).toBe(800_000_000);
   });
 });

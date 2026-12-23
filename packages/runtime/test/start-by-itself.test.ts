@@ -207,7 +207,7 @@ describe("d1109-starts-engine S-5: the project's 'When work is ready'", () => {
     const { project, task } = await draftTask(w.rt);
     const asked = await turnOn(w, project.id);
     expect(JSON.stringify(asked)).toContain(
-      "sessions of Quote page will start by themselves when work you made ready can run, up to CHF",
+      "sessions of Quote page will start by themselves when work you made ready can run, up to $",
     );
     expect(await makeReady(w, task.id)).toBe(
       '"Write the intro" is ready. A session started for it (this project starts by itself when work is ready).',
@@ -262,7 +262,7 @@ describe("d1109-starts-engine S-5: the project's 'When work is ready'", () => {
       "/commands/execute",
       {
         commands: [
-          { name: "budget.set", params: { scope: "project", amountChf: 5, project: project.id } },
+          { name: "budget.set", params: { scope: "project", amountUsd: 5, project: project.id } },
         ],
         source: "ui",
         confirm: "tap",

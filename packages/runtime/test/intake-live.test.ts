@@ -351,7 +351,7 @@ describe("the intake through the daemon: live replies become plan cards, a bad r
   // Review of 'cost': the plan's estimates are kept within their kind's calibrated band, and the
   // bound gave the person's questions (estimate 0 in every live reply: no specialist runs,
   // nothing is billed) the typical USD 0.06 of a specialist's task. The card priced the
-  // questions at "~CHF 0.05", counted them in the first session's total, and their task's row
+  // questions at "~$0.05", counted them in the first session's total, and their task's row
   // carried the figure.
   for (const line of [1, 25]) {
     it(`live reply ${line}: the person's questions cost nothing on the card and in their task's row (cost)`, async () => {
@@ -387,15 +387,15 @@ describe("the intake through the daemon: live replies become plan cards, a bad r
       const agents = items.filter((i) => !isPerson(i.key));
       for (const i of agents) expect(i.estimateUsdMicro, i.key).toBeGreaterThan(0);
       // d1116-budget-all (BA-6): the card's stored words name no figure; its rows and its total
-      // are the daemon's (the Start dialog's figures, each with its review). Before: "(~CHF x)"
-      // after the plan and after each first-session task, the person's at "~CHF 0.00".
+      // are the daemon's (the Start dialog's figures, each with its review). Before: "(~$0.10)"
+      // after the plan and after each first-session task, the person's at "~$0.00".
       expect(card.why).toContain(
         `a first-session plan of ${items.length} ${items.length === 1 ? "task" : "tasks"}.`,
       );
       expect(card.why).not.toContain("plan of 1 task(s)");
-      expect(card.why).not.toContain("CHF");
+      expect(card.why).not.toMatch(/\$|USD|CHF/);
       const first = card.steps.find((s) => s.startsWith("First session: ")) ?? "";
-      expect(first).not.toContain("CHF");
+      expect(first).not.toMatch(/\$|USD|CHF/);
       for (const i of asked) {
         const title = planned.find((t) => t.key === i.key)?.title ?? "";
         expect(first).toContain(title);

@@ -97,14 +97,14 @@ export function planTotalWords(o: {
   agentTasks: number;
   /** Of those, the ones with an estimate. */
   estimated: number;
-  /** The estimates' sum, as the card shows money ("CHF 1.04"). */
+  /** The estimates' sum, as the card shows money ("$1.04"). */
   total: string;
   /** The plan has a task for the person. */
   personTasks: boolean;
 }): string {
   const who = o.personTasks ? " the agent does" : "";
   const all = o.agentTasks === 1 ? `the task${who}` : `the ${o.agentTasks} tasks${who}`;
-  // W15-74: a total under a centime is "Less than CHF 0.01" ("About less than" says nothing more).
+  // W15-74: a total under a cent is "Less than $0.01" ("About less than" says nothing more).
   const about = /^less than /.test(o.total) ? `L${o.total.slice(1)}` : `About ${o.total}`;
   if (o.agentTasks === 0) return "";
   if (o.estimated === 0) return `The cost of ${all} is not known yet.`;

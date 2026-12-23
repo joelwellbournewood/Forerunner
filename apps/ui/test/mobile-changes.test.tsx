@@ -50,8 +50,8 @@ describe("Change log screen (spec Q.11)", () => {
         at: "2026-10-20T09:00:00.000Z",
         status: "sent",
         remoteCommandId: null,
-        wordsUsed: "give it 5 francs",
-        card: card({ sentence: "Raised the session budget to CHF 5. Undo." }),
+        wordsUsed: "give it 5 dollars",
+        card: card({ sentence: "Raised the session budget to $5. Undo." }),
       }),
     );
     h.controller.changeLog.add(

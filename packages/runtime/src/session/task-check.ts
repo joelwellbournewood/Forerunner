@@ -5,7 +5,7 @@ import type { JsonValue, ProjectRow, SessionRow, StateStore, TaskRow } from "@fo
 import { z } from "zod";
 import type { RunPricing, RunRequest, RunResult } from "../agent/loop.ts";
 import { ToolRegistry } from "../agent/tools.ts";
-import { bookedChfOf } from "../daemon/left-money.ts";
+import { bookedUsdOf } from "../daemon/left-money.ts";
 import { loadTaskDisplayContext } from "../daemon/task-display.ts";
 import { runOrder, taskDisplay } from "../daemon/task-words.ts";
 import { type AutonomyLevel, decideAutonomy } from "../enforcement/autonomy.ts";
@@ -1629,19 +1629,16 @@ function factOf(c: TaskChange): TaskChangeFact {
 
 /**
  * A01 (SK-hv-17, rule spent-figure-from-booked-ledger, never cut: money; ADR 0008's amendment of
- * 2026-12-04 on the CHF booked): what a check's call cost in CHF, as its ledger booked it (each
- * entry at the rate of its day); a run with no entry (nothing booked, or a ledger that could not
- * be read) reads its USD at `chfPerUsd`. The session's Details line and chat's footer say it.
- * Before, both priced the call's USD at the rate the caller held, another figure than the ledger's
- * once the two rates differ (the session's rate read at its start, the call booked at its day's).
+ * 2026-12-04 on the amount booked): what a check's call cost, as its ledger booked it; a run with no
+ * entry (nothing booked, or a ledger that could not be read) reads its own count. The session's
+ * Details line and chat's footer say it.
  */
-export async function checkCostChf(
+export async function checkCostUsd(
   store: Pick<StateStore, "costLedger">,
   run: { runId: string; costUsdMicro: number },
-  chfPerUsd: number,
 ): Promise<number> {
   const sum = await store.costLedger.sum({ runId: run.runId }).catch(() => null);
-  return bookedChfOf(sum, run.costUsdMicro, chfPerUsd);
+  return bookedUsdOf(sum, run.costUsdMicro);
 }
 
 /**
@@ -1656,7 +1653,6 @@ export async function checkAtBoundary(
     addedThisSession: number;
     /** The task whose report or review it follows, for the Details line. */
     after: string | null;
-    chfPerUsd: number;
   },
 ): Promise<BoundaryCheck> {
   const none: BoundaryCheck = {
@@ -1692,15 +1688,15 @@ export async function checkAtBoundary(
   return withTaskCheckLock(input.project.id, async () => {
     const run = await runTaskCheck(port.deps, input);
     if (run.status === "not_made") return { ...none, keep: true };
-    // A01 (SK-hv-17): the line says the CHF its call booked.
-    const costChf = await checkCostChf(port.deps.store, run, input.chfPerUsd);
+    // A01 (SK-hv-17): the line says the amount its call booked.
+    const costUsd = await checkCostUsd(port.deps.store, run);
     if (run.status === "failed")
       return {
         ...none,
         called: true,
         keep: true,
         costUsdMicro: run.costUsdMicro,
-        line: taskCheckedLine(input.after, { kind: "failed" }, costChf),
+        line: taskCheckedLine(input.after, { kind: "failed" }, costUsd),
       };
     const cost = run.costUsdMicro;
     if (!run.reply.ok)
@@ -1708,7 +1704,7 @@ export async function checkAtBoundary(
         ...none,
         called: true,
         costUsdMicro: cost,
-        line: taskCheckedLine(input.after, { kind: "unreadable" }, costChf),
+        line: taskCheckedLine(input.after, { kind: "unreadable" }, costUsd),
       };
     const { store } = port.deps;
     const project = (await store.project.get(input.project.id)) ?? input.project;
@@ -1745,13 +1741,13 @@ export async function checkAtBoundary(
         line: taskCheckedLine(
           input.after,
           proposalId ? { kind: "suggested", count: fence.changes.length } : { kind: "no_change" },
-          costChf,
+          costUsd,
         ),
       };
     }
     const refused = [...fence.refused, ...applied.refused];
     // l4-selftasks-103 (ADR 0119 point 4): a check that changed nothing still quotes the first
-    // line it left out, whole, on its own line (before: 'no change (CHF 0.01).' and nothing else).
+    // line it left out, whole, on its own line (before: 'no change ($0.01).' and nothing else).
     const first = fence.quotes[0];
     return {
       ...none,
@@ -1766,7 +1762,7 @@ export async function checkAtBoundary(
         applied.applied.length
           ? { kind: "changed", count: applied.applied.length }
           : { kind: "no_change", ...(first ? { noted: quotedPhrase(first) } : {}) },
-        costChf,
+        costUsd,
       ),
     };
   });

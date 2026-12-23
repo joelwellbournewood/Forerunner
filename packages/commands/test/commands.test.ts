@@ -7,8 +7,6 @@ import {
   EMAIL_EXTENSION_KIND,
   type ExecuteResult,
   emailExtensionName,
-  MONTHLY_CAP_CHF_KEY,
-  SESSION_CAP_CHF_KEY,
   SESSION_CAP_KEY,
   SETTING_SPECS,
   SMALL_PROJECT_MODE_EFFECT,
@@ -37,22 +35,22 @@ describe("budget.set", () => {
     const card = await w.executor.plan(
       {
         name: "budget.set",
-        params: { scope: "session", amountChf: 20, project: "PharmaWatch", until: TOMORROW_0600 },
+        params: { scope: "session", amountUsd: 20, project: "PharmaWatch", until: TOMORROW_0600 },
       },
       w.ctx(),
     );
     expect(card.sentence).toBe(
-      "Raised tonight's session budget for PharmaWatch from CHF 5.00 to CHF 20.00, until 06:00. Undo.",
+      "Raised tonight's session budget for PharmaWatch from $5.00 to $20.00, until 06:00. Undo.",
     );
     expect(card).toMatchObject({
       command: "budget.set",
       what: "tonight's session budget for PharmaWatch",
-      oldValue: "CHF 5.00",
-      newValue: "CHF 20.00",
+      oldValue: "$5.00",
+      newValue: "$20.00",
       scope: "session",
       scopeLabel: "this session",
       duration: "until 06:00",
-      impact: { risk: "medium", costChfMicro: 15_000_000, costUsdMicro: 18_750_000 },
+      impact: { risk: "medium", costUsdMicro: 15_000_000 },
       expiresAt: TOMORROW_0600,
       projectName: "PharmaWatch",
       usesActiveProject: false,
@@ -65,32 +63,50 @@ describe("budget.set", () => {
     const w = await world();
     const risk = async (params: Record<string, unknown>) =>
       (await w.executor.plan({ name: "budget.set", params }, w.ctx())).impact.risk;
-    expect(await risk({ scope: "session", amountChf: 20 })).toBe("medium");
-    expect(await risk({ scope: "session", amountChf: 150 })).toBe("medium");
-    expect(await risk({ scope: "session", amountChf: 151 })).toBe("high");
-    expect(await risk({ scope: "project", amountChf: 500 })).toBe("high");
-    expect(await risk({ scope: "month", amountChf: 200 })).toBe("high");
-    expect(await risk({ scope: "month", amountChf: 100 })).toBe("medium");
+    expect(await risk({ scope: "session", amountUsd: 20 })).toBe("medium");
+    expect(await risk({ scope: "session", amountUsd: 150 })).toBe("medium");
+    expect(await risk({ scope: "session", amountUsd: 151 })).toBe("high");
+    expect(await risk({ scope: "project", amountUsd: 500 })).toBe("high");
+    expect(await risk({ scope: "month", amountUsd: 200 })).toBe("high");
+    expect(await risk({ scope: "month", amountUsd: 100 })).toBe("medium");
     await w.store.close();
   });
 
-  it("the monthly cap writes the human row in USD micro-units with the CHF figure, and undo restores", async () => {
+  it("the monthly cap writes the human row in micro-dollars, and undo restores", async () => {
     const w = await world();
     const r = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 200 },
+        params: { scope: "month", amountUsd: 200 },
         ctx: w.ctx(),
         confirmation: deviceOk(w.phone.id),
       }),
     );
-    expect(r.sentence).toBe("Raised the monthly cap from CHF 150.00 to CHF 200.00. Undo.");
+    expect(r.sentence).toBe("Raised the monthly cap from $150.00 to $200.00. Undo.");
     expect(r.card.scope).toBe("global");
     const human = await w.store.human.mustGet(w.human.id);
-    expect(human.monthly_cap_usd_micro).toBe(250_000_000);
-    expect(human.notify_prefs[MONTHLY_CAP_CHF_KEY]).toBe(200_000_000);
+    expect(human.monthly_cap_usd_micro).toBe(200_000_000);
     done(await w.executor.undo(r.changeLogId, w.ctx()));
     expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(0);
+    await w.store.close();
+  });
+
+  it("a second change of the monthly cap reads from the figure the person set, and that figure again is refused", async () => {
+    const w = await world();
+    const set = (amountUsd: number) =>
+      w.executor.execute({
+        name: "budget.set",
+        params: { scope: "month", amountUsd },
+        ctx: w.ctx({ source: "ui" }),
+        confirmation: tap(w.human.id),
+      });
+    done(await set(100));
+    expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(100_000_000);
+    expect(done(await set(90)).sentence).toBe(
+      "Lowered the monthly cap from $100.00 to $90.00. Undo.",
+    );
+    expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(90_000_000);
+    expect(refused(await set(90)).reason).toBe("The monthly cap is already $90.00.");
     await w.store.close();
   });
 
@@ -110,18 +126,18 @@ describe("budget.set", () => {
     const p = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "project", amountChf: 50, project: "game" },
+        params: { scope: "project", amountUsd: 50, project: "game" },
         ctx: { ...ctx, ports },
         confirmation: tap(w.human.id),
       }),
     );
     expect(p.sentence).toBe(
-      "Set the project budget for Game from no budget to CHF 50.00. 1 paused task is ready again: it runs at your next Start. Undo.",
+      "Set the project budget for Game from no budget to $50.00. 1 paused task is ready again: it runs at your next Start. Undo.",
     );
     const m = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountChf: 100 },
+        params: { scope: "month", amountUsd: 100 },
         ctx: { ...ctx, ports },
         confirmation: tap(w.human.id),
       }),
@@ -136,32 +152,33 @@ describe("budget.set", () => {
     const p = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "project", amountChf: 50, project: "game" },
+        params: { scope: "project", amountUsd: 50, project: "game" },
         ctx: w.ctx(),
         confirmation: tap(w.human.id),
       }),
     );
-    // later #43: a project without a budget reads "no budget", never "CHF 0.00".
-    expect(p.sentence).toBe("Set the project budget for Game from no budget to CHF 50.00. Undo.");
-    expect((await w.store.project.mustGet(w.game.id)).budget_usd_micro).toBe(62_500_000);
-    done(await w.executor.undo(p.changeLogId, w.ctx()));
+    // later #43: a project without a budget reads "no budget", never "$0.00".
+    expect(p.sentence).toBe("Set the project budget for Game from no budget to $50.00. Undo.");
+    expect((await w.store.project.mustGet(w.game.id)).budget_usd_micro).toBe(50_000_000);
+    // Back to no budget is asked, as removing it is.
+    expect((await w.executor.undo(p.changeLogId, w.ctx())).status).toBe("pending");
+    done(await w.executor.undo(p.changeLogId, w.ctx(), { confirmation: tap(w.human.id) }));
     expect((await w.store.project.mustGet(w.game.id)).budget_usd_micro).toBe(0);
 
     const s = done(
       await w.executor.execute({
         name: "budget.set",
-        params: { scope: "session", amountChf: 2.5 },
+        params: { scope: "session", amountUsd: 2.5 },
         ctx: w.ctx(),
         confirmation: tap(w.human.id),
       }),
     );
     expect(s.sentence).toBe(
-      "Lowered the session budget for PharmaWatch from CHF 5.00 to CHF 2.50. Undo.",
+      "Lowered the session budget for PharmaWatch from $5.00 to $2.50. Undo.",
     );
     const project = await w.store.project.mustGet(w.pharma.id);
-    expect(project.settings[SESSION_CAP_KEY]).toBe(3_125_000);
-    expect(project.settings[SESSION_CAP_CHF_KEY]).toBe(2_500_000);
-    // Undoing the lowered cap raises it back to CHF 5: a raise asks for a yes, a tap gives it (U-057).
+    expect(project.settings[SESSION_CAP_KEY]).toBe(2_500_000);
+    // Undoing the lowered cap raises it back to $5: a raise asks for a yes, a tap gives it (U-057).
     expect((await w.executor.undo(s.changeLogId, w.ctx())).status).toBe("pending");
     done(await w.executor.undo(s.changeLogId, w.ctx(), { confirmation: tap(w.human.id) }));
     expect((await w.store.project.mustGet(w.pharma.id)).settings[SESSION_CAP_KEY]).toBeUndefined();
@@ -174,7 +191,7 @@ describe("budget.set", () => {
       refused(
         await w.executor.execute({
           name: "budget.set",
-          params: { scope: "session", amountChf: 20, until: "2026-10-20T10:00:00.000Z" },
+          params: { scope: "session", amountUsd: 20, until: "2026-10-20T10:00:00.000Z" },
           ctx: w.ctx(),
         }),
       ).reason,
@@ -183,11 +200,80 @@ describe("budget.set", () => {
       refused(
         await w.executor.execute({
           name: "budget.set",
-          params: { scope: "project", amountChf: 20, until: TOMORROW_0600 },
+          params: { scope: "project", amountUsd: 20, until: TOMORROW_0600 },
           ctx: w.ctx(),
         }),
       ).code,
     ).toBe("validation");
+    await w.store.close();
+  });
+});
+
+describe("a limit another computer still keeps in francs (ADR 0128)", () => {
+  it("setting it in dollars takes the franc figure beside it away, so no start converts it again", async () => {
+    const w = await world();
+    const francs = async () => ({
+      cap: (await w.store.human.mustGet(w.human.id)).notify_prefs.monthly_cap_chf_micro,
+      session: (await w.store.project.mustGet(w.pharma.id)).settings.session_cap_chf_micro,
+      project: (
+        await w.store.db.query(`SELECT "budget_chf_micro" AS "n" FROM "project" WHERE "id" = ?`, [
+          w.pharma.id,
+        ])
+      )[0]?.n,
+    });
+    await w.store.human.patch(w.human.id, { notify_prefs: { monthly_cap_chf_micro: 120_000_000 } });
+    await w.store.project.patch(w.pharma.id, {
+      settings: { ...w.pharma.settings, session_cap_chf_micro: 4_000_000 },
+    });
+    await w.store.db.query(`UPDATE "project" SET "budget_chf_micro" = ? WHERE "id" = ?`, [
+      48_000_000,
+      w.pharma.id,
+    ]);
+    // Another setting of the person's takes nothing away.
+    await w.store.project.patch(w.pharma.id, { goal: "Track trials" });
+    expect(await francs()).toEqual({ cap: 120_000_000, session: 4_000_000, project: 48_000_000 });
+    for (const params of [
+      { scope: "month", amountUsd: 50 },
+      { scope: "project", amountUsd: 20, project: w.pharma.id },
+      { scope: "session", amountUsd: 3, project: w.pharma.id },
+    ])
+      done(
+        await w.executor.execute({
+          name: "budget.set",
+          params,
+          ctx: w.ctx({ source: "ui" }),
+          confirmation: tap(w.human.id),
+        }),
+      );
+    expect(await francs()).toEqual({ cap: undefined, session: undefined, project: 0 });
+    await w.store.close();
+  });
+
+  it("an Undo whose row does not say what the limit was is refused, never a limit of none", async () => {
+    const w = await world();
+    const cap = 200_000_000;
+    await w.store.human.patch(w.human.id, { monthly_cap_usd_micro: cap });
+    const row = await w.store.changeLog.insert({
+      human_id: w.human.id,
+      agent_id: w.agent.id,
+      words_used: "",
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 200 } }],
+      before: { scope: "month", monthly_cap_usd_micro: null },
+      after: { scope: "month", monthly_cap_usd_micro: 200_000_000 },
+      scope: "global",
+      project_id: null,
+      undo_state: "undoable",
+      source: "ui",
+      sentence: "Raised the monthly cap to $200.00. Undo.",
+    } as never);
+    const undo = await w.executor.undo(row.id, w.ctx({ source: "ui" })).then(
+      (r) => (r.status === "refused" ? r.reason : r.status),
+      (e) => String(e.message),
+    );
+    expect(undo).toBe(
+      "This change does not say what the limit was before. Set the limit you want in Settings.",
+    );
+    expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(cap);
     await w.store.close();
   });
 });
@@ -230,16 +316,16 @@ describe("session.start / stop / pause", () => {
     const w = await world();
     const costly = await w.executor.plan({ name: "session.start", params: {} }, w.ctx());
     expect(costly.impact.risk).toBe("medium");
-    expect(costly.impact.costUsdMicro).toBe(6_250_000);
+    expect(costly.impact.costUsdMicro).toBe(5_000_000);
     // d1109-starts-engine S-11 (ADR 0118): a start said in chat is read back at any budget.
     const asked = await w.executor.execute({
       name: "session.start",
-      params: { budgetChf: 1 },
+      params: { budgetUsd: 1 },
       ctx: w.ctx(),
     });
     expect(asked).toMatchObject({
       status: "pending",
-      readback: "Start a session on PharmaWatch (up to CHF 1.00)?",
+      readback: "Start a session on PharmaWatch (up to $1.00)?",
     });
     expect(w.ports.starts).toEqual([]);
     const cheap = done(
@@ -249,19 +335,17 @@ describe("session.start / stop / pause", () => {
       }),
     );
     // Design §5: the start in plain words, its budget, no "Undo." (the Undo is a button).
-    expect(cheap.sentence).toBe("Started a session on PharmaWatch (up to CHF 1.00).");
+    expect(cheap.sentence).toBe("Started a session on PharmaWatch (up to $1.00).");
     // Read back as one question when it needs a yes (design §5 "Chat read-back").
-    expect(costly.ask).toBe("Start a session on PharmaWatch (up to CHF 5.00)?");
+    expect(costly.ask).toBe("Start a session on PharmaWatch (up to $5.00)?");
     expect(w.ports.starts).toEqual([
       {
         agentId: w.agent.id,
         projectId: w.pharma.id,
         trigger: "manual",
         reason: `human ${w.human.id} via chat`,
-        budgetUsdMicro: 1_250_000,
-        // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set goes with its USD, as POST /sessions
-        // sends it; the session runs on that CHF.
-        budgetChfMicro: 1_000_000,
+        // sk-carried-nc (W8j-rvpw-floorpaths): the amount said is the one the session runs on.
+        budgetUsdMicro: 1_000_000,
         runner: "pc",
       },
     ]);
@@ -277,19 +361,19 @@ describe("session.start / stop / pause", () => {
     const r = done(
       await w.executor.execute({
         name: "session.start",
-        params: { budgetChf: 1 },
+        params: { budgetUsd: 1 },
         // The phone's Start button (a press, not words).
         ctx: w.ctx({ deviceId: w.phone.id, source: "ui" }),
       }),
     );
     expect(r.sentence).toBe(
-      "Sent a start for PharmaWatch to your PC (up to CHF 1.00); it picks it up in seconds.",
+      "Sent a start for PharmaWatch to your PC (up to $1.00); it picks it up in seconds.",
     );
     const [row] = await w.store.remoteCommand.pending("pc");
     expect(row).toMatchObject({
       command: "session.start",
       device_id: w.phone.id,
-      params: { budgetUsdMicro: 1_250_000 },
+      params: { budgetUsdMicro: 1_000_000 },
     });
     expect(w.ports.starts).toEqual([]);
     done(await w.executor.undo(r.changeLogId, w.ctx({ deviceId: w.phone.id })));
@@ -505,13 +589,13 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
     expect((await w.store.project.mustGet(w.game.id)).settings.handover).toBeUndefined();
     // w8j-plain-words (W8j-chf-handoverwords): a change to the run's cap says the cap, as the
     // Settings row does; before, "from on, day 1 at 07:00 to on, day 1 at 07:00" for a cap
-    // raised from CHF 5.00 to CHF 8.00.
+    // raised from $5.00 to $8.00.
     const capFive = done(
       await w.executor.execute({
         name: "settings.set",
         params: {
           key: "handover",
-          value: { enabled: true, day: 1, time: "07:00", budget_chf: 5 },
+          value: { enabled: true, day: 1, time: "07:00", budget_usd: 5 },
           project: "game",
         },
         ctx: w.ctx(),
@@ -519,14 +603,14 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
       }),
     );
     expect(capFive.sentence).toBe(
-      "Set the monthly handover test for Game from off to on, day 1 at 07:00, up to CHF 5.00: each month a fresh agent runs the seeded change and its stuck places become a docs task. Undo.",
+      "Set the monthly handover test for Game from off to on, day 1 at 07:00, up to $5.00: each month a fresh agent runs the seeded change and its stuck places become a docs task. Undo.",
     );
     const capEight = done(
       await w.executor.execute({
         name: "settings.set",
         params: {
           key: "handover",
-          value: { enabled: true, day: 1, time: "07:00", budget_chf: 8 },
+          value: { enabled: true, day: 1, time: "07:00", budget_usd: 8 },
           project: "game",
         },
         ctx: w.ctx(),
@@ -534,7 +618,7 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
       }),
     );
     expect(capEight.sentence).toBe(
-      "Set the monthly handover test for Game from on, day 1 at 07:00, up to CHF 5.00 to on, day 1 at 07:00, up to CHF 8.00: each month a fresh agent runs the seeded change and its stuck places become a docs task. Undo.",
+      "Set the monthly handover test for Game from on, day 1 at 07:00, up to $5.00 to on, day 1 at 07:00, up to $8.00: each month a fresh agent runs the seeded change and its stuck places become a docs task. Undo.",
     );
     done(await w.executor.undo(capEight.changeLogId, w.ctx(), { confirmation: tap(w.human.id) }));
     done(await w.executor.undo(capFive.changeLogId, w.ctx(), { confirmation: tap(w.human.id) }));
@@ -544,14 +628,14 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
         name: "settings.set",
         params: {
           key: "calibration",
-          value: { enabled: true, day: 1, time: "06:00", budget_chf: 8 },
+          value: { enabled: true, day: 1, time: "06:00", budget_usd: 8 },
         },
         ctx: w.ctx(),
         confirmation: tap(w.human.id),
       }),
     );
     expect(calibrationCap.sentence).toBe(
-      "Set the monthly critic calibration from on, day 1 at 06:00 (the default) to on, day 1 at 06:00, up to CHF 8.00: each month the critic grades the eval sets. Undo.",
+      "Set the monthly critic calibration from on, day 1 at 06:00 (the default) to on, day 1 at 06:00, up to $8.00: each month the critic grades the eval sets. Undo.",
     );
     done(
       await w.executor.undo(calibrationCap.changeLogId, w.ctx(), { confirmation: tap(w.human.id) }),
@@ -1069,7 +1153,7 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
       title: "Write the guide",
       outcome: "guide.md",
       status: "needs_human",
-      reason: '"Write the guide" paused at its budget of CHF 0.04.',
+      reason: '"Write the guide" paused at its budget of $0.04.',
     } as never);
     await w.store.task.insert({
       project_id: w.pharma.id,
@@ -1081,8 +1165,8 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
     } as never);
     await w.store.humanRequest.insert({
       kind: "approval",
-      why: '"Write the guide" paused at its budget of CHF 0.04.',
-      options: ["Continue (CHF 0.04 more)", "Cancel task"],
+      why: '"Write the guide" paused at its budget of $0.04.',
+      options: ["Continue ($0.04 more)", "Cancel task"],
       human_id: w.human.id,
       project_id: w.pharma.id,
       task_id: paused.id,
@@ -1616,12 +1700,12 @@ describe("summary.speak (spec A.6 readable aloud, L.6 TTS for summaries)", () =>
         open_questions: 1,
       },
     });
-    const spoken = spokenProjectSummary(p, 2_500_000, 0.8);
+    const spoken = spokenProjectSummary(p, 2_500_000);
     expect(spoken).toBe(
-      "PharmaWatch. Goal: Watch pharma news. Stage: idea. Last session: Indexed the docs. Next: Review PR 12; Plan the deploy; Write the ADR. 1 open question. Spent 2.00 francs.",
+      "PharmaWatch. Goal: Watch pharma news. Stage: idea. Last session: Indexed the docs. Next: Review PR 12; Plan the deploy; Write the ADR. 1 open question. Spent $2.50.",
     );
-    expect(spokenProjectSummary(w.game, 0, 0.8)).toContain("No session yet.");
-    expect(spokenProjectSummary(w.game, 0, 0.8)).toContain("0 open questions.");
+    expect(spokenProjectSummary(w.game, 0)).toContain("No session yet.");
+    expect(spokenProjectSummary(w.game, 0)).toContain("0 open questions.");
     await w.store.close();
   });
 
@@ -1639,7 +1723,7 @@ describe("summary.speak (spec A.6 readable aloud, L.6 TTS for summaries)", () =>
         ctx: w.ctx({ source: "ui", wordsUsed: "read me the summary" }),
       }),
     );
-    const text = spokenProjectSummary(w.pharma, 0, 0.8);
+    const text = spokenProjectSummary(w.pharma, 0);
     expect(spoken).toEqual([{ text, projectId: w.pharma.id, source: "ui" }]);
     expect(r.sentence).toBe(`Reading the summary of PharmaWatch aloud. ${text}`);
     expect(r.card).toMatchObject({
@@ -1694,7 +1778,7 @@ describe("summary.speak (spec A.6 readable aloud, L.6 TTS for summaries)", () =>
         ctx: w.ctx({ source: "voice", wordsUsed: "read me the summary" }),
       }),
     );
-    expect(voice.sentence).toBe(spokenProjectSummary(w.pharma, 0, 0.8));
+    expect(voice.sentence).toBe(spokenProjectSummary(w.pharma, 0));
     expect(called).toBe(0);
     delete w.ports.speak;
     const plain = done(
@@ -1806,7 +1890,7 @@ describe("summary.speak (spec A.6 readable aloud, L.6 TTS for summaries)", () =>
 });
 
 describe("d1109-chat-depth, run C: chat_ask_above", () => {
-  it("defaults to CHF 0.10; a lower amount and 0 act at once with one Undo; a higher one is read back; a negative one is refused in words; its definition line", async () => {
+  it("defaults to $0.10; a lower amount and 0 act at once with one Undo; a higher one is read back; a negative one is refused in words; its definition line", async () => {
     const w = await world();
     expect(SETTING_SPECS.chat_ask_above).toMatchObject({ scope: "global", risk: "medium" });
     const lower = done(
@@ -1817,8 +1901,8 @@ describe("d1109-chat-depth, run C: chat_ask_above", () => {
       }),
     );
     expect(lower.sentence).toBe(
-      // fixup-d1109-chat-depth: the amount in CHF, not "asks first above" twice in one sentence.
-      "Set the amount above which chat asks first from CHF 0.10 to CHF 0.05. Undo.",
+      // fixup-d1109-chat-depth: the amount in dollars, not "asks first above" twice in one sentence.
+      "Set the amount above which chat asks first from $0.10 to $0.05. Undo.",
     );
     expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(0.05);
     const zero = done(
@@ -1830,7 +1914,7 @@ describe("d1109-chat-depth, run C: chat_ask_above", () => {
     );
     expect(zero.sentence).toBe(
       // l4-chat-depth (L4-chat-211): the meaning of 0 after the amounts, never inside a value.
-      "Set the amount above which chat asks first from CHF 0.05 to CHF 0.00: chat asks before every longer answer. Undo.",
+      "Set the amount above which chat asks first from $0.05 to $0.00: chat asks before every longer answer. Undo.",
     );
     const higher = await w.executor.execute({
       name: "settings.set",
@@ -1839,7 +1923,7 @@ describe("d1109-chat-depth, run C: chat_ask_above", () => {
     });
     expect(higher.status).toBe("pending");
     expect((higher as { readback?: string }).readback).toContain(
-      "Set the amount above which chat asks first to CHF 1.00?",
+      "Set the amount above which chat asks first to $1.00?",
     );
     expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(0);
     const negative = refused(
@@ -1850,18 +1934,18 @@ describe("d1109-chat-depth, run C: chat_ask_above", () => {
       }),
     );
     expect(negative.reason).toBe(
-      "The amount is in CHF, 0 or more: 0 makes chat ask before every longer answer.",
+      "The amount is in dollars, 0 or more: 0 makes chat ask before every longer answer.",
     );
     expect(settingDefinitionLine(SETTING_SPECS.chat_ask_above as never)).toBe(
-      "- chat_ask_above (for the person): The CHF above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: CHF 0.10. Value: number. For example 0.1 or 0.",
+      "- chat_ask_above (for the person): The amount in dollars above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: $0.10. Value: number. For example 0.1 or 0.",
     );
     await w.store.close();
   });
 
   // A01 (W8j-lce-budgetround, never cut: money; ADR 0008's amendment of 2026-12-09): an amount
-  // with more than two decimals names no centime. Before, CHF 0.015 was kept and its sentence
-  // said "to CHF 0.01" while chat went on without asking up to CHF 0.015.
-  it("A01: CHF 0.015 and 0.008 are refused in one sentence and nothing is kept; CHF 0.01 is taken", async () => {
+  // with more than two decimals names no cent. Before, $0.015 was kept and its sentence
+  // said "to $0.01" while chat went on without asking up to $0.015.
+  it("A01: $0.015 and 0.008 are refused in one sentence and nothing is kept; $0.01 is taken", async () => {
     const w = await world();
     for (const value of [0.015, 0.008]) {
       const off = refused(
@@ -1871,7 +1955,7 @@ describe("d1109-chat-depth, run C: chat_ask_above", () => {
           ctx: w.ctx(),
         }),
       );
-      expect(off.reason).toBe("A CHF amount has at most two decimals, like 0.01 or 0.02.");
+      expect(off.reason).toBe("A dollar amount has at most two decimals, like 0.01 or 0.02.");
       expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(undefined);
     }
     const cent = done(
@@ -1882,15 +1966,15 @@ describe("d1109-chat-depth, run C: chat_ask_above", () => {
       }),
     );
     expect(cent.sentence).toBe(
-      "Set the amount above which chat asks first from CHF 0.10 to CHF 0.01. Undo.",
+      "Set the amount above which chat asks first from $0.10 to $0.01. Undo.",
     );
     expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(0.01);
     await w.store.close();
   });
 });
 
-// l4-chat-depth (L4-chat-211, live check 4): the Changes row read "from CHF 0.00, so chat asks
-// before every longer answer to CHF 0.10": the setting's meaning sat inside its value.
+// l4-chat-depth (L4-chat-211, live check 4): the Changes row read "from $0.00, so chat asks
+// before every longer answer to $0.10": the setting's meaning sat inside its value.
 describe("l4-chat-depth, run L4: chat_ask_above keeps its value and its meaning apart (L4-chat-211)", () => {
   it("0, then 0.10 with its yes: the result sentence and the change-log row read the amounts alone; 0 says what it means after them", async () => {
     const w = await world();
@@ -1902,7 +1986,7 @@ describe("l4-chat-depth, run L4: chat_ask_above keeps its value and its meaning 
       }),
     );
     expect(zero.sentence).toBe(
-      "Set the amount above which chat asks first from CHF 0.10 to CHF 0.00: chat asks before every longer answer. Undo.",
+      "Set the amount above which chat asks first from $0.10 to $0.00: chat asks before every longer answer. Undo.",
     );
     const asked = await w.executor.execute({
       name: "settings.set",
@@ -1911,18 +1995,18 @@ describe("l4-chat-depth, run L4: chat_ask_above keeps its value and its meaning 
     });
     expect(asked.status).toBe("pending");
     expect((asked as { readback?: string }).readback).toContain(
-      "Set the amount above which chat asks first to CHF 0.10?",
+      "Set the amount above which chat asks first to $0.10?",
     );
     const pendingId = asked.status === "pending" ? asked.pendingId : "";
     const yes = done(
       await w.executor.confirmByText(pendingId, "yes", { kind: "human", id: w.human.id }),
     );
     expect(yes.sentence).toBe(
-      "Set the amount above which chat asks first from CHF 0.00 to CHF 0.10. Undo.",
+      "Set the amount above which chat asks first from $0.00 to $0.10. Undo.",
     );
     const row = await w.store.changeLog.mustGet(yes.changeLogId);
     expect(row.sentence).toBe(
-      "Set the amount above which chat asks first from CHF 0.00 to CHF 0.10. Undo.",
+      "Set the amount above which chat asks first from $0.00 to $0.10. Undo.",
     );
     await w.store.close();
   });
@@ -1939,7 +2023,7 @@ describe("w8-start-money, wave 8: the start sentences say 'A session of X' (L4i-
       };
       const asked = await w.executor.execute({
         name: "session.start",
-        params: { budgetChf: 1 },
+        params: { budgetUsd: 1 },
         ctx: w.ctx(),
       });
       const r = await w.executor.confirmByText((asked as { pendingId: string }).pendingId, "yes", {
@@ -1949,41 +2033,36 @@ describe("w8-start-money, wave 8: the start sentences say 'A session of X' (L4i-
       said.push(String((r as { sentence?: string }).sentence));
     }
     expect(said).toEqual([
-      "A session of PharmaWatch starts after the one running now (up to CHF 1.00).",
-      "A session of PharmaWatch starts when your quiet hours end (up to CHF 1.00).",
+      "A session of PharmaWatch starts after the one running now (up to $1.00).",
+      "A session of PharmaWatch starts when your quiet hours end (up to $1.00).",
     ]);
     await w.store.close();
   });
 });
 
 /**
- * A01 fixup1 (SK-hv-17, W8j-lce-leftcent, never cut: money; ADR 0008 amendment of 2026-12-09):
- * the summary read aloud says the CHF the project's ledger booked, in the whole centimes it holds.
- * 42 calls at claude-sonnet-5-5's list price booked at 1.25 come to CHF 5.60994, read on a day at
- * 0.70. Before, the summary said the USD at today's rate (CHF 3.14), and half-up (CHF 5.61).
+ * A01 fixup1 (SK-hv-17, W8j-lce-leftcent, never cut: money; ADR 0128): the summary read aloud says
+ * the amount the project's ledger booked, to the nearest cent, as every screen says it. 42 calls at
+ * list price (2 micro-dollars a token in, 10 out) come to $4.487952.
  */
-describe("A01 fixup1: summary.speak says the CHF booked, in whole centimes toward zero", () => {
-  it("a long history booked at 1.25 and read at 0.70 says Spent 5.60 francs", async () => {
+describe("A01 fixup1: summary.speak says the amount booked, to the nearest cent", () => {
+  it("a long history booked at $4.487952 says Spent $4.49", async () => {
     const w = await world();
-    w.ports.chfPerUsd = async () => 0.7;
     for (let i = 0; i < 42; i++) {
       const tokensIn = 18_000 + i * 731;
       const tokensOut = 2_100 + i * 97;
-      const usd = tokensIn * 2 + tokensOut * 10;
       await w.store.costLedger.record({
         human_id: w.human.id,
         project_id: w.pharma.id,
         kind: "api",
-        usd_micro: usd,
-        chf_micro: Math.round(usd * 1.25),
-        rate_chf_per_usd: 1.25,
+        usd_micro: tokensIn * 2 + tokensOut * 10,
         model: "claude-sonnet-5-5",
         tokens_in: tokensIn,
         tokens_out: tokensOut,
       });
     }
     const booked = await w.store.costLedger.sum({ projectId: w.pharma.id });
-    expect(booked).toMatchObject({ usd_micro: 4_487_952, chf_micro: 5_609_940 });
+    expect(booked).toMatchObject({ usd_micro: 4_487_952 });
     const r = done(
       await w.executor.execute({
         name: "summary.speak",
@@ -1991,9 +2070,10 @@ describe("A01 fixup1: summary.speak says the CHF booked, in whole centimes towar
         ctx: w.ctx({ source: "voice", wordsUsed: "read me the summary" }),
       }),
     );
-    expect(r.sentence).toContain("Spent 5.60 francs.");
-    // The floor on its own: CHF 4.986712 (USD 6.23339 at 0.80) is CHF 4.98.
-    expect(spokenProjectSummary(w.pharma, 6_233_390, 0.8)).toContain("Spent 4.98 francs.");
+    expect(r.sentence).toContain("Spent $4.49.");
+    // The rounding on its own, down and up.
+    expect(spokenProjectSummary(w.pharma, 4_984_999)).toContain("Spent $4.98.");
+    expect(spokenProjectSummary(w.pharma, 4_986_712)).toContain("Spent $4.99.");
     await w.store.close();
   });
 });

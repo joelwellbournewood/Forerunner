@@ -29,7 +29,7 @@ for (const width of [1280, 375]) {
     await budget.fill("1000000");
     const said = dialog.getByTestId("start-session-budget-error");
     await expect(said).toHaveText(
-      "That is more than what is left of your monthly cap (CHF 120.00). Give the session less, or raise the cap in Settings.",
+      "That is more than what is left of your monthly cap ($120.00). Give the session less, or raise the cap in Settings.",
     );
     await said.scrollIntoViewIfNeeded();
     const box = await said.boundingBox();

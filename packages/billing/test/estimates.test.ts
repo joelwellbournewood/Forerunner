@@ -2,13 +2,12 @@ import { ForerunnerError } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RESERVE_SHARE } from "../src/caps.ts";
 import {
-  capsFromChf,
-  DEFAULT_MONTHLY_CAP_CHF,
-  DEFAULT_SESSION_CAP_CHF,
-  defaultCaps,
+  capsFromUsd,
+  DEFAULT_MONTHLY_CAP_USD,
+  DEFAULT_SESSION_CAP_USD,
+  defaultSessionCapUsdMicro,
 } from "../src/defaults.ts";
 import { EstimateTracker, MULTIPLIER_MAX, MULTIPLIER_MIN } from "../src/estimates.ts";
-import { FixedRateSource } from "../src/rates.ts";
 import { DEFAULT_PLAN_SHARE_CAP } from "../src/router.ts";
 
 describe("EstimateTracker", () => {
@@ -70,26 +69,27 @@ describe("EstimateTracker", () => {
 });
 
 describe("defaults", () => {
-  it("converts the CHF defaults at the day's rate", async () => {
-    expect(DEFAULT_MONTHLY_CAP_CHF).toBe(150);
-    expect(DEFAULT_SESSION_CAP_CHF).toBe(5);
-    expect(capsFromChf({}, 0.8)).toEqual({
-      monthUsdMicro: 187_500_000,
-      sessionUsdMicro: 6_250_000,
+  it("fill in the caps nobody set and take the ones given, in micro-dollars", () => {
+    expect(DEFAULT_MONTHLY_CAP_USD).toBe(150);
+    expect(DEFAULT_SESSION_CAP_USD).toBe(5);
+    expect(capsFromUsd({})).toEqual({
+      monthUsdMicro: 150_000_000,
+      sessionUsdMicro: 5_000_000,
       reserveShare: DEFAULT_RESERVE_SHARE,
       planShareCap: DEFAULT_PLAN_SHARE_CAP,
     });
-    expect(capsFromChf({}, 1).monthUsdMicro).toBe(150_000_000);
+    expect(defaultSessionCapUsdMicro()).toBe(5_000_000);
     expect(
-      capsFromChf({ projectChf: 20, taskChf: 1, runChf: 0.5, reserveShare: 0.25 }, 0.8),
+      capsFromUsd({ projectUsd: 20, taskUsd: 1, runUsd: 0.5, reserveShare: 0.25 }),
     ).toMatchObject({
-      projectUsdMicro: 25_000_000,
-      taskUsdMicro: 1_250_000,
-      runUsdMicro: 625_000,
+      projectUsdMicro: 20_000_000,
+      taskUsdMicro: 1_000_000,
+      runUsdMicro: 500_000,
       reserveShare: 0.25,
     });
-    const caps = await defaultCaps(new FixedRateSource(0.75), "2026-10-20", { sessionChf: 3 });
-    expect(caps.monthUsdMicro).toBe(200_000_000);
-    expect(caps.sessionUsdMicro).toBe(4_000_000);
+    expect(capsFromUsd({ sessionUsd: 3 })).toMatchObject({
+      monthUsdMicro: 150_000_000,
+      sessionUsdMicro: 3_000_000,
+    });
   });
 });

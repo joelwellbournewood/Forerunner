@@ -7,7 +7,7 @@ does not count: its WebView has remote debugging off), boots an emulator when no
 attached, installs the app, starts the fake shared state service on the host, and drives the
 WebView over raw Chrome DevTools Protocol on its page target (`cdp.mjs`, ADR 0054): pair by
 code, approve a request, refuse a high-risk answer without a biometric assertion, then
-scenario 9 ("switch to the game, give it 15 francs until tomorrow and start a session on my
+scenario 9 ("switch to the game, give it 15 dollars until tomorrow and start a session on my
 PC": one change card, confirm, the simulated PC starts the session, the change log shows the
 entry, Undo sends the inverse plan). Without `adb`, a device, an AVD, or (with `--no-build`) a debug APK, it prints
 `SKIP: <reason>` and exits 0 after cleaning up; CI sets `FR_ANDROID_REQUIRE=1` so every one of

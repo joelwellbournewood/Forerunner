@@ -43,9 +43,9 @@ export function secondsSince(since: string | null | undefined, nowMs: number): s
 }
 
 /**
- * l4-chat-depth (L4-chat-212, C3L-8): an ask line ("This needs a stronger model: about CHF 0.29 (at
- * most CHF 0.57) and 30 seconds. Go ahead?") once another line follows it, in the past: "Offered:
- * a stronger model, about CHF 0.29 (at most CHF 0.57). Not taken.", or "... You went ahead." when
+ * l4-chat-depth (L4-chat-212, C3L-8): an ask line ("This needs a stronger model: about $0.29 (at
+ * most $0.57) and 30 seconds. Go ahead?") once another line follows it, in the past: "Offered:
+ * a stronger model, about $0.29 (at most $0.57). Not taken.", or "... You went ahead." when
  * the next line was its yes and ran it. Before, the old line kept "Go ahead?" with no button, a
  * question the person could no longer answer (a typed yes then answered nothing). null: the line is
  * no ask line (a cap line, a plain answer), which stays as it is.
@@ -92,7 +92,7 @@ const OPEN_PROJECT_RE = /^\s*(?:please\s+)?(?:open|öffne|oeffne)\b/i;
  * the chat is doing when waiting"): while an answer is made its bubble says what chat is doing
  * (the daemon's step lines, then " · 7 s"), Send becomes Stop, and a longer answer also has
  * Answer now; a reload or the other surface shows the same from the daemon (`answering`). Under
- * an answer: its footer (model, time, CHF), the line it offers with Go ahead or Think it
+ * an answer: its footer (model, time, cost), the line it offers with Go ahead or Think it
  * through, the records it rests on (the From line), and for a line with no answer why, with
  * Ask again.
  */
@@ -543,7 +543,7 @@ function Turn({
   /** C5-left-3: the hold reply's "Use API key": this one question again, on the key. */
   onOneOff: () => void;
   onAskAgain: () => void;
-  waitingEstimate: { usdMicro: number; chfMicro: number } | null;
+  waitingEstimate: { usdMicro: number } | null;
   busy: boolean;
   /** This line's answer is being made (after a reload): the waiting line. */
   answeringLine: string | null;
@@ -560,7 +560,7 @@ function Turn({
   // one, never the switch twice in one bubble (design §5 rule 10).
   const joined = sentences.join(" ").trim();
   // Only whole sentences more: the changes' sentences end a sentence and the rest starts after a
-  // space (", until 06:00." after "… to CHF 20" is the same sentence, shown as the reply).
+  // space (", until 06:00." after "… to $20" is the same sentence, shown as the reply).
   const after =
     r?.actions.length &&
     /[.!?…]["”')]?$/.test(joined) &&
@@ -712,9 +712,9 @@ function Turn({
                 data-testid="pending-confirmation"
               >
                 <p className="text-sm">{inAppText(r.readback)}</p>
-                {/* One figure, once (wave 2: "Estimated CHF 5.00" under "(up to CHF 5)?"): the
+                {/* One figure, once (wave 2: "Estimated $5.00" under "(up to $5)?"): the
                     estimate only when the question names no amount of its own. */}
-                {waitingEstimate && waitingEstimate.usdMicro > 0 && !/CHF\s?\d/.test(r.readback) ? (
+                {waitingEstimate && waitingEstimate.usdMicro > 0 && !/\$\d/.test(r.readback) ? (
                   <p className="text-xs text-neutral-600 dark:text-neutral-300">
                     Estimated <Money value={waitingEstimate} />
                   </p>

@@ -584,8 +584,8 @@ describe("live-early fixup 3: GitHub's rate limit on the Start that opens a wait
 // request still waits to open, now for the limit: the session's result and the Overview's Last
 // result count it as waiting (never "Nothing left."), and say it once, in the limit's words.
 // Before: 'Did 1 task: "X". GitHub's limit on changes is reached until ..., so the pull request
-// of "X" did not open: it opens at your next Start once the limit lifts.\nNothing left. CHF
-// 0.01.' beside a Next and a Tasks row that said its pull request still opens.
+// of "X" did not open: it opens at your next Start once the limit lifts.\nNothing left.
+// $0.01.' beside a Next and a Tasks row that said its pull request still opens.
 describe("live-early fixup 4: GitHub's rate limit at the critic's accept of work kept while GitHub did not answer (W8j-stf-sourcewords)", () => {
   it("work kept while GitHub did not answer; at the critic's accept in the same session GitHub answers again and its secondary limit refuses the pull request (a 403 with Retry-After): the session's result and the Overview's Last result never say 'Nothing left.' and say the wait once, in the limit's words, while Next and the Tasks row say it opens after the limit lifts, also after a restart", async () => {
     let off = false;

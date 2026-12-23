@@ -38,9 +38,9 @@ const T1 = "Shared config module";
 const CONFIG = "export const config = { port: 8080, name: 'service' };\n";
 const STATUS_REPLY =
   "The session on Sample service completed: Shared config module is done and its pull request is open. One request is waiting for you: merge that pull request.";
-const ASK = "Give it 20 francs tonight.";
+const ASK = "Give it 20 dollars tonight.";
 const SENTENCE =
-  "Raised tonight's session budget for Sample service from CHF 5.00 to CHF 20.00, until 06:00. Undo.";
+  "Raised tonight's session budget for Sample service from $5.00 to $20.00, until 06:00. Undo.";
 
 describe("scenario 3: voice", () => {
   let w: ScenarioWorld;
@@ -123,11 +123,11 @@ describe("scenario 3: voice", () => {
     const ask = await voice.say(ASK);
     const card = ask.reply?.pendingConfirmation;
     expect(card).toMatchObject({ decision: "needs_yes", commands: ["budget.set"] });
-    expect(card?.costUsdMicro).toBe(18_750_000); // CHF 15 more at 0.8 CHF per USD
+    expect(card?.costUsdMicro).toBe(15_000_000); // $15 more than the usual $5
     // The read-back is one question (design §3.9, §5): what changes, to what, until when, by
     // name; no "Risk:" or "Scope:" lines. The parser named the active project in the command.
     expect(card?.readback).toBe(
-      "Raise tonight's session budget for Sample service to CHF 20.00 until 06:00? Say yes or no.",
+      "Raise tonight's session budget for Sample service to $20.00 until 06:00? Say yes or no.",
     );
     // He heard the whole read-back, once, and nothing else.
     expect(ask.heard).toBe(card?.readback);
@@ -149,8 +149,8 @@ describe("scenario 3: voice", () => {
       command: "budget.set",
       decision: "needs_yes",
       words_used: ASK,
-      oldValue: "CHF 5.00",
-      newValue: "CHF 20.00",
+      oldValue: "$5.00",
+      newValue: "$20.00",
       expiresAt: UNTIL,
     });
     expect(pendingRows[0]?.options).toEqual(["yes", "no"]);
@@ -212,9 +212,7 @@ describe("scenario 3: voice", () => {
     ]);
     expect(commands.pending(w.j.id)).toHaveLength(0);
     expect((await w.store.project.mustGet(w.project.id)).settings[SESSION_OVERRIDE_KEY]).toEqual({
-      cap_usd_micro: 25_000_000,
-      cap_chf_micro: 20_000_000,
-      rate_chf_per_usd: 0.8,
+      cap_usd_micro: 20_000_000,
       expires_at: UNTIL,
     });
 
@@ -235,13 +233,13 @@ describe("scenario 3: voice", () => {
     expect(log[0]?.commands).toEqual([
       expect.objectContaining({
         name: "budget.set",
-        params: expect.objectContaining({ scope: "session", amountChf: 20, until: UNTIL }),
+        params: expect.objectContaining({ scope: "session", amountUsd: 20, until: UNTIL }),
       }),
     ]);
     expect(log[0]?.after).toMatchObject({
       scope: "session",
       project_id: w.project.id,
-      [SESSION_OVERRIDE_KEY]: { cap_chf_micro: 20_000_000, expires_at: UNTIL },
+      [SESSION_OVERRIDE_KEY]: { cap_usd_micro: 20_000_000, expires_at: UNTIL },
     });
     // Spelled out in the conversation session's log (and the spoken read-back); J's own voice
     // command is not echoed to J's Inbox (design §3.8 Updates, §5.11).

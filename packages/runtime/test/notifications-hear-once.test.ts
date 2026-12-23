@@ -320,25 +320,23 @@ describe("which session ends are told (sessionEndIsNews)", () => {
     needsHuman: [],
   });
   it("the person's stops are not (Stop now; Stop all and Quit have the kill switch's notice), a budget stop always is, otherwise only news", () => {
-    const did = ['Did 1 task: "A".', "CHF 0.01."];
+    const did = ['Did 1 task: "A".', "$0.01."];
     expect(sessionEndIsNews(facts("you", did))).toBe(false);
     expect(sessionEndIsNews(facts("stop_all", did))).toBe(false);
     expect(sessionEndIsNews(facts("quit", did))).toBe(false);
     expect(
-      sessionEndIsNews(facts("budget_exceeded", ["The session's budget is used. CHF 0.90."])),
+      sessionEndIsNews(facts("budget_exceeded", ["The session's budget is used. $0.90."])),
     ).toBe(true);
     expect(sessionEndIsNews(facts("completed", did))).toBe(true);
     // Only what waits, how it ended and the money: what the cards said, told already.
-    expect(sessionEndIsNews(facts("completed", ["1 task waits on other tasks. CHF 0.03."]))).toBe(
+    expect(sessionEndIsNews(facts("completed", ["1 task waits on other tasks. $0.03."]))).toBe(
       false,
     );
     expect(
-      sessionEndIsNews(
-        facts("stopped_by_message", ["Stopped after the task, as asked. CHF 0.00."]),
-      ),
+      sessionEndIsNews(facts("stopped_by_message", ["Stopped after the task, as asked. $0.00."])),
     ).toBe(false);
     // The plan waiting on its card: the card is the news.
-    expect(sessionEndIsNews(facts("plan_awaiting_approval", ["CHF 0.00."]))).toBe(false);
+    expect(sessionEndIsNews(facts("plan_awaiting_approval", ["$0.00."]))).toBe(false);
   });
 });
 
@@ -427,7 +425,7 @@ describe("the person's own Stop now is not echoed back (design §5.11)", () => {
     ).not.toContain("session_ended");
     expect(fresh.map((n) => n.kind)).not.toContain("kill_switch");
     // The session page's log, as the person reads it (C-42: "Stopped by you during …" then
-    // "Stopped by you: nothing done. CHF 0.00.").
+    // "Stopped by you: nothing done. $0.00.").
     const lines = ((await w.json(`/sessions/${sessionId}/events`)) as unknown as Json[])
       .filter((e) => e.audience === "person")
       .map((e) => String(e.text));

@@ -312,8 +312,6 @@ describe("agent loop: per-call output cap from the budget left (maxTokensCeiling
       billing_source_id: "bs",
       kind: "api",
       usd_micro: 150_000,
-      chf_micro: 120_000,
-      rate_chf_per_usd: 0.8,
       model: "fake-haiku",
       tokens_in: 0,
       tokens_out: 0,

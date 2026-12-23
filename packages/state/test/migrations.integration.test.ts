@@ -263,9 +263,9 @@ describe.skipIf(!PG)(
     // w8j-carried-rest, wave 8 (W8j-rvchf-pgfill, never cut: money). Migration 0012's data fill
     // ran on Postgres only as statements that parse (the v1 case above has no budget): its jsonb
     // paths, numeric casts and ROUND were never run on rows. Each fill path, on Postgres, with
-    // the same figures as the SQLite case in budget-chf.test.ts, plus the rounding edges: the CHF
+    // the same figures as the SQLite case in old-install-budgets.test.ts, plus the rounding edges: the CHF
     // pair, else the row's stored rate, else 0.80; no budget stays none; version and updated_at
-    // stay; a second run changes nothing; and the store then reads the CHF set at 1.25.
+    // stay; a second run changes nothing.
     it("w8j-carried-rest, wave 8: migrates a v11 database's budgets to the CHF set: the CHF pair, else the stored rate, else 0.80 (W8j-rvchf-pgfill)", async () => {
       const schema = `fr_migrate_test_${randomBytes(4).toString("hex")}`;
       const db = await openPostgres(PG as string, { schema });
@@ -339,16 +339,10 @@ describe.skipIf(!PG)(
         // Idempotent: the fill statements run again change nothing.
         for (const sql of MIGRATIONS[11]?.up.postgres.slice(2) ?? []) await db.exec(sql);
         expect(await read()).toEqual(after);
-        // The store reads the CHF set and builds its USD at the day's rate (1.25).
-        const repos = createRepos(db, clock, () => 1.25);
-        expect(await repos.project.mustGet("pB")).toMatchObject({
-          budget_chf_micro: 20_000_000,
-          budget_usd_micro: 16_000_000,
-        });
-        expect(await repos.task.mustGet("t1")).toMatchObject({
-          budget_chf_micro: 2_000_000,
-          budget_usd_micro: 1_600_000,
-        });
+        // The store itself reads the dollars stored beside each figure, and nothing else.
+        const repos = createRepos(db, clock);
+        expect((await repos.project.mustGet("pB")).budget_usd_micro).toBe(25_000_000);
+        expect((await repos.task.mustGet("t1")).budget_usd_micro).toBe(2_500_000);
       } finally {
         await db.exec(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
         await db.close();

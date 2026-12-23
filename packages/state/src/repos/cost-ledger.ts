@@ -21,7 +21,6 @@ export interface CostFilter {
 
 export interface CostSum {
   usd_micro: number;
-  chf_micro: number;
   /** Highest plan share seen (subscription usage is a share, not a sum). */
   plan_usage_share: number | null;
   entries: number;
@@ -57,7 +56,6 @@ const COLUMN_FOR: Record<keyof Omit<CostFilter, "from" | "to">, string> = {
 };
 
 const SUM_COLUMNS = `CAST(COALESCE(SUM("usd_micro"), 0) AS BIGINT) AS usd_micro,
-       CAST(COALESCE(SUM("chf_micro"), 0) AS BIGINT) AS chf_micro,
        MAX("plan_usage_share") AS plan_usage_share,
        COUNT(*) AS entries,
        CAST(COALESCE(SUM("tokens_in"), 0) AS BIGINT) AS tokens_in,
@@ -67,7 +65,6 @@ const SUM_COLUMNS = `CAST(COALESCE(SUM("usd_micro"), 0) AS BIGINT) AS usd_micro,
 
 interface RawSum {
   usd_micro: unknown;
-  chf_micro: unknown;
   plan_usage_share: unknown;
   entries: unknown;
   tokens_in: unknown;
@@ -80,7 +77,6 @@ function toSum(r: RawSum | undefined): CostSum {
   const n = (v: unknown) => Number(v ?? 0);
   return {
     usd_micro: n(r?.usd_micro),
-    chf_micro: n(r?.chf_micro),
     plan_usage_share:
       r?.plan_usage_share === null || r?.plan_usage_share === undefined
         ? null
@@ -196,12 +192,11 @@ export class CostLedgerRepo extends Repository<CostLedgerRow> {
         session_id: string;
         source_kind: string | null;
         usd_micro: unknown;
-        chf_micro: unknown;
         entries: unknown;
       }>(
         `SELECT c."session_id" AS session_id, b."kind" AS source_kind,
            CAST(COALESCE(SUM(c."usd_micro"), 0) AS BIGINT) AS usd_micro,
-           CAST(COALESCE(SUM(c."chf_micro"), 0) AS BIGINT) AS chf_micro,
+           CAST(COALESCE(SUM(c."usd_micro"), 0) AS BIGINT) AS usd_micro,
            COUNT(*) AS entries
          FROM "cost_ledger" c LEFT JOIN "billing_source" b ON b."id" = c."billing_source_id"
          WHERE c."session_id" IN (${chunk.map(() => "?").join(", ")})
@@ -214,7 +209,6 @@ export class CostLedgerRepo extends Repository<CostLedgerRow> {
           sessionId: r.session_id,
           sourceKind: r.source_kind ?? null,
           usd_micro: Number(r.usd_micro ?? 0),
-          chf_micro: Number(r.chf_micro ?? 0),
           entries: Number(r.entries ?? 0),
         });
     }
@@ -243,6 +237,5 @@ export interface SessionSourceSum {
   /** The billing source's kind, or null for ledger rows without a source. */
   sourceKind: string | null;
   usd_micro: number;
-  chf_micro: number;
   entries: number;
 }

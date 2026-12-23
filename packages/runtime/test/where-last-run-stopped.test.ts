@@ -114,7 +114,7 @@ describe("the next brief of a paused task starts with where the last run stopped
 /**
  * d1109-oversize-start (OS-7; the owner's D4 of 2026-11-09 replaces W6-23): a task whose estimate
  * alone is more than the session's work budget runs, so the result never says "Nothing could
- * run: "X" needs about CHF 1.20, more than this session's work budget of CHF 0.32. Start a
+ * run: "X" needs about $1.20, more than this session's work budget of $0.32. Start a
  * session with a larger budget." for it. A second such task, or one the tasks before it left
  * too little for, says why it waits for the next session in its own sentence.
  */
@@ -127,26 +127,26 @@ describe("d1109-oversize-start, run C: the result of a session with a task large
     waiting: [],
     waitingForDocker: [],
     stopReason: "budget_exceeded",
-    spentChfMicro: 320_000,
+    spentUsdMicro: 320_000,
     ...over,
   });
 
   it("a session that ran only the larger task, paused: no 'Nothing could run', the pause and the cost", () => {
     const lines = sessionResultLines({
       outcome: outcome({
-        paused: [{ id: "t1", title: "Long report", limit: "this session's budget of CHF 0.40" }],
+        paused: [{ id: "t1", title: "Long report", limit: "this session's budget of $0.40" }],
       }) as never,
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 400_000,
-      workBudgetChfMicro: 320_000,
+      sessionCapUsdMicro: 400_000,
+      workBudgetUsdMicro: 320_000,
       openTasks: 1,
     });
     expect(lines.join("\n")).not.toContain("Nothing could run");
     expect(lines.join("\n")).not.toContain("larger budget");
     expect(lines).toEqual([
-      '"Long report" paused at this session\'s budget of CHF 0.40: continue or cancel it in the Inbox.',
-      "The session's budget is used. CHF 0.32.",
+      '"Long report" paused at this session\'s budget of $0.40: continue or cancel it in the Inbox.',
+      "The session's budget is used. $0.32.",
     ]);
   });
 
@@ -154,7 +154,7 @@ describe("d1109-oversize-start, run C: the result of a session with a task large
     const lines = sessionResultLines({
       outcome: outcome({
         done: [{ id: "t0", title: "Write the intro" }],
-        paused: [{ id: "t1", title: "Build the shop", limit: "this session's budget of CHF 4.00" }],
+        paused: [{ id: "t1", title: "Build the shop", limit: "this session's budget of $4.00" }],
       }) as never,
       inReview: [],
       leftOutForBudget: [
@@ -163,18 +163,18 @@ describe("d1109-oversize-start, run C: the result of a session with a task large
         {
           id: "t2",
           title: "Big two",
-          estimateChfMicro: 9_000_000,
+          estimateUsdMicro: 9_000_000,
           reason: "after_large",
           after: "Build the shop",
         },
-        { id: "t3", title: "Port the app", estimateChfMicro: 7_000_000, reason: "no_room" },
-        { id: "t4", title: "About page", estimateChfMicro: 430_000, reason: "after_others" },
+        { id: "t3", title: "Port the app", estimateUsdMicro: 7_000_000, reason: "no_room" },
+        { id: "t4", title: "About page", estimateUsdMicro: 430_000, reason: "after_others" },
       ],
-      sessionCapChfMicro: 5_000_000,
-      workBudgetChfMicro: 4_000_000,
+      sessionCapUsdMicro: 5_000_000,
+      workBudgetUsdMicro: 4_000_000,
       // The session's budget was used (l4-money-pause: the larger task's sentence says what it
       // left, "used the rest" only when nothing was).
-      workLeftChfMicro: 0,
+      workLeftUsdMicro: 0,
       openTasks: 4,
     });
     const text = lines.join("\n");
@@ -182,34 +182,34 @@ describe("d1109-oversize-start, run C: the result of a session with a task large
       '"Big two" waits for your next session: "Build the shop" used the rest of this one.',
     );
     expect(text).toContain(
-      '"Port the app" needs about CHF 7.00, more than this session\'s work budget: the tasks before it leave too little to start it, so it waits for the next session.',
+      '"Port the app" needs about $7.00, more than this session\'s work budget: the tasks before it leave too little to start it, so it waits for the next session.',
     );
     // A task that fits the work budget but not after the others keeps today's line.
     expect(text).toContain(
-      'Left for next time: "About page" (about CHF 0.43); this session\'s CHF 5.00 was used.',
+      'Left for next time: "About page" (about $0.43); this session\'s $5.00 was used.',
     );
     expect(lines.length).toBeLessThanOrEqual(3);
-    expect(text).not.toMatch(/USD|\$|t[0-9]\b/);
+    expect(text).not.toMatch(/USD|CHF|t[0-9]\b/);
   });
 });
 
 describe("the session result's line of a paused task (budget-resume)", () => {
   it("names the limit and what to do; an Update leaves out what its card says", () => {
     expect(
-      pausedSentences([{ id: "t1", title: "Write the guide", limit: "its budget of CHF 0.40" }]),
+      pausedSentences([{ id: "t1", title: "Write the guide", limit: "its budget of $0.40" }]),
     ).toEqual([
-      '"Write the guide" paused at its budget of CHF 0.40: continue or cancel it in the Inbox.',
+      '"Write the guide" paused at its budget of $0.40: continue or cancel it in the Inbox.',
     ]);
     expect(
       pausedSentences([
-        { id: "t1", title: "Write the guide", limit: "its budget of CHF 0.40" },
-        { id: "t2", title: "Write the notes", limit: "this session's budget of CHF 2.00" },
+        { id: "t1", title: "Write the guide", limit: "its budget of $0.40" },
+        { id: "t2", title: "Write the notes", limit: "this session's budget of $2.00" },
       ]),
     ).toEqual([
       '"Write the guide" and "Write the notes" paused at a budget: continue or cancel them in the Inbox.',
     ]);
     expect(
-      pausedSentences([{ id: "t1", title: "Write the guide", limit: "its budget of CHF 0.40" }], {
+      pausedSentences([{ id: "t1", title: "Write the guide", limit: "its budget of $0.40" }], {
         tasks: new Set(["t1"]),
       }),
     ).toEqual([]);
@@ -223,19 +223,19 @@ describe("the session result's line of a paused task (budget-resume)", () => {
         {
           id: "t1",
           title: "Write the guide",
-          limit: "the project's budget of CHF 0.01",
+          limit: "the project's budget of $0.01",
           waits: true,
         },
       ]),
     ).toEqual([
       // W14-6: a project's budget never resets; d1109-starts-engine (S-3): a raise makes it ready
       // for the person's next Start, it starts nothing by itself.
-      '"Write the guide" paused at the project\'s budget of CHF 0.01: it is ready again once you raise that budget, for your next Start.',
+      '"Write the guide" paused at the project\'s budget of $0.01: it is ready again once you raise that budget, for your next Start.',
     ]);
     expect(
       pausedSentences([
-        { id: "t1", title: "Write the guide", limit: "this month's cap of CHF 0.10", waits: true },
-        { id: "t2", title: "Write the notes", limit: "this month's cap of CHF 0.10", waits: true },
+        { id: "t1", title: "Write the guide", limit: "this month's cap of $0.10", waits: true },
+        { id: "t2", title: "Write the notes", limit: "this month's cap of $0.10", waits: true },
       ]),
     ).toEqual([
       '"Write the guide" and "Write the notes" paused at a limit: they are ready again once it is raised or resets.',
@@ -243,8 +243,8 @@ describe("the session result's line of a paused task (budget-resume)", () => {
     // One of each: their cards say which can continue.
     expect(
       pausedSentences([
-        { id: "t1", title: "Write the guide", limit: "its budget of CHF 0.40" },
-        { id: "t2", title: "Write the notes", limit: "this month's cap of CHF 0.10", waits: true },
+        { id: "t1", title: "Write the guide", limit: "its budget of $0.40" },
+        { id: "t2", title: "Write the notes", limit: "this month's cap of $0.10", waits: true },
       ]),
     ).toEqual([
       '"Write the guide" and "Write the notes" paused at a budget: see their cards in the Inbox.',

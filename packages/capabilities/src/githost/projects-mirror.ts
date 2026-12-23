@@ -308,13 +308,6 @@ export interface TaskMirrorExtras {
   milestone: string | null;
 }
 
-export function formatMicro(micro: number): string {
-  // A01 (ADR 0008): whole centimes toward zero (1.275 -> 1.27), on the integer, never the float.
-  const m = Math.round(micro);
-  const cents = (m - (m % 10_000)) / 10_000;
-  return (cents / 100).toFixed(2);
-}
-
 /** Pure mapping of a task row (plus ledger and review facts) to a project item. */
 export function taskToItem(task: TaskRow, extras: TaskMirrorExtras): ProjectItemInput {
   const review = extras.review

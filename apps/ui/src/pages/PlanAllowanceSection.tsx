@@ -2,17 +2,17 @@ import { type FormEvent, useEffect, useState } from "react";
 import { describeError, isRouteMissing, type PlanAllowanceView } from "../api/client.ts";
 import { RouteMissing } from "../components/RouteMissing.tsx";
 import { Button, ErrorBanner, Field, INPUT_CLASS } from "../components/ui.tsx";
-import { chfInputProblem, chfToMicro, formatAmount } from "../lib/money.ts";
+import { amountProblem, formatUsd, parseUsd } from "../lib/money.ts";
 import { useClient } from "../store/context.tsx";
 
-const chf = (n: number) => `CHF ${formatAmount(Math.round(n * 1_000_000))}`;
+const usd = (n: number) => formatUsd(Math.round(n * 1_000_000));
 
 /**
  * Settings -> Claude subscription allowance (U-052). Claude does not report how much of a plan
  * Forerunner used, so the daemon estimates it against this monthly amount and stops
- * subscription work near it (ADR 0044). 1.0.4 fixed it at the USD 50 default in the installed
- * app. The person enters CHF a month; the daemon converts at its rate of the day and stores USD
- * (`POST /settings/plan-allowance`), in force from the next task. The section says CHF only.
+ * subscription work near it (ADR 0044). 1.0.4 fixed it at the default in the installed
+ * app. The person enters dollars a month (`POST /settings/plan-allowance`), in force from the
+ * next task.
  */
 export function PlanAllowanceSection() {
   const client = useClient();
@@ -28,7 +28,7 @@ export function PlanAllowanceSection() {
     client.planAllowance(ctrl.signal).then(
       (v) => {
         setView(v);
-        setDraft(String(v.chfMonthly));
+        setDraft(String(v.usdMonthly));
       },
       (e) => {
         if (ctrl.signal.aborted) return;
@@ -39,10 +39,10 @@ export function PlanAllowanceSection() {
     return () => ctrl.abort();
   }, [client]);
 
-  // A01 fixup1 (W8j-lce-budgetround): read as every CHF field reads it (`chfToMicro`); more than
-  // two decimals is said under the field (before, 160.005 was sent and kept as CHF 160.01).
-  const problem = chfInputProblem(draft.replace(/\s/g, ""));
-  const micro = problem ? null : chfToMicro(draft.replace(/\s/g, ""));
+  // A01 fixup1 (W8j-lce-budgetround): read as every amount field reads it (`parseUsd`); more than
+  // two decimals is said under the field (before, 160.005 was sent and kept as $160.01).
+  const problem = amountProblem(draft.replace(/\s/g, ""));
+  const micro = problem ? null : parseUsd(draft.replace(/\s/g, ""));
   const amount = micro === null ? Number.NaN : micro / 1_000_000;
   const valid = draft.trim() !== "" && Number.isFinite(amount) && amount > 0;
 
@@ -55,10 +55,10 @@ export function PlanAllowanceSection() {
     try {
       const next = await client.setPlanAllowance(amount);
       setView(next);
-      setDraft(String(next.chfMonthly));
+      setDraft(String(next.usdMonthly));
       // l4-cred-engine L4-creds-1 (CE-6): when the raise ended the share's stop, the daemon's
       // line says what the work that waited does now (the person's session goes on).
-      const saved = `Saved. Subscription work stops at ${Math.round(next.stopShare * 100)}% of ${chf(next.chfMonthly)} a month, from the next task on.`;
+      const saved = `Saved. Subscription work stops at ${Math.round(next.stopShare * 100)}% of ${usd(next.usdMonthly)} a month, from the next task on.`;
       setSaved(next.changeLine ? `${saved} ${next.changeLine}` : saved);
     } catch (err) {
       if (isRouteMissing(err)) setMissing("setPlanAllowance");
@@ -90,10 +90,8 @@ export function PlanAllowanceSection() {
               Accounts and keys.
             </p>
           ) : null}
-          {/* In CHF only (design §5 rule 7; review of later #43: it said "stored as USD 50.00
-              at today's rate", and the line above named the default as "USD 50"). */}
           <p className="text-sm" data-testid="plan-allowance-current">
-            Now: {chf(view.chfMonthly)} a month{view.origin === "default" ? " (the default)" : ""}.
+            Now: {usd(view.usdMonthly)} a month{view.origin === "default" ? " (the default)" : ""}.
           </p>
           {view.overridden ? (
             <p
@@ -104,7 +102,7 @@ export function PlanAllowanceSection() {
               that variable and restart Forerunner to set it here.
             </p>
           ) : null}
-          <Field label="CHF per month" hint="API-equivalent usage your plan covers each month.">
+          <Field label="Dollars per month" hint="API-equivalent usage your plan covers each month.">
             <input
               className={INPUT_CLASS}
               inputMode="decimal"

@@ -3,7 +3,7 @@ import { identityOf, RepositoryIndex } from "@forerunner/runtime/sources/reposit
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import type { ExecuteResult } from "../src/executor.ts";
 import type { ProjectJoinPort } from "../src/types.ts";
-import { RATE, type World } from "./helpers.ts";
+import type { World } from "./helpers.ts";
 
 /**
  * Two projects on one repository with work and history, the join's port as the daemon wires it,
@@ -25,7 +25,6 @@ export function joinPort(w: World, waits: Map<string, string | null> = new Map()
         return x.kind === "identity" ? [x.identity] : [];
       }),
     keptWaitWhen: async (id) => (waits.has(id) ? (waits.get(id) ?? null) : undefined),
-    chfPerUsd: () => RATE,
   };
   return {
     refusal: async (keepId, closeIds) =>
@@ -224,7 +223,6 @@ export async function seedPair(w: World): Promise<Pair> {
     session_id: session.id,
     kind: "api",
     usd_micro: 4_000_000,
-    chf_micro: 3_200_000,
     model: "claude-sonnet",
   });
   await store.changeLog.insert({ project_id: kite.id, sentence: "Set autonomy." });

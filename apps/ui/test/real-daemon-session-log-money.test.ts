@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
 import { readSseStream } from "../src/api/sse.ts";
-import { formatChf } from "../src/lib/money.ts";
+import { formatUsd } from "../src/lib/money.ts";
 import {
   sessionTaskWords,
   shownCost,
@@ -18,8 +18,8 @@ import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
  * live-early (W8j-lce-retrylogcost; the regression of L4-money-110): the session page's person
  * lines carry what each step cost, so they add up to the session's spend. The live check read
  * 'The critic sent "Build the random quote page" back ... Trying again.' with the review's
- * CHF 0.03, and the coder's second run (CHF 0.016) only under Details: the lines said CHF 0.16
- * against the session's CHF 0.17. L4-money-110's fix kept only a run continued after a pause;
+ * $0.03, and the coder's second run ($0.016) only under Details: the lines said $0.16
+ * against the session's $0.17. L4-money-110's fix kept only a run continued after a pause;
  * its test asserted that rule on one payload, never the sum the person reads.
  *
  * Every run here costs what its tokens cost at the stand-in's price (1 micro-USD a token), at
@@ -70,16 +70,16 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     };
   }
 
-  /** The CHF figures the person reads: the page's person lines, as the page shows them. */
+  /** The dollar figures the person reads: the page's person lines, as the page shows them. */
   function personSum(events: readonly EventView[]): number {
     return events
       .filter((e) => e.audience === "person")
       .reduce((s, e) => s + shownCost(e, false).usdMicro, 0);
   }
   /**
-   * fixup live-early (B2): the CHF figures Details shows, every line of the log as the page shows
+   * fixup live-early (B2): the dollar figures Details shows, every line of the log as the page shows
    * it there. Each cost is on one line, so they add up to the session's spend as well; before,
-   * the review's CHF was on its "Critic review of the work" line and again on the critic's
+   * the review's amount was on its "Critic review of the work" line and again on the critic's
    * verdict line (155722 spent, 256529 under Details on the reviewer's run).
    */
   function expectDetailsAddUp(events: readonly EventView[], spentUsdMicro: number): void {
@@ -92,7 +92,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
   const lines = (events: readonly EventView[]) =>
     events.filter((e) => e.audience === "person").map((e) => e.text);
 
-  it("a run the critic sent back keeps its own line with its CHF: 'The coder tried \"X\" again (CHF 0.02).'", async () => {
+  it("a run the critic sent back keeps its own line with its amount: 'The coder tried \"X\" again ($0.02).'", async () => {
     const title = "Build the random quote page";
     const { events, spentUsdMicro } = await runSession(
       { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
@@ -108,12 +108,12 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     const retry = runs[1];
     expect(retry?.audience).toBe("person");
     expect(retry?.text).toMatch(
-      /^The (?:coder|designer|writer) tried "Build the random quote page" again \(CHF \d+\.\d\d\)\.$/,
+      /^The (?:coder|designer|writer) tried "Build the random quote page" again \(\$\d+\.\d\d\)\.$/,
     );
     expect(lines(events).filter((l) => /^The critic sent .* back/.test(l))).toHaveLength(1);
   }, 90_000);
 
-  it("a run that could not do the work has its CHF on the critic's line, which tells it", async () => {
+  it("a run that could not do the work has its amount on the critic's line, which tells it", async () => {
     const title = "Write the scope in docs/scope.md";
     const { events, spentUsdMicro } = await runSession(
       { FORERUNNER_BENCH_FAIL: title, FORERUNNER_BENCH_FAIL_TIMES: "1" },
@@ -130,18 +130,18 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     expect(told?.audience).toBe("person");
     const ranFirst = runs[0];
     expect(ranFirst?.audience).toBe("detail");
-    // The critic's line shows the run's CHF and the review's: one figure for the one line.
+    // The critic's line shows the run's amount and the review's: one figure for the one line.
     expect(shownCost(told as EventView, false).usdMicro).toBe(
       (told?.cost.usdMicro ?? 0) + (ranFirst?.cost.usdMicro ?? 0),
     );
     expect(ranFirst?.cost.usdMicro ?? 0).toBeGreaterThan(10_000);
-    // Under Details the run's CHF is on its own line and the review's on its "Critic review"
+    // Under Details the run's amount is on its own line and the review's on its "Critic review"
     // line: the critic's line shows neither again.
     expect(shownCost(told as EventView, true).usdMicro).toBe(0);
     expect(shownCost(ranFirst as EventView, true).usdMicro).toBe(ranFirst?.cost.usdMicro);
   }, 90_000);
 
-  it("under Details the review's CHF is on its 'Critic review' line once, never again on the critic's verdict line", async () => {
+  it("under Details the review's amount is on its 'Critic review' line once, never again on the critic's verdict line", async () => {
     const title = "Build the random quote page";
     const { client, id, events, spentUsdMicro } = await runSession(
       { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
@@ -160,8 +160,8 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       // The review's own line carries what it cost, in the view where it shows.
       expect(review?.audience).toBe("detail");
       expect(shownCost(review as EventView, true).usdMicro).toBeGreaterThan(0);
-      expect(review?.text).toMatch(/^Critic review of the .*, CHF \d+\.\d\d\.$/);
-      // The person reads the review's CHF on the critic's line (the review's own line is a
+      expect(review?.text).toMatch(/^Critic review of the .*, \$\d+\.\d\d\.$/);
+      // The person reads the review's amount on the critic's line (the review's own line is a
       // detail); under Details that figure is on the review's line, so the verdict shows none.
       expect(shownCost(verdict, false).usdMicro).toBe(review?.cost.usdMicro);
       expect(shownCost(verdict, true).usdMicro).toBe(0);
@@ -210,14 +210,14 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
   }, 90_000);
 
   /**
-   * fixup2 live-early (N5): the figures the page shows add up at the centimes it shows them, to
+   * fixup2 live-early (N5): the figures the page shows add up at the cents it shows them, to
    * the spend it shows, with Details off and on, and a line's words say the figure beside it:
    * the daemon names the words each run's and review's line says its own figure in
    * (`costQuote`, at the line's end), which the page says that line's part of the spend in.
    * Many random sessions at real prices: session-log-figures.test.ts; the screen:
    * session.test.tsx 'fixup2 live-early'.
    */
-  it("the CHF figures beside the lines add up to the session's spend as the page shows them, and each line says one figure", async () => {
+  it("the dollar figures beside the lines add up to the session's spend as the page shows them, and each line says one figure", async () => {
     const title = "Build the random quote page";
     const { client, id, events } = await runSession(
       { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
@@ -225,8 +225,8 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       "index.html shows a random quote",
     );
     const spent = (await client.session(id)).spent;
-    const centimes = (words: string) =>
-      /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^CHF /, "")) * 100);
+    const cents = (words: string) =>
+      /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^\$/, "")) * 100);
     const quoted = events.filter((e) => e.costQuote);
     // Every run and every review says its own figure at its end, and the daemon names it.
     expect(
@@ -241,18 +241,15 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     }
     for (const details of [false, true]) {
       const view = details ? events : events.filter((e) => e.audience === "person");
-      const figures = shownFigures(view, details, spent);
+      const figures = shownFigures(view, details);
       const read = view
         .filter((e) => figures.has(e.id))
         .map((e) => `${figures.get(e.id)?.words}: ${figures.get(e.id)?.text}`);
-      const sum = [...figures.values()].reduce((s, f) => s + centimes(f.words), 0);
-      // The header's figure, as the page says it (`formatChf`: whole centimes toward zero since
-      // A01, ADR 0008; before, half-up on the micro amount).
-      expect(sum, read.join("\n")).toBe(Math.floor(spent.chfMicro / 10_000));
+      const sum = [...figures.values()].reduce((s, f) => s + cents(f.words), 0);
+      // The header's figure, as the page says it (`formatUsd`: to the nearest cent).
+      expect(sum, read.join("\n")).toBe(Math.round(spent.usdMicro / 10_000));
       for (const f of figures.values()) {
-        const said = new Set(
-          [...f.text.matchAll(/(?:less than )?CHF \d+\.\d\d/g)].map((m) => m[0]),
-        );
+        const said = new Set([...f.text.matchAll(/(?:less than )?\$\d+\.\d\d/g)].map((m) => m[0]));
         expect(
           [...said].filter((w) => w !== f.words),
           f.text,
@@ -263,36 +260,28 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
 
   /**
    * fixup3 live-early (R3; review2 live-early): a run paused at its budget says what it spent
-   * inside its own sentence ('"Write the guide" paused before its budget of CHF 0.04 ran out: it
-   * spent CHF 0.03 and listed 2 things left to do.'), and that figure was its own spend rounded
+   * inside its own sentence ('"Write the guide" paused before its budget of $0.04 ran out: it
+   * spent $0.03 and listed 2 things left to do.'), and that figure was its own spend rounded
    * alone, while the figure beside the line is its part of the session's running total. After a
-   * priced task (CHF 0.0475 of the session), the guide's CHF 0.0252 moves the total from CHF 0.05
-   * to CHF 0.07: its line read "it spent CHF 0.03" beside CHF 0.02, and "Tasks in this session"
-   * said CHF 0.03 too, its tasks adding up to CHF 0.08 against the session's CHF 0.07. The daemon
+   * priced task ($0.0475 of the session), the guide's $0.0252 moves the total from $0.05
+   * to $0.07: its line read "it spent $0.03" beside $0.02, and "Tasks in this session"
+   * said $0.03 too, its tasks adding up to $0.08 against the session's $0.07. The daemon
    * now names that "spent" figure (`costQuote`, `costQuoteAt`), the page says the line's part in
    * its place, and "Tasks in this session" says the figures of each task's lines (`taskFigures`).
    */
   it("a run paused at its budget after a priced task says the figure beside its line, and 'Tasks in this session' says the same", async () => {
-    // The usages put the guide's spend on a rounding edge (the guide's CHF 0.0224: its line's
-    // part reads CHF 0.03 where its own figure cut alone reads CHF 0.02). A01 (ADR 0008): the
-    // review's usage is 11,000 (was 4,375) so the edge holds once every figure is cut to whole
-    // centimes toward zero (the session's spend before the guide ends past CHF 0.058, where
-    // before CHF 0.0537 rounded half-up made the edge). They are sized for the daemon's
-    // default since HL-22, helpers offered: each coder call carries its Helpers section and
-    // ask_helper (fixup2 of helpers-visible, item E: before, this case started its daemon with
-    // FORERUNNER_HELPERS=0 and no longer ran the journey the person has).
-    // F24 part B fixup: critic.md 1.6.0 grew (how to grade a criterion a skill disagrees with,
-    // the reviewer's own skills as guidance), so the review's usage is 10,500 (was 11,000): the
-    // session's spend before the guide is CHF 0.0689 (CHF 0.0701 at 11,000, past the edge), and
-    // the guide's CHF 0.0224 still takes the total from CHF 0.06 to CHF 0.09. U-117's critic.md
-    // 1.8.0 (216 tokens more) put it at CHF 0.0697, and its review's fix (10 tokens more) at CHF
-    // 0.069772 (the Alpha page's spend, read from this case's session on 22 Dec 2026: its work
-    // and its review), still under the edge: the next growth of the critic's prompt may cross
-    // it, and then the usage is re-sized again.
+    // The usages put the guide's spend on a rounding edge: Alpha's work and its review cost
+    // $0.0827 (the session reads $0.08) and the guide $0.0331 (its own figure reads $0.03), so
+    // the session reads $0.12 after it and the guide's line says its part, $0.04. The edge holds
+    // while Alpha's spend is between $0.0819 and $0.0850. The critic's prompt grows and that
+    // spend with it, so the review's usage is sized near the lower end; when this case's "reads
+    // otherwise" check fails after a longer prompt, lower the usage (each token of it is billed
+    // three times). Sized for the daemon's default since HL-22, helpers offered: each coder call
+    // carries its Helpers section and ask_helper.
     const world = await composeWithRolePlayer({
       FORERUNNER_BENCH_LONG: "Write the guide",
       FORERUNNER_BENCH_USAGE: "Alpha:11403",
-      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:10500",
+      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:9000",
     });
     rt = world.rt;
     homes.push(dirname(world.rt.dirs.data));
@@ -316,7 +305,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 45_000,
+      budgetUsdMicro: 50_000,
       specialist: "coder",
       riskTier: 1,
     });
@@ -338,11 +327,11 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     const spent = (await client.session(id)).spent;
     const events = await client.sessionEvents(id);
     const tasks = (await client.sessionTasks(id)).tasks;
-    const all = events.map((e) => `${e.type} ${e.cost.chfMicro}: ${e.text}`).join("\n");
-    const centimes = (words: string) =>
-      /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^CHF /, "")) * 100);
-    // The header as the page says it: whole centimes toward zero (A01; before, half-up).
-    const header = Math.floor(spent.chfMicro / 10_000);
+    const all = events.map((e) => `${e.type} ${e.cost.usdMicro}: ${e.text}`).join("\n");
+    const cents = (words: string) =>
+      /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^\$/, "")) * 100);
+    // The header as the page says it: to the nearest cent.
+    const header = Math.round(spent.usdMicro / 10_000);
     const paused = events.find(
       (e) =>
         e.type === "task.finished" &&
@@ -351,13 +340,13 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     expect(paused, all).toBeDefined();
     const line = paused as EventView;
     expect(line.text).toMatch(
-      /^"Write the guide" paused before its budget of CHF \d+\.\d\d ran out: it spent CHF \d+\.\d\d and listed /,
+      /^"Write the guide" paused before its budget of \$\d+\.\d\d ran out: it spent \$\d+\.\d\d and listed /,
     );
-    const said = (text: string) => /: it spent ((?:less than )?CHF \d+\.\d\d)/.exec(text)?.[1];
+    const said = (text: string) => /: it spent ((?:less than )?\$\d+\.\d\d)/.exec(text)?.[1];
 
     for (const details of [false, true]) {
       const view = details ? events : events.filter((e) => e.audience === "person");
-      const figures = shownFigures(view, details, spent);
+      const figures = shownFigures(view, details);
       const read = view
         .filter((e) => figures.has(e.id))
         .map((e) => `${figures.get(e.id)?.words}: ${figures.get(e.id)?.text}`)
@@ -365,20 +354,20 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       const shown = figures.get(line.id);
       expect(shown, read).toBeDefined();
       // The case this is about: the line's part of the session's spend reads otherwise than its
-      // own spend rounded alone (CHF 0.02 beside the run's CHF 0.0252).
-      expect(shown?.words, read).not.toBe(formatChf(line.cost.chfMicro));
+      // own spend rounded alone ($0.04 where the run's $0.0331 reads $0.03).
+      expect(shown?.words, read).not.toBe(formatUsd(line.cost.usdMicro));
       // The words beside the line are the words its sentence says it spent.
       expect(said(shown?.text ?? ""), read).toBe(shown?.words);
       // Its budget is still named as it was set.
-      expect(shown?.text, read).toMatch(/paused before its budget of CHF 0\.0\d ran out/);
+      expect(shown?.text, read).toMatch(/paused before its budget of \$0\.0\d ran out/);
       // And the figures beside the lines add up to the session's spend, as before.
-      const sum = [...figures.values()].reduce((s, f) => s + centimes(f.words), 0);
+      const sum = [...figures.values()].reduce((s, f) => s + cents(f.words), 0);
       expect(sum, read).toBe(header);
       // A01 (W8j-lce-sharetasks): "Tasks in this session", as the page builds it for this view,
       // says the guide's figure as its paused line says it spent, Details on or off (one figure
       // for one fact). Before, the panel said the Details-off figures while the log under
       // Details said the line's share of another running total.
-      const panelNow = sessionTaskWords(events, spent, tasks);
+      const panelNow = sessionTaskWords(events, tasks);
       expect(panelNow.get(guide.id), read).toBe(shown?.words);
     }
 
@@ -386,7 +375,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     // off): the guide's is the figure its paused line says it spent, and the tasks with the lines
     // of no task add up to the session's spend.
     const person = events.filter((e) => e.audience === "person");
-    const figures = shownFigures(person, false, spent);
+    const figures = shownFigures(person, false);
     const panel = taskFigures(person, figures, tasks);
     const ofTask = (taskId: string) =>
       person
@@ -394,13 +383,13 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
           (e) =>
             figures.has(e.id) && (e.payload as Record<string, unknown> | null)?.taskId === taskId,
         )
-        .reduce((s, e) => s + centimes(figures.get(e.id)?.words ?? ""), 0);
+        .reduce((s, e) => s + cents(figures.get(e.id)?.words ?? ""), 0);
     const listed = tasks.map((t) => `"${t.title}" ${panel.get(t.id)} (${t.spentWords})`).join("\n");
     expect(
       tasks.map((t) => t.id),
       listed,
     ).toEqual([alpha.id, guide.id]);
-    for (const t of tasks) expect(centimes(panel.get(t.id) ?? ""), listed).toBe(ofTask(t.id));
+    for (const t of tasks) expect(cents(panel.get(t.id) ?? ""), listed).toBe(ofTask(t.id));
     expect(panel.get(guide.id), listed).toBe(said(figures.get(line.id)?.text ?? ""));
     const noTask = person
       .filter(
@@ -408,8 +397,8 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
           figures.has(e.id) &&
           !tasks.some((t) => (e.payload as Record<string, unknown> | null)?.taskId === t.id),
       )
-      .reduce((s, e) => s + centimes(figures.get(e.id)?.words ?? ""), 0);
-    expect(tasks.reduce((s, t) => s + centimes(panel.get(t.id) ?? ""), 0) + noTask, listed).toBe(
+      .reduce((s, e) => s + cents(figures.get(e.id)?.words ?? ""), 0);
+    expect(tasks.reduce((s, t) => s + cents(panel.get(t.id) ?? ""), 0) + noTask, listed).toBe(
       header,
     );
   }, 90_000);

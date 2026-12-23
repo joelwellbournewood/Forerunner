@@ -21,23 +21,21 @@ import { createClient, type DaemonClient } from "../src/api/client.ts";
 import { eventually, NO_ENGINE, REGISTRY } from "./real-daemon-harness.ts";
 
 /**
- * A01 (SK-hv-2, rule continue-budget-chf-roundtrip, never cut: money; ADR 0008's amendment of
- * 2026-12-09). A session the person started that ended to wait for its Claude credential keeps
+ * A01 (SK-hv-2, never cut: money). A session the person started that ended to wait for its Claude credential keeps
  * its continuation with the rest of its budget, and its page says that figure: "Waiting until
- * 11:40, then it goes on with ..." over the meter, and Continue's "the CHF x left of its budget".
- * The CHF figure is the budget (W8i-chf-anchor): what is left is the CHF set less the CHF its
- * ledger booked, cut to whole centimes, and the continuation goes on with exactly that CHF
- * whatever the rate at the reset, its USD built at that day's rate. Before, the runner kept the
- * CHF set less the session row's live USD counter at the rate of the moment: the counter misses
- * what only the ledger books (the critic's review of a finished task), so the continuation went
- * on with more than the page named, and more than was left of the CHF set.
+ * 11:40, then it goes on with ..." over the meter, and Continue's "the $... left of its budget".
+ * What is left is the amount set less the amount its ledger booked, cut to whole cents, and the
+ * continuation goes on with exactly that amount. Before, the runner kept the amount set less the
+ * session row's live counter: the counter misses what only the ledger books (the critic's review
+ * of a finished task), so the continuation went on with more than the page named, and more than
+ * was left of the amount set.
  */
-describe("A01: a session that ended to wait for its Claude credential goes on with the CHF its page names (SK-hv-2)", () => {
+describe("A01: a session that ended to wait for its Claude credential goes on with the amount its page names (SK-hv-2)", () => {
   const oauth = ["sk-ant-oat01-", "contmoney", "8".repeat(40)].join(""); // not-a-secret
   const apiKey = ["sk-ant-api03-", "contmoney", "9".repeat(40)].join(""); // not-a-secret
   // 11:40 in Zurich.
   const resetAt = "2026-03-05T10:40:00.000Z";
-  const CHF_8 = 8_000_000;
+  const USD_8 = 8_000_000;
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
@@ -74,8 +72,8 @@ describe("A01: a session that ended to wait for its Claude credential goes on wi
       })();
     };
 
-  /** The daemon on `home` at `rate` CHF per USD (a start of the app on a day at that rate). */
-  async function compose(home: string, clock: SimulatedClock, rate: number, calls: string[]) {
+  /** The daemon on `home` (a start of the app). */
+  async function compose(home: string, clock: SimulatedClock, calls: string[]) {
     if (!homes.includes(home)) homes.push(home);
     const env = { FORERUNNER_HOME: home };
     const rt = await composeRuntime({
@@ -83,7 +81,6 @@ describe("A01: a session that ended to wait for its Claude credential goes on wi
       dirs: appDirs({ env }),
       config: null,
       clock,
-      chfPerUsd: rate,
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
       vault: new MemoryVault({ anthropic_subscription_token: oauth, anthropic_api_key: apiKey }),
       // The critic reviews on the API key and reads the work at length (60,000 tokens a call).
@@ -148,92 +145,82 @@ describe("A01: a session that ended to wait for its Claude credential goes on wi
     return row;
   }
 
-  /** What is left of CHF 8.00 once `bookedChf` is spent, cut to whole centimes (ADR 0008). */
-  const leftOf = (bookedChf: number) => Math.floor((CHF_8 - bookedChf) / 10_000) * 10_000;
+  /** What is left of $8.00 once `bookedUsd` is spent, cut to whole cents. */
+  const leftOf = (bookedUsd: number) => Math.floor((USD_8 - bookedUsd) / 10_000) * 10_000;
 
-  it.each([
-    [0.7, 1.25],
-    [0.8, 0.7],
-    [1.25, 0.7],
-  ])(
-    "a session at %s with CHF 8.00 that spent on a reviewed task, then ended to wait: its page and the continuation kept name the CHF 8.00 less what its ledger booked, and after a restart at %s the session that goes on at the reset runs on exactly that CHF",
-    async (rate, laterRate) => {
-      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-cont-chf-"));
-      const clock = new SimulatedClock("2026-03-05T08:00:00Z");
-      const calls: string[] = [];
-      let projectId = "";
-      let sessionId = "";
-      let left = -1;
-      const first = await compose(home, clock, rate, calls);
-      try {
-        const { client, rt } = first;
-        const project = await client.createProject({ name: "Quote page", goal: "Two notes" });
-        projectId = project.id;
-        await addReady(client, project.id, "Write note A");
-        await addReady(client, project.id, "Write note B");
-        const agentId = (await client.agents())[0]?.id ?? "";
-        const started = await client.startSession({
-          agentId,
-          projectId: project.id,
-          budgetChfMicro: CHF_8,
-        });
-        expect(started.result).toBe("started");
-        sessionId = started.session?.id ?? "";
-        await eventually(
-          async () =>
-            !["running", "paused", "planned"].includes((await client.session(sessionId)).status),
-          "the session to end at the limit",
-          async () => (await client.session(sessionId)).status,
-          20_000,
-        );
-        await settleSessions(rt);
-        // Note A was done and reviewed (both booked), note B met the subscription's limit.
-        expect((await client.tasks(project.id)).map((t) => [t.title, t.status])).toEqual(
-          expect.arrayContaining([
-            ["Write note A", "done"],
-            ["Write note B", "ready"],
-          ]),
-        );
-        const booked = await rt.store.costLedger.sum({ sessionId });
-        expect(booked.entries).toBeGreaterThanOrEqual(2);
-        // More than a centime was spent, so what is left is not CHF 7.99 at any of the rates.
-        expect(booked.chf_micro).toBeGreaterThan(10_000);
-        left = leftOf(booked.chf_micro);
-        const ended = await client.session(sessionId);
-        // The meter: the CHF its ledger booked. The page: it goes on with what is left of that.
-        expect(ended.budgetCap.chfMicro).toBe(CHF_8);
-        expect(ended.spent.chfMicro).toBe(booked.chf_micro);
-        expect(ended.waitBlock?.state).toBe("goes_on");
-        expect(ended.waitBlock?.budgetLeft.chfMicro).toBe(left);
-        // The continuation kept is that figure: with what it spent, never more than CHF 8.00.
-        // Before, CHF 7.99 (0.70, 0.80) and CHF 7.98 (1.25) beside the page's CHF 7.90, 7.89 and
-        // 7.83: the session row's live counter it read missed the critic's review.
-        const kept = await keptContinuationOf(rt.store, project.id);
-        expect(kept?.kept.continues).toBe(sessionId);
-        expect(kept?.kept.budgetChfMicro).toBe(left);
-        expect((kept?.kept.budgetChfMicro ?? 0) + booked.chf_micro).toBeLessThanOrEqual(CHF_8);
-      } finally {
-        await settleSessions(first.rt);
-        await first.rt.close();
-      }
-      const second = await compose(home, clock, laterRate, calls);
-      try {
-        const { client, rt } = second;
-        // While it waits, after the restart at another rate: the same CHF, its USD of today.
-        const usdLeft = Math.round(left / laterRate);
-        const waiting = await client.session(sessionId);
-        expect(waiting.waitBlock?.budgetLeft).toEqual({ usdMicro: usdLeft, chfMicro: left });
-        expect((await keptContinuationOf(rt.store, projectId))?.kept.budgetChfMicro).toBe(left);
-        // At the reset it goes on with exactly that CHF, the USD it allows at today's rate.
-        const row = await startAtReset(rt, clock, projectId);
-        expect((row.plan as { startedBy?: { by?: string } }).startedBy?.by).toBe("continuation");
-        expect(row.budget_cap_chf_micro).toBe(left);
-        expect(row.budget_cap_usd_micro).toBe(usdLeft);
-      } finally {
-        await settleSessions(second.rt);
-        await second.rt.close();
-      }
-    },
-    120_000,
-  );
+  it("a session with $8.00 that spent on a reviewed task, then ended to wait: its page and the continuation kept name the $8.00 less what its ledger booked, and after a restart the session that goes on at the reset runs on exactly that amount", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-cont-money-"));
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const calls: string[] = [];
+    let projectId = "";
+    let sessionId = "";
+    let left = -1;
+    const first = await compose(home, clock, calls);
+    try {
+      const { client, rt } = first;
+      const project = await client.createProject({ name: "Quote page", goal: "Two notes" });
+      projectId = project.id;
+      await addReady(client, project.id, "Write note A");
+      await addReady(client, project.id, "Write note B");
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({
+        agentId,
+        projectId: project.id,
+        budgetUsdMicro: USD_8,
+      });
+      expect(started.result).toBe("started");
+      sessionId = started.session?.id ?? "";
+      await eventually(
+        async () =>
+          !["running", "paused", "planned"].includes((await client.session(sessionId)).status),
+        "the session to end at the limit",
+        async () => (await client.session(sessionId)).status,
+        20_000,
+      );
+      await settleSessions(rt);
+      // Note A was done and reviewed (both booked), note B met the subscription's limit.
+      expect((await client.tasks(project.id)).map((t) => [t.title, t.status])).toEqual(
+        expect.arrayContaining([
+          ["Write note A", "done"],
+          ["Write note B", "ready"],
+        ]),
+      );
+      const booked = await rt.store.costLedger.sum({ sessionId });
+      expect(booked.entries).toBeGreaterThanOrEqual(2);
+      // More than a cent was spent, so what is left is not $7.99.
+      expect(booked.usd_micro).toBeGreaterThan(10_000);
+      left = leftOf(booked.usd_micro);
+      const ended = await client.session(sessionId);
+      // The meter: the amount its ledger booked. The page: it goes on with what is left of that.
+      expect(ended.budgetCap.usdMicro).toBe(USD_8);
+      expect(ended.spent.usdMicro).toBe(booked.usd_micro);
+      expect(ended.waitBlock?.state).toBe("goes_on");
+      expect(ended.waitBlock?.budgetLeft.usdMicro).toBe(left);
+      // The continuation kept is that figure: with what it spent, never more than $8.00.
+      // Before, $7.99 beside the page's $7.90: the session row's live counter it read missed
+      // the critic's review.
+      const kept = await keptContinuationOf(rt.store, project.id);
+      expect(kept?.kept.continues).toBe(sessionId);
+      expect(kept?.kept.budgetUsdMicro).toBe(left);
+      expect((kept?.kept.budgetUsdMicro ?? 0) + booked.usd_micro).toBeLessThanOrEqual(USD_8);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const second = await compose(home, clock, calls);
+    try {
+      const { client, rt } = second;
+      // While it waits, after the restart: the same amount.
+      const waiting = await client.session(sessionId);
+      expect(waiting.waitBlock?.budgetLeft).toEqual({ usdMicro: left });
+      expect((await keptContinuationOf(rt.store, projectId))?.kept.budgetUsdMicro).toBe(left);
+      // At the reset it goes on with exactly that amount.
+      const row = await startAtReset(rt, clock, projectId);
+      expect((row.plan as { startedBy?: { by?: string } }).startedBy?.by).toBe("continuation");
+      expect(row.budget_cap_usd_micro).toBe(left);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
+  }, 120_000);
 });

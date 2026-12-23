@@ -36,24 +36,24 @@ describe("Settings", () => {
       key: "human.monthly_cap",
       scope: "human",
       scopeId: "human_alice",
-      value: { usdMicro: 187_500_000, chfMicro: 150_000_000 },
+      value: { usdMicro: 150_000_000 },
       description: "",
       risk: "high",
     });
     expect(cap?.name).toBe("budget.set");
-    expect(cap?.initial({ usdMicro: 187_500_000, chfMicro: 150_000_000 })).toBe("150.00");
-    expect(cap?.params("200")).toEqual({ scope: "month", amountChf: 200 });
+    expect(cap?.initial({ usdMicro: 150_000_000 })).toBe("150.00");
+    expect(cap?.params("200")).toEqual({ scope: "month", amountUsd: 200 });
     const budget = commandForSetting({
       key: "project.budget",
       scope: "project",
       scopeId: "proj_atlas",
-      value: { usdMicro: 0, chfMicro: 0 },
+      value: { usdMicro: 0 },
       description: "",
       risk: "medium",
     });
     expect(budget?.params("12.5")).toEqual({
       scope: "project",
-      amountChf: 12.5,
+      amountUsd: 12.5,
       project: "proj_atlas",
     });
     // The highest model is a list of the ladder's rungs (U-060), not free text.
@@ -89,20 +89,19 @@ describe("Settings", () => {
     const fields = (v: Record<string, string>) => JSON.stringify(v);
     expect(
       handover?.params(
-        // later #38: the run's cap is typed in CHF and sent in the USD it is stored in.
+        // later #38: the run's cap is typed in dollars and sent as typed.
         fields({
           enabled: "true",
           day: "2",
           time: "08:00",
-          budget_chf: "4",
-          usd_per_chf: "1.25",
+          budget_usd: "4",
           title: "",
         }),
       ),
     ).toEqual({
       key: "handover",
-      // w8j-chf-budgets: the CHF typed is sent beside the USD and is the cap kept.
-      value: { enabled: true, day: 2, time: "08:00", budget_usd: 5, budget_chf: 4 },
+      // w8j-chf-budgets: the amount typed is the cap kept.
+      value: { enabled: true, day: 2, time: "08:00", budget_usd: 4 },
       project: "proj_atlas",
     });
     // A half-filled seed is not sent (the daemon would refuse it).
@@ -112,8 +111,7 @@ describe("Settings", () => {
           enabled: "true",
           day: "2",
           time: "08:00",
-          budget_chf: "4",
-          usd_per_chf: "1.25",
+          budget_usd: "4",
           title: "Fix it",
         }),
       ),
@@ -130,8 +128,7 @@ describe("Settings", () => {
       enabled: "true",
       day: "1",
       time: "06:00",
-      budget_chf: "8.00",
-      usd_per_chf: "1.25",
+      budget_usd: "8.00",
       tier: "1",
     });
     expect(
@@ -140,15 +137,14 @@ describe("Settings", () => {
           enabled: "false",
           day: "1",
           time: "06:00",
-          budget_chf: "8",
-          usd_per_chf: "1.25",
+          budget_usd: "8",
           tier: "1",
         }),
       ),
     ).toEqual({
       key: "calibration",
-      // w8j-chf-budgets: the CHF typed is sent beside the USD and is the cap kept.
-      value: { enabled: false, day: 1, time: "06:00", budget_usd: 10, budget_chf: 8, tier: 1 },
+      // w8j-chf-budgets: the amount typed is the cap kept.
+      value: { enabled: false, day: 1, time: "06:00", budget_usd: 8, tier: 1 },
     });
     // A time that is not HH:MM is not sent.
     expect(
@@ -157,8 +153,7 @@ describe("Settings", () => {
           enabled: "true",
           day: "1",
           time: "6 am",
-          budget_chf: "8",
-          usd_per_chf: "1.25",
+          budget_usd: "8",
           tier: "1",
         }),
       ),
@@ -175,18 +170,18 @@ describe("Settings", () => {
       ["2", "Full review"],
       ["3", "Full review and your sign-off"],
     ]);
-    // later #38: the run's cap in CHF (the daemon's `budget_chf`), never USD.
+    // later #38: the run's cap in dollars (the daemon's `budget_usd`), never "USD".
     expect(describeSetting({ key: "human.calibration", value: { tier: 2 } })).toBe(
       "on, day 1 at 06:00, grades the full review",
     );
     expect(
       describeSetting({
         key: "human.calibration",
-        value: { tier: 1, budget_usd: 10, budget_chf: 8 },
+        value: { tier: 1, budget_usd: 8 },
       }),
-    ).toBe("on, day 1 at 06:00, up to CHF 8.00, grades the light review");
+    ).toBe("on, day 1 at 06:00, up to $8.00, grades the light review");
     // w8j-plain-words (W8j-chf-handoverwords): the handover test's row says its cap the same
-    // way; before, "on, day 1 at 07:00, change: Rename the docs page" with the CHF set only
+    // way; before, "on, day 1 at 07:00, change: Rename the docs page" with the amount set only
     // under Change.
     expect(
       describeSetting({
@@ -195,16 +190,15 @@ describe("Settings", () => {
           enabled: true,
           day: 1,
           time: "07:00",
-          budget_usd: 6.25,
-          budget_chf: 5,
+          budget_usd: 5,
           seed: { title: "Rename the docs page" },
         },
       }),
-    ).toBe("on, day 1 at 07:00, up to CHF 5.00, change: Rename the docs page");
+    ).toBe("on, day 1 at 07:00, up to $5.00, change: Rename the docs page");
     expect(describeSetting({ key: "project.handover", value: { enabled: true } })).toBe(
       "on, day 1 at 07:00",
     );
-    expect(describeSetting({ key: "project.handover", value: { budget_chf: 5 } })).toBe("off");
+    expect(describeSetting({ key: "project.handover", value: { budget_usd: 5 } })).toBe("off");
     expect(
       JSON.stringify(
         [...(calibration?.fields ?? []), ...(handover?.fields ?? [])].map((f) => [
@@ -237,41 +231,40 @@ describe("Settings", () => {
   });
 
   // w8j-carried-rest, wave 8 (W8j-chf-jobdefaults): with no run cap set the daemon sends the
-  // job's default CHF (8.00, 4.00) and its USD at the day's rate; the dialog shows that CHF and
-  // sends the USD the CHF allows at that rate (at 1.25, CHF 8.00 is USD 6.40, never USD 10).
-  it("opens the monthly jobs' dialogs at the default CHF the daemon sends, at the day's rate", () => {
+  // job's default amount (8.00, 4.00); the dialog shows that amount and sends it as shown.
+  it("opens the monthly jobs' dialogs at the default amount the daemon sends, and sends it as shown", () => {
     const calibration = commandForSetting({
       key: "human.calibration",
       scope: "human",
       scopeId: "human_alice",
-      value: { budget_chf: 8, budget_usd: 6.4 },
+      value: { budget_usd: 8 },
       description: "",
       risk: "medium",
     });
-    const initial = JSON.parse(
-      calibration?.initial({ budget_chf: 8, budget_usd: 6.4 }) ?? "{}",
-    ) as Record<string, string>;
-    expect(initial.budget_chf).toBe("8.00");
-    expect(Number(initial.usd_per_chf)).toBeCloseTo(0.8, 6);
+    const initial = JSON.parse(calibration?.initial({ budget_usd: 8 }) ?? "{}") as Record<
+      string,
+      string
+    >;
+    expect(initial.budget_usd).toBe("8.00");
     expect(calibration?.params(JSON.stringify({ ...initial, enabled: "true" }))).toMatchObject({
-      value: { budget_chf: 8, budget_usd: 6.4 },
+      value: { budget_usd: 8 },
     });
     const handover = commandForSetting({
       key: "project.handover",
       scope: "project",
       scopeId: "proj_atlas",
-      value: { enabled: true, day: 1, time: "07:00", budget_chf: 4, budget_usd: 5.71 },
+      value: { enabled: true, day: 1, time: "07:00", budget_usd: 4 },
       description: "",
       risk: "medium",
     });
     const opened = JSON.parse(
-      handover?.initial({ enabled: true, budget_chf: 4, budget_usd: 5.71 }) ?? "{}",
+      handover?.initial({ enabled: true, budget_usd: 4 }) ?? "{}",
     ) as Record<string, string>;
-    expect(opened.budget_chf).toBe("4.00");
+    expect(opened.budget_usd).toBe("4.00");
     expect(
       handover?.params(JSON.stringify({ ...opened, enabled: "true", title: "" })),
-    ).toMatchObject({ value: { budget_chf: 4, budget_usd: 5.71 } });
-    // Without a figure from the daemon (an older one): CHF 8.00 and CHF 4.00, never USD 10 or 5.
+    ).toMatchObject({ value: { budget_usd: 4 } });
+    // Without a figure from the daemon (an older one): $8.00 and $4.00.
     const old = commandForSetting({
       key: "project.handover",
       scope: "project",
@@ -281,7 +274,7 @@ describe("Settings", () => {
       risk: "medium",
     });
     expect(JSON.parse(old?.initial({ enabled: true }) ?? "{}")).toMatchObject({
-      budget_chf: "4.00",
+      budget_usd: "4.00",
     });
   });
 
@@ -314,7 +307,7 @@ describe("Settings", () => {
     expect(screen.getByTestId("edit-hint")).toHaveTextContent(/asking in chat or voice/);
     const cap = rows.find((r) => r.dataset.key === "human.monthly_cap");
     expect(within(cap as HTMLElement).getByTestId("setting-value-cell")).toHaveTextContent(
-      "CHF 150.00",
+      "$150.00",
     );
     expect(within(cap as HTMLElement).getByTestId("setting-change")).toBeInTheDocument();
     // A row no command changes is not listed (validation rule 7): before, "Model provider" sat
@@ -423,8 +416,8 @@ describe("Settings", () => {
       deviceId: ME.desktopDeviceId,
     });
     expect(await within(dialog).findByTestId("command-sentence")).toHaveTextContent(
-      // W15B-16 (w15-words): the fake says the daemon's sentence ("the monthly cap", CHF 0.00).
-      "Raised the monthly cap from CHF 150.00 to CHF 200.00.",
+      // W15B-16 (w15-words): the fake says the daemon's sentence ("the monthly cap", $0.00).
+      "Raised the monthly cap from $150.00 to $200.00.",
     );
   });
 
@@ -486,8 +479,8 @@ describe("Settings", () => {
       answer: "device",
     });
     expect(await within(dialog).findByTestId("command-sentence")).toHaveTextContent(
-      // W15B-16 (w15-words): the fake says the daemon's sentence ("the monthly cap", CHF 0.00).
-      "Raised the monthly cap from CHF 150.00 to CHF 200.00.",
+      // W15B-16 (w15-words): the fake says the daemon's sentence ("the monthly cap", $0.00).
+      "Raised the monthly cap from $150.00 to $200.00.",
     );
   });
 

@@ -346,7 +346,7 @@ describe("small-project mode: writing a plan (B.6)", () => {
     expect(new Set(rows.map((m) => m.order_index)).size).toBe(rows.length);
     const only = applied.milestones[0]?.id;
     // The project card names the open milestone, never the cancelled one before it.
-    const card = await projectCard(store, project.id, 1, "h1");
+    const card = await projectCard(store, project.id, "h1");
     expect(card.nextMilestone?.id).toBe(only);
     expect(card.nextMilestone?.name).toBe("Tiny");
     const tasks = await store.task.forProject(project.id);

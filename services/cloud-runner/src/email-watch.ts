@@ -18,7 +18,6 @@ import {
   type MailboxWatch,
   ModelCommandClassifier,
   pollLoop,
-  type RatePort,
   type StartCloudSessionPort,
   StoreEventSink,
   StoreIdentityLookup,
@@ -48,7 +47,6 @@ export interface EmailWatchDeps {
   pricing: RunPricing;
   estimateModel: string;
   classifierModel: string;
-  rates: RatePort;
   /** Root for attachments: `<dataDir>/projects/<project>/agents/<agent>/inbox/<message>/`. */
   dataDir: string;
   pollIntervalMs: number;
@@ -135,7 +133,6 @@ export class EmailWatch {
       cloud: deps.cloud,
       estimateUsdMicro: (est) => deps.pricing.estimate(est.inputTokens, est.maxOutputTokens),
       estimateModel: deps.estimateModel,
-      rates: deps.rates,
       clock,
       projectDataDir: (projectId, agentId) =>
         join(deps.dataDir, "projects", projectId, "agents", agentId),
@@ -350,8 +347,6 @@ export class EmailWatch {
     files?: string[];
     logUrl?: string;
     costUsdMicro?: number;
-    /** The CHF the session's cost ledger booked (A01, SK-hv-17): what "Cost:" says. */
-    costChfMicro?: number;
   }): Promise<string | null> {
     // A short session can end before the command that started it finished its bookkeeping;
     // the summary threads under the original email only once that audit row exists.

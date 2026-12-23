@@ -3,23 +3,21 @@ import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync as fileExists, mkdirSync } from "node:fs";
 import {
+  aboutUsd,
   type BillingSource,
   type BillingSourceProbe,
   BUILTIN_PRICING,
   CapChecker,
   type CapCheckOptions,
   CostLedger,
-  chfToUsdMicro,
   credentialPolicyOf,
-  DEFAULT_CHF_PER_USD,
-  DEFAULT_SESSION_CAP_CHF,
+  DEFAULT_MONTHLY_CAP_USD,
   defaultSessionCapUsdMicro,
-  FixedRateSource,
   grantOf,
   loadPricing,
   PRICING_FILE_NAME,
   type PricingTable,
-  type RateSource,
+  usdMicro,
   WEB_SEARCH_RESULT_TOKENS,
   WEB_SEARCH_USD_MICRO,
 } from "@forerunner/billing";
@@ -48,12 +46,7 @@ import {
   scheduleMirror,
   web,
 } from "@forerunner/capabilities";
-import {
-  type CommandCall,
-  MONTHLY_CAP_DEFAULT_KEY,
-  monthlyCapAt,
-  removedProjectRefusal,
-} from "@forerunner/commands";
+import { type CommandCall, removedProjectRefusal } from "@forerunner/commands";
 import { criticSettingsOf } from "@forerunner/critic";
 import {
   type AppDirs,
@@ -86,7 +79,7 @@ import {
   type TaskRow,
   type TaskSkillsSeen,
 } from "@forerunner/state";
-import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
+
 import {
   ensureInstallWrapKey,
   openVault,
@@ -138,7 +131,7 @@ import { helpersPlanLine, helpersSwitchedOn } from "../helpers/words.ts";
 import {
   CALIBRATION_AGENT_ID,
   CalibrationJob,
-  calibrationRunChfMicro,
+  calibrationRunUsdMicro,
   calibrationSettingsOf,
   HandoverJob,
   isCalibrationRequest,
@@ -203,7 +196,6 @@ import {
   scheduleModelWatch,
   scheduleModelWatchReminders,
 } from "../models/watch.ts";
-import { chfText } from "../money-words.ts";
 import {
   bindProducers,
   DesktopChannel,
@@ -330,7 +322,6 @@ import { IntakeService, type IntakeSyncResult } from "../session/intake.ts";
 import { type LateApprovalSyncResult, syncLateApprovals } from "../session/late-approval.ts";
 import { LiveClaims } from "../session/live-claims.ts";
 import { LiveSessions } from "../session/live-sessions.ts";
-import { aboutWords } from "../session/money-words.ts";
 import {
   askPersonTool,
   decisionRecordForProject,
@@ -385,20 +376,18 @@ import {
   fileFiredKeys,
   Scheduler,
   type StartRequest,
-  startBudgetAt,
+  startBudgetOf,
   startByOf,
 } from "../session/triggers.ts";
+import { francsToDollars } from "../setup/francs-to-dollars.ts";
 import { readInstallRecord } from "../setup/install-record.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import {
-  chfPerUsdOfEnv,
-  configPlanAllowance,
   describePlanAllowance,
   PLAN_USD_MONTHLY_ENV,
   type PlanAllowance,
   resolvePlanAllowance,
 } from "../setup/plan-allowance.ts";
-import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import {
   AGENT_CHAT,
@@ -609,8 +598,6 @@ export interface ComposeOptions {
   /** Injected Headroom port (tests); otherwise the adapter from FORERUNNER_HEADROOM_* (ADR 0003). */
   headroom?: HeadroomPort;
   registryDir?: string;
-  chfPerUsd?: number;
-  rates?: RateSource;
   appVersion?: string;
   /**
    * Who this install is (ADR 0082). `humanId` (an id or an email) binds the install to that
@@ -1048,15 +1035,7 @@ export interface RuntimeApp {
    * ones left out for budget and the ones waiting on another task, priced and cut as the
    * runner does, with the cap a start without a budget gets (the project's session cap).
    */
-  startCheck(
-    projectId: string,
-    budgetUsdMicro?: number,
-    /**
-     * w8j-plain-words (W8j-fxst-floorfirst): the CHF of `budgetUsdMicro` as the person set it
-     * (the typed CHF), so the check's CHF figures are that CHF and not the USD turned back.
-     */
-    budgetChfMicro?: number,
-  ): Promise<StartCheck>;
+  startCheck(projectId: string, budgetUsdMicro?: number): Promise<StartCheck>;
   /**
    * w8g-start-tail (W8g-sm2-holdgone): the project's accepted tasks whose work was kept here for
    * GitHub (`PR_WAITS_REASON`) but whose task folder keeps it no more (the executor's
@@ -1123,8 +1102,8 @@ export interface RuntimeApp {
       projectId: string,
       agentId: string,
       opts: {
-        /** w8j-start-truth (W8j-chf-queuedstart): the budget as typed, in micro-CHF. */
-        budgetChfMicro?: number;
+        /** w8j-start-truth (W8j-chf-queuedstart): the budget as typed, in micro-dollars. */
+        budgetUsdMicro?: number;
         continues?: string;
         note?: string;
         /** fixup-l4-starts-carried: the kept start's own id (chat's start, for its Undo). */
@@ -1277,7 +1256,6 @@ export interface RuntimeApp {
       waitingTasks?(projectId: string): Promise<{ id: string; title: string }[]>;
     };
   };
-  chfPerUsd: () => number;
   /** Context layer per session: policy, Headroom probe, pipeline, savings (ADR 0003). */
   context: ContextManager;
   /** The billing ledger over the store; the cost view prices savings through it. */
@@ -1855,11 +1833,6 @@ export class DynamicCaps implements CapsPort {
     private readonly store: StateStore,
     private readonly checker: CapChecker,
     private readonly clock: Clock,
-    /**
-     * W8i-chf-anchor: the day's CHF per USD the monthly cap's CHF figure is built at
-     * (`monthlyCapAt`); the daemon passes its own rate.
-     */
-    private readonly chfPerUsd: () => number = () => DEFAULT_CHF_PER_USD,
   ) {}
   async check(
     scope: CapScope,
@@ -1909,8 +1882,8 @@ export class DynamicCaps implements CapsPort {
       const project = scope.projectId ? await this.store.project.get(scope.projectId) : undefined;
       caps = {
         at: this.clock.now(),
-        // W8i-chf-anchor: the CHF figure the person set, at the day's rate (0: none set).
-        monthUsdMicro: human ? monthlyCapAt(human, this.chfPerUsd()).usdMicro : 0,
+        // W8i-chf-anchor: the dollar figure the person set (0: none set).
+        monthUsdMicro: human?.monthly_cap_usd_micro ?? 0,
         projectUsdMicro: project?.budget_usd_micro ?? 0,
       };
       this.cache.set(key, caps);
@@ -1947,51 +1920,6 @@ function seededRegistryDir(env: NodeJS.ProcessEnv): string {
 }
 
 /**
- * w8f-words-fake (W8h-st5-capshown): the CHF per USD this daemon starts with: the composer's
- * own (`opts.chfPerUsd`), else FORERUNNER_CHF_PER_USD, else 0.80. The fixed rate source, the first
- * rate before it answers and the default monthly cap a first start stores all use it, so every
- * screen gives one figure for the cap.
- */
-export function configuredChfPerUsd(
-  opts: Pick<ComposeOptions, "chfPerUsd">,
-  env: Record<string, string | undefined>,
-): number {
-  if (typeof opts.chfPerUsd === "number" && opts.chfPerUsd > 0) return opts.chfPerUsd;
-  // The rate `fr setup` keeps an allowance typed in CHF at too (w8j-carried-rest).
-  return chfPerUsdOfEnv(env);
-}
-
-/** The default monthly cap's CHF figure, as the first start stores it beside its USD amount. */
-const DEFAULT_CAP_CHF_MICRO = 150_000_000;
-
-/**
- * w8i-fake-drift (W8i-chf-anchor, never cut: money; ADR 0008 point 2 and the session lead's
- * decision of 2026-12-03 08:15 UTC, which replaces the default-cap rules of W8h-wf6-capmigrate and
- * W8i-wnc-capsibling): the monthly cap is its CHF figure, the one the person set or the default
- * CHF 150.00, and every reader builds the USD it is compared against from that figure at the day's
- * rate (`monthlyCapAt`). At start this stores the USD amount at the daemon's rate beside it (for
- * readers outside this daemon: the state service, the phone) and takes off the mark an earlier
- * version kept beside the default (`MONTHLY_CAP_DEFAULT_KEY`), which changes nothing now. A row
- * with no CHF figure (a store from before later #28) keeps its CHF figure from this start on: its
- * USD amount at the daemon's rate, what every screen said of it then. A cap of 0 is left as it is.
- */
-export async function monthlyCapAtStart(
-  store: StateStore,
-  human: HumanRow,
-  rate: number,
-): Promise<HumanRow> {
-  if (!(human.monthly_cap_usd_micro > 0)) return human;
-  const { [MONTHLY_CAP_DEFAULT_KEY]: mark, ...prefs } = human.notify_prefs ?? {};
-  const hasFigure = typeof prefs.monthly_cap_chf_micro === "number";
-  const cap = monthlyCapAt(human, rate);
-  if (hasFigure && mark === undefined && cap.usdMicro === human.monthly_cap_usd_micro) return human;
-  return store.human.update(human.id, human.version, {
-    monthly_cap_usd_micro: cap.usdMicro,
-    notify_prefs: { ...prefs, monthly_cap_chf_micro: cap.chfMicro },
-  });
-}
-
-/**
  * Composition root for one install: opens the store and the vault, picks the model provider,
  * wires enforcement, sessions, the conversation agent, the scheduler and the kill switch. The
  * daemon server, the CLI and the tests all go through this so there is exactly one wiring.
@@ -2003,17 +1931,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // unless `FORERUNNER_HELPERS=0` when the daemon starts.
   const helpersOffered = opts.helpers?.offered ?? env.FORERUNNER_HELPERS?.trim() !== "0";
   const dirs = opts.dirs ?? appDirs({ env });
-  const config = opts.config === undefined ? readConfig(dirs) : opts.config;
+  let config = opts.config === undefined ? readConfig(dirs) : opts.config;
   const clock = opts.clock ?? systemClock;
   const defaultStateUrl = `sqlite:${join(dirs.data, "state.sqlite")}`;
   const stateUrl = opts.stateUrl ?? env.FORERUNNER_STATE_URL ?? config?.stateUrl ?? defaultStateUrl;
-  // w8f-words-fake (W8h-st5-capshown): the configured rate until the rate source answers (before,
-  // 0.80 whatever FORERUNNER_CHF_PER_USD said, for a first read right after the start).
-  let lastRate = configuredChfPerUsd(opts, env);
-  const chfPerUsd = () => lastRate;
-  // w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): the store reads every project and task
-  // budget at the day's rate: each row's USD is built from the CHF the person set.
-  const store = await openStore({ url: stateUrl, clock, chfPerUsd });
+  const store = await openStore({ url: stateUrl, clock });
   // Private memory stays on this PC (spec "never leave that PC", ADR 0002): next to a shared
   // state the agent_private scope lives in a local index; the shared store never sees it.
   const indexUrl =
@@ -2075,17 +1997,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           PLACEHOLDER_HUMAN_NAME,
         email: email ?? "",
         timezone: opts.identity?.timezone ?? config?.timezone ?? "UTC",
-        // The default monthly cap, CHF 150, with its CHF figure beside the USD amount as
-        // budget.set stores a cap (later #28: read back at the day's rate it said CHF 150.40
-        // where setup said "CHF 150 a month").
-        // w8f-words-fake (W8h-st5-capshown, never cut): in USD at the daemon's own rate
-        // (`configuredChfPerUsd`: FORERUNNER_CHF_PER_USD too). Before, at 0.80 whatever that rate
-        // was: with 1.25 Settings said CHF 150.00 while /me and the Start dialog said 234.38.
-        // w8i-fake-drift (W8i-chf-anchor): the CHF figure is the cap; every reader builds its USD
-        // amount at the day's rate (`monthlyCapAt`), so no mark tells the default apart.
-        notify_prefs: { monthly_cap_chf_micro: DEFAULT_CAP_CHF_MICRO },
+        notify_prefs: {},
         default_autonomy: 2,
-        monthly_cap_usd_micro: chfToUsdMicro(DEFAULT_CAP_CHF_MICRO, configuredChfPerUsd(opts, env)),
+        monthly_cap_usd_micro: usdMicro(DEFAULT_MONTHLY_CAP_USD),
         locale: "en",
       }),
     ));
@@ -2096,10 +2010,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     throw e;
   }
   logger.info("install identity", { humanId: human.id, source: identity.source });
-  human = await monthlyCapAtStart(store, human, configuredChfPerUsd(opts, env)).catch((e) => {
-    logger.warn("monthly cap not stored at the day's rate", { error: errorMessage(e) });
-    return human;
-  });
   // The creating install records its human at first start (W8-own-1's hardening), and an
   // install from before the record adopts the one human of its own default store once.
   // W8e-left-32: one bound only by its device row on another store records nothing; whether it
@@ -2277,6 +2187,22 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         });
     }
   }
+  // ADR 0128: limits an earlier version kept in francs become dollars, once, before anything reads
+  // a limit. A failure refuses the start: work must not run on limits nobody set.
+  try {
+    ({ human, config } = await francsToDollars({
+      store,
+      human,
+      agentId: agent.id,
+      config,
+      dirs: opts.config === undefined ? dirs : null,
+      env,
+    }));
+  } catch (e) {
+    await privateStore?.close().catch(() => undefined);
+    await store.close().catch(() => undefined);
+    throw e;
+  }
   // The principal as this process shows it (`RuntimeApp.agent`): a rename from Settings
   // (U-025) updates `name` in place, so nothing below keeps a copy of the name it started with.
   const principal: RuntimeApp["agent"] = { id: agent.id, name: agent.name };
@@ -2313,29 +2239,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // calls are booked to the source that paid, which the routed provider (below) chooses.
   // The plan allowance (`limits.planUsdMicro`): the option, the environment, config.json,
   // else the default, so the plan share cap is never silently absent.
-  // w8j-chf-budgets: config.json's CHF set in Settings at the day's rate when there is one.
   // `let`: Settings changes it while the daemon runs (`billing.planAllowance` below), and a
   // credential saved later seeds its row with the allowance in force then, not this one.
-  // The old-store check (2026-12-04): an allowance an earlier version's Settings kept as USD
-  // only gets the CHF that save typed back in config.json first (`fillPlanChfOfSettingsSave`).
-  const filledPlanChf = await fillPlanChfOfSettingsSave({ dirs, store, humanId: human.id }).catch(
-    (e: unknown) => {
-      logger.warn("plan allowance CHF not filled", { error: errorMessage(e) });
-      return null;
-    },
-  );
-  // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF, its USD at the day's rate.
-  let planAllowance = resolvePlanAllowance(
-    [
-      { value: opts.billing?.planUsdMonthly, origin: "option" },
-      { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
-      configPlanAllowance(
-        filledPlanChf && opts.config === undefined ? filledPlanChf : config?.subscription,
-        lastRate,
-      ),
-    ],
-    lastRate,
-  );
+  let planAllowance = resolvePlanAllowance([
+    { value: opts.billing?.planUsdMonthly, origin: "option" },
+    { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
+    { value: config?.subscription?.planUsdMonthly, origin: "config" },
+  ]);
   const billingRows = await seedBillingSources({
     store,
     vault,
@@ -2430,7 +2340,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // "Use API key" is offered only when the caps have room for it: with the month cap
       // reached, the key could do nothing, so no card asks (the work waits as under 'wait').
       const capOf = await store.human.get(human.id).catch(() => undefined);
-      const monthCap = capOf ? monthlyCapAt(capOf, chfPerUsd()).usdMicro : 0;
+      const monthCap = capOf?.monthly_cap_usd_micro ?? 0;
       if (monthCap && monthCap > 0) {
         const room = await checker
           .room(
@@ -2444,7 +2354,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         if (typeof room === "number" && room <= 0) return;
       }
       const filed = await ensureAskCard(
-        { store, clock, humanId: human.id, estimateUsdMicro, chfPerUsd: chfPerUsd() },
+        { store, clock, humanId: human.id, estimateUsdMicro },
         stop,
       );
       if (filed) events.emit("inbox", {});
@@ -2525,28 +2435,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const criticProviders = new ProviderRegistry();
   if (criticProvider) criticProviders.register(criticProvider);
   const sdkHostCommands = sdkHostCommandsEnabled(env, opts.billing?.hostCommands);
-  const rates = opts.rates ?? new FixedRateSource(configuredChfPerUsd(opts, env));
   /**
    * w8i-redo-words (W8i-chf-sessiondefault, ADR 0008 point 2): the session cap a project's
-   * settings give now, in USD micro-units: the CHF figure set (an override, the project's
-   * budget) or the default CHF 5.00, each at the day's rate. Every reader of a session's cap (the
-   * Start dialog, a start, the ask card, the kept start, chat) reads this one helper, so the CHF
-   * the person reads is the CHF a session may spend (before, the default was USD 6.25 whatever
-   * the rate).
+   * settings give now, in USD micro-units: the dollar figure set (an override, the project's
+   * budget) or the default $5.00. Every reader of a session's cap (the Start dialog, a start, the
+   * ask card, the kept start, chat) reads this one helper, so the amount the person reads is the
+   * amount a session may spend.
    */
   const sessionCapNow = (settings: JsonObject | null | undefined): number =>
-    sessionCapFromSettings(
-      settings,
-      clock.now(),
-      defaultSessionCapUsdMicro(chfPerUsd()),
-      chfPerUsd(),
-    ).usdMicro;
-  void rates.chfPerUsd(clock.nowIso()).then(
-    (q) => {
-      lastRate = typeof q === "number" ? q : (q as { rate: number }).rate;
-    },
-    () => undefined,
-  );
+    sessionCapFromSettings(settings, clock.now(), defaultSessionCapUsdMicro()).usdMicro;
   const ledgerStore = new StateLedgerStore(store);
   // The pricing table in force: built-ins plus <config>/pricing.json; the model watch's
   // onAdopted replaces it (below) so the next run is priced at the adopted rows.
@@ -2556,7 +2453,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     query: ledgerStore,
     runs: ledgerStore,
     sessions: ledgerStore,
-    rates,
     clock,
     pricing: pricingTable,
   });
@@ -2595,7 +2491,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     clock,
     caps: { monthUsdMicro: Number.MAX_SAFE_INTEGER, sessionUsdMicro: Number.MAX_SAFE_INTEGER },
   });
-  const caps = new DynamicCaps(store, checker, clock, chfPerUsd);
+  const caps = new DynamicCaps(store, checker, clock);
   /**
    * R0-16 (U-116, spec I.5): the month's cap or the project's budget whose 80% line the spend has
    * reached, read now with nothing cached (a raise counts at once, unlike the calls' minute
@@ -2612,7 +2508,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   }): Promise<OuterLine | null> => {
     const person = await store.human.get(scope.humanId);
     const project = await store.project.get(scope.projectId);
-    const monthUsdMicro = person ? monthlyCapAt(person, chfPerUsd()).usdMicro : 0;
+    const monthUsdMicro = person?.monthly_cap_usd_micro ?? 0;
     const projectUsdMicro = project?.budget_usd_micro ?? 0;
     if (!(monthUsdMicro > 0) && !(projectUsdMicro > 0)) return null;
     const r = await checker.check(scope, 0, {
@@ -2669,7 +2565,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   );
   // A managed proxy dies with the global stop, like every other child process (ADR 0003).
   managedHeadroom?.bindKillSwitch(kill);
-  const ports = statePorts(store, { chfPerUsd });
+  const ports = statePorts(store);
   // Shared secrets (spec S.13, ADR 0065): the resolver reads this install's own vault first
   // and then the wrapped copy the shared state holds for this agent on this install, bound
   // once the daemon's device row exists (below, with the remote presence). Nothing is cached
@@ -2744,7 +2640,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     secrets,
     tokens,
     fetch: opts.fetchImpl,
-    chfPerUsd,
     // Capability modules that charge through the ledger name the extension in the
     // `specialist` column as `extension:<id>`. Bridged MCP calls report no price of their
     // own, so a connector's cost reads 0 until a capability module charges through the ledger
@@ -3262,8 +3157,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           : (await store.billingSource.get(billingSourceId))?.kind) ?? null,
       pricing: pricingTable,
     }),
-    // w8i-redo-minor-b (W8i-ma-reviewusd): the session review says money at the day's rate.
-    chfPerUsd,
     // skills-agents (SK-31; ADR 0124): the skills on for the critic in a project, by the one
     // resolver; a task review lists them and reads them with use_skill from the same book.
     // U-112 (W8j-sg-skillreadwait): a review's price (`price`) reads them as a price does
@@ -3339,8 +3232,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ? { pricingFor: (modelId: string) => pricingForProvider(provider, modelId, pricingTable) }
         : {}),
       pricingTable: () => pricingTable,
-      // A run's result names amounts in CHF (design §5 rule 7; live walk 2, B2).
-      chfPerUsd,
       // skills-run (SK-1, ADR 0124): each run's skills, read fresh for its project once at its
       // start (both specialists' sets when another one now runs the task: amendment "one read
       // per run"); use_skill reads them from the book.
@@ -4309,8 +4200,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // S-10: a person's session that ended to wait for its Claude credential keeps its
     // continuation on the project's wait; the wake makes it once at the stop's end.
     continuation: { keep: (projectId, kept) => keepContinuation(store, projectId, kept) },
-    // The plan's estimates on its approval card are shown in CHF (U-074).
-    chfPerUsd,
     context,
     critic,
     memory,
@@ -4638,8 +4527,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     humanId: human.id,
     agentId: agent.id,
     evals: evalRunner,
-    // W8i-chf-anchor: the testing share is of the monthly cap's CHF figure at the day's rate.
-    chfPerUsd,
     loadOptions: {
       toolNames: [...tools.names(), ...browserToolNames, ...emailPorts.tools.map((t) => t.name)],
     },
@@ -4963,7 +4850,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         projectName,
         wait: { reason, kind: from as never },
         until,
-        estimateChf: aboutWords(chfText(leftUsd, chfPerUsd()), leftUsd).replace(/^about /, ""),
+        estimateUsd: aboutUsd(leftUsd).replace(/^about /, ""),
       }),
       sessionId: session?.id ?? null,
       projectId,
@@ -5094,8 +4981,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // It runs as the critic agent (CalibrationJob), and only with a model to run it (ADR 0102).
     criticAgentId: criticAgent.id,
     modelAvailable: () => provider !== null,
-    settings: async () =>
-      calibrationSettingsOf((await store.human.mustGet(human.id)).notify_prefs, chfPerUsd()),
+    settings: async () => calibrationSettingsOf((await store.human.mustGet(human.id)).notify_prefs),
     // The once-a-month check is the human's local month, as the schedule's (ADR 0060).
     timezone: async () => (await store.human.mustGet(human.id)).timezone,
     // Its row made and ended: the bar shows it while it runs and takes it away after.
@@ -5125,8 +5011,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   const handoverJob = new HandoverJob({
     store,
-    // w8j-chf-budgets: the run's cap set in CHF is read at the day's rate.
-    chfPerUsd,
     // The fresh agent's memory is checked where private rows live (the index, ADR 0083).
     lessons: memory.ctx.repo,
     clock,
@@ -5242,7 +5126,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const startCheckNow = async (
     projectId: string,
     budgetUsdMicro?: number,
-    budgetChfMicro?: number,
     opts: { skillsWaitMs?: number } = {},
   ) => {
     const project = await store.project.mustGet(projectId);
@@ -5254,23 +5137,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
     await forgetGoneKeptWork(project.id);
     const cap = budgetUsdMicro ?? sessionCapNow(project.settings);
-    // w8j-plain-words (W8j-fxst-floorfirst): the CHF the session's budget is set to, so the
-    // check's CHF figures are built from it (the CHF asked; else the project's CHF, or the
-    // default CHF 5.00), never from the floored USD turned back at the day's rate.
-    const setCap =
-      budgetUsdMicro === undefined
-        ? sessionCapFromSettings(
-            project.settings,
-            clock.now(),
-            defaultSessionCapUsdMicro(chfPerUsd()),
-            chfPerUsd(),
-          )
-        : null;
-    const capChf =
-      budgetUsdMicro !== undefined
-        ? budgetChfMicro
-        : (setCap?.chfMicro ??
-          (setCap?.origin === "default" ? DEFAULT_SESSION_CAP_CHF * 1_000_000 : undefined));
     return startCheck(
       {
         store,
@@ -5306,8 +5172,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       project.id,
       cap,
-      undefined,
-      capChf ?? undefined,
     );
   };
   /**
@@ -5320,9 +5184,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // A card's start names no budget when it runs with the project's session budget, as the
       // Start dialog's default does: it is measured at that budget, as the dialog measures it.
       const project = await store.project.get(req.projectId).catch(() => undefined);
-      const budget =
-        startBudgetAt(req, chfPerUsd())?.usdMicro ??
-        (project ? sessionCapNow(project.settings) : undefined);
+      const budget = startBudgetOf(req) ?? (project ? sessionCapNow(project.settings) : undefined);
       const why = await startGateNow().refusalOf(
         {
           agentId: req.agentId,
@@ -5414,15 +5276,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // read (a task closed outside a session learned, one Redo or Try again opened taken out).
       await refreshEstimates();
       // The cap the command registry wrote (a temporary override while its window is open, else
-      // the permanent setting), so a session the scheduler starts honours "give it 20 francs
+      // the permanent setting), so a session the scheduler starts honours "give it 20 dollars
       // tonight" exactly as one started by the command (spec Q.12).
       const cap = sessionCapNow(project?.settings);
       // A start bound to an approved plan carries the filing session's cap (`syncPlanApprovals`).
-      // w8j-start-truth (W8j-chf-queuedstart, ADR 0008's amendment of 2026-12-04): a start that
-      // names the CHF typed runs on the USD it allows at the rate of now, whenever it was pressed,
-      // queued or kept (`startBudgetAt`); the session keeps that CHF as its cap.
-      const named = startBudgetAt(req, chfPerUsd());
-      const budgetUsdMicro = named?.usdMicro ?? cap;
+      const budgetUsdMicro = startBudgetOf(req) ?? cap;
       const result = await runner.start({
         agentId: req.agentId,
         projectId: req.projectId,
@@ -5431,7 +5289,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ...(startByOf(req) ? { by: startByOf(req) } : {}),
         ...(req.continues ? { continues: req.continues } : {}),
         budgetCapUsdMicro: budgetUsdMicro,
-        ...(named ? { budgetCapChfMicro: named.chfMicro } : {}),
         // The approved plan's id from the inbox answer (`syncPlanApprovals`); never a bare true.
         ...(req.planApproved ? { planApproved: req.planApproved } : {}),
         // The person's note for this session reaches every task's brief (design §4.6).
@@ -5457,13 +5314,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         sessionId: result.sessionId,
         status: result.status,
         stopReason: result.stopReason,
-        ...(result.stopCapChfMicro !== undefined
-          ? { stopCapChfMicro: result.stopCapChfMicro }
+        ...(result.stopCapUsdMicro !== undefined
+          ? { stopCapUsdMicro: result.stopCapUsdMicro }
           : {}),
         summary: result.summary,
         news: result.news,
         spentUsdMicro: result.spentUsdMicro,
-        ...(result.spentChfMicro !== undefined ? { spentChfMicro: result.spentChfMicro } : {}),
         completed: result.completed,
         needsHuman: result.needsHuman,
         ...(result.paused ? { paused: result.paused } : {}),
@@ -5593,7 +5449,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     const project = await store.project.get(projectId).catch(() => undefined);
     if (!project) return null;
     // U-112: part of a start pressed (the start gate): never waits for GitHub's skills read.
-    const check = await startCheckNow(project.id, undefined, undefined, { skillsWaitMs: 0 });
+    const check = await startCheckNow(project.id, undefined, { skillsWaitMs: 0 });
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const wait = await credentialWaits.now(projectId).catch(() => null);
     // A refused credential's wait links where a new one is saved; a resting one keeps its Start
@@ -5604,7 +5460,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       hasModel: true,
       busy: busyHere(scheduler.activeStart(agent.id), projectId),
       projectId,
-      chfPerUsd: chfPerUsd(),
       credentialWait: wait,
     });
     return blocked?.kind === "nothing_runnable" ? blocked.sentence : null;
@@ -5630,7 +5485,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           source === "project"
             ? (await store.project.get(projectId))?.budget_usd_micro
             : person
-              ? monthlyCapAt(person, chfPerUsd()).usdMicro
+              ? person.monthly_cap_usd_micro
               : 0;
         // An unset or zero cap is no limit (`DynamicCaps`).
         return usdMicro && usdMicro > 0 ? usdMicro : Number.POSITIVE_INFINITY;
@@ -6060,7 +5915,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       await taskBilling.noteWait(wait.sourceId, projectId, agentId);
       const kept = await keepStartAtReset(store, projectId, {
         at: clock.nowIso(),
-        ...(opts.budgetChfMicro ? { budgetChfMicro: opts.budgetChfMicro } : {}),
+        ...(opts.budgetUsdMicro ? { budgetUsdMicro: opts.budgetUsdMicro } : {}),
         ...(opts.continues ? { continues: opts.continues } : {}),
         ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
         ...(opts.id ? { id: opts.id } : {}),
@@ -6088,7 +5943,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // w8i-carried-minor (W8i-tc-estlag): whether a kept start has work, as the dialog reads it.
     // sk-carried-nc (W8j-rvpw-floorpaths): through the dialog's own check (`startCheckNow`).
     // U-112: chat's answer to a start: never waits for GitHub's skills read.
-    const check = await startCheckNow(project.id, undefined, undefined, { skillsWaitMs: 0 });
+    const check = await startCheckNow(project.id, undefined, { skillsWaitMs: 0 });
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const when = w.startLabel.replace(/^Start /, "");
     return /^(at|on) \S/.test(when) ? when : null;
@@ -6196,8 +6051,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       const kind =
         paid ?? (await store.billingSource.get(billingSourceId).catch(() => undefined))?.kind;
       return {
-        // W8j-chf-jobdefaults: the CHF set (else CHF 8.00) as set, never the USD turned back.
-        budgetChfMicro: calibrationRunChfMicro(h?.notify_prefs),
+        budgetUsdMicro: calibrationRunUsdMicro(h?.notify_prefs),
         onPlan: kind === "subscription",
       };
     },
@@ -6320,7 +6174,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       if (!kept) return undefined;
       return kept.at ? kept.when : null;
     },
-    chfPerUsd: () => chfPerUsd(),
     // w8-together (OJ-11): Work together for a project already here reads the repository's
     // project from GitHub (the configured host and token only) and the project's own old status
     // pull request, the join's one write (`StatusBoard.closeOwnStatusPullRequest`).
@@ -6343,12 +6196,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const missKeptStart = async (
     projectId: string,
     agentId: string,
-    kept: { by?: string | undefined; budgetChfMicro?: number | undefined },
+    kept: { by?: string | undefined; budgetUsdMicro?: number | undefined },
     caller?: string,
   ): Promise<boolean> => {
     const gate = startGateNow();
-    // w8j-start-truth (W8j-chf-queuedstart): the kept CHF, measured at the rate of now.
-    const keptUsd = startBudgetAt(kept, chfPerUsd())?.usdMicro;
+    const keptUsd = startBudgetOf(kept) ?? undefined;
     const why = await gate.moneyRefusal(
       {
         agentId,
@@ -6490,9 +6342,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           trigger: "budget_reset",
           by: kept.by,
           ...(kept.continues ? { continues: kept.continues } : {}),
-          // w8j-start-truth (W8j-chf-queuedstart): the CHF kept; the session runs on the USD it
-          // allows at the rate of now (before: the USD kept at the rate of the press).
-          ...(kept.budgetChfMicro ? { budgetChfMicro: kept.budgetChfMicro } : {}),
+          ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
           // A kept Start's note, as the person gave it to the Start dialog (quoted as data).
           ...(kept.note ? { note: kept.note } : {}),
           reason:
@@ -6669,13 +6519,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     clock,
     humanId: human.id,
     agentId: agent.id,
-    chfPerUsd,
     wakeLimitWaits,
-    // sk-carried-nc (W8j-rvpw-floorpaths): with the CHF set, the one CHF-first check.
+    // sk-carried-nc (W8j-rvpw-floorpaths): with the amount set, the one amount-first check.
     // U-112 (W8j-stf-startgate): a start pressed never waits for GitHub's first skills read; the
     // session reads them once its row is written, and says so while GitHub answers.
-    startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
-      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro, { skillsWaitMs: 0 }),
+    startCheck: (projectId, budgetUsdMicro) =>
+      startCheckNow(projectId, budgetUsdMicro, { skillsWaitMs: 0 }),
     sessionCapOf: (project) => sessionCapNow(project.settings),
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
@@ -6783,7 +6632,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       });
     },
     ports: {
-      chfPerUsd: async () => chfPerUsd(),
       // The prices in force for an effect that quotes one (fast_mode, ADR 0057).
       pricingTable: () => pricingTable,
       ...sessionPorts,
@@ -6882,8 +6730,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               agentId: agent.id,
               projectId,
               budgetUsdMicro,
-              // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set goes with its USD.
-              ...(opts?.budgetChfMicro ? { budgetChfMicro: opts.budgetChfMicro } : {}),
             },
             evenStopped,
           );
@@ -6933,17 +6779,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // fixup-l4-starts-carried: the start is kept with its own id, so its Undo drops that start
       // only (never the person's session waiting to go on, or a Start kept later) and is
       // refused once it ran or was cancelled (`CommandLoop`'s `keptStartWaits`).
-      keepStart: async (projectId, budgetUsdMicro, budgetChfMicro) => {
+      keepStart: async (projectId, budgetUsdMicro) => {
         if (!(await startKeptWhen(projectId))) return null;
         const keptId = newId(clock.now());
         const sentence = await continuations.keepStart(projectId, agent.id, {
-          // w8j-start-truth (W8j-chf-queuedstart): kept as its CHF at the rate of the press.
-          // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set itself when chat has it.
-          ...(budgetChfMicro && budgetChfMicro > 0
-            ? { budgetChfMicro }
-            : budgetUsdMicro > 0
-              ? { budgetChfMicro: budgetChfOfUsd(budgetUsdMicro, chfPerUsd()) }
-              : {}),
+          ...(budgetUsdMicro > 0 ? { budgetUsdMicro } : {}),
           id: keptId,
         });
         return sentence ? { sentence, keptId } : null;
@@ -6957,15 +6797,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // the session would take a task larger than its work budget; it never refuses it.
       // w8i-carried-minor (W8i-tc-estlag): from the estimates the Start dialog reads.
       // sk-carried-nc (W8j-rvpw-floorpaths, never cut: money): the Start dialog's own check
-      // (`startCheckNow`: its pricing, and its CHF figures from the CHF set), so the warning's
-      // work budget is CHF 6.40 for CHF 8.00 at any rate; before, its own check knew the USD
-      // only and the sentence turned the floored USD back (CHF 6_399_999 micro at 0.70).
+      // (`startCheckNow`: its pricing and its figures), so both say the same work budget.
       // U-112: read back after the start, which never waited for GitHub's skills read.
-      startWarning: async (projectId, budgetUsdMicro, budgetChfMicro) =>
-        oversizedWarning(
-          await startCheckNow(projectId, budgetUsdMicro, budgetChfMicro, { skillsWaitMs: 0 }),
-          chfPerUsd(),
-        ),
+      startWarning: async (projectId, budgetUsdMicro) =>
+        oversizedWarning(await startCheckNow(projectId, budgetUsdMicro, { skillsWaitMs: 0 })),
       // An answer by chat, voice, the palette or the phone applies at once, as the inbox
       // route's does (an approved plan starts its follow-up, ADR 0053). The answer stands
       // when the sync fails: the next sync (an answer, the poll, a restart) applies it.
@@ -7314,7 +7149,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               trigger: "manual",
               by: "person",
               ...(kept.kept.continues ? { continues: kept.kept.continues } : {}),
-              ...(kept.kept.budgetChfMicro ? { budgetChfMicro: kept.kept.budgetChfMicro } : {}),
+              ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
               // A kept Start's note, as the person gave it to the Start dialog (quoted as data).
               ...(kept.kept.note ? { note: kept.kept.note } : {}),
               reason: "your yes: your API key does the work until your subscription can again",
@@ -7398,12 +7233,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ...resumeStart,
       }),
       // A session review that needed the human (U-033): acknowledge, or correct the summary.
-      // w8i-redo-minor-b (W8i-ma-reviewusd): its correction says money at the day's rate.
+      // w8i-redo-minor-b (W8i-ma-reviewusd): its correction says money.
       sessionReviews: await syncSessionReviewAnswers({
         store,
         clock,
         humanId: human.id,
-        chfPerUsd,
       }),
       // An approved session plan (spec J.6, J.7; ADR 0053) becomes a "message" start bound to
       // that plan; the scheduler keeps one session per agent. A CLI one-shot
@@ -7593,7 +7427,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       }
     },
     // Design §3.9: the chat sees each task's status in the person's words ("Waiting for
-    // Docker" needs the sandbox's state) and the money in CHF at the day's rate.
+    // Docker" needs the sandbox's state) and the money in dollars.
     sandboxReady: () => {
       try {
         const r = sandbox.readiness.current();
@@ -7602,7 +7436,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         return null;
       }
     },
-    chfPerUsd,
     // Design §3.3, §3.9: the plan from the brief drafted, waiting, failed (and why), rejected;
     // the live run of 2026-11-01 answered "no tasks yet… I can add tasks" after a failure.
     intakeStatus: (projectId) => intake.status(projectId),
@@ -7617,8 +7450,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     chatRoom: async (scope) => {
       const who = await store.human.get(scope.humanId);
       const project = scope.projectId ? await store.project.get(scope.projectId) : undefined;
-      // W8i-chf-anchor: the CHF figure the person set, at the day's rate.
-      const month = who ? monthlyCapAt(who, chfPerUsd()).usdMicro : 0;
+      // W8i-chf-anchor: the dollar figure the person set.
+      const month = who?.monthly_cap_usd_micro ?? 0;
       const budget = project?.budget_usd_micro ?? 0;
       const roomOf = (caps: { monthUsdMicro: number; projectUsdMicro?: number }) =>
         checker.room(
@@ -7690,7 +7523,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
                   ONE_OFF_CHAT_INPUT_TOKENS,
                   ONE_OFF_CHAT_OUTPUT_TOKENS,
                 );
-                const cap = monthlyCapAt(person, chfPerUsd()).usdMicro;
+                const cap = person.monthly_cap_usd_micro;
                 const room =
                   cap > 0
                     ? await checker.room(
@@ -8142,7 +7975,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // W8e-left-26: only this install's rows end as interrupted.
         deviceId: claimHolder.deviceId,
         isLive: (sessionId) => kill.activeCount({ sessionId }) > 0,
-        chfPerUsd,
       }).catch((e: unknown) => {
         logger.warn("interrupted sessions not ended", { error: errorMessage(e) });
       });
@@ -8350,8 +8182,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     runner,
     // The cap is the one `runSession` gives a start without a budget; the pricing is the
     // composed planner's (`StaticPlanner(500_000, estimates)`).
-    startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
-      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
+    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
     forgetGoneKeptWork: (projectId) => forgetGoneKeptWork(projectId),
     get startGate() {
       return startGateNow();
@@ -8386,7 +8217,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       waits: credentialWaits,
     },
-    chfPerUsd,
     context,
     costLedger,
     critic,

@@ -66,8 +66,6 @@ describe("session review (H.6)", () => {
         session_id: w.ids.session,
         kind: "api",
         usd_micro: 300_000,
-        chf_micro: 240_000,
-        rate_chf_per_usd: 0.8,
         model: "fake-sonnet",
       });
       const out = await reviewSession({
@@ -201,8 +199,7 @@ describe("session review (H.6)", () => {
       });
       const descriptions = out.findings.map((f) => f.description);
       expect(descriptions).toContainEqual(
-        // CHF, as everywhere a person reads money (design §5 rule 7); the default rate here.
-        expect.stringContaining("Plan estimate CHF 1.04 exceeded the session budget CHF 0.80"),
+        expect.stringContaining("Plan estimate $1.30 exceeded the session budget $1.00"),
       );
       expect(descriptions).toContainEqual(
         expect.stringContaining("Plan item references a task that does not exist: Ghost"),
@@ -245,8 +242,6 @@ describe("session review (H.6)", () => {
           session_id: w.ids.session,
           kind: "api",
           usd_micro: usd,
-          chf_micro: usd,
-          rate_chf_per_usd: 1,
           model: "fake-sonnet",
         });
       }
@@ -261,8 +256,7 @@ describe("session review (H.6)", () => {
         claimedDone: 2,
       });
       expect(checks.findings.map((f) => f.description)).toEqual([
-        // CHF at the ledger's rate (1 here), as everywhere a person reads money.
-        expect.stringMatching(/^Session cost CHF 0\.20 exceeded its estimate CHF 0\.10 by 100%/),
+        expect.stringMatching(/^Session cost \$0\.20 exceeded its estimate \$0\.10 by 100%/),
       ]);
       expect(checks.verdict).toBe("revise");
       expect(checks.grade).toBe(85);
@@ -370,10 +364,10 @@ describe("session review (H.6)", () => {
     expect(sessionChecks(data).verdict).not.toBe("human");
   });
 
-  it("reads a CHF amount in the summary and checks it against the ledger's CHF (U-074)", async () => {
-    expect(parseSummaryClaims("Done: 1. Failed: 0. Spent CHF 1'204.50.")).toMatchObject({
+  it("reads a dollar amount in the summary and checks it against the ledger's, once (U-074)", async () => {
+    expect(parseSummaryClaims("Done: 1. Failed: 0. Spent $1,204.50.")).toMatchObject({
       done: 1,
-      costChfMicro: 1_204_500_000,
+      costUsdMicro: 1_204_500_000,
     });
     const w = await world();
     try {
@@ -386,7 +380,7 @@ describe("session review (H.6)", () => {
           estimateUsdMicro: 300_000,
           summary: "",
         },
-        summary: "Session completed. Done: 1. Spent CHF 5.00.",
+        summary: "Session completed. Done: 1. Spent $5.00.",
         status: "completed",
       });
       await w.store.costLedger.record({
@@ -394,8 +388,6 @@ describe("session review (H.6)", () => {
         session_id: w.ids.session,
         kind: "api",
         usd_micro: 300_000,
-        chf_micro: 240_000,
-        rate_chf_per_usd: 0.8,
         model: "fake-sonnet",
       });
       const out = await reviewSession({
@@ -403,11 +395,13 @@ describe("session review (H.6)", () => {
         sessionId: w.ids.session,
         criticAgentId: w.ids.critic,
       });
-      expect(out.findings.map((f) => f.description)).toContain(
-        "Summary claims a cost of CHF 5.00 but the ledger shows CHF 0.24",
-      );
-      // The review's own summary, read in the log and the Inbox, says CHF too.
-      expect(out.summary).toContain("cost CHF 0.24 against an estimate of CHF 0.24");
+      // One finding for one false figure, so its penalty counts once.
+      expect(out.findings.map((f) => f.description)).toEqual([
+        "Summary claims a cost of $5.00 but the ledger shows $0.30",
+      ]);
+      expect(out.grade).toBe(85);
+      // The review's own summary, read in the log and the Inbox, says it as the ledger does.
+      expect(out.summary).toContain("cost $0.30 against an estimate of $0.30");
       expect(out.summary).not.toContain("USD");
     } finally {
       await w.close();
@@ -579,7 +573,7 @@ describe("session review (H.6)", () => {
 /**
  * w15-run, wave 15 (W15-18, live check 2's RUN-16): the session review set the ledger's figure,
  * the critic's reviews included, against the plan's estimate, which counts the work only:
- * "CHF 0.17 spent of a CHF 0.05 estimate" for work within its estimate.
+ * "$0.17 spent of a $0.05 estimate" for work within its estimate.
  */
 describe("w15-run, wave 15: the session review sets the work's cost against the estimate (W15-18)", () => {
   it("work within its estimate plus reviews: no overrun finding, and the summary says the work and the reviews apart", async () => {
@@ -623,8 +617,6 @@ describe("w15-run, wave 15: the session review sets the work's cost against the 
           task_id: a.id,
           kind: "api",
           usd_micro: usd,
-          chf_micro: usd,
-          rate_chf_per_usd: 1,
           model: "fake-sonnet",
         });
       }
@@ -644,7 +636,7 @@ describe("w15-run, wave 15: the session review sets the work's cost against the 
         criticAgentId: w.ids.critic,
       });
       expect(out.summary).toContain(
-        "cost CHF 0.25 (work CHF 0.15 against an estimate of CHF 0.14, reviews CHF 0.10)",
+        "cost $0.25 (work $0.15 against an estimate of $0.14, reviews $0.10)",
       );
     } finally {
       await w.close();
@@ -686,14 +678,12 @@ describe("w15-run, wave 15: the session review sets the work's cost against the 
           session_id: w.ids.session,
           kind: "api",
           usd_micro: usd,
-          chf_micro: usd,
-          rate_chf_per_usd: 1,
           model: "fake-sonnet",
         });
       }
       const checks = sessionChecks(await loadSessionReviewData(w.store, w.ids.session));
       expect(checks.findings.map((f) => f.description)).toContainEqual(
-        "Session work cost CHF 0.12 exceeded its estimate CHF 0.05 by 140% (the reviews, CHF 0.05 more, are not in the estimate)",
+        "Session work cost $0.12 exceeded its estimate $0.05 by 140% (the reviews, $0.05 more, are not in the estimate)",
       );
     } finally {
       await w.close();
@@ -702,7 +692,7 @@ describe("w15-run, wave 15: the session review sets the work's cost against the 
 });
 
 describe("l3-money-engine, run L3", () => {
-  /** The work's two attempts and the critic's two reviews, each on the ledger at 0.8 CHF/USD. */
+  /** The work's two attempts and the critic's two reviews, each on the ledger. */
   async function runsOf(
     w: Awaited<ReturnType<typeof world>>,
     taskId: string,
@@ -726,8 +716,6 @@ describe("l3-money-engine, run L3", () => {
         task_id: taskId,
         kind: "api",
         usd_micro: usd,
-        chf_micro: Math.round(usd * 0.8),
-        rate_chf_per_usd: 0.8,
         model: "fake-sonnet",
       });
     }
@@ -770,8 +758,8 @@ describe("l3-money-engine, run L3", () => {
         sessionId: w.ids.session,
         criticAgentId: w.ids.critic,
       });
-      expect(out.summary).toContain("against an estimate of CHF 0.11");
-      expect(out.summary).not.toContain("CHF 0.21");
+      expect(out.summary).toContain("against an estimate of $0.14");
+      expect(out.summary).not.toContain("$0.27");
       expect(out.grade).toBe(100);
     } finally {
       await w.close();
@@ -811,9 +799,7 @@ describe("l3-money-engine, run L3", () => {
         workUsdMicro: 230_000,
       });
       expect(checks.findings.map((f) => f.description)).toEqual([
-        // A01 (ADR 0008): the reviews' USD 0.06 is CHF 0.048, in whole centimes toward zero
-        // (before, half-up: CHF 0.05).
-        "Session work cost CHF 0.18 exceeded its estimate CHF 0.08 by 130%, with one task tried twice (the reviews, CHF 0.04 more, are not in the estimate)",
+        "Session work cost $0.23 exceeded its estimate $0.10 by 130%, with one task tried twice (the reviews, $0.06 more, are not in the estimate)",
       ]);
     } finally {
       await w.close();
@@ -905,7 +891,6 @@ describe("d1116-budget-all, run C", () => {
   async function booked(
     w: Awaited<ReturnType<typeof world>>,
     rows: readonly (readonly [string | null, string, number])[],
-    rate: number,
   ) {
     for (const [taskId, specialist, usd] of rows) {
       if (taskId)
@@ -926,8 +911,6 @@ describe("d1116-budget-all, run C", () => {
         task_id: taskId,
         kind: "api",
         usd_micro: usd,
-        chf_micro: Math.round(usd * rate),
-        rate_chf_per_usd: rate,
         model: "fake-sonnet",
       });
     }
@@ -950,16 +933,12 @@ describe("d1116-budget-all, run C", () => {
         summary: "Done: 1.",
         status: "completed",
       });
-      await booked(
-        w,
-        [
-          [a.id, "coder", 150_000],
-          [a.id, "critic", 100_000],
-          // The task check: booked to no task.
-          [null, "task-check", 30_000],
-        ],
-        0.8,
-      );
+      await booked(w, [
+        [a.id, "coder", 150_000],
+        [a.id, "critic", 100_000],
+        // The task check: booked to no task.
+        [null, "task-check", 30_000],
+      ]);
       const data = await loadSessionReviewData(w.store, w.ids.session);
       const checks = sessionChecks(data);
       expect(checks.findings.map((f) => f.description).join(" | ")).not.toMatch(/estimate/);
@@ -974,7 +953,7 @@ describe("d1116-budget-all, run C", () => {
         criticAgentId: w.ids.critic,
       });
       expect(out.summary).toContain(
-        "(the planned tasks CHF 0.20 against an estimate of CHF 0.19, the session's own checks CHF 0.02)",
+        "(the planned tasks $0.25 against an estimate of $0.24, the session's own checks $0.03)",
       );
     } finally {
       await w.close();
@@ -992,25 +971,28 @@ describe("d1116-budget-all, run C", () => {
         summary: "Done: 1.",
         status: "completed",
       });
-      await booked(
-        w,
-        [
-          [a.id, "coder", 120_000],
-          [a.id, "critic", 50_000],
-        ],
-        1,
-      );
+      await booked(w, [
+        [a.id, "coder", 120_000],
+        [a.id, "critic", 50_000],
+      ]);
       const checks = sessionChecks(await loadSessionReviewData(w.store, w.ids.session));
       expect(checks.findings.map((f) => f.description)).toContainEqual(
-        "Planned tasks cost CHF 0.17, over their estimate of CHF 0.05 by 240%",
+        "Planned tasks cost $0.17, over their estimate of $0.05 by 240%",
       );
+      // Three estimates of $0.0475 are $0.15 here as in the Start dialog and in the log.
+      const three = {
+        planEstimateUsdMicro: 142_500,
+        planEstimateRowsUsdMicro: Array(3).fill(47_500),
+      };
+      const more = { ...(await loadSessionReviewData(w.store, w.ids.session)), ...three };
+      expect(sessionChecks(more).evidence.join("\n")).toContain("estimate $0.15,");
       // Nothing else spent: the summary sets the cost against the estimate in one figure.
       const out = await reviewSession({
         store: w.store,
         sessionId: w.ids.session,
         criticAgentId: w.ids.critic,
       });
-      expect(out.summary).toContain("cost CHF 0.17 against an estimate of CHF 0.05;");
+      expect(out.summary).toContain("cost $0.17 against an estimate of $0.05;");
     } finally {
       await w.close();
     }
@@ -1065,18 +1047,14 @@ describe("d1116-budget-all, run C", () => {
         summary: "Done: 1.",
         status: "completed",
       });
-      await booked(
-        w,
-        [
-          [a.id, "coder", 120_000],
-          [a.id, "critic", 50_000],
-        ],
-        1,
-      );
+      await booked(w, [
+        [a.id, "coder", 120_000],
+        [a.id, "critic", 50_000],
+      ]);
       const checks = sessionChecks(await loadSessionReviewData(w.store, w.ids.session));
       expect(checks.metrics.counts).toBeUndefined();
       expect(checks.findings.map((f) => f.description)).toContainEqual(
-        "Session work cost CHF 0.12 exceeded its estimate CHF 0.05 by 140% (the reviews, CHF 0.05 more, are not in the estimate)",
+        "Session work cost $0.12 exceeded its estimate $0.05 by 140% (the reviews, $0.05 more, are not in the estimate)",
       );
     } finally {
       await w.close();
@@ -1087,7 +1065,7 @@ describe("d1116-budget-all, run C", () => {
 describe("l4-money-pause, run L4: a session review's revise names its cause (L4-money-112, L3-left-16)", () => {
   it("the cause is its first finding above low, in its words; nothing reads 'sent back for changes'", () => {
     const overrun =
-      "Planned tasks cost CHF 0.11, over their estimate of CHF 0.07 by 51%, with one task tried twice";
+      "Planned tasks cost $0.11, over their estimate of $0.07 by 51%, with one task tried twice";
     expect(
       reviseCause([
         { severity: "low", description: "Summary to the human is empty" },
@@ -1107,11 +1085,11 @@ describe("l4-money-pause, run L4: a session review's revise names its cause (L4-
    */
   it("a long finding is cut at a word, with an ellipsis, within 200 characters (l4c-workstate)", () => {
     const long =
-      "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1426%, with one task tried twice; its second try rewrote the pairing rules, the tests and the README after the critic asked for a results table the brief did not name";
-    expect(long.length).toBe(230);
+      "Planned tasks cost $0.37, over their estimate of $0.02 by 1426%, with one task tried twice; its second try rewrote the pairing rules, the tests and the README after the critic asked for a results table the brief did not name";
+    expect(long.length).toBe(224);
     const cause = reviseCause([{ severity: "medium", description: long }]);
     expect(cause).toBe(
-      "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1426%, with one task tried twice; its second try rewrote the pairing rules, the tests and the README after the critic asked for a…",
+      "Planned tasks cost $0.37, over their estimate of $0.02 by 1426%, with one task tried twice; its second try rewrote the pairing rules, the tests and the README after the critic asked for a results…",
     );
     expect(cause?.length).toBeLessThanOrEqual(200);
     // A whole word before the ellipsis: the original goes on with a space there.
@@ -1138,10 +1116,10 @@ describe("l4-money-pause, run L4: a session review's revise names its cause (L4-
     ).toBe("The plan ran over. One task was tried twice. The `#2` estimate was low.");
     // A long one of several sentences is cut at a word inside its third, with the ellipsis.
     const long =
-      "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1426%. One task was tried twice. Its second try rewrote the pairing rules, the tests and the README after the critic asked for a results table.";
-    expect(long.length).toBe(207);
+      "Planned tasks cost $0.37, over their estimate of $0.02 by 1426%. One task was tried twice. Its second try rewrote the pairing rules, the tests and the README after the critic asked for a results table.";
+    expect(long.length).toBe(201);
     expect(reviseCause([{ severity: "medium", description: long }])).toBe(
-      "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1426%. One task was tried twice. Its second try rewrote the pairing rules, the tests and the README after the critic asked for a…",
+      "Planned tasks cost $0.37, over their estimate of $0.02 by 1426%. One task was tried twice. Its second try rewrote the pairing rules, the tests and the README after the critic asked for a results…",
     );
   });
 });
@@ -1217,7 +1195,7 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
       const out = await review(w);
       expect(out).toMatchObject({ verdict: "accept", grade: 100, findings: [] });
       expect(out.summary).toBe(
-        "Session review: 1 done task (1/1 planned, 1 replaced), cost CHF 0.08 against an estimate of CHF 0.16; 0 findings.",
+        "Session review: 1 done task (1/1 planned, 1 replaced), cost $0.10 against an estimate of $0.20; 0 findings.",
       );
     } finally {
       await w.close();
@@ -1248,8 +1226,7 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
       expect(out).toMatchObject({ verdict: "accept", grade: 100 });
       expect(reviseCause(out.findings)).toBeNull();
       expect(out.summary).toBe(
-        // A01 (ADR 0008): USD 0.02 is CHF 0.016, in whole centimes toward zero (before: CHF 0.02).
-        "Session review: 0 done tasks (1 planned task replaced), cost CHF 0.01 against an estimate of CHF 0.08; 0 findings.",
+        "Session review: 0 done tasks (1 planned task replaced), cost $0.02 against an estimate of $0.10; 0 findings.",
       );
     } finally {
       await w.close();
@@ -1349,12 +1326,12 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
       await splitThenRan(w, "failed");
       const out = await review(w);
       expect(out.findings.map((f) => f.description)).toEqual([
-        "Session spent CHF 0.12 and no task reached done",
+        "Session spent $0.15 and no task reached done",
         "No planned task was done: 1 of 1 failed",
       ]);
       expect(out).toMatchObject({ verdict: "revise", grade: 70 });
       expect(out.summary).toBe(
-        "Session review: 0 done tasks (0/1 planned), cost CHF 0.12 against an estimate of CHF 0.08; 2 findings.",
+        "Session review: 0 done tasks (0/1 planned), cost $0.15 against an estimate of $0.10; 2 findings.",
       );
       const data = await loadSessionReviewData(w.store, w.ids.session);
       const metrics = sessionChecks(data).metrics;
@@ -1371,7 +1348,7 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
       await splitThenRan(w, "needs_human");
       const out = await review(w);
       expect(out.findings.map((f) => f.description)).toEqual([
-        "Session spent CHF 0.12 and no task reached done",
+        "Session spent $0.15 and no task reached done",
         "No planned task was done: 1 of 1 waits for the person",
       ]);
       expect(out.summary).toMatch(/^Session review: 0 done tasks \(0\/1 planned\), /);
@@ -1412,22 +1389,21 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
 });
 
 /**
- * A01 fixup1 (W8j-lce-reviewround with W8f-left-24, never cut: money; ADR 0008 amendment of
- * 2026-12-09): the session review's summary says the estimate as the start line does, its tasks'
- * figures cut to whole centimes and added up, and the cost's two parts as shares of the cost said
- * before them, so they add up to it. Two tasks estimated at USD 0.109375 and USD 0.134375 are
- * CHF 0.0875 and CHF 0.1075 at 0.80: the start line says about CHF 0.18 (0.08 + 0.10), never the
- * sum cut (CHF 0.19). The work booked CHF 0.155 and the two reviews CHF 0.025, CHF 0.18 in all:
- * work CHF 0.15 and reviews CHF 0.03 add up to it. Before, each part was cut on its own (reviews
- * CHF 0.02, a centime short of the cost said beside it).
+ * A01 fixup1 (W8j-lce-reviewround with W8f-left-24, never cut: money; ADR 0128): the session
+ * review's summary says the estimate as the start line does, its tasks' figures as each reads,
+ * added up, and the cost's two parts as shares of the cost said before them, so they add up to it.
+ * Two tasks estimated at $0.114 and $0.134 are about $0.24 (0.11 + 0.13), never the sum rounded
+ * ($0.25). The work booked $0.19375 and the two reviews $0.03125, $0.225 in all, said as $0.23:
+ * work $0.19 and reviews $0.04 add up to it. Before, each part was rounded on its own (reviews
+ * $0.03, a cent short of the cost said beside it).
  */
 describe("A01 fixup1: the review's estimate is its rows' total and its cost's parts add up to the cost", () => {
-  it("cost CHF 0.18 (work CHF 0.15 against an estimate of CHF 0.18, reviews CHF 0.03)", async () => {
+  it("cost $0.23 (work $0.19 against an estimate of $0.24, reviews $0.04)", async () => {
     const w = await world();
     try {
       const a = await w.newTask({ status: "done", title: "Write the pairing tool" });
       const b = await w.newTask({ status: "done", title: "Write its tests" });
-      const rows: [number, number] = [109_375, 134_375];
+      const rows: [number, number] = [114_000, 134_000];
       await w.store.session.patch(w.ids.session, {
         reason: "planned for the test",
         author_agent: w.ids.owner,
@@ -1436,14 +1412,13 @@ describe("A01 fixup1: the review's estimate is its rows' total and its cost's pa
             { taskId: a.id, title: a.title, estimateUsdMicro: rows[0] },
             { taskId: b.id, title: b.title, estimateUsdMicro: rows[1] },
           ],
-          estimateUsdMicro: 243_750,
-          promise: { taskIds: [a.id, b.id], estimateUsdMicro: 243_750, estimatesUsdMicro: rows },
+          estimateUsdMicro: 248_000,
+          promise: { taskIds: [a.id, b.id], estimateUsdMicro: 248_000, estimatesUsdMicro: rows },
           summary: "",
         },
         summary: "Done: 2.",
         status: "completed",
       });
-      // Booked at 0.80: the work CHF 0.08 and CHF 0.075, the reviews CHF 0.015 and CHF 0.01.
       for (const [task, specialist, usd] of [
         [a.id, "coder", 100_000],
         [b.id, "coder", 93_750],
@@ -1467,18 +1442,15 @@ describe("A01 fixup1: the review's estimate is its rows' total and its cost's pa
           task_id: task,
           kind: "api",
           usd_micro: usd,
-          chf_micro: Math.round(usd * 0.8),
-          rate_chf_per_usd: 0.8,
           model: "claude-sonnet-5-5",
         });
       }
       const data = await loadSessionReviewData(w.store, w.ids.session);
       const checks = sessionChecks(data);
       expect(checks.metrics).toMatchObject({
-        estimateUsdMicro: 243_750,
+        estimateUsdMicro: 248_000,
         estimateRowsUsdMicro: rows,
         actualUsdMicro: 225_000,
-        actualChfMicro: 180_000,
         reviewsUsdMicro: 31_250,
         workUsdMicro: 193_750,
       });
@@ -1486,18 +1458,17 @@ describe("A01 fixup1: the review's estimate is its rows' total and its cost's pa
         store: w.store,
         sessionId: w.ids.session,
         criticAgentId: w.ids.critic,
-        chfPerUsd: 0.8,
       });
       expect(out.summary).toContain(
-        "cost CHF 0.18 (work CHF 0.15 against an estimate of CHF 0.18, reviews CHF 0.03)",
+        "cost $0.23 (work $0.19 against an estimate of $0.24, reviews $0.04)",
       );
       // The parts said add up to the cost said; the estimate is the start line's rows added up.
-      const said = [...out.summary.matchAll(/CHF (\d+\.\d{2})/g)].map((m) => Number(m[1]));
+      const said = [...out.summary.matchAll(/\$(\d+\.\d{2})/g)].map((m) => Number(m[1]));
       expect(Math.round((said[1] ?? 0) * 100) + Math.round((said[3] ?? 0) * 100)).toBe(
         Math.round((said[0] ?? 0) * 100),
       );
       expect(Math.round((said[2] ?? 0) * 100)).toBe(
-        rows.reduce((c, u) => c + Math.floor(Math.round(u * 0.8) / 10_000), 0),
+        rows.reduce((c, u) => c + Math.round(u / 10_000), 0),
       );
     } finally {
       await w.close();

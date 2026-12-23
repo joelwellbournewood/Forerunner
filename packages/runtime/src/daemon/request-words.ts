@@ -1,5 +1,4 @@
 import type { HumanRequestRow, JsonObject } from "@forerunner/state";
-import { chfText } from "../money-words.ts";
 import {
   askCardWords,
   askClosedLine,
@@ -7,7 +6,7 @@ import {
   refusedClosedLine,
 } from "../session/credential-words.ts";
 import { cutAtSentence } from "../session/cut-words.ts";
-import { moneyWords, unitsDown } from "../session/money-words.ts";
+import { usdWords } from "../session/money-words.ts";
 import {
   isPreparedOutcome,
   type PreparedContext,
@@ -25,6 +24,7 @@ import {
   optionLabel,
   signoffAnswer,
 } from "../wiring/request-answers.ts";
+import { DOLLARS_NOTICE_KEY } from "./dollars-notice.ts";
 import { balancedCut } from "./quoted-title.ts";
 import { TAKE_OUT_NOTICE_PREFIX, takeOutConflictBody } from "./take-out-words.ts";
 import {
@@ -157,7 +157,7 @@ export interface RequestWordsContext {
     category: "signed_out" | "invalid_key" | "not_allowed" | "other" | null;
     rule: "wait" | "next" | "ask";
     other: string | null;
-    estimateChf?: string;
+    estimateUsd?: string;
   } | null;
   /**
    * The card's project works on a repository (its approved plan's docs go in as a pull
@@ -377,7 +377,7 @@ function closedLine(r: Pick<HumanRequestRow, "status">, ctx: RequestWordsContext
  * What became of a change waiting for its yes (the commands executor's card: a Settings
  * confirmation, a chat read-back), once answered (phase C leftover C-29: every one read
  * "Answered.", whether the change was made or the preview was closed with No). A yes says the
- * change in its own done sentence ("Raised the monthly cap from CHF 100 to CHF 200."); a no
+ * change in its own done sentence ("Raised the monthly cap from $100 to $200."); a no
  * says nothing changed; a yes the registry refused says why.
  */
 function changeCardOutcome(card: JsonObject, answer: unknown): string | null {
@@ -438,7 +438,7 @@ function appliedLine(card: JsonObject, sentence: string): string {
  * `<description> Undo.`): the Inbox's answered line says the change alone (design section 5
  * rule 6: never "Undo." as text; the change log keeps the word and Changes has the Undo). Review
  * fixup of w8i-redo-minor-b (B1): the Done line and the Answered list read 'Raised the project
- * budget for Birds from CHF 0.08 to CHF 3.00. ... Undo.', the word as text with no link.
+ * budget for Birds from $0.08 to $3.00. ... Undo.', the word as text with no link.
  */
 function withoutSpokenUndo(sentence: string): string {
   return sentence.replace(/\s*\bUndo\.\s*$/, "").trim();
@@ -880,23 +880,20 @@ function intakeOutcome(card: JsonObject): string | null {
 }
 
 /**
- * An amount in micro-USD as "CHF 0.40" at the card's rate (design §5 rule 7), in the whole
- * centimes it holds (A01, W8j-lce-budgetround; ADR 0008): before, half-up, so a paused card said
- * "It spent CHF 0.10" beside the session line's "it spent CHF 0.09" for the same CHF 0.0952.
+ * An amount in micro-USD as "$0.40" (design §5 rule 7), in the whole
+ * cents it holds (A01, W8j-lce-budgetround; ADR 0008): before, half-up, so a paused card said
+ * "It spent $0.10" beside the session line's "it spent $0.09" for the same $0.0952.
  */
-function chfAt(usdMicro: unknown, rate: unknown): string | null {
+function usdAt(usdMicro: unknown): string | null {
   if (typeof usdMicro !== "number" || !Number.isFinite(usdMicro)) return null;
-  const r = typeof rate === "number" && rate > 0 ? rate : 0.8;
-  const chf = Math.round(Math.max(0, usdMicro) * r);
-  // W15-74: an amount above zero under a centime is "less than CHF 0.01", never "CHF 0.00".
-  return moneyWords(`CHF ${(unitsDown(chf, 2) / 100).toFixed(2)}`, usdMicro);
+  return usdWords(usdMicro);
 }
 
 /**
  * A paused task's card (budget-resume, ADR 0112 amended; `session/budget-card.ts`): the title
- * names the real limit ('"X" paused at its budget of CHF 0.40'), the body what the run did and
+ * names the real limit ('"X" paused at its budget of $0.40'), the body what the run did and
  * left (its own words, as data) and, for a limit no bigger budget lifts, how it goes on; then
- * Continue (CHF N more) and Cancel task. Cards filed before budget-resume keep their options
+ * Continue ($N more) and Cancel task. Cards filed before budget-resume keep their options
  * ("Raise the budget"), each still doing what it said.
  *
  * d1109-oversize-pause (OP-2, OP-4, OP-7): the body's first sentence says whether the project's
@@ -912,7 +909,7 @@ function budgetCard(
   ctx: RequestWordsContext,
 ): RequestWords {
   const waiting = ctx.waiting ?? [];
-  const more = chfAt(card.continue_usd_micro ?? card.raise_to_usd_micro, card.chf_per_usd);
+  const more = usdAt(card.continue_usd_micro ?? card.raise_to_usd_micro);
   const session = card.source === "session" || card.source === "session_budget";
   const stuck = card.no_progress === true;
   // A pause that got no further never goes on by itself (OP-4): no "goes on by itself" line.
@@ -927,19 +924,16 @@ function budgetCard(
       ? spend.replace(/\.$/, `, more than its estimate of ${past.estimate}.`)
       : spend;
   // d1116-budget-all (BA-4): what the run kept of its task's budget for its review, the one
-  // clause the first sentence gains, after its estimate when it passed it ('It spent CHF 0.56 of
-  // its budget of CHF 0.80, keeping CHF 0.10 for its review.').
-  const room =
-    spendPast && card.source === "task_budget"
-      ? chfAt(card.room_usd_micro, card.chf_per_usd)
-      : null;
+  // clause the first sentence gains, after its estimate when it passed it ('It spent $0.56 of
+  // its budget of $0.80, keeping $0.10 for its review.').
+  const room = spendPast && card.source === "task_budget" ? usdAt(card.room_usd_micro) : null;
   const spendKept =
     spendPast && room ? spendPast.replace(/\.$/, `, keeping ${room} for its review.`) : spendPast;
   // w8i-redo-minor-b (W8i-tc-replycut): with no list of the run's own (it wrote no note), a reply
   // cut off at its length limit is the one item under "Where it stopped", as it is after the
   // note when there is one; the body stays what happened and what is next (design section 5
   // rule 1: at most two sentences). Review fixup (B2): before, the body said it first, three
-  // sentences ('Two of its replies were cut off ... (CHF 0.07). It stopped before it wrote
+  // sentences ('Two of its replies were cut off ... ($0.07). It stopped before it wrote
   // anything. Ready again once ...'), and not at all beside a spend sentence.
   const cut = lists.length ? null : replyCutSentence(card);
   const shownLists: RequestListWords[] = cut
@@ -1051,7 +1045,7 @@ function withChecksClause(sentence: string | null, card: JsonObject): string | n
 
 /**
  * OP-7: a spend past the estimate (the card's `spent_usd_micro`, the task's in all, against its
- * `estimate_usd_micro`), for 'It has spent CHF 6.10, more than its estimate of CHF 6.00.' when the
+ * `estimate_usd_micro`), for 'It has spent $6.10, more than its estimate of $6.00.' when the
  * card has room for it. Null when within the estimate or not known (a card filed before OP-8).
  */
 function pastEstimate(card: JsonObject): { spent: string; estimate: string } | null {
@@ -1059,22 +1053,22 @@ function pastEstimate(card: JsonObject): { spent: string; estimate: string } | n
   const estimate = card.estimate_usd_micro;
   if (typeof spent !== "number" || typeof estimate !== "number" || !(estimate > 0)) return null;
   if (spent <= estimate) return null;
-  const s = chfAt(spent, card.chf_per_usd);
-  const e = chfAt(estimate, card.chf_per_usd);
+  const s = usdAt(spent);
+  const e = usdAt(estimate);
   return s && e && s !== e ? { spent: s, estimate: e } : null;
 }
 
 /**
  * What a run that heard the wrap-up spent, as the session's line says it ("paused before its
- * budget of CHF 0.15 ran out: it spent CHF 0.09"; L3-research-2): the card's first sentence, so
+ * budget of $0.15 ran out: it spent $0.09"; L3-research-2): the card's first sentence, so
  * its title can say "paused before its budget ran out" whole. Null for a hard stop (its title
  * names the limit it stopped at) and for a review that waits.
  */
 function pausedSpendSentence(card: JsonObject): string | null {
   if (card.stopped_by !== "wrap_up" || card.review_waits === true) return null;
-  const cap = chfAt(card.cap_usd_micro, card.chf_per_usd);
+  const cap = usdAt(card.cap_usd_micro);
   if (!cap) return null;
-  const spent = chfAt(card.spent_usd_micro, card.chf_per_usd);
+  const spent = usdAt(card.spent_usd_micro);
   const spentOk =
     spent &&
     typeof card.spent_usd_micro === "number" &&
@@ -1086,7 +1080,7 @@ function pausedSpendSentence(card: JsonObject): string | null {
     case "specialist_limit": {
       // The title names whose limit it is ("the writer's limit per run"). L3-left-2
       // (d1109-oversize-pause): what this run spent of it, when the card kept it.
-      const run = chfAt(card.run_spent_usd_micro, card.chf_per_usd);
+      const run = usdAt(card.run_spent_usd_micro);
       return run
         ? `It has no budget of its own: this run spent ${run} of the ${cap} it may spend per run.`
         : `It has no budget of its own: it may spend ${cap} per run.`;
@@ -1165,8 +1159,8 @@ const COUNT_WORDS = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eig
 /**
  * w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): the run's replies cut off at their length
  * limit (`reply_cut` on the card), with what those calls cost: "One of its replies was cut off at
- * its length limit (CHF 0.05)." Before, the card never named them: live check 4's writer paid
- * CHF 0.05 for a reply nothing of which could be used, and its card read only "It stopped before
+ * its length limit ($0.05)." Before, the card never named them: live check 4's writer paid
+ * $0.05 for a reply nothing of which could be used, and its card read only "It stopped before
  * it wrote anything." Null when none was cut (and on a card of before).
  */
 function replyCutSentence(card: JsonObject): string | null {
@@ -1174,8 +1168,8 @@ function replyCutSentence(card: JsonObject): string | null {
   const c = card.reply_cut;
   if (!isRecord(c) || typeof c.times !== "number" || !(c.times >= 1)) return null;
   const times = Math.round(c.times);
-  const chf = chfAt(c.cost_usd_micro, card.chf_per_usd);
-  const cost = chf ? ` (${chf})` : "";
+  const usd = usdAt(c.cost_usd_micro);
+  const cost = usd ? ` (${usd})` : "";
   const count = COUNT_WORDS[times - 1] ?? String(times);
   return times === 1
     ? `${count} of its replies was cut off at its length limit${cost}.`
@@ -1269,10 +1263,10 @@ function budgetOutcome(card: JsonObject, ctx: RequestWordsContext): string | nul
   switch (card.outcome) {
     case "continue": {
       // d1109-oversize-pause (OP-4): Continue on the question at an outer limit adds no money
-      // (the fixup's walk: before, 'Gave "X" CHF 0.00 more: a session started.').
+      // (the fixup's walk: before, 'Gave "X" $0.00 more: a session started.').
       if (card.question === true || card.continued_usd_micro === 0)
         return `Went on with ${task}${started ? `: ${started}` : ": the next session continues it"}.`;
-      const more = chfAt(card.continued_usd_micro, card.chf_per_usd);
+      const more = usdAt(card.continued_usd_micro);
       return `Gave ${task}${more ? ` ${more}` : ""} more${started ? `: ${started}` : ": the next session continues it"}.`;
     }
     // S-3 (ADR 0118 amending 0112): a raised or reset limit makes it ready; it starts nothing.
@@ -1290,11 +1284,11 @@ function budgetOutcome(card: JsonObject, ctx: RequestWordsContext): string | nul
     }
     // Cards answered before budget-resume.
     case "raise_session": {
-      const to = chfAt(card.session_cap_usd_micro_set ?? card.raise_to_usd_micro, card.chf_per_usd);
+      const to = usdAt(card.session_cap_usd_micro_set ?? card.raise_to_usd_micro);
       return `Raised this project's budget per session${to ? ` to ${to}` : ""}${started ? `: ${started}` : ": the next session tries again"}.`;
     }
     case "raise": {
-      const to = chfAt(card.budget_usd_micro ?? card.raise_to_usd_micro, card.chf_per_usd);
+      const to = usdAt(card.budget_usd_micro ?? card.raise_to_usd_micro);
       return `Raised the budget of ${task}${to ? ` to ${to}` : ""}${started ? `: ${started}` : ": the next session tries again"}.`;
     }
     case "cancel": {
@@ -1646,12 +1640,8 @@ function askCard(
     // L4-creds-3: the card's time is said as of when it was filed (its day decides whether the
     // date is named), never from the clock of whoever reads it.
     nowMs: ask?.nowMs ?? filedAtMs(card) ?? 0,
-    // d1109-cred-screens (CS-8): under a centime "less than CHF 0.01" (never "CHF 0.00").
-    estimateChf: moneyWords(
-      chfText(
-        typeof card.estimate_usd_micro === "number" ? card.estimate_usd_micro : 0,
-        typeof card.chf_per_usd === "number" ? card.chf_per_usd : undefined,
-      ),
+    // d1109-cred-screens (CS-8): under a cent "less than $0.01" (never "$0.00").
+    estimateUsd: usdWords(
       typeof card.estimate_usd_micro === "number" ? card.estimate_usd_micro : 0,
     ),
     sessionWaits: r.status === "open" ? (ask?.sessionWaits ?? false) : answeredGoesOn,
@@ -1701,7 +1691,7 @@ function refusedCredentialCard(card: JsonObject, ctx: RequestWordsContext = {}):
     category: refused.category,
     rule: refused.rule,
     other: refused.other,
-    ...(refused.estimateChf ? { estimateChf: refused.estimateChf } : {}),
+    ...(refused.estimateUsd ? { estimateUsd: refused.estimateUsd } : {}),
   });
   return {
     title:
@@ -1845,6 +1835,36 @@ function takeOutNoticeCard(
 function takeOutNoticeOutcome(card: JsonObject): string {
   const task = str(card.task_title) ?? str(card.title);
   return `Nothing changed: ${task ? q(task) : "its work"} stays in main.`;
+}
+
+/**
+ * The one notice that limits set in francs are dollars now (ADR 0128,
+ * `setup/francs-to-dollars.ts`): what each limit was and is, whole, under two sentences that say
+ * how it was worked out and where to change it.
+ */
+function dollarsNoticeCard(card: JsonObject): RequestWords {
+  const rate = typeof card.francs_per_dollar === "number" ? card.francs_per_dollar : null;
+  const items = Array.isArray(card.items)
+    ? card.items.filter((i): i is string => typeof i === "string")
+    : [];
+  return {
+    title: "Forerunner now counts in US dollars",
+    body: `Your limits were converted once${rate ? `, at CHF ${rate.toFixed(2)} for one dollar` : ""}; a limit still at the figure the app came with keeps that number in dollars. You can change each one in Settings.`,
+    ...(items.length ? { lists: [{ label: "Your limits", items }] } : {}),
+    choices: [
+      {
+        label: "Got it",
+        explain: "Closes this card.",
+        tone: "secondary",
+        confirm: null,
+        input: null,
+      },
+    ],
+    links: [],
+    reply: "none",
+    details: [],
+    outcome: null,
+  };
 }
 
 /** Any other card: its own words, its options with the reject-like ones secondary. */
@@ -2133,6 +2153,9 @@ export function requestWords(
   } else if (key?.startsWith(TAKE_OUT_NOTICE_PREFIX)) {
     words = takeOutNoticeCard(r, card);
     outcome = takeOutNoticeOutcome(card);
+  } else if (key === DOLLARS_NOTICE_KEY) {
+    words = dollarsNoticeCard(card);
+    outcome = "Your limits are in dollars.";
   } else if (key === REBASE_CONFLICT_CARD_KEY) {
     words = rebaseConflictCard(r, card, ctx);
     outcome = rebaseConflictOutcome(card, ctx);

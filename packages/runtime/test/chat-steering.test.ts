@@ -196,7 +196,7 @@ describe("steering by chat (design §3.9)", () => {
     );
     expect(rt.kill.isFrozen({ agentId: rt.agent.id })).toBe(true);
     // Before: "Started a session ... Undo." while nothing started. Now the reason, in words.
-    const start = await say("start a session with 1 franc");
+    const start = await say("start a session with 1 dollars");
     expect(start.reply).toBe(
       'Sessions are stopped (Stop all), so nothing can start. Say "resume" to allow sessions again.',
     );
@@ -229,7 +229,7 @@ describe("steering by chat (design §3.9)", () => {
         last_session: {
           id: "s-last",
           ended_at: "2026-11-01T08:00:00.000Z",
-          summary: 'Did 2 tasks: "Write the README" and "Write index.html". CHF 0.06.',
+          summary: 'Did 2 tasks: "Write the README" and "Write index.html". $0.06.',
         },
         next_steps: ["Write the FAQ"],
       },
@@ -242,12 +242,12 @@ describe("steering by chat (design §3.9)", () => {
       ).toEqual(["summary.speak"]);
       expect(r.reply, line).toMatch(/^Quote page: \d+ of \d+ tasks done\.\n/);
       expect(r.reply, line).toContain(
-        'Last session: Did 2 tasks: "Write the README" and "Write index.html". CHF 0.06.',
+        'Last session: Did 2 tasks: "Write the README" and "Write index.html". $0.06.',
       );
       expect(r.reply, line).toContain('Next: "Write the FAQ".');
       // Before: a voice-install error with Python module and secret names, and a second total.
-      expect(r.reply, line).not.toMatch(/voice|python|secret|provider|francs/i);
-      expect(r.reply.match(/CHF/g) ?? [], line).toHaveLength(1);
+      expect(r.reply, line).not.toMatch(/voice|python|secret|provider|dollars/i);
+      expect(r.reply.match(/\$/g) ?? [], line).toHaveLength(1);
     }
   });
 
@@ -255,11 +255,11 @@ describe("steering by chat (design §3.9)", () => {
     const r = await say("start working now");
     // The default session budget is above the costly threshold: read back as one question.
     expect(r.pendingConfirmation?.readback).toMatch(
-      /^Start a session on Quote page \(up to CHF [\d.]+\)\?$/,
+      /^Start a session on Quote page \(up to \$[\d.]+\)\?$/,
     );
     const yes = await say("yes");
     expect(yes.reply).toMatch(
-      /^(?:Started a session on Quote page|A session of Quote page starts after the one running now) \(up to CHF [\d.]+\)\.$/,
+      /^(?:Started a session on Quote page|A session of Quote page starts after the one running now) \(up to \$[\d.]+\)\.$/,
     );
     expect(yes.reply).not.toContain("Undo.");
   });

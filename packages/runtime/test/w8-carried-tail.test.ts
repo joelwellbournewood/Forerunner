@@ -29,12 +29,12 @@ function facts(
       waiting: [],
       waitingForDocker: [],
       stopReason: "completed",
-      spentChfMicro: 0,
+      spentUsdMicro: 0,
       ...over,
     },
     inReview: [],
     leftOutForBudget: [],
-    sessionCapChfMicro: 5_000_000,
+    sessionCapUsdMicro: 5_000_000,
     openTasks: 1,
     ...rest,
   } as ResultFacts;
@@ -42,10 +42,10 @@ function facts(
 
 describe("w8-carried-tail, wave 8: a session that spent nothing shows no money (W8d-left-20)", () => {
   // Before: after a session that only held a task (the access hold, W8-repo-1), Bob's Last result
-  // read '"Write the about page" needs your decision (Inbox). CHF 0.00.' (design §5 rule 5: no
+  // read '"Write the about page" needs your decision (Inbox). $0.00.' (design §5 rule 5: no
   // zero figures). The cost rule left the money out only for a session that ended to wait for
   // its credential.
-  it("a held-only session says what needs the person and no 'CHF 0.00'", () => {
+  it("a held-only session says what needs the person and no '$0.00'", () => {
     const lines = sessionResultLines(
       facts({ needsYou: [{ id: "t1", title: "Write the about page in about.md" }] }),
     );
@@ -67,20 +67,20 @@ describe("w8-carried-tail, wave 8: a session that spent nothing shows no money (
     ]);
   });
 
-  it("a spend above zero keeps its figure, under a centime too", () => {
+  it("a spend above zero keeps its figure, under a cent too", () => {
     const held = facts({
       needsYou: [{ id: "t1", title: "Write the about page in about.md" }],
-      spentChfMicro: 120_000,
+      spentUsdMicro: 120_000,
     });
     expect(sessionResultLines(held)).toEqual([
       '"Write the about page in about.md" needs your decision (Inbox).',
-      "CHF 0.12.",
+      "$0.12.",
     ]);
     expect(
-      sessionResultLines({ ...held, outcome: { ...held.outcome, spentChfMicro: 3_000 } }),
+      sessionResultLines({ ...held, outcome: { ...held.outcome, spentUsdMicro: 3_000 } }),
     ).toEqual([
       '"Write the about page in about.md" needs your decision (Inbox).',
-      "Less than CHF 0.01.",
+      "Less than $0.01.",
     ]);
   });
 
@@ -213,26 +213,22 @@ describe("w8-carried-tail, wave 8: the agent's default follows only a name you g
 });
 
 // fixup-w8-carried-tail (review finding 2, a sibling of W8d-left-20): the Session page's log end
-// line of a session that spent nothing read "Session over: 1 needs you. CHF 0.00." beside the
+// line of a session that spent nothing read "Session over: 1 needs you. $0.00." beside the
 // summary that names no money; `session.ended` in daemon/event-lines.ts always added the figure.
 describe("w8-carried-tail, wave 8: the log's end line of a session that spent nothing names no money (W8d-left-20)", () => {
   const ended = (over: Record<string, unknown>) =>
-    describeEvent(
-      "session.ended",
-      {
-        status: "completed",
-        stopReason: "completed",
-        spentUsdMicro: 0,
-        completed: 0,
-        failed: 0,
-        needsHuman: 0,
-        retried: 0,
-        inReview: 0,
-        skipped: 0,
-        ...over,
-      },
-      0.8,
-    );
+    describeEvent("session.ended", {
+      status: "completed",
+      stopReason: "completed",
+      spentUsdMicro: 0,
+      completed: 0,
+      failed: 0,
+      needsHuman: 0,
+      retried: 0,
+      inReview: 0,
+      skipped: 0,
+      ...over,
+    });
   it("held, stopped by you, stopped by Stop all, or with nothing done: no figure", () => {
     expect(ended({ needsHuman: 1 })).toBe("Session over: 1 needs you.");
     expect(ended({})).toBe("Session over: nothing done.");
@@ -242,16 +238,14 @@ describe("w8-carried-tail, wave 8: the log's end line of a session that spent no
       "Stopped: Stop all: nothing done.",
     );
   });
-  it("a spend above zero keeps its figure, under a centime too", () => {
-    expect(ended({ needsHuman: 1, spentUsdMicro: 50_000 })).toBe(
-      "Session over: 1 needs you. CHF 0.04.",
+  it("a spend above zero keeps its figure, under a cent too", () => {
+    expect(ended({ needsHuman: 1, spentUsdMicro: 40_000 })).toBe(
+      "Session over: 1 needs you. $0.04.",
     );
     expect(ended({ completed: 1, spentUsdMicro: 3_000 })).toBe(
-      "Session over: 1 done. Less than CHF 0.01.",
+      "Session over: 1 done. Less than $0.01.",
     );
-    expect(ended({ stopSaid: true, spentUsdMicro: 3_000 })).toBe(
-      "Session over. Less than CHF 0.01.",
-    );
+    expect(ended({ stopSaid: true, spentUsdMicro: 3_000 })).toBe("Session over. Less than $0.01.");
   });
 });
 

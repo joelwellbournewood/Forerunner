@@ -95,14 +95,14 @@ const STATUS_REPLY =
   "Things are on track: the morning session completed its task and its pull request is open.";
 const EMAIL_ASK = "Set the email mode to draft only.";
 const EMAIL_MODEL_TEXT = "The email mode change waits for your confirmation on a paired device.";
-const BUDGET_ASK = "Give it 20 francs tonight.";
+const BUDGET_ASK = "Give it 20 dollars tonight.";
 const AUTONOMY_ASK = "Set the autonomy of Sample service to 3";
 /** The settings form's fields for the same three changes (what the UI column sends). */
-const FORM_BUDGET_CHF = 20;
+const FORM_BUDGET_USD = 20;
 const FORM_AUTONOMY_LEVEL = 3;
 const FORM_EMAIL_MODE = "draft_only";
 const PHONE_SENTENCE =
-  "switch to the game, give it 15 francs until tomorrow and start a session on my PC";
+  "switch to the game, give it 15 dollars until tomorrow and start a session on my PC";
 const GAME_TASK = "Trading loop skeleton";
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -226,7 +226,7 @@ export interface PhoneFlowReport {
   sessionRunner: string;
   sessionStatus: string;
   budgetCapUsdMicro: number;
-  overrideChfMicro: number;
+  overrideUsdMicro: number;
   activeProjectAfter: string | null;
   undone: boolean;
   activeProjectAfterUndo: string | null;
@@ -811,7 +811,7 @@ async function undoByChat(x: Phase5World): Promise<string> {
 
 /**
  * What the settings form sends for each change (`apps/ui/src/pages/SettingsPage.tsx`,
- * `commandForSetting`): the project from the row's scope, the CHF amount as typed, the
+ * `commandForSetting`): the project from the row's scope, the dollar amount as typed, the
  * level as typed, the mode as picked, and the session window the way the app resolves
  * "tonight" (`endOfTonight` on the device's clock and the human's timezone). Built from the
  * fields, not from what the spoken change resolved to, so the `commands` half of
@@ -822,7 +822,7 @@ function uiFormParams(x: Phase5World, change: SettingsChange): Record<string, un
   if (change === "budget")
     return {
       scope: "session",
-      amountChf: FORM_BUDGET_CHF,
+      amountUsd: FORM_BUDGET_USD,
       project: w.project.id,
       until: new Date(endOfTonight(w.clock.now(), w.j.timezone)).toISOString(),
     };
@@ -980,7 +980,7 @@ async function phoneFlow(x: Phase5World): Promise<PhoneFlowReport> {
     activeBefore === w.project.id,
     `the active project before the phone flow is ${activeBefore}`,
   );
-  const ctx = phoneContext(app, projects.body.projects, {
+  const ctx = phoneContext(projects.body.projects, {
     timezone: w.j.timezone,
     now: w.clock.now(),
     activeProjectId: activeBefore,
@@ -1014,7 +1014,7 @@ async function phoneFlow(x: Phase5World): Promise<PhoneFlowReport> {
   );
   const gameRow = await w.store.project.mustGet(x.game.id);
   const override = gameRow.settings.session_budget_override as
-    | { cap_chf_micro?: number; expires_at?: string }
+    | { cap_usd_micro?: number; expires_at?: string }
     | undefined;
   must(
     override?.expires_at === until,
@@ -1042,7 +1042,7 @@ async function phoneFlow(x: Phase5World): Promise<PhoneFlowReport> {
     sessionRunner: session.runner,
     sessionStatus: session.status,
     budgetCapUsdMicro: session.budget_cap_usd_micro,
-    overrideChfMicro: override?.cap_chf_micro ?? 0,
+    overrideUsdMicro: override?.cap_usd_micro ?? 0,
     activeProjectAfter: activeAfter,
     undone: (await changeById(x, result.changeLogId)).undoState === "undone",
     activeProjectAfterUndo: await x.j.commands.activeProject(w.j.id),
@@ -1217,7 +1217,7 @@ export function formatPhase5(r: Phase5Report): string {
   }
   const f = r.phoneFlow;
   lines.push(
-    `phone: "${f.sentence}" -> ${f.plan.join(",")}; card ${f.cardParts.join(",")}; command ${f.remoteCommandId} ${f.remoteStatus}; session ${f.sessionId} ${f.sessionTrigger}/${f.sessionRunner} ${f.sessionStatus} cap ${f.budgetCapUsdMicro}; override CHF micro ${f.overrideChfMicro}; active ${f.activeProjectAfter} -> undone ${f.undone} -> ${f.activeProjectAfterUndo}; kill frozen after the undo ${f.killFrozenAfterUndo}, resumed from the UI ${f.resumedFromUi}`,
+    `phone: "${f.sentence}" -> ${f.plan.join(",")}; card ${f.cardParts.join(",")}; command ${f.remoteCommandId} ${f.remoteStatus}; session ${f.sessionId} ${f.sessionTrigger}/${f.sessionRunner} ${f.sessionStatus} cap ${f.budgetCapUsdMicro}; override micro-dollars ${f.overrideUsdMicro}; active ${f.activeProjectAfter} -> undone ${f.undone} -> ${f.activeProjectAfterUndo}; kill frozen after the undo ${f.killFrozenAfterUndo}, resumed from the UI ${f.resumedFromUi}`,
   );
   lines.push(`phone chat ${r.phoneChat.commandId} ${r.phoneChat.status}: ${r.phoneChat.reply}`);
   lines.push(

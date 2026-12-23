@@ -1,5 +1,4 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { formatChf } from "@forerunner/billing";
 import { matchProjects } from "@forerunner/commands";
 import {
   cosine,
@@ -39,7 +38,7 @@ import { MERGED_THROUGH, mergeModeOf, throughNumberOf } from "../loop/merge-mode
 import type { MemoryPort } from "../loop/ports.ts";
 import type { StoredStatusRead } from "../loop/status-board.ts";
 import { ForerunnerOfLine, forerunnerOfLine } from "../loop/status-read.ts";
-import { moneyWords } from "../session/money-words.ts";
+import { usdWords } from "../session/money-words.ts";
 import { ANSWER_CARD_KEYS, isChatOnlyCard } from "../wiring/request-answers.ts";
 import { decisionPairs } from "../wiring/state-ports.ts";
 import { mergeStandOf, taskDaysOf } from "./project-facts.ts";
@@ -212,7 +211,6 @@ export interface RecallDeps {
   /** This turn's own transcript id: its line is no earlier line. */
   transcriptId?: string;
   countTokens: (text: string) => number;
-  chfPerUsd?: () => number;
   memory?: Pick<MemoryPort, "recall">;
   docsDirs?: (projectId: string) => Promise<readonly string[]>;
   /**
@@ -427,7 +425,6 @@ interface KindContext {
   /** The conversation projects the conversation kind reads (null: the one outside any). */
   conversations: Set<string | null> | "all";
   today: string;
-  chf: number;
   window: { from: number | null; to: number | null };
 }
 
@@ -464,7 +461,6 @@ async function sessionHits(
       const spend = spends.get(row.id);
       const view = await sessionRowView(store, row, {
         ...(spend ? { spend } : {}),
-        chfPerUsd: c.chf,
         // L4-chat-106: what still waits now, as the Sessions list and the session page say it
         // (a card answered since is no longer "1 task needs you").
         blockedNow: (handoff) => stillBlocked(store, handoff),
@@ -557,9 +553,9 @@ function workingNowWords(row: SessionRow, view: SessionRowViewOf): string {
 }
 
 /**
- * w8i-words-nc (W8e-left-73): what a session cost, as recall says it: "It cost CHF 0.40 on your
+ * w8i-words-nc (W8e-left-73): what a session cost, as recall says it: "It cost $0.40 on your
  * API key." or, for one that spent nothing (its row names no amount), "It spent nothing." (before,
- * "It cost CHF 0.00.").
+ * "It cost $0.00.").
  */
 function costWords(spentWords: string): string {
   return spentWords ? `It cost ${spentWords}.` : "It spent nothing.";
@@ -745,7 +741,6 @@ function ordinal(n: number): string {
 export async function taskDetailLines(
   deps: {
     store: StateStore;
-    chfPerUsd?: () => number;
     sandboxReady?: () => boolean | null;
     timeZone?: string;
     nowMs?: number;
@@ -755,7 +750,6 @@ export async function taskDetailLines(
   project: ProjectRow,
   task: TaskRow,
 ): Promise<string[]> {
-  const chf = deps.chfPerUsd?.() ?? 1;
   const zone = deps.timeZone;
   const today = zone ? localDate(deps.nowMs ?? Date.now(), zone) : "";
   const began = (iso: string) => (zone ? timeWords(iso, zone, today) || iso : iso);
@@ -767,11 +761,11 @@ export async function taskDetailLines(
     recallHere(deps),
   );
   const views = runOrder(rows).map((t, i) =>
-    taskView(t, chf, undefined, { display: taskDisplay(t, ctx), runOrder: i }),
+    taskView(t, undefined, { display: taskDisplay(t, ctx), runOrder: i }),
   );
   const view = views.find((v) => v.id === task.id);
   if (!view) return [];
-  const d = await taskDetail(deps.store, view, task, views, chf);
+  const d = await taskDetail(deps.store, view, task, views);
   return [
     `Task "${task.title}" of ${project.name}: ${view.display?.label ?? task.status}`,
     task.outcome ? `What done looks like: ${task.outcome}` : "",
@@ -803,7 +797,6 @@ async function taskText(
   const lines = await taskDetailLines(
     {
       store: c.deps.store,
-      chfPerUsd: () => c.chf,
       sandboxReady: () => null,
       timeZone: c.deps.timeZone,
       nowMs: c.deps.nowMs,
@@ -1417,18 +1410,16 @@ async function changeHits(
 
 /**
  * The work and the chat of a sum apart (design §5 rule 5: no zero amounts): ", all of it for
- * the work", ", all of it for chat about it", or ": the work CHF 0.40, chat about it CHF 0.12".
+ * the work", ", all of it for chat about it", or ": the work $0.40, chat about it $0.12".
  */
 function splitWords(work: number, chat: number): string {
   if (chat <= 0) return ", all of it for the work";
   if (work <= 0) return ", all of it for chat about it";
-  return `: the work ${chfWords(work)}, chat about it ${chfWords(chat)}`;
+  return `: the work ${usdWords(work)}, chat about it ${usdWords(chat)}`;
 }
 
 /** The sources whose words the Changes page shows ("Said: …"). */
 const SAID = new Set(["chat", "voice", "email"]);
-
-const chfWords = (chfMicro: number) => moneyWords(formatChf(chfMicro), chfMicro);
 
 async function spendOf(
   c: KindContext,
@@ -1443,13 +1434,13 @@ async function spendOf(
   };
   c.deps.scope.reads++;
   const total = await c.deps.store.costLedger.sum({ projectId: p.id, ...window });
-  let chatChf = 0;
+  let chatUsd = 0;
   for (const s of chat) {
     c.deps.scope.reads++;
-    chatChf += (await c.deps.store.costLedger.sum({ projectId: p.id, sessionId: s.id, ...window }))
-      .chf_micro;
+    chatUsd += (await c.deps.store.costLedger.sum({ projectId: p.id, sessionId: s.id, ...window }))
+      .usd_micro;
   }
-  return { total: total.chf_micro, chat: chatChf, entries: total.entries };
+  return { total: total.usd_micro, chat: chatUsd, entries: total.entries };
 }
 
 async function spendingHits(
@@ -1469,7 +1460,7 @@ async function spendingHits(
         : span.startsWith("since") || span.startsWith("until") || span.startsWith("on ")
           ? span
           : `from ${span}`;
-    const said = `${chfWords(s.total)} ${when}${splitWords(work, s.chat)}.`;
+    const said = `${usdWords(s.total)} ${when}${splitWords(work, s.chat)}.`;
     const sentence = `${p.name} cost ${said}`;
     out.push({
       kind: "spending",
@@ -1480,7 +1471,7 @@ async function spendingHits(
       title: "What it cost",
       earlier: [],
       // The project's name stays out of the words searched: its name is in every hit's header.
-      body: `${said} spending spent cost costs money price CHF`,
+      body: `${said} spending spent cost costs money price dollars`,
       detail: said,
       who: null,
       open: async () => {
@@ -1505,7 +1496,7 @@ async function spendingHits(
             const dayWork = Math.max(0, day.total - day.chat);
             const both = dayWork > 0 && day.chat > 0;
             days.push(
-              `${dateWords(noon.toISOString(), c.deps.timeZone, c.today)}: ${chfWords(day.total)}${both ? ` (the work ${chfWords(dayWork)}, chat ${chfWords(day.chat)})` : day.chat > 0 ? " (chat)" : ""}`,
+              `${dateWords(noon.toISOString(), c.deps.timeZone, c.today)}: ${usdWords(day.total)}${both ? ` (the work ${usdWords(dayWork)}, chat ${usdWords(day.chat)})` : day.chat > 0 ? " (chat)" : ""}`,
             );
           }
         }
@@ -1939,7 +1930,6 @@ export function recallTools(deps: RecallDeps): ToolSpec[] {
         agents,
         conversations,
         today,
-        chf: deps.chfPerUsd?.() ?? 1,
         window,
       };
       const all: RecallRecord[] = [];

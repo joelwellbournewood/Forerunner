@@ -113,12 +113,10 @@ describe("credential-policy-view (CS-1): the presets, rows and lines", () => {
     expect(stateWords("api_key", { saved: false, enabled: true, stop: null }, opts).words).toBe(
       "Not saved",
     );
-    expect(monthWords("subscription", { planShare: 0.34, monthChf: "CHF 0.00" })).toBe(
+    expect(monthWords("subscription", { planShare: 0.34, monthUsd: "$0.00" })).toBe(
       "34% of this month's allowance used",
     );
-    expect(monthWords("api_key", { planShare: null, monthChf: "CHF 2.10" })).toBe(
-      "CHF 2.10 this month",
-    );
+    expect(monthWords("api_key", { planShare: null, monthUsd: "$2.10" })).toBe("$2.10 this month");
   });
 
   it("the if-it-runs-out line per preset, none with one credential", () => {
@@ -177,7 +175,7 @@ describe("credential-policy-view (CS-1): the presets, rows and lines", () => {
       enabled: true,
       stop: null,
       planShare: kind === "subscription" ? 0.34 : null,
-      monthChfMicro: kind === "api_key" ? 2_100_000 : 0,
+      monthUsdMicro: kind === "api_key" ? 2_100_000 : 0,
       grant: null,
       ...extra,
     });
@@ -191,7 +189,7 @@ describe("credential-policy-view (CS-1): the presets, rows and lines", () => {
     expect(def.choiceLine).toBe(NOT_CHOSEN_LINE);
     expect(def.rows.map((r) => [r.kind, r.month])).toEqual([
       ["subscription", "34% of this month's allowance used"],
-      ["api_key", "CHF 2.10 this month"],
+      ["api_key", "$2.10 this month"],
     ]);
     const earlier = credentialPolicySection({
       policy: credentialPolicyOf({ billing_order: ["api_key", "subscription"] }),
@@ -245,12 +243,12 @@ describe("credential-policy-view (CS-1): the presets, rows and lines", () => {
 
 describe("credential-policy-view (CS-3, CS-4): the Start dialog and the plan card", () => {
   it("the run-out lines and the two buttons' words", () => {
-    expect(startRunOutLine("subscription", limit, "about CHF 0.90", opts)).toBe(
-      "Your subscription is at its limit until 15:40, so this runs on your API key (about CHF 0.90).",
+    expect(startRunOutLine("subscription", limit, "about $0.90", opts)).toBe(
+      "Your subscription is at its limit until 15:40, so this runs on your API key (about $0.90).",
     );
-    const use = useApiKeyExplain("subscription", limit, "about CHF 0.90", opts);
+    const use = useApiKeyExplain("subscription", limit, "about $0.90", opts);
     expect(use).toBe(
-      "Runs now on your API key until 15:40, about CHF 0.90; nothing passes this session's budget.",
+      "Runs now on your API key until 15:40, about $0.90; nothing passes this session's budget.",
     );
     expect(use.length).toBeLessThanOrEqual(100);
     expect(startLaterLabel(limit, opts)).toBe("Start at 15:40");
@@ -260,8 +258,8 @@ describe("credential-policy-view (CS-3, CS-4): the Start dialog and the plan car
     expect(startLaterExplain("subscription")).toBe(
       "Runs on your subscription once it is back; nothing moves before.",
     );
-    expect(grantStartLine("subscription", "api_key", limit, "about CHF 0.90", opts)).toBe(
-      "You said yes to your API key until 15:40, so this runs on it (about CHF 0.90).",
+    expect(grantStartLine("subscription", "api_key", limit, "about $0.90", opts)).toBe(
+      "You said yes to your API key until 15:40, so this runs on it (about $0.90).",
     );
     expect(sessionGoesOnLine("2026-11-16T13:05:00Z", "2026-11-16T14:40:00Z", opts)).toBe(
       "Your session of 14:05 goes on by itself at 15:40.",
@@ -284,18 +282,18 @@ describe("credential-policy-view (CS-3, CS-4): the Start dialog and the plan car
 describe("credential-policy-view (CS-6, CS-9): the switch and the spend by credential", () => {
   it("the session page, result and drawer lines; Costs by credential", () => {
     const from = { kind: "subscription", reason: "limit" as const };
-    expect(sessionSwitchLine("api_key", from, "2026-11-16T13:20:00Z", "CHF 0.42", opts)).toBe(
-      "On your API key since 14:20 (your subscription's limit): CHF 0.42 so far.",
+    expect(sessionSwitchLine("api_key", from, "2026-11-16T13:20:00Z", "$0.42", opts)).toBe(
+      "On your API key since 14:20 (your subscription's limit): $0.42 so far.",
     );
-    expect(
-      resultSwitchLine("api_key", from, "2026-11-16T13:20:00Z", "CHF 0.42", "CHF 0.62", opts),
-    ).toBe("Your API key took over at 14:20 (your subscription's limit): CHF 0.42 of CHF 0.62.");
-    expect(drawerRunLine("api_key", from, "CHF 0.43")).toBe(
-      "On your API key after your subscription's limit · CHF 0.43",
+    expect(resultSwitchLine("api_key", from, "2026-11-16T13:20:00Z", "$0.42", "$0.62", opts)).toBe(
+      "Your API key took over at 14:20 (your subscription's limit): $0.42 of $0.62.",
     );
-    expect(costByCredentialWords("api_key", "CHF 1.20", null)).toBe("Your API key: CHF 1.20");
-    expect(costByCredentialWords("subscription", "CHF 2.10", 0.12)).toBe(
-      "Your Claude subscription: CHF 2.10 (estimate, 12% of its allowance)",
+    expect(drawerRunLine("api_key", from, "$0.43")).toBe(
+      "On your API key after your subscription's limit · $0.43",
+    );
+    expect(costByCredentialWords("api_key", "$1.20", null)).toBe("Your API key: $1.20");
+    expect(costByCredentialWords("subscription", "$2.10", 0.12)).toBe(
+      "Your Claude subscription: $2.10 (estimate, 12% of its allowance)",
     );
   });
 });
@@ -415,33 +413,33 @@ describe("d1109-cred-screens, run C (C5-left-1): the switch's session log lines"
 
   it("the log shows the first switch of a stop to the person and a later task's as a detail", () => {
     const payload = { sentence: switchRunLine("A", sw, "15:40", true) };
-    expect(describeEvent("billing.switch", payload, 1)).toBe(payload.sentence);
+    expect(describeEvent("billing.switch", payload)).toBe(payload.sentence);
     expect(eventAudience("billing.switch", payload)).toBe("person");
     expect(eventAudience("billing.switch", { ...payload, repeat: true })).toBe("detail");
-    expect(describeEvent("billing.back", { sentence: backLogLine("subscription") }, 1)).toBe(
+    expect(describeEvent("billing.back", { sentence: backLogLine("subscription") })).toBe(
       "Your Claude subscription can work again; the next tasks use it.",
     );
     expect(eventAudience("billing.back", {})).toBe("person");
   });
 });
 
-describe("d1109-cred-screens, run C (CS-8): chat's one-off line never says CHF 0.00", () => {
-  it("a cost under a centime reads 'less than CHF 0.01', with no 'about'", () => {
-    expect(chatOneOffExplain("api_key", "CHF 0.02")).toBe(
-      "Answers this question on your API key: about CHF 0.02.",
+describe("d1109-cred-screens, run C (CS-8): chat's one-off line never says $0.00", () => {
+  it("a cost under a cent reads 'less than $0.01', with no 'about'", () => {
+    expect(chatOneOffExplain("api_key", "$0.02")).toBe(
+      "Answers this question on your API key: about $0.02.",
     );
-    expect(chatOneOffExplain("api_key", "less than CHF 0.01")).toBe(
-      "Answers this question on your API key: less than CHF 0.01.",
+    expect(chatOneOffExplain("api_key", "less than $0.01")).toBe(
+      "Answers this question on your API key: less than $0.01.",
     );
   });
 });
 
 /**
- * d1109-cred-screens (CS-8, CS-10's walk; design §5 rule 7: "CHF ... 'about' for estimates", and
- * W15-74's rule, never "about CHF 0.00" for a cost): the ask card the person answers named "about
- * CHF 0.00" on the bench, for work whose estimate was not known when the card was filed, and would
- * say "about less than CHF 0.01" under a centime. Now: the figure when there is one, "less than
- * CHF 0.01" alone under a centime, and no figure ("at a cost per use") when none is known.
+ * d1109-cred-screens (CS-8, CS-10's walk; design §5 rule 7: 'about' for estimates, and
+ * W15-74's rule, never "about $0.00" for a cost): the ask card the person answers named "about
+ * $0.00" on the bench, for work whose estimate was not known when the card was filed, and would
+ * say "about less than $0.01" under a cent. Now: the figure when there is one, "less than
+ * $0.01" alone under a cent, and no figure ("at a cost per use") when none is known.
  */
 describe("d1109-cred-screens, run C: the ask card's figure (CS-8)", () => {
   const base = {
@@ -454,22 +452,22 @@ describe("d1109-cred-screens, run C: the ask card's figure (CS-8)", () => {
     nowMs: Date.parse("2026-11-16T13:00:00Z"),
     sessionWaits: true,
   };
-  it("a known figure reads 'about CHF 0.40'; under a centime 'less than CHF 0.01'; none known, no figure", () => {
-    const known = askCardWords({ ...base, estimateChf: "CHF 0.40" });
+  it("a known figure reads 'about $0.40'; under a cent 'less than $0.01'; none known, no figure", () => {
+    const known = askCardWords({ ...base, estimateUsd: "$0.40" });
     expect(known.body).toBe(
-      "Your Claude subscription is at its limit until 15:40. Your API key can do the waiting work now: about CHF 0.40.",
+      "Your Claude subscription is at its limit until 15:40. Your API key can do the waiting work now: about $0.40.",
     );
     expect(known.options[0]?.explain).toBe(
-      "Your work and chat use your API key until 15:40: about CHF 0.40 for what waits now.",
+      "Your work and chat use your API key until 15:40: about $0.40 for what waits now.",
     );
-    const tiny = askCardWords({ ...base, estimateChf: "less than CHF 0.01" });
+    const tiny = askCardWords({ ...base, estimateUsd: "less than $0.01" });
     expect(tiny.body).toBe(
-      "Your Claude subscription is at its limit until 15:40. Your API key can do the waiting work now: less than CHF 0.01.",
+      "Your Claude subscription is at its limit until 15:40. Your API key can do the waiting work now: less than $0.01.",
     );
     expect(tiny.options[0]?.explain).toBe(
-      "Your work and chat use your API key until 15:40: less than CHF 0.01 for what waits now.",
+      "Your work and chat use your API key until 15:40: less than $0.01 for what waits now.",
     );
-    const none = askCardWords({ ...base, estimateChf: "CHF 0.00" });
+    const none = askCardWords({ ...base, estimateUsd: "$0.00" });
     expect(none.body).toBe(
       "Your Claude subscription is at its limit until 15:40. Your API key can do the waiting work now, at a cost per use.",
     );
@@ -478,7 +476,7 @@ describe("d1109-cred-screens, run C: the ask card's figure (CS-8)", () => {
     );
     for (const w of [known, tiny, none])
       for (const s of [w.body, ...w.options.map((o) => o.explain)]) {
-        expect(s).not.toContain("about CHF 0.00");
+        expect(s).not.toContain("about $0.00");
         expect(s).not.toContain("about less than");
         expect(s.length).toBeLessThanOrEqual(140);
       }
@@ -491,13 +489,11 @@ describe("d1109-cred-screens, run C: the ask card's figure (CS-8)", () => {
       ...base,
       wait: { reason: "refused" as const, kind: "subscription" as const, until: null },
     };
-    expect(askCardWords({ ...refused, estimateChf: "CHF 0.00" }).body).toBe(
+    expect(askCardWords({ ...refused, estimateUsd: "$0.00" }).body).toBe(
       "Anthropic refused your Claude sign-in. Your API key can do the waiting work now, at a cost per use.",
     );
-    expect(
-      askCardWords({ ...refused, estimateChf: "less than CHF 0.01" }).options[0]?.explain,
-    ).toBe(
-      "Your work and chat use your API key until a new sign-in is saved: less than CHF 0.01 for what waits now.",
+    expect(askCardWords({ ...refused, estimateUsd: "less than $0.01" }).options[0]?.explain).toBe(
+      "Your work and chat use your API key until a new sign-in is saved: less than $0.01 for what waits now.",
     );
   });
 });
@@ -536,17 +532,15 @@ describe("l4-cred-screens, run L4: one figure for the waiting work (L4-creds-15)
     const next = ruleOf("subscription_then_key");
     const stopped = { kind: "subscription", stop: limit };
     // W8f-left-34: within 100 characters (was "...: you are asked before your API key is used
-    // (about CHF 0.25).", 104).
-    expect(planCardLine(ask, both, stopped, { ...opts, about: "about CHF 0.25" })).toBe(
-      "Your subscription is at its limit until 15:40: your API key needs your yes (about CHF 0.25).",
+    // (about $0.25).", 104).
+    expect(planCardLine(ask, both, stopped, { ...opts, about: "about $0.25" })).toBe(
+      "Your subscription is at its limit until 15:40: your API key needs your yes (about $0.25).",
     );
-    expect(planCardLine(next, both, stopped, { ...opts, about: "about CHF 0.25" })).toBe(
-      "Your subscription is at its limit until 15:40: your API key does the work meanwhile (about CHF 0.25).",
+    expect(planCardLine(next, both, stopped, { ...opts, about: "about $0.25" })).toBe(
+      "Your subscription is at its limit until 15:40: your API key does the work meanwhile (about $0.25).",
     );
-    expect(
-      planCardLine(ask, both, stopped, { ...opts, granted: true, about: "about CHF 0.25" }),
-    ).toBe(
-      "Your subscription is at its limit until 15:40: you said yes, so your API key does the work meanwhile (about CHF 0.25).",
+    expect(planCardLine(ask, both, stopped, { ...opts, granted: true, about: "about $0.25" })).toBe(
+      "Your subscription is at its limit until 15:40: you said yes, so your API key does the work meanwhile (about $0.25).",
     );
     // Without a figure (no plan priced): as before.
     expect(planCardLine(next, both, stopped, opts)).toBe(
@@ -629,8 +623,8 @@ describe("l4-cred-screens, run L4: the needs form (L4-creds-16)", () => {
  */
 describe("l4-cred-screens, run L4: the key-first direction (L4-creds-17)", () => {
   it("the dialog's run-out line with the key first, and the plan card without '(costs money)'", () => {
-    expect(startRunOutLine("api_key", limit, "about CHF 0.07", opts)).toBe(
-      "Your API key is at its limit until 15:40, so this runs on your subscription (about CHF 0.07).",
+    expect(startRunOutLine("api_key", limit, "about $0.07", opts)).toBe(
+      "Your API key is at its limit until 15:40, so this runs on your subscription (about $0.07).",
     );
     const keyFirst = ruleOf("key_then_subscription");
     const line = planCardLine(keyFirst, both, { kind: "api_key", stop: limit }, opts);
@@ -645,7 +639,7 @@ describe("l4-cred-screens, run L4: the key-first direction (L4-creds-17)", () =>
         { kind: "api_key", stop: limit },
         {
           ...opts,
-          about: "about CHF 0.07",
+          about: "about $0.07",
         },
       ),
     ).toBe("Your API key is at its limit until 15:40: your subscription does the work meanwhile.");
@@ -659,14 +653,14 @@ describe("l4-cred-screens, run L4: the key-first direction (L4-creds-17)", () =>
  */
 describe("l4-cred-screens, run L4: credential words within section 5 (L4-creds-25)", () => {
   it("the refused Use API key line is at most 100 characters and says the step", () => {
-    const sub = useApiKeyExplain("subscription", refused, "about CHF 0.90", opts);
-    expect(sub).toBe("Runs now on your API key until you sign in again, about CHF 0.90.");
-    expect(useApiKeyExplain("api_key", refused, "about CHF 10.90", opts)).toBe(
-      "Runs now on your subscription until you save a new key, about CHF 10.90.",
+    const sub = useApiKeyExplain("subscription", refused, "about $0.90", opts);
+    expect(sub).toBe("Runs now on your API key until you sign in again, about $0.90.");
+    expect(useApiKeyExplain("api_key", refused, "about $10.90", opts)).toBe(
+      "Runs now on your subscription until you save a new key, about $10.90.",
     );
     // The button is "Use API key": the subscription is the one that stopped.
     for (const stop of [limit, share, refused])
-      for (const about of ["about CHF 10.90", "less than CHF 0.01"])
+      for (const about of ["about $10.90", "less than $0.01"])
         expect(useApiKeyExplain("subscription", stop, about, opts).length).toBeLessThanOrEqual(100);
   });
 
@@ -687,7 +681,7 @@ describe("l4-cred-screens, run L4: credential words within section 5 (L4-creds-2
 /**
  * l4-cred-screens, run L4 (L4-creds-26, C6L-8): credential words that agree with the buttons
  * beside them: the plan card names "Approve and start", the header under "ask" names the stop
- * and the ask (not "nothing runs"), a wait result spends nothing and says no "CHF 0.00", and a
+ * and the ask (not "nothing runs"), a wait result spends nothing and says no "$0.00", and a
  * kept person start reads when it starts, not that "your session goes on".
  */
 describe("l4-cred-screens, run L4: words that agree with the buttons (L4-creds-26)", () => {
@@ -744,7 +738,7 @@ describe("l4-cred-screens, run L4: words that agree with the buttons (L4-creds-2
     expect(line.action).toEqual({ kind: "start", label: "Continue", to: null });
   });
 
-  it("a session that ended to wait and spent nothing says no CHF 0.00", () => {
+  it("a session that ended to wait and spent nothing says no $0.00", () => {
     const lines = sessionResultLines({
       outcome: {
         done: [],
@@ -754,17 +748,17 @@ describe("l4-cred-screens, run L4: words that agree with the buttons (L4-creds-2
         waiting: [],
         waitingForDocker: [],
         stopReason: "credential_wait",
-        spentChfMicro: 0,
+        spentUsdMicro: 0,
         credentialWait:
           "Waits until 15:40 (your subscription's limit); then it runs at your next Start.",
       },
       inReview: [],
       leftOutForBudget: [],
-      sessionCapChfMicro: 800_000,
+      sessionCapUsdMicro: 800_000,
       openTasks: 1,
     } as never).join(" ");
     expect(lines).toContain("Waits until 15:40");
-    expect(lines).not.toContain("CHF 0.00");
+    expect(lines).not.toContain("$0.00");
   });
 
   it("a kept person start reads when it starts, with Cancel, never 'your session goes on'", () => {
@@ -797,7 +791,7 @@ describe("l4-cred-screens, run L4: words that agree with the buttons (L4-creds-2
 /**
  * w8i-fake-drift, wave 8 (W8f-left-34; design §5 rules 1 and 10): the plan card's foot line under
  * "ask" is one line within 100 characters, the figure said where it fits. Before, "...: you are
- * asked before your API key is used (about CHF 0.25)." ran 104 characters, 117 for a share until
+ * asked before your API key is used (about $0.25)." ran 104 characters, 117 for a share until
  * a day with a larger figure.
  */
 describe("w8i-fake-drift, wave 8: the plan card's foot line under ask within 100 characters (W8f-left-34)", () => {
@@ -810,7 +804,7 @@ describe("w8i-fake-drift, wave 8: the plan card's foot line under ask within 100
         { kind: "subscription", stop: limit },
         {
           ...opts,
-          about: "about CHF 0.25",
+          about: "about $0.25",
         },
       ),
       planCardLine(
@@ -819,7 +813,7 @@ describe("w8i-fake-drift, wave 8: the plan card's foot line under ask within 100
         { kind: "subscription", stop: share },
         {
           ...opts,
-          about: "about CHF 1.25",
+          about: "about $1.25",
         },
       ),
       planCardLine(
@@ -828,13 +822,13 @@ describe("w8i-fake-drift, wave 8: the plan card's foot line under ask within 100
         { kind: "subscription", stop: share },
         {
           ...opts,
-          about: "about CHF 123.45",
+          about: "about $123456.00",
         },
       ),
     ];
     expect(lines).toEqual([
-      "Your subscription is at its limit until 15:40: your API key needs your yes (about CHF 0.25).",
-      "Your subscription has used its share until Tue 1 Dec: your API key needs your yes (about CHF 1.25).",
+      "Your subscription is at its limit until 15:40: your API key needs your yes (about $0.25).",
+      "Your subscription has used its share until Tue 1 Dec: your API key needs your yes (about $1.25).",
       "Your subscription has used its share until Tue 1 Dec: your API key needs your yes.",
     ]);
     for (const line of lines) expect((line ?? "").length).toBeLessThanOrEqual(PLAN_CARD_LINE_MAX);

@@ -14,12 +14,13 @@ import {
   Money,
 } from "../../components/ui.tsx";
 import {
-  aboutChf,
-  chfInputProblem,
-  chfToMicro,
-  chfWords,
+  aboutUsd,
+  amountProblem,
   formatAmount,
   type MoneyLike,
+  parseUsd,
+  rowsTotal,
+  usdWords,
 } from "../../lib/money.ts";
 import { useAsync } from "../../lib/use-async.ts";
 import { useClient, useIdentity, useUiState } from "../../store/context.tsx";
@@ -74,7 +75,7 @@ export function startNotice(
 /**
  * A dependency's state as a clause ("which failed"), never the stored status (later #69). One
  * that waits on the person says what holds it, in the daemon's words (fixup-l4-starts-carried:
- * "paused at the project's budget of CHF 0.06", "which you paused"); before, every such one read
+ * "paused at the project's budget of $0.06", "which you paused"); before, every such one read
  * "which needs your answer", also with no card that asks.
  */
 function stateClause(d: StartCheckView["waiting"][number]["waitsOn"][number]): string {
@@ -147,15 +148,15 @@ export function sandboxWaitingText(w: NonNullable<StartCheckView["waitingForSand
   return `${names} ${one ? "needs" : "need"} a full review, which runs in the Docker sandbox, and it is not ready: ${w.headline} Next: ${w.step}. ${one ? "It waits" : "They wait"}; nothing fails and no retry is used.`;
 }
 
-/** "about CHF 0.80" for a sum of estimates ("less than CHF 0.01" under a centime, W15-74). */
+/** "about $0.80" for some tasks' estimates, added up as every total of them is (`rowsTotal`). */
 function about(values: readonly { estimate: MoneyLike }[]): string {
-  return aboutChf(values.reduce((s, v) => s + v.estimate.chfMicro, 0));
+  return aboutUsd(rowsTotal(values.map((v) => v.estimate.usdMicro)));
 }
 
 /**
- * What a session started now does (design §3.6): "This session runs "X" (about CHF 0.12) and
- * continues with up to 6 more as they become ready (about CHF 0.80)." The tasks ready now are
- * counted apart from those that become ready ("and 1 more (about CHF 0.40)"): before (later
+ * What a session started now does (design §3.6): "This session runs "X" (about $0.12) and
+ * continues with up to 6 more as they become ready (about $0.80)." The tasks ready now are
+ * counted apart from those that become ready ("and 1 more (about $0.40)"): before (later
  * #48), a task ready now was one of "up to N more as they become ready". Null when nothing runs.
  */
 export function planSentence(check: StartCheckView): string | null {
@@ -193,11 +194,11 @@ export function planSentence(check: StartCheckView): string | null {
 }
 
 /**
- * '"A" (about CHF 6.00) and "B" (about CHF 7.00)': at most three named, then "and N more"
+ * '"A" (about $6.00) and "B" (about $7.00)': at most three named, then "and N more"
  * (W15-38: the line named every task).
  */
 function namesWithEstimates(tasks: readonly { title: string; estimate: MoneyLike }[]): string {
-  const parts = tasks.map((t) => `"${t.title}" (${aboutChf(t.estimate.chfMicro)})`);
+  const parts = tasks.map((t) => `"${t.title}" (${aboutUsd(t.estimate.usdMicro)})`);
   if (parts.length > 3) return `${parts.slice(0, 3).join(", ")} and ${parts.length - 3} more`;
   return parts.length <= 1
     ? (parts[0] ?? "")
@@ -256,7 +257,7 @@ function BlockerLines({ check, said = null }: { check: StartCheckView; said?: st
       node: <>{t.sentence}</>,
     });
   // An older daemon does not say what runs before a task: every task that runs, as before.
-  const allFirst = check.runnable.reduce((s, r) => s + r.estimate.chfMicro, 0);
+  const allFirst = rowsTotal(check.runnable.map((r) => r.estimate.usdMicro));
   // W15-38: the tasks that may be left for next time are one line (each had the same long
   // sentence), at most three named; "the tasks that run first" is what runs before the first of
   // them, which the others wait behind too. One task alone reads the daemon's sentence of it.
@@ -271,7 +272,7 @@ function BlockerLines({ check, said = null }: { check: StartCheckView; said?: st
       ) : (
         <>
           "{firstLeft.title}" (<AboutMoney value={firstLeft.estimate} />) may be left for next time:
-          the tasks that run first take {aboutChf(firstLeft.ahead?.chfMicro ?? allFirst)} of this
+          the tasks that run first take {aboutUsd(firstLeft.ahead?.usdMicro ?? allFirst)} of this
           session's work budget of <Money value={check.workBudget} /> (the budget less a fifth kept
           for reviews). Give the session a larger budget to be sure it runs.
         </>
@@ -284,7 +285,7 @@ function BlockerLines({ check, said = null }: { check: StartCheckView; said?: st
       node: (
         <>
           {namesWithEstimates(left)} may be left for next time: the tasks that run first take{" "}
-          {aboutChf(firstLeft.ahead?.chfMicro ?? allFirst)} of this session's work budget of{" "}
+          {aboutUsd(firstLeft.ahead?.usdMicro ?? allFirst)} of this session's work budget of{" "}
           <Money value={check.workBudget} /> (the budget less a fifth kept for reviews). Give the
           session a larger budget to be sure they run.
         </>
@@ -308,19 +309,19 @@ function BlockerLines({ check, said = null }: { check: StartCheckView; said?: st
 /** The budget field's value refused in words (design §3.6), or null when it can be sent. */
 export function budgetProblem(text: string, monthLeft: MoneyLike | null): string | null {
   if (!text.trim()) return null;
-  // A01 (W8j-lce-budgetround): a CHF amount has at most two decimals, said as such.
-  const decimals = chfInputProblem(text);
+  // A01 (W8j-lce-budgetround): a dollar amount has at most two decimals, said as such.
+  const decimals = amountProblem(text);
   if (decimals) return decimals;
-  const chf = chfToMicro(text.replace(",", "."));
-  if (chf === null)
+  const usd = parseUsd(text);
+  if (usd === null)
     return text.trim().startsWith("-")
-      ? "The budget must be more than CHF 0.00."
-      : "The budget must be an amount in CHF, like 5.00.";
-  // W15B-16: CHF with its two decimals (design §5 rule 7), never "CHF 0".
-  if (chf <= 0) return "The budget must be more than CHF 0.00.";
+      ? "The budget must be more than $0.00."
+      : "The budget must be an amount in dollars, like 5.00.";
+  // W15B-16: dollars with two decimals (design §5 rule 7), never "$0".
+  if (usd <= 0) return "The budget must be more than $0.00.";
   // w8g-start-money (W8f-left-30): the daemon's own refusal, with what to do.
-  if (monthLeft && chf > monthLeft.chfMicro)
-    return monthRefusalSentence(chfWords(monthLeft.chfMicro));
+  if (monthLeft && usd > monthLeft.usdMicro)
+    return monthRefusalSentence(usdWords(monthLeft.usdMicro));
   return null;
 }
 
@@ -334,7 +335,7 @@ export function budgetHint(o: {
   continues: boolean;
   budget: string;
   touched: boolean;
-  filledChf: number | null;
+  filledUsd: number | null;
 }): string {
   const empty = !o.budget.trim();
   if (o.continues)
@@ -346,7 +347,7 @@ export function budgetHint(o: {
   if (!o.touched)
     return empty ? "Filling in the project's default… " : "The project's default is filled in. ";
   if (empty) return "Left empty, the session runs with the project's default. ";
-  return o.filledChf !== null ? `The project's default is ${chfWords(o.filledChf)}. ` : "";
+  return o.filledUsd !== null ? `The project's default is ${usdWords(o.filledUsd)}. ` : "";
 }
 
 /**
@@ -367,7 +368,7 @@ export function StartSessionDialog({
    * C3-left-7 (d1109-run-visible): Continue on a session that ended to wait: the Start goes on
    * with that session (POST /sessions with `continues`), its budget what is left of the session's.
    */
-  continues?: { sessionId: string; budget: MoneyLike & { chfMicro: number } };
+  continues?: { sessionId: string; budget: MoneyLike & { usdMicro: number } };
 }) {
   const client = useClient();
   const identity = useIdentity();
@@ -388,32 +389,28 @@ export function StartSessionDialog({
   const [startedId, setStartedId] = useState<string | null>(null);
   const [checkTick, setCheckTick] = useState(0);
   const [cancelled, setCancelled] = useState<string | null>(null);
-  // w8j-start-truth (W8j-chf-queuedstart, ADR 0008's amendment of 2026-12-04): the CHF typed
-  // goes to the daemon as typed (`budgetChfMicro`); the daemon builds its USD at the rate of the
-  // moment the session starts, and a start kept or queued keeps the CHF. Before, the dialog sent
-  // USD at the daemon's rate of the press, so a start kept for a reset ran on that day's USD.
   // What a session would do, with the budget typed so far (the project's default while empty).
-  const typedChf = budgetTouched && budget.trim() ? chfToMicro(budget.replace(",", ".")) : null;
-  const budgetChfMicro = typedChf !== null && typedChf > 0 ? typedChf : undefined;
+  const typedUsd = budgetTouched && budget.trim() ? parseUsd(budget) : null;
+  const budgetUsdMicro = typedUsd !== null && typedUsd > 0 ? typedUsd : undefined;
   const check = useAsync(
     (signal) =>
-      open ? client.startCheck(projectId, { budgetChfMicro }, signal) : Promise.resolve(null),
-    [client, projectId, open, budgetChfMicro, checkTick],
+      open ? client.startCheck(projectId, { budgetUsdMicro }, signal) : Promise.resolve(null),
+    [client, projectId, open, budgetUsdMicro, checkTick],
   );
   const data = check.data;
-  // The real default, filled in once it is known (design §3.6: "CHF 5.00", never a hidden one).
+  // The real default, filled in once it is known (design §3.6: "$5.00", never a hidden one).
   // w8j-start-truth (W8i-ma-prefillwait, never cut): Continue's figure is the dialog's own (what
   // is left of that session's budget), filled in at once; the project's default comes with the
   // daemon's first start check, which can wait up to 5 s for GitHub, and the hint says it is
   // being filled in until it is (before, "The project's default is filled in." stood beside an
   // empty field). The default filled in is kept to name it beside another figure typed.
-  const [filledChf, setFilledChf] = useState<number | null>(null);
+  const [filledUsd, setFilledUsd] = useState<number | null>(null);
   useEffect(() => {
     if (!open || budgetTouched || budget) return;
-    const chf = continues ? continues.budget.chfMicro : (data?.sessionBudget.chfMicro ?? null);
-    if (chf === null) return;
-    setBudget(formatAmount(chf).replace(/'/g, ""));
-    setFilledChf(chf);
+    const usd = continues ? continues.budget.usdMicro : (data?.sessionBudget.usdMicro ?? null);
+    if (usd === null) return;
+    setBudget(formatAmount(usd).replace(/,/g, ""));
+    setFilledUsd(usd);
   }, [open, data, budgetTouched, budget, continues]);
   // w8f-words-fake (W8h-st5-refusedstarted, never cut): while the dialog stays open after a
   // Start, it follows that session; once it stopped (a refused key: it stops to wait for a new
@@ -443,7 +440,7 @@ export function StartSessionDialog({
       setStartedId(null);
       setBudget("");
       setBudgetTouched(false);
-      setFilledChf(null);
+      setFilledUsd(null);
       setNote("");
       setError(null);
       setCancelled(null);
@@ -500,7 +497,7 @@ export function StartSessionDialog({
   /** Start, or with `useOther` the dialog's "Use API key" (the person's yes for this stop). */
   const start = async (useOther: boolean) => {
     if (busy || notice || !identity || (stops && !useOther) || problem) return;
-    const chf = budget.trim() ? chfToMicro(budget.replace(",", ".")) : null;
+    const usd = budget.trim() ? parseUsd(budget) : null;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -510,8 +507,7 @@ export function StartSessionDialog({
         projectId,
         trigger: "manual",
         // The default as filled in is the project's own: sent only when the person changed it.
-        // w8j-start-truth (W8j-chf-queuedstart): the CHF as typed, never USD at today's rate.
-        budgetChfMicro: budgetTouched && chf !== null && chf > 0 ? chf : undefined,
+        budgetUsdMicro: budgetTouched && usd !== null && usd > 0 ? usd : undefined,
         note: note.trim() || undefined,
         // C3-left-7: Continue goes on with the session that waited (its promise and its budget).
         ...(continues ? { continues: continues.sessionId } : {}),
@@ -680,14 +676,14 @@ export function StartSessionDialog({
               </ul>
             ) : null}
             <Field
-              label="Session budget (CHF)"
+              label="Session budget ($)"
               hint={`${budgetHint({
                 continues: !!continues,
                 budget,
                 touched: budgetTouched,
-                filledChf,
+                filledUsd,
               })}The session stops when it is used; a fifth is kept for reviews.${
-                data?.monthLeft ? ` Left this month: ${chfWords(data.monthLeft.chfMicro)}.` : ""
+                data?.monthLeft ? ` Left this month: ${usdWords(data.monthLeft.usdMicro)}.` : ""
               }`}
             >
               <input

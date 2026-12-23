@@ -37,7 +37,7 @@ export interface QuitStopped {
   startId: string | null;
 }
 
-export interface QuitEndDeps extends Pick<RecoveryDeps, "store" | "clock" | "chfPerUsd"> {
+export interface QuitEndDeps extends Pick<RecoveryDeps, "store" | "clock"> {
   /** This install's agents (the human's own). */
   agentIds: () => Promise<readonly string[]>;
   /** This daemon's device row (a row another device runs is that device's). */
@@ -54,13 +54,12 @@ export interface QuitEndDeps extends Pick<RecoveryDeps, "store" | "clock" | "chf
 export function quitEndDeps(
   rt: Pick<
     RuntimeApp,
-    "store" | "clock" | "chfPerUsd" | "human" | "kill" | "scheduler" | "events" | "sessionDeviceId"
+    "store" | "clock" | "human" | "kill" | "scheduler" | "events" | "sessionDeviceId"
   >,
 ): QuitEndDeps {
   return {
     store: rt.store,
     clock: rt.clock,
-    chfPerUsd: rt.chfPerUsd,
     agentIds: async () =>
       (await rt.store.agent.forOwner(rt.human.id, { limit: 100 })).map((a) => a.id),
     deviceId: rt.sessionDeviceId(),

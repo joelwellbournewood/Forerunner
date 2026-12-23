@@ -491,7 +491,7 @@ describe("push fan-out from the state service (spec R.6)", () => {
       handoff: {
         stop_reason: "budget_month",
         spent_usd_micro: 50_000,
-        outcome: { spentChfMicro: 1_600_000, stopCapChfMicro: 1_600_000 },
+        outcome: { spentUsdMicro: 1_600_000, stopCapUsdMicro: 1_600_000 },
       },
       status: "stopped",
     });
@@ -530,7 +530,7 @@ describe("push fan-out from the state service (spec R.6)", () => {
         handoff: {
           stop_reason: reason,
           spent_usd_micro: 50_000,
-          outcome: { spentChfMicro: 1_200_000, stopCapChfMicro: 1_600_000 },
+          outcome: { spentUsdMicro: 1_200_000, stopCapUsdMicro: 1_600_000 },
         },
         status: "stopped",
       });
@@ -904,12 +904,12 @@ describe("push without a service account", () => {
 });
 
 /**
- * w8j-chf-budgets, wave 8 (W8i-mb-stateapichf): design section 5 says money in CHF with two
+ * w8j-chf-budgets, wave 8 (W8i-mb-stateapichf): design section 5 says money in dollars with two
  * decimals. The state service builds no text with an amount, so it has nothing to round: its
- * views send money as whole micro-units (`money()`: `{ usdMicro, chfMicro }`), which the phone
+ * views send money as whole micro-units (`money()`: `{ usdMicro }`), which the phone
  * words with two decimals (apps/ui/src/mobile/change-card.ts), and its push notices say a share
  * or the limit's name, never a figure (they are data-minimal: what goes to Google is the kind,
- * the link and a fixed sentence). A cap of USD 1.234567 (CHF 0.9876536 at 0.80) shows both.
+ * the link and a fixed sentence). A cap of $1.234567 shows both.
  */
 describe("w8j-chf-budgets, wave 8: the state service builds no text with an amount (W8i-mb-stateapichf)", () => {
   let h: PushHarness;
@@ -918,7 +918,7 @@ describe("w8j-chf-budgets, wave 8: the state service builds no text with an amou
   });
   afterEach(() => h.close());
 
-  it("a budget warning and stop on a cap of CHF 0.9876536 name no amount; money() is whole micro-units", async () => {
+  it("a budget warning and stop on a cap of $1.234567 name no amount; money() is whole micro-units", async () => {
     await h.pairPhone(h.seed.ada.id, PHONE_TOKEN);
     await h.store.session.patch(h.seed.session.id, {
       budget_cap_usd_micro: 1_234_567,
@@ -938,9 +938,9 @@ describe("w8j-chf-budgets, wave 8: the state service builds no text with an amou
       ["Budget warning", "A session has used 80% of its budget."],
       ["Budget reached: session stopped", "A session stopped at its budget cap."],
     ]);
-    expect(said.flat().join(" ")).not.toMatch(/CHF|USD|\d[.,]\d/);
+    expect(said.flat().join(" ")).not.toMatch(/\$\d|USD|\d[.,]\d/);
     // The views' money: the figures the phone words, never a rounded text.
-    expect(money(1_234_567, 0.8)).toEqual({ usdMicro: 1_234_567, chfMicro: 987_654 });
-    expect(money(1_234_567.4, 0.8)).toEqual({ usdMicro: 1_234_567, chfMicro: 987_654 });
+    expect(money(1_234_567)).toEqual({ usdMicro: 1_234_567 });
+    expect(money(1_234_567.4)).toEqual({ usdMicro: 1_234_567 });
   });
 });

@@ -50,7 +50,6 @@ export async function ensureAskCard(
     humanId: string;
     /** What the waiting work's next calls cost on the other credential (USD micro). */
     estimateUsdMicro: number;
-    chfPerUsd: number;
   },
   stop: AskStop,
 ): Promise<HumanRequestRow | null> {
@@ -85,7 +84,6 @@ export async function ensureAskCard(
       reason: stop.reason,
       until: stop.until,
       estimate_usd_micro: Math.max(0, Math.round(deps.estimateUsdMicro)),
-      chf_per_usd: deps.chfPerUsd,
       filed_at: deps.clock.nowIso(),
       applied_at: null,
     },

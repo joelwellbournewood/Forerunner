@@ -124,14 +124,16 @@ describe("Project page", () => {
 
   it("shows costs by model, specialist and task with savings apart", async () => {
     renderApp("/projects/proj_atlas/costs");
-    expect(await screen.findByTestId("cost-total")).toHaveTextContent("CHF 25.00");
+    expect(await screen.findByTestId("cost-total")).toHaveTextContent("$25.00");
     expect(screen.getByTestId("cost-by-model")).toHaveTextContent("Sonnet 5.5");
     expect(screen.getByTestId("cost-by-specialist")).toHaveTextContent("tester");
     expect(screen.getByTestId("cost-by-task")).toHaveTextContent(
       "Add the search box to the header",
     );
     expect(screen.getByTestId("cost-savings")).toHaveTextContent("Savings (not spend)");
-    expect(screen.getByTestId("cost-savings")).toHaveTextContent("CHF 2.30");
+    expect(screen.getByTestId("cost-savings")).toHaveTextContent("$2.30");
+    // Every list adds up to the total here, so nothing is said about rounding.
+    expect(screen.queryByTestId("cost-rounded")).toBeNull();
     // The period in words (design §5), never "— → —" or an ISO time.
     expect(screen.getByTestId("cost-period")).toHaveTextContent(
       /^\d{1,2} (Sept?|Oct) to \d{1,2} Oct$/,
@@ -431,7 +433,7 @@ describe("Project page", () => {
       expect(within(dialog).getByTestId("start-session-unblock")).toHaveTextContent(
         "Save a new key",
       );
-      // Before: 'This session runs "..." (about CHF ...)', and Start ended at once with the wait.
+      // Before: 'This session runs "..." (about $...)', and Start ended at once with the wait.
       expect(within(dialog).queryByTestId("start-session-plan")).toBeNull();
       expect(dialog).not.toHaveTextContent("This session runs");
     });
@@ -443,24 +445,24 @@ describe("Project page", () => {
     const tasks = harness.daemon.state.tasks;
     const ready = tasks.find((t) => t.id === "task_3");
     if (!ready) throw new Error("fixture changed");
-    // The default session's work budget is CHF 4.00. Two tasks of about CHF 2.47 each (their
+    // The default session's work budget is $4.00. Two tasks of about $2.49 each (their
     // review part included, d1116-budget-all; before: 2.40): the first runs, the second does not
     // fit after it although it is smaller than the budget.
-    ready.estimate = money(3_000_000);
+    ready.estimate = money(2_400_000);
     tasks.push({
       ...ready,
       id: "task_about",
       title: "About page",
-      estimate: money(3_000_000),
+      estimate: money(2_400_000),
       priority: "low",
     });
-    // A task whose own budget (CHF 0.80) is below its estimate costs at most its budget.
+    // A task whose own budget ($0.80) is below its estimate costs at most its budget.
     tasks.push({
       ...ready,
       id: "task_small",
       title: "Contact page",
-      estimate: money(10_000_000),
-      budget: money(1_000_000),
+      estimate: money(8_000_000),
+      budget: money(800_000),
       priority: "low",
     });
     renderApp("/projects/proj_atlas", harness);
@@ -469,14 +471,14 @@ describe("Project page", () => {
     const dialog = await screen.findByTestId("start-session-dialog");
     // later #48: "Contact page" is ready now ("and 1 more"), not one that becomes ready.
     expect(await within(dialog).findByTestId("start-session-plan")).toHaveTextContent(
-      'This session runs "Decide the versioning scheme" (about CHF 2.47) and 1 more (about CHF 0.80).',
+      'This session runs "Decide the versioning scheme" (about $2.49) and 1 more (about $0.80).',
     );
     const left = within(dialog).getByTestId("start-session-over-budget");
     // C-45: only "Decide" runs before "About page"; "Contact page" runs after it.
     expect(left).toHaveTextContent(
-      '"About page" (about CHF 2.47) may be left for next time: the tasks that run first take about CHF 2.47 of this session\'s work budget of CHF 4.00 (the budget less a fifth kept for reviews). Give the session a larger budget to be sure it runs.',
+      '"About page" (about $2.49) may be left for next time: the tasks that run first take about $2.49 of this session\'s work budget of $4.00 (the budget less a fifth kept for reviews). Give the session a larger budget to be sure it runs.',
     );
-    // Not the old sentence, which said 2.40 (now 2.47) is more than 4.00.
+    // Not the old sentence, which said 2.40 (now 2.49) is more than 4.00.
     expect(left).not.toHaveTextContent("more than this session's work budget");
   });
 
@@ -487,7 +489,7 @@ describe("Project page", () => {
     const ready = tasks.find((t) => t.id === "task_3");
     if (!ready) throw new Error("fixture changed");
     // The one ready task of proj_atlas is larger than the default session's work budget.
-    ready.estimate = money(10_000_000);
+    ready.estimate = money(8_000_000);
     tasks.push(
       { ...ready, id: "task_old", title: "Try the old approach", status: "cancelled" },
       {
@@ -513,7 +515,7 @@ describe("Project page", () => {
     );
     expect(within(warning).getByTestId("start-session-oversized")).toHaveTextContent(
       // d1116-budget-all (BA-10): with its review part (before: 8.00).
-      '"Decide the versioning scheme" needs about CHF 8.07, more than this session\'s work budget of CHF 4.00: it works until that budget is used, keeps its work, and asks you to continue.',
+      '"Decide the versioning scheme" needs about $8.09, more than this session\'s work budget of $4.00: it works until that budget is used, keeps its work, and asks you to continue.',
     );
     expect(within(dialog).getByTestId("confirm-start-session")).toBeEnabled();
     // later #69: the state in words, not "(cancelled)".
@@ -532,7 +534,7 @@ describe("Project page", () => {
     );
     expect(within(dialog).queryByTestId("start-session-cannot-run")).toBeNull();
     expect(within(dialog).getByTestId("start-session-plan")).toHaveTextContent(
-      'This session runs "Decide the versioning scheme" (about CHF 8.07).',
+      'This session runs "Decide the versioning scheme" (about $8.09).',
     );
     const blockers = within(dialog).getByTestId("start-session-blockers");
     expect(blockers).toHaveTextContent(
@@ -541,13 +543,13 @@ describe("Project page", () => {
     expect(within(blockers).queryByTestId("start-session-over-budget")).toBeNull();
     // 0, a negative amount and more than is left this month are refused in words.
     for (const [typed, said] of [
-      // W15B-16 (w15-words): CHF with its two decimals.
-      ["0", "The budget must be more than CHF 0.00."],
-      ["-5", "The budget must be more than CHF 0.00."],
+      // W15B-16 (w15-words): amounts with their two decimals.
+      ["0", "The budget must be more than $0.00."],
+      ["-5", "The budget must be more than $0.00."],
       // w8g-start-money (W8f-left-30): the daemon's words, with what to do.
       [
         "1000000",
-        "That is more than what is left of your monthly cap (CHF 120.00). Give the session less, or raise the cap in Settings.",
+        "That is more than what is left of your monthly cap ($120.00). Give the session less, or raise the cap in Settings.",
       ],
     ] as const) {
       await user.clear(budget);
@@ -620,13 +622,13 @@ describe("Project page", () => {
     await user.type(within(dialog).getByLabelText(/Note for this session/), "try the plan");
     await user.click(within(dialog).getByTestId("confirm-start-session"));
     await waitFor(() => expect(postedCalls(harness, "/sessions")).toHaveLength(1));
-    // The note travels as the session's note (it reaches every brief), the budget in CHF as
-    // typed (w8j-start-truth, W8j-chf-queuedstart: before, in USD at the rate of the press).
+    // The note travels as the session's note (it reaches every brief), the budget in dollars as
+    // typed (w8j-start-truth, W8j-chf-queuedstart: before, turned into another currency at the press).
     expect(postedCalls(harness, "/sessions")[0]?.body).toEqual({
       agentId: "agent_alice",
       projectId: "proj_atlas",
       trigger: "manual",
-      budgetChfMicro: 4_000_000,
+      budgetUsdMicro: 4_000_000,
       note: "try the plan",
     });
     // The person stays on the project page; the dialog says it started and links the session.
@@ -756,7 +758,7 @@ describe("leftovers7-tailrun, wave 13: Start while a plan is drafted (TR-12)", (
       // W15-39 (w15-words): the plan, not "it" (before: "starts once it is ready").
       /^Your agent is drafting a plan; this session starts once the plan is ready\.$/,
     );
-    // Before: 'This session runs "..." (about CHF ...)' and "Starts after the current session".
+    // Before: 'This session runs "..." (about $...)' and "Starts after the current session".
     expect(dialog).not.toHaveTextContent("This session runs");
     expect(dialog).not.toHaveTextContent("Starts after the current session");
     await user.click(within(dialog).getByTestId("confirm-start-session"));
@@ -798,11 +800,11 @@ describe("w15-tail, wave 15 run B: a removed project's page (W15B-02)", () => {
 
 /**
  * l3-money-screens, run L3 (live check 3's L3-run-13): Costs of a project whose only spend was
- * planning read "Savings (not spend) / Context compression / CHF 0.00 · 0 tokens" (design §5
+ * planning read "Savings (not spend) / Context compression / $0.00 · 0 tokens" (design §5
  * rule 5: no zero counts). A line that saved nothing is left out, and so is the box when both did.
  */
 describe("l3-money-screens, run L3", () => {
-  it("L3-run-13: a Savings line that saved nothing is left out; the other stays with its CHF and tokens", async () => {
+  it("L3-run-13: a Savings line that saved nothing is left out; the other stays with its amount and tokens", async () => {
     const harness = createHarness();
     const atlas = harness.daemon.state.costs.proj_atlas;
     if (!atlas) throw new Error("no costs for proj_atlas");
@@ -811,18 +813,18 @@ describe("l3-money-screens, run L3", () => {
       compressionTokens: 0,
       compression: money(0),
       cacheTokens: 1_200_000,
-      cache: money(2_880_000),
+      cache: money(2_304_000),
     };
     renderApp("/projects/proj_atlas/costs", harness);
     const savings = await screen.findByTestId("cost-savings");
     expect(savings).toHaveTextContent("Savings (not spend)");
     expect(savings).toHaveTextContent("Prompt cache");
     expect(within(savings).getByTestId("cost-savings-cache")).toHaveTextContent(
-      "CHF 2.30 · 1,200,000 tokens",
+      "$2.30 · 1,200,000 tokens",
     );
     expect(savings).not.toHaveTextContent("Context compression");
     expect(savings.textContent).not.toMatch(/\b0 tokens/);
-    expect(savings.textContent).not.toContain("CHF 0.00");
+    expect(savings.textContent).not.toContain("$0.00");
   });
 
   it("L3-run-13: a project that saved nothing (only planning ran) shows no Savings box", async () => {
@@ -836,13 +838,13 @@ describe("l3-money-screens, run L3", () => {
       cache: money(0),
     };
     renderApp("/projects/proj_atlas/costs", harness);
-    expect(await screen.findByTestId("cost-total")).toHaveTextContent("CHF 25.00");
+    expect(await screen.findByTestId("cost-total")).toHaveTextContent("$25.00");
     expect(screen.queryByTestId("cost-savings")).toBeNull();
     expect(screen.getByTestId("costs")).not.toHaveTextContent("Savings");
     expect(screen.getByTestId("costs").textContent).not.toMatch(/\b0 tokens/);
   });
 
-  it("L3-run-13: tokens read from the prompt cache that no price covers say the tokens, never 'CHF 0.00' beside them", async () => {
+  it("L3-run-13: tokens read from the prompt cache that no price covers say the tokens, never '$0.00' beside them", async () => {
     const harness = createHarness();
     const atlas = harness.daemon.state.costs.proj_atlas;
     if (!atlas) throw new Error("no costs for proj_atlas");
@@ -855,7 +857,7 @@ describe("l3-money-screens, run L3", () => {
     renderApp("/projects/proj_atlas/costs", harness);
     const line = await screen.findByTestId("cost-savings-cache");
     expect(line).toHaveTextContent(/^63,793 tokens$/);
-    expect(screen.getByTestId("cost-savings").textContent).not.toContain("CHF 0.00");
+    expect(screen.getByTestId("cost-savings").textContent).not.toContain("$0.00");
     expect(screen.queryByTestId("cost-savings-compression")).toBeNull();
   });
 });
@@ -962,6 +964,32 @@ describe("l4-github-merge, run L4", () => {
   });
 });
 
+describe("Costs, to the cent", () => {
+  const bucket = (label: string, usdMicro: number) => ({
+    key: label,
+    label,
+    cost: { usdMicro },
+    runs: 1,
+    accepted: null,
+  });
+  it("eight tasks of $0.0214 read $0.02 each and $0.17 in all, and the page says why", async () => {
+    const harness = createHarness();
+    harness.client.costs = async () => ({
+      ...(await createHarness().client.costs({ projectId: "proj_atlas" })),
+      totals: { usdMicro: 171_200 },
+      byModel: [bucket("m", 171_200)],
+      bySpecialist: [bucket("s", 171_200)],
+      byTask: Array.from({ length: 8 }, (_, i) => bucket(`Page ${i}`, 21_400)),
+    });
+    renderApp("/projects/proj_atlas/costs", harness);
+    expect(await screen.findByTestId("cost-total")).toHaveTextContent("$0.17");
+    expect(within(screen.getByTestId("cost-by-task")).getAllByText("$0.02")).toHaveLength(8);
+    expect(screen.getByTestId("cost-rounded")).toHaveTextContent(
+      "Each figure is rounded to the cent, so a list can differ from the total by a few cents.",
+    );
+  });
+});
+
 describe("w8-github-feed, wave 8", () => {
   it("W8b-left-23: a paused run no run continued yet reads '1 waiting to go on' on Costs, never '0 / 1 (0%)', as the daemon counts it", async () => {
     renderApp("/projects/proj_atlas/costs");
@@ -971,15 +999,15 @@ describe("w8-github-feed, wave 8", () => {
     )
       .getAllByRole("cell")
       .map((c) => c.textContent);
-    // Before: "0 / 1 (0%)" (tries read as runs) or "0 / 0 (0%)". Its cost, USD 0.12 at 0.80, is
-    // CHF 0.096, cut to CHF 0.09 (A01, ADR 0008 amendment of 2026-12-09; before: CHF 0.10).
-    expect(cells).toEqual(["Write the FAQ page", "1", "1 waiting to go on", "—", "CHF 0.09"]);
+    // Before: "0 / 1 (0%)" (tries read as runs) or "0 / 0 (0%)". Its cost, $0.096, reads
+    // to the nearest cent.
+    expect(cells).toEqual(["Write the FAQ page", "1", "1 waiting to go on", "—", "$0.10"]);
     // A bucket with tries and a try in progress says both.
     expect(
       acceptedWords({
         key: "coder",
         label: "the coder",
-        cost: { usdMicro: 1, chfMicro: 1 },
+        cost: { usdMicro: 1 },
         runs: 4,
         accepted: 2,
         tries: 3,
@@ -1005,7 +1033,7 @@ describe("l4-starts-carried, run L4", () => {
     taskTitle: title,
     sessionId: "sess_1",
     kind: "approval",
-    why: `"${title}" paused at the project's budget of CHF 0.06.`,
+    why: `"${title}" paused at the project's budget of $0.06.`,
     steps: [],
     options: ["Cancel task"],
     blocking: true,
@@ -1014,7 +1042,7 @@ describe("l4-starts-carried, run L4", () => {
       key: "task:budget_stop",
       task_id: taskId,
       task_title: title,
-      title: `"${title}" paused at the project's budget of CHF 0.06`,
+      title: `"${title}" paused at the project's budget of $0.06`,
       run_id: "run_1",
       source: "project",
       specialist: "coder",
@@ -1024,7 +1052,6 @@ describe("l4-starts-carried, run L4", () => {
       done: "Half of it.",
       left: ["The rest"],
       no_progress: false,
-      chf_per_usd: 0.8,
       applied_at: null,
     },
     status: "open",
@@ -1038,11 +1065,11 @@ describe("l4-starts-carried, run L4", () => {
     if (!t) throw new Error("fixture changed");
     t.status = "needs_human";
     harness.daemon.state.requests.unshift(atBudget(t.id, t.title) as never);
-    // w8i-fake-drift (W8f-left-39): the project's budget is still the one the card names (CHF
-    // 0.06), as the daemon would have it; the fake now wakes a task whose limit was raised above
+    // w8i-fake-drift (W8f-left-39): the project's budget is still the one the card names
+    // ($0.06), as the daemon would have it; the fake now wakes a task whose limit was raised above
     // its card's, as the daemon's start check does.
     const atlas = harness.daemon.state.projects.find((p) => p.id === "proj_atlas");
-    if (atlas) atlas.budget = { usdMicro: 75_000, chfMicro: 60_000 };
+    if (atlas) atlas.budget = { usdMicro: 60_000 };
     return t;
   };
   const openStart = async (harness: Harness) => {
@@ -1059,7 +1086,7 @@ describe("l4-starts-carried, run L4", () => {
     const dialog = await openStart(harness);
     const box = await within(dialog).findByTestId("start-session-cannot-run");
     expect(within(box).getByTestId("start-session-blocked")).toHaveTextContent(
-      /^Nothing can run: "Decide the versioning scheme" paused at the project's budget of CHF 0\.06; raise it in Settings\.$/,
+      /^Nothing can run: "Decide the versioning scheme" paused at the project's budget of \$0\.06; raise it in Settings\.$/,
     );
     expect(within(box).getByTestId("start-session-unblock")).toHaveTextContent("Open Settings");
     expect(within(box).getByTestId("start-session-unblock")).toHaveAttribute(
@@ -1075,7 +1102,7 @@ describe("l4-starts-carried, run L4", () => {
     const harness = createHarness();
     const motto = pausedAtBudget(harness);
     const tasks = harness.daemon.state.tasks;
-    const base = { ...motto, status: "ready" as const, estimate: money(100_000), dependsOn: [] };
+    const base = { ...motto, status: "ready" as const, estimate: money(80_000), dependsOn: [] };
     tasks.push(
       { ...base, id: "task_rules", title: "Write the club rules", dependsOn: [motto.id] },
       { ...base, id: "task_song", title: "Write the club song", status: "needs_human" },
@@ -1191,7 +1218,6 @@ describe("w8-feed-tail, wave 8: the project header's counts and holds (W8d-left-
         stopped_by: "budget",
         done: "",
         left: [],
-        chf_per_usd: 0.8,
         applied_at: null,
       },
       status: "open",

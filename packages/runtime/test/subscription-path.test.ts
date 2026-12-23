@@ -27,12 +27,10 @@ import {
 } from "../src/session/billing.ts";
 import { planItemFor, SDK_RUN_PROVIDER, SDK_WEB_SEARCH_LINE } from "../src/session/executor.ts";
 import {
-  DEFAULT_PLAN_CHF_MONTHLY,
   DEFAULT_PLAN_USD_MONTHLY,
   describePlanAllowance,
-  parsePlanChfMonthly,
   parsePlanUsdMonthly,
-  planAllowanceOfChf,
+  planAllowanceOf,
   resolvePlanAllowance,
 } from "../src/setup/plan-allowance.ts";
 import { CREDENTIAL_REQUESTS, validateSubscriptionTokenFormat } from "../src/setup/validators.ts";
@@ -755,8 +753,6 @@ describe("the subscription path (ADR 0044)", () => {
       billing_source_id: sub?.id ?? null,
       kind: "subscription",
       usd_micro: 0,
-      chf_micro: 0,
-      rate_chf_per_usd: 0.8,
       plan_usage_share: 0.95,
       model: "claude-sonnet-5-5",
       tokens_in: 0,
@@ -905,11 +901,10 @@ describe("billing sources from the vault", () => {
     // Without any input the subscription row still carries an allowance: the default, so the
     // plan share cap is never silently absent.
     const sub = withBoth.find((r) => r.kind === "subscription");
-    // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF 40.00, its USD at the rate.
+    // sk-carried-nc (W8j-rvcr-allowdefault): the default is $40.00.
     expect(sub?.limits).toEqual({
       planShareCap: 0.95,
       planUsdMicro: DEFAULT_PLAN_USD_MONTHLY * 1_000_000,
-      planChfMicro: DEFAULT_PLAN_CHF_MONTHLY * 1_000_000,
     });
     // Idempotent: the same vault again adds nothing.
     const again = await seedBillingSources({ store, vault: both, humanId: human.id });
@@ -1017,24 +1012,19 @@ describe("billing sources from the vault", () => {
     await store.close();
   });
 
-  it("the plan allowance parses only a positive number of USD and resolves most explicit first", () => {
+  it("the plan allowance parses only a positive amount of dollars and resolves most explicit first", () => {
     expect(parsePlanUsdMonthly("100")).toBe(100);
     expect(parsePlanUsdMonthly(" 12.5 ")).toBe(12.5);
     expect(parsePlanUsdMonthly(50)).toBe(50);
-    for (const bad of ["", "abc", "0", "-5", "1e3", "USD 20", undefined, null, Number.NaN, -1]) {
+    expect(parsePlanUsdMonthly("USD 20")).toBe(20);
+    for (const bad of ["", "abc", "0", "-5", "1e3", "CHF 20", undefined, null, Number.NaN, -1]) {
       expect(parsePlanUsdMonthly(bad)).toBeNull();
     }
-    // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF 40.00, its USD at the rate.
+    // sk-carried-nc (W8j-rvcr-allowdefault): the default is $40.00.
+    expect(DEFAULT_PLAN_USD_MONTHLY).toBe(40);
     expect(resolvePlanAllowance([])).toEqual({
-      usdMonthly: DEFAULT_PLAN_USD_MONTHLY,
-      usdMicro: DEFAULT_PLAN_USD_MONTHLY * 1_000_000,
-      chfMicro: DEFAULT_PLAN_CHF_MONTHLY * 1_000_000,
-      origin: "default",
-    });
-    expect(resolvePlanAllowance([], 1.25)).toEqual({
-      usdMonthly: 32,
-      usdMicro: 32_000_000,
-      chfMicro: 40_000_000,
+      usdMonthly: 40,
+      usdMicro: 40_000_000,
       origin: "default",
     });
     expect(
@@ -1044,25 +1034,31 @@ describe("billing sources from the vault", () => {
         { value: 80, origin: "config" },
       ]),
     ).toEqual({ usdMonthly: 80, usdMicro: 80_000_000, origin: "config" });
-    // w8j-carried-rest (W8j-chf-setupallowance): the default says the CHF ways to set it.
+    // w8j-carried-rest (W8j-chf-setupallowance): the default says the ways to set it.
+    // An earlier version kept the dollars it worked out from francs, with every decimal.
+    expect(resolvePlanAllowance([{ value: 126.582278, origin: "config" }]).usdMonthly).toBe(126.58);
+    expect(resolvePlanAllowance([{ value: "126.582278", origin: "env" }]).usdMonthly).toBe(126.58);
+    expect(resolvePlanAllowance([{ value: "126.582278", origin: "flag" }]).origin).toBe("default");
     expect(describePlanAllowance(resolvePlanAllowance([]))).toMatch(
-      /^plan allowance CHF 40\.00 a month \(default; set it with fr setup --plan-chf-monthly or in Settings/,
+      /^plan allowance \$40\.00 a month \(default; set it with fr setup --plan-usd-monthly or in Settings/,
     );
     expect(describePlanAllowance(resolvePlanAllowance([{ value: "120", origin: "flag" }]))).toBe(
-      "plan allowance USD 120/month from --plan-usd-monthly",
+      "plan allowance $120.00 a month from --plan-usd-monthly",
     );
-    // w8j-carried-rest (W8j-chf-setupallowance): an allowance typed in CHF is said in that CHF.
-    expect(describePlanAllowance(planAllowanceOfChf(160, 1.25, "flag"))).toBe(
-      "plan allowance CHF 160.00 a month from --plan-chf-monthly",
+    // w8j-carried-rest (W8j-chf-setupallowance): an allowance is said as it was typed.
+    expect(describePlanAllowance(planAllowanceOf(160, "flag"))).toBe(
+      "plan allowance $160.00 a month from --plan-usd-monthly",
     );
-    expect(describePlanAllowance(planAllowanceOfChf(160, 0.8, "prompt"))).toBe(
-      "plan allowance CHF 160.00 a month as entered",
+    expect(describePlanAllowance(planAllowanceOf(160, "prompt"))).toBe(
+      "plan allowance $160.00 a month as entered",
     );
-    expect(parsePlanChfMonthly("160")).toBe(160);
-    expect(parsePlanChfMonthly(" CHF 160,50 ")).toBe(160.5);
-    // A01 fixup1 (W8j-lce-budgetround): more than two decimals names no centime and is refused
-    // (before, "chf 99.999" was kept as CHF 100.00, above what was typed).
-    expect(parsePlanChfMonthly("chf 99.99")).toBe(99.99);
+    expect(parsePlanUsdMonthly("160")).toBe(160);
+    expect(parsePlanUsdMonthly(" $160,50 ")).toBe(160.5);
+    // A comma before three digits separates thousands, as in every typed amount.
+    expect(parsePlanUsdMonthly("$1,250")).toBe(1_250);
+    // A01 fixup1 (W8j-lce-budgetround): more than two decimals names no cent and is refused
+    // (before, "99.999" was kept as $100.00, above what was typed).
+    expect(parsePlanUsdMonthly("$99.99")).toBe(99.99);
     for (const bad of [
       "",
       "abc",
@@ -1070,15 +1066,16 @@ describe("billing sources from the vault", () => {
       "0.001",
       "-5",
       "1,2,3",
-      "USD 20",
-      "chf 99.999",
+      // Another currency is not a number of dollars.
+      "chf 99.99",
+      "€20",
+      "$99.999",
       "160.005",
-      "160,005",
       160.005,
       undefined,
       null,
     ]) {
-      expect(parsePlanChfMonthly(bad)).toBeNull();
+      expect(parsePlanUsdMonthly(bad)).toBeNull();
     }
   });
 
@@ -1120,9 +1117,8 @@ describe("fr setup with a subscription token", () => {
       subscription: true,
       apiKey: true,
       planAllowance: {
-        usdMonthly: 50,
-        usdMicro: 50_000_000,
-        chfMicro: 40_000_000,
+        usdMonthly: 40,
+        usdMicro: 40_000_000,
         origin: "default",
       },
     });
@@ -1138,7 +1134,7 @@ describe("fr setup with a subscription token", () => {
     );
     expect(billingSourcesLine(report.sources)).toContain("API key (anthropic_api_key)");
     expect(billingSourcesLine(report.sources)).toContain(
-      "plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)",
+      "plan allowance $40.00 a month (default; set it with fr setup --plan-usd-monthly or in Settings, Claude subscription allowance)",
     );
   });
 
@@ -1158,7 +1154,7 @@ describe("fr setup with a subscription token", () => {
     });
     expect(first.config.subscription).toEqual({ planUsdMonthly: 120 });
     expect(billingSourcesLine(first.sources)).toContain(
-      "plan allowance USD 120/month from --plan-usd-monthly",
+      "plan allowance $120.00 a month from --plan-usd-monthly",
     );
     // The next run without the flag reads it back from the config file.
     const second = await runSetup(vault, { nonInteractive: true, env });
@@ -1188,7 +1184,7 @@ describe("fr setup with a subscription token", () => {
         err = e;
       }
       expect(isForerunnerError(err, "validation")).toBe(true);
-      expect(String((err as Error).message)).toMatch(/positive number of USD per month/);
+      expect(String((err as Error).message)).toMatch(/positive amount of dollars per month/);
       expect(await fresh.list()).toEqual([]);
     }
   });
@@ -1210,7 +1206,7 @@ describe("fr setup with a subscription token", () => {
       return { asked, prompt };
     };
     // GitHub skipped, Anthropic skipped, the token pasted at the third question, the
-    // allowance at the fourth (in CHF since w8j-carried-rest: CHF 120 at 0.80 allows USD 150).
+    // allowance at the fourth.
     const a = scripted(["", "", OAUTH, "120"]);
     const vaultA = new MemoryVault({});
     const reportA = await runSetup(vaultA, {
@@ -1233,14 +1229,13 @@ describe("fr setup with a subscription token", () => {
       subscription: true,
       apiKey: false,
       planAllowance: {
-        usdMonthly: 150,
-        usdMicro: 150_000_000,
-        chfMicro: 120_000_000,
+        usdMonthly: 120,
+        usdMicro: 120_000_000,
         origin: "prompt",
       },
     });
     expect(reportA.results.planAllowance?.ok).toBe(true);
-    expect(reportA.config.subscription).toEqual({ planUsdMonthly: 150, planChfMonthly: 120 });
+    expect(reportA.config.subscription).toEqual({ planUsdMonthly: 120 });
     // The token pasted at the Anthropic step: validated there, stored once, the token
     // question skipped, the allowance question still asked and left at the default.
     const b = scripted(["", OAUTH, ""]);
@@ -1260,7 +1255,7 @@ describe("fr setup with a subscription token", () => {
     expect(reportB.results.subscription).toBeUndefined();
     expect(reportB.stored).toEqual([SECRET_NAMES.anthropicOauth]);
     expect(reportB.skipped).toEqual(["github"]);
-    expect(reportB.sources.planAllowance).toMatchObject({ usdMonthly: 50, origin: "default" });
+    expect(reportB.sources.planAllowance).toMatchObject({ usdMonthly: 40, origin: "default" });
     expect(reportB.results.planAllowance).toBeUndefined();
     expect(reportB.config.subscription).toBeUndefined();
     // An answer that is not a number: said so in the results, the default applies.
@@ -1273,7 +1268,7 @@ describe("fr setup with a subscription token", () => {
     });
     expect(reportC.results.planAllowance?.ok).toBe(false);
     expect(reportC.results.planAllowance?.problems[0]).toMatch(/positive number/);
-    expect(reportC.sources.planAllowance).toMatchObject({ usdMonthly: 50, origin: "default" });
+    expect(reportC.sources.planAllowance).toMatchObject({ usdMonthly: 40, origin: "default" });
     // Without a subscription source the allowance is never asked for.
     const d = scripted(["", "", ""]);
     const reportD = await runSetup(new MemoryVault({}), {
@@ -1300,9 +1295,8 @@ describe("fr setup with a subscription token", () => {
       subscription: true,
       apiKey: false,
       planAllowance: {
-        usdMonthly: 50,
-        usdMicro: 50_000_000,
-        chfMicro: 40_000_000,
+        usdMonthly: 40,
+        usdMicro: 40_000_000,
         origin: "default",
       },
     });

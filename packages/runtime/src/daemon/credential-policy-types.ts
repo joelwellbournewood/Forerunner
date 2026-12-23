@@ -39,7 +39,7 @@ export const CredentialPolicyRowView = z.object({
   stopped: z.boolean(),
   /** Where its state is fixed (the setup assistant, the allowance); null when nothing to do. */
   link: LinkView.nullable(),
-  /** This month: "34% of this month's allowance used", "CHF 2.10 this month". */
+  /** This month: "34% of this month's allowance used", "$2.10 this month". */
   month: z.string(),
 });
 export type CredentialPolicyRowView = z.infer<typeof CredentialPolicyRowView>;

@@ -433,26 +433,26 @@ describe("the fast-mode decision", () => {
 
   it("the effect sentence names the surcharge both ways, from the price table in force", () => {
     expect(fastModeEffect(true)).toBe(
-      "Opus runs of this project on an API key are requested in fast mode at about CHF 6.40 / 32.00 per million input / output tokens instead of CHF 3.20 / 16.00, a 2x surcharge; a subscription ignores it (API only)",
+      "Opus runs of this project on an API key are requested in fast mode at about $8.00 / $40.00 per million input / output tokens instead of $4.00 / $20.00, a 2x surcharge; a subscription ignores it (API only)",
     );
     expect(fastModeEffect(false)).toBe(
-      "Opus runs of this project go back to the standard speed at about CHF 3.20 / 16.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 6.40 / 32.00) stops",
+      "Opus runs of this project go back to the standard speed at about $4.00 / $20.00 per million input / output tokens; the fast-mode surcharge (2x, about $8.00 / $40.00) stops",
     );
     const corrected = mergePricing(BUILTIN_PRICING, {
       "claude-opus-5-5-fast": { input_per_mtok_usd: 30, output_per_mtok_usd: 150 },
     });
-    expect(fastModeEffect(true, corrected)).toContain("about CHF 24.00 / 120.00");
+    expect(fastModeEffect(true, corrected)).toContain("about $30.00 / $150.00");
     expect(fastModeEffect(true, corrected)).toContain("7.5x");
   });
 
-  it("the price reads in CHF at the day's rate, never in USD (W15-47, design §5 rule 7)", () => {
-    const on = fastModeEffect(true, BUILTIN_PRICING, 0.9);
-    expect(on).toContain("at about CHF 7.20 / 36.00 per million input / output tokens");
-    expect(on).toContain("instead of CHF 3.60 / 18.00, a 2x surcharge");
-    expect(fastModeEffect(false, BUILTIN_PRICING, 0.9)).toContain(
-      "the fast-mode surcharge (2x, about CHF 7.20 / 36.00) stops",
+  it("the price reads with the dollar sign, never as USD (W15-47, design §5 rule 7)", () => {
+    const on = fastModeEffect(true, BUILTIN_PRICING);
+    expect(on).toContain("at about $8.00 / $40.00 per million input / output tokens");
+    expect(on).toContain("instead of $4.00 / $20.00, a 2x surcharge");
+    expect(fastModeEffect(false, BUILTIN_PRICING)).toContain(
+      "the fast-mode surcharge (2x, about $8.00 / $40.00) stops",
     );
-    expect(fastModeDescription(BUILTIN_PRICING, 0.9)).not.toMatch(/USD/);
+    expect(fastModeDescription(BUILTIN_PRICING)).not.toMatch(/USD/);
     expect(fastModeDescription()).not.toMatch(/USD/);
   });
 });

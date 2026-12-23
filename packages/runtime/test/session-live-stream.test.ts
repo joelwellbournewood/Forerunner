@@ -11,7 +11,7 @@ import { removeHomes } from "./helpers.ts";
  * The session page's steps and spend move while a task runs (design §3.7, §4.14). Before, the
  * runner wrote steps and spend only at the session's end and the stream of
  * `GET /sessions/:id/events` carried session events only, so the page read "Steps 0 / 200" and
- * "CHF 0.00" for the whole run. Now each step updates the row and the stream sends the row as a
+ * "$0.00" for the whole run. Now each step updates the row and the stream sends the row as a
  * `session.changed` frame when its steps, spend or status change.
  */
 const REGISTRY = join(process.cwd(), "evals", "registry");

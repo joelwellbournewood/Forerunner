@@ -26,7 +26,6 @@ import {
 } from "@forerunner/runtime/daemon/task-words";
 import { helperEntry } from "@forerunner/runtime/helpers/entry";
 import { PRIORITY_VALUES } from "@forerunner/runtime/priority";
-import { formatChf } from "../src/lib/money.ts";
 
 /** The daemon's task row and status, as `task-words` reads them (the UI has no state package). */
 type TaskRow = Parameters<typeof taskDisplay>[0];
@@ -99,7 +98,7 @@ export interface FakeTaskMeta {
    * daemon's `TaskDisplayContext.moneyLine` reads it (`RuntimeApp.outerLine`): their ready tasks
    * wait ("Waits: this month's cap is past 80%") and the status line says so. A test sets one.
    */
-  moneyLines?: Map<string, { level: "month" | "project"; capChfMicro?: number }>;
+  moneyLines?: Map<string, { level: "month" | "project"; capUsdMicro?: number }>;
 }
 
 export function createTaskMeta(tasks: readonly TaskView[]): FakeTaskMeta {
@@ -134,7 +133,6 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
     claim_expires: t.claimExpires,
     depends_on: t.dependsOn,
     budget_usd_micro: t.budget.usdMicro,
-    budget_chf_micro: t.budget.chfMicro,
     est_cost_usd_micro: t.estimate.usdMicro,
     actual_cost_usd_micro: t.actual.usdMicro,
     owner_agent_id: null,
@@ -489,10 +487,6 @@ export function fakeTaskDetail(
             },
             mine.find((p) => p.id === r.parentRunId)?.outcome ?? null,
             r.cost,
-            (u) =>
-              formatChf(
-                Math.round(u * (r.cost.usdMicro > 0 ? r.cost.chfMicro / r.cost.usdMicro : 0.8)),
-              ),
           ),
         );
       return helpers.length ? { helpers } : {};

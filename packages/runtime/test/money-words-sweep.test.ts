@@ -4,18 +4,18 @@ import { join, relative, toPosix } from "@forerunner/platform/paths";
 import { describe, expect, it } from "vitest";
 
 /**
- * A01 fix-up 2 (never cut: money, a false sentence the person reads; ADR 0008 amendment of
- * 2026-12-09, point 1). Since the floor, an amount of 5,000 to 9,999 micro-CHF formats as "CHF
- * 0.00" (half-up said CHF 0.01), so a figure printed without `moneyWords` (or `aboutWords`,
- * `chfWords`, `chfMicroWords`, `chfWordsAt`) says money that was spent as none. The review of
- * fix-up 1 found the critic's session review doing it; the sweep found the same in the session
- * log's review, start and joined lines, the drawer's run line, the switch lines, a plan's approval
- * steps, the chat's facts, the calibration notice, the model watch, the summary's correction and
- * the email's Cost. This guard counts, per source file, the CHF formatter calls with none of those
- * words on their line or the two before it, and holds each file to the calls this sweep read and
- * kept, each for the reason given: a new bare call, or a fixed site put back, fails here. The
- * behaviour at each fixed site is tested in under-a-centime-a01.test.ts, session-review-inbox,
- * the critic's session-review-a01-fixup2 and the email command tests.
+ * A01 fix-up 2 (never cut: money, a false sentence the person reads; ADR 0128). `formatUsd` says an
+ * amount to the nearest cent, so an amount above zero under a cent reads "$0.00" or "$0.01"; a
+ * person reads "less than $0.01" there, which `usdWords`, `usdWordsFirst`, `aboutUsd` and
+ * `shareWords` say. A figure printed without them says money that was spent as none: the critic's
+ * session review did it, and the sweep found the same in the session log's review, start and joined
+ * lines, the drawer's run line, the switch lines, a plan's approval steps, the chat's facts, the
+ * calibration notice, the model watch, the summary's correction and the email's Cost. This guard
+ * counts, per source file, the plain formatter's calls with none of those words on their line or
+ * the two before it, and holds each file to the calls that were read and kept, each for the reason
+ * given: a new plain call, or a fixed site put back, fails here. The behaviour at each fixed site is
+ * tested in under-a-centime-a01.test.ts, session-review-inbox, the critic's
+ * session-review-a01-fixup2 and the email command tests.
  */
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SOURCES = [
@@ -26,120 +26,119 @@ const SOURCES = [
   "apps/ui/src",
   "apps/approvals-web/src",
 ];
-const CALL = /\b(?:formatChf|chfText|formatChfMicro|chfOf)\(/g;
-const WORDS = /\b(?:moneyWords|aboutWords|moneyWordsFirst|chfWords|chfMicroWords|chfWordsAt)\(/;
-const DEFINITION =
-  /^\s*(?:export )?(?:function|const) (?:formatChf|chfText|formatChfMicro|chfOf)\b/;
+const CALL = /\b(?:formatUsd|formatUsdShort|formatAmount)\(/g;
+const WORDS = /\b(?:usdWords|usdWordsFirst|aboutUsd|shareWords)\(/;
+const DEFINITION = /^\s*(?:export )?(?:function|const) (?:formatUsd|formatUsdShort|formatAmount)\b/;
 
-/** The calls each file keeps, and why each says no amount above zero as CHF 0.00. */
+/** The calls each file keeps, and why no amount above zero reads $0.00 there. */
 const KEPT: Record<string, { calls: number; why: string }> = {
-  "packages/runtime/src/conversation/agent.ts": {
+  "packages/runtime/src/conversation/depth.ts": {
     calls: 1,
-    why: "a chat turn's budget, a configured figure of whole centimes",
+    why: 'an "at most", rounded up to whole cents',
   },
   "packages/runtime/src/daemon/event-lines.ts": {
-    calls: 8,
-    why: "the lines' `chf` helpers (each use wrapped), the helper lines' formatter (capWords and helperEntry wrap it), the session's budget the person set, and a ChfAmount pair the oversize words wrap",
+    calls: 2,
+    why: "the session's budget the person set, and a UsdAmount pair the oversize words say with usdWords",
   },
   "packages/runtime/src/daemon/oversize-view.ts": {
-    calls: 2,
-    why: "ChfAmount pairs: `about` and `plain` in oversize-words say them with moneyWords",
+    calls: 1,
+    why: "a UsdAmount pair: `about` and `plain` in oversize-words say it with aboutUsd and usdWords",
   },
   "packages/runtime/src/daemon/plan-tasks.ts": {
     calls: 2,
-    why: "ChfAmount pairs for the oversize and review-may-wait words, which wrap them",
+    why: "UsdAmount pairs for the oversize and review-may-wait words, which say them with usdWords",
+  },
+  "packages/runtime/src/daemon/run-words.ts": {
+    calls: 1,
+    why: "the monthly check's own budget, a configured figure",
   },
   "packages/runtime/src/daemon/server.ts": {
     calls: 2,
-    why: "a task budget's ChfAmount pair, and what is left of a budget, already cut to whole centimes (leftMoney)",
+    why: "a task budget's UsdAmount pair, and what is left of a budget, already cut to whole cents (leftMoney)",
+  },
+  "packages/runtime/src/daemon/settings-view.ts": {
+    calls: 2,
+    why: "the app's own defaults, whole dollars",
   },
   "packages/runtime/src/daemon/start-gate.ts": {
     calls: 3,
-    why: "the start's budget the person set and the month's cap, whole centimes",
-  },
-  "packages/runtime/src/daemon/task-display.ts": {
-    calls: 1,
-    why: "the helpers' formatter, wrapped by helperEntry",
+    why: "the start's budget the person set and what is left of the month's cap, whole cents",
   },
   "packages/runtime/src/daemon/views.ts": {
-    calls: 4,
-    why: "costQuoteOf's match key (never shown), lineOf's `chf` helper (each use wrapped), and what is left of a budget, already cut to whole centimes",
-  },
-  "packages/runtime/src/loop/commands.ts": {
-    calls: 3,
-    why: "a parser of typed CHF named chfOf, not a formatter",
-  },
-  "packages/runtime/src/models/watch.ts": {
     calls: 1,
-    why: "the eval budget, a configured ceiling",
+    why: "what is left of a budget, already cut to whole cents",
   },
-  "packages/runtime/src/money-words.ts": {
+  "packages/runtime/src/models/fast-mode.ts": {
     calls: 1,
-    why: "chfText itself, which chfMicroWords and chfWordsAt wrap",
+    why: "a price per million tokens from the price table, not an amount spent",
   },
   "packages/runtime/src/notifications/producers.ts": {
     calls: 2,
-    why: "a cap the person typed, whole centimes",
-  },
-  "packages/runtime/src/registry/approval.ts": {
-    calls: 2,
-    why: "an eval set's ceiling and budget, configured figures",
-  },
-  "packages/runtime/src/session/budget-card.ts": {
-    calls: 4,
-    why: "the card's local chfText, which wraps moneyWords",
-  },
-  "packages/runtime/src/session/executor.ts": {
-    calls: 12,
-    why: "the executor's private chfText, which wraps moneyWords",
-  },
-  "packages/runtime/src/session/intake.ts": {
-    calls: 1,
-    why: "an audit note's figure, not a sentence the person reads",
+    why: "a cap the person typed, whole cents",
   },
   "packages/runtime/src/session/result.ts": {
     calls: 3,
-    why: "ChfAmount pairs the oversize words wrap",
+    why: "UsdAmount pairs the oversize words say with usdWords",
   },
   "packages/runtime/src/session/start-missed.ts": {
     calls: 3,
-    why: "what is left of the month's cap, cut to whole centimes, and the formatter the caller gives (chfWordsAt)",
+    why: "what is left of the month's cap, cut to whole cents, and the formatter the caller gives (usdWords)",
+  },
+  "packages/runtime/src/setup/francs-in-records.ts": {
+    calls: 1,
+    why: "a figure of an older record, written in whole cents",
+  },
+  "packages/runtime/src/setup/francs-to-dollars.ts": {
+    calls: 2,
+    why: "a limit the person set, in whole cents",
   },
   "packages/runtime/src/setup/plan-allowance.ts": {
     calls: 1,
     why: "an allowance the person typed",
   },
-  "packages/critic/src/session-review.ts": {
-    calls: 12,
-    why: "the review's chfText, which wraps moneyWords (session-review-a01-fixup2.test.ts)",
-  },
-  "packages/capabilities/src/email/commands.ts": {
-    calls: 2,
-    why: "the per-email cap the person set",
-  },
-  "packages/capabilities/src/email/money.ts": {
+  "packages/commands/src/change-card.ts": {
     calls: 1,
-    why: "formatUsdMicroAsChf itself, kept for the cap's USD; costs and estimates use usdMicroAsChfWords",
+    why: "a budget the change sets, typed in whole cents",
+  },
+  "packages/commands/src/commands/budget.ts": {
+    calls: 5,
+    why: "a budget the person set or sets, whole cents",
+  },
+  "packages/commands/src/commands/session.ts": {
+    calls: 3,
+    why: "the start's budget the person set, whole cents",
   },
   "packages/commands/src/commands/settings.ts": {
-    calls: 1,
-    why: "a session cap the person typed",
+    calls: 2,
+    why: "a session cap and an amount the person typed",
   },
-  "apps/ui/src/lib/intake-card.ts": {
-    calls: 3,
-    why: "a reader of a task's CHF named chfOf, not a formatter",
+  "packages/commands/src/commands/task.ts": {
+    calls: 1,
+    why: "a task's budget the person typed",
   },
   "apps/ui/src/mobile/change-card.ts": {
+    calls: 5,
+    why: "a budget on a change card, typed in whole cents",
+  },
+  "apps/ui/src/mobile/screens/RemoteScreen.tsx": {
     calls: 1,
-    why: "a budget on a change card, typed in whole centimes",
+    why: "an amount the person typed",
+  },
+  "apps/ui/src/pages/PlanAllowanceSection.tsx": {
+    calls: 1,
+    why: "an allowance the person typed",
   },
   "apps/ui/src/pages/SessionPage.tsx": {
     calls: 2,
-    why: "a line's part in whole centimes above zero; under a centime the page says less than CHF 0.01",
+    why: "a line's part in whole cents above zero; under a cent the page says less than $0.01",
   },
   "apps/ui/src/pages/SettingsFields.tsx": {
-    calls: 1,
-    why: "the run budget's fixed most",
+    calls: 4,
+    why: "budgets and limits the person typed, and the run budget's fixed most",
+  },
+  "apps/ui/src/pages/SettingsPage.tsx": {
+    calls: 2,
+    why: "a setting's amount, typed in whole cents",
   },
   "apps/ui/src/pages/SetupPage.tsx": {
     calls: 2,
@@ -148,6 +147,14 @@ const KEPT: Record<string, { calls: number; why: string }> = {
   "apps/ui/src/pages/UpdatesPage.tsx": {
     calls: 1,
     why: "the eval budget, a configured ceiling",
+  },
+  "apps/ui/src/pages/project/StartSessionDialog.tsx": {
+    calls: 1,
+    why: "the budget field's own figure, whole cents",
+  },
+  "apps/ui/src/pages/project/TaskDrawer.tsx": {
+    calls: 1,
+    why: "the budget field's own figure, whole cents",
   },
 };
 
@@ -184,18 +191,18 @@ function bareCalls(): Record<string, { calls: number; lines: string[] }> {
   return found;
 }
 
-describe("A01 fix-up 2: no CHF figure is printed without the words for under a centime", () => {
+describe("A01 fix-up 2: no dollar figure is printed without the words for under a cent", () => {
   it("each file keeps only the bare formatter calls this sweep read, each for its reason", () => {
     const found = bareCalls();
     for (const [file, { calls, lines }] of Object.entries(found)) {
       const kept = KEPT[file];
       expect(
         kept,
-        `${file} formats CHF without moneyWords/aboutWords/chfMicroWords/chfWordsAt: an amount above zero under a centime would read "CHF 0.00". Wrap it, or add the file here with the reason it never is:\n${lines.join("\n")}`,
+        `${file} formats an amount without usdWords/usdWordsFirst/aboutUsd/shareWords: an amount above zero under a cent would read "$0.00". Wrap it, or add the file here with the reason it never is:\n${lines.join("\n")}`,
       ).toBeDefined();
       expect(
         calls,
-        `${file}: ${calls} bare CHF formatter calls, ${kept?.calls} kept (${kept?.why}). A new one, or a fixed site put back:\n${lines.join("\n")}`,
+        `${file}: ${calls} bare formatter calls, ${kept?.calls} kept (${kept?.why}). A new one, or a fixed site put back:\n${lines.join("\n")}`,
       ).toBe(kept?.calls);
     }
     // A file wrapped since (or gone) leaves the list.
@@ -204,9 +211,10 @@ describe("A01 fix-up 2: no CHF figure is printed without the words for under a c
   });
 
   it("the guard sees a bare call and the words that wrap one", () => {
-    expect("Spent: formatChf(n), chfOf(u, rate)".match(CALL)).toHaveLength(2);
-    expect(WORDS.test("Spent: chfMicroWords(n)")).toBe(true);
-    expect(WORDS.test("moneyWords(chfOf(n, rate), n)")).toBe(true);
-    expect(DEFINITION.test("export function chfOf(usdMicro: number) {")).toBe(true);
+    expect("Spent: formatUsd(n), formatUsdShort(u), formatAmount(m)".match(CALL)).toHaveLength(3);
+    expect("Spent: usdWords(n)".match(CALL)).toBeNull();
+    for (const words of ["usdWords(n)", "usdWordsFirst(n)", "aboutUsd(n)", "shareWords(parts)"])
+      expect(WORDS.test(`Spent: ${words}`)).toBe(true);
+    expect(DEFINITION.test("export function formatUsd(micro: number): string {")).toBe(true);
   });
 });

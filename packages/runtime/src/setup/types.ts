@@ -1,4 +1,4 @@
-import { CHF_TWO_DECIMALS, numberHasMoreThanTwoDecimals } from "@forerunner/billing/cents";
+import { numberHasMoreThanTwoDecimals, TWO_DECIMALS } from "@forerunner/billing/cents";
 import { z } from "zod";
 
 /**
@@ -105,19 +105,13 @@ export const SETUP_ROUTES = {
 
 /**
  * Settings → Claude subscription allowance (U-052; `plan-allowance-routes.ts`): the plan
- * allowance of ADR 0044, entered in CHF, stored in USD as the runtime expects.
+ * allowance of ADR 0044, in dollars.
  */
 export const PlanAllowanceView = z.object({
   /** A Claude subscription token is saved: the allowance applies to it. */
   subscription: z.boolean(),
-  /** USD of API-equivalent usage per month: the CHF set at `chfPerUsd` (w8j-chf-budgets). */
+  /** Dollars of API-equivalent usage per month: the amount set. */
   usdMonthly: z.number(),
-  /**
-   * The CHF the person set (w8j-chf-budgets: kept as set); an allowance given in USD (a flag,
-   * the environment, the default, an earlier version's field) at `chfPerUsd`.
-   */
-  chfMonthly: z.number(),
-  chfPerUsd: z.number(),
   /** Where the value in force came from: `default`, `config` (this field), `env`, ... */
   origin: z.string(),
   /** `FORERUNNER_PLAN_USD_MONTHLY` (or the composition) sets it and the field cannot. */
@@ -135,20 +129,20 @@ export type PlanAllowanceView = z.infer<typeof PlanAllowanceView>;
 
 export const PlanAllowanceBody = z.object({
   /**
-   * CHF per month: a positive amount, at most CHF 100,000, with at most two decimals (A01 fixup1,
-   * ADR 0008 amendment of 2026-12-09, point 3: before, 160.005 was kept as CHF 160.01).
+   * Dollars per month: a positive amount, at most $100,000, with at most two decimals (A01 fixup1,
+   * ADR 0008 amendment of 2026-12-09, point 3: before, 160.005 was kept as $160.01).
    */
-  chfMonthly: z
+  usdMonthly: z
     .number()
     .positive()
     .max(100_000)
-    .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: CHF_TWO_DECIMALS }),
+    .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: TWO_DECIMALS }),
 });
 export type PlanAllowanceBody = z.infer<typeof PlanAllowanceBody>;
 
 export const PLAN_ALLOWANCE_ROUTES = {
   planAllowance:
-    "GET /settings/plan-allowance (PlanAllowanceView: the Claude subscription's monthly allowance as the CHF set and in USD at the day's rate, where it comes from, whether the environment overrides it; U-052)",
+    "GET /settings/plan-allowance (PlanAllowanceView: the Claude subscription's monthly allowance, where it comes from, whether the environment overrides it; U-052)",
   setPlanAllowance:
-    "POST /settings/plan-allowance { chfMonthly } (PlanAllowanceView: the CHF kept in config.json and on the subscription billing row, its USD at the day's rate, in force for the next pick; 400 validation for a non-positive amount, and with details.reason chf_decimals for more than two decimals; 409 when FORERUNNER_PLAN_USD_MONTHLY decides)",
+    "POST /settings/plan-allowance { usdMonthly } (PlanAllowanceView: the amount kept in config.json and on the subscription billing row, in force for the next pick; 400 validation for a non-positive amount, and with details.reason usd_decimals for more than two decimals; 409 when FORERUNNER_PLAN_USD_MONTHLY decides)",
 } as const;

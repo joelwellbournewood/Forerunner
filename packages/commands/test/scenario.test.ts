@@ -16,7 +16,7 @@ describe("spec R: from the Android app a simulated user switches project, raises
   it("one sentence -> three commands -> one change card -> one tap on the phone -> one change log entry", async () => {
     const w = await world();
     const text =
-      "switch to the game, give it 15 francs until tomorrow and start a session on my PC";
+      "switch to the game, give it 15 dollars until tomorrow and start a session on my PC";
     const parsed = await new IntentParser(w.registry).parse(text, {
       source: "chat",
       timezone: TZ,
@@ -42,7 +42,7 @@ describe("spec R: from the Android app a simulated user switches project, raises
       await w.executor.confirm(p.pendingId, { kind: "tap", by: { kind: "human", id: w.human.id } }),
     );
     expect(r.sentence).toBe(
-      "Switched the active project to Game. Undo. Raised tonight's session budget for Game from CHF 5.00 to CHF 15.00, until 06:00. Undo. Sent a start for Game to your PC (up to CHF 15.00); it picks it up in seconds.",
+      "Switched the active project to Game. Undo. Raised tonight's session budget for Game from $5.00 to $15.00, until 06:00. Undo. Sent a start for Game to your PC (up to $15.00); it picks it up in seconds.",
     );
     const rows = await w.store.changeLog.list();
     expect(rows.length).toBe(1);
@@ -57,7 +57,7 @@ describe("spec R: from the Android app a simulated user switches project, raises
     );
     expect((await w.store.project.mustGet(w.game.id)).settings[SESSION_OVERRIDE_KEY]).toMatchObject(
       {
-        cap_chf_micro: 15_000_000,
+        cap_usd_micro: 15_000_000,
         expires_at: TOMORROW_0600,
       },
     );
@@ -66,7 +66,7 @@ describe("spec R: from the Android app a simulated user switches project, raises
     expect(remote[0]).toMatchObject({
       device_id: w.phone.id,
       command: "session.start",
-      params: { agentId: w.agent.id, projectId: w.game.id, budgetUsdMicro: 18_750_000 },
+      params: { agentId: w.agent.id, projectId: w.game.id, budgetUsdMicro: 15_000_000 },
     });
     expect(w.ports.starts).toEqual([]);
     // The other human on the shared project sees it.
@@ -80,7 +80,7 @@ describe("phase 5 gate: every settings change can be made by voice, chat or the 
   it("budget.set by ui, chat and voice logs the same commands, before, after and sentence", async () => {
     const w = await world();
     const by = { kind: "human", id: w.human.id } as const;
-    const params = { scope: "session", amountChf: 20 };
+    const params = { scope: "session", amountUsd: 20 };
     const ui = done(
       await w.executor.execute({
         name: "budget.set",
@@ -93,7 +93,7 @@ describe("phase 5 gate: every settings change can be made by voice, chat or the 
     const chatPending = await w.executor.execute({
       name: "budget.set",
       params,
-      ctx: w.ctx({ source: "chat", wordsUsed: "give it 20 francs" }),
+      ctx: w.ctx({ source: "chat", wordsUsed: "give it 20 dollars" }),
     });
     if (chatPending.status !== "pending") throw new Error("expected pending");
     const chat = done(await w.executor.confirmByText(chatPending.pendingId, "yes", by));
@@ -101,7 +101,7 @@ describe("phase 5 gate: every settings change can be made by voice, chat or the 
     const voicePending = await w.executor.execute({
       name: "budget.set",
       params,
-      ctx: w.ctx({ source: "voice", wordsUsed: "gib ihm zwanzig Franken" }),
+      ctx: w.ctx({ source: "voice", wordsUsed: "gib ihm zwanzig Dollar" }),
     });
     if (voicePending.status !== "pending") throw new Error("expected pending");
     const voice = done(await w.executor.confirmByText(voicePending.pendingId, "ja", by));
@@ -128,8 +128,8 @@ describe("phase 5 gate: every settings change can be made by voice, chat or the 
     expect(rows.map((r) => r.source)).toEqual(["ui", "chat", "voice"]);
     expect(rows.map((r) => r.words_used)).toEqual([
       "",
-      "give it 20 francs",
-      "gib ihm zwanzig Franken",
+      "give it 20 dollars",
+      "gib ihm zwanzig Dollar",
     ]);
     await w.store.close();
   });
@@ -139,14 +139,14 @@ describe("phase 5 gate: every settings change can be made by voice, chat or the 
     const agentCtx = w.ctx({ actor: { kind: "agent", id: w.agent.id }, source: "api" });
     const within = await w.executor.execute({
       name: "budget.set",
-      params: { scope: "session", amountChf: 20 },
+      params: { scope: "session", amountUsd: 20 },
       ctx: agentCtx,
     });
     expect(within.status).toBe("pending");
     expect((within as { decision: string }).decision).toBe("needs_yes");
     const above = await w.executor.execute({
       name: "budget.set",
-      params: { scope: "session", amountChf: 500 },
+      params: { scope: "session", amountUsd: 500 },
       ctx: agentCtx,
     });
     expect((above as { decision: string }).decision).toBe("needs_device");

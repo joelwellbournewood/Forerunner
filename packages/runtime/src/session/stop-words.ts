@@ -1,8 +1,7 @@
-import { formatChf, usdToChfMicro } from "@forerunner/billing";
+import { usdWords } from "@forerunner/billing";
 import { type StopBy, stopByOf } from "../enforcement/killswitch.ts";
 import type { BudgetStopSource } from "./budget-pause.ts";
 import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "./credential-wait.ts";
-import { moneyWords } from "./money-words.ts";
 
 /**
  * How a session ended, in the person's words (core-experience design §3.7, §4.9). Stop now,
@@ -117,14 +116,11 @@ export function lineLevelOf(stopReason: string | null | undefined): OuterLineLev
 }
 
 /**
- * The limit whose 80% line was passed, with its amount when known ("this month's cap of CHF
- * 1.00", "the project's budget of CHF 1.00", "your Claude subscription's share").
+ * The limit whose 80% line was passed, with its amount when known ("this month's cap of $1.00", "the project's budget of $1.00", "your Claude subscription's share").
  */
-export function lineLimitWords(level: OuterLineLevel, capChfMicro?: number): string {
+export function lineLimitWords(level: OuterLineLevel, capUsdMicro?: number): string {
   const of =
-    typeof capChfMicro === "number" && capChfMicro > 0
-      ? ` of ${moneyWords(formatChf(capChfMicro), capChfMicro)}`
-      : "";
+    typeof capUsdMicro === "number" && capUsdMicro > 0 ? ` of ${usdWords(capUsdMicro)}` : "";
   return level === "month"
     ? `this month's cap${of}`
     : level === "project"
@@ -164,23 +160,22 @@ export function lineSettingsLink(level: Exclude<OuterLineLevel, "plan">): string
 
 /**
  * One sentence for every place that says the line (the task row's detail, the session's result,
- * the Inbox Update): "No new task starts past 80% of this month's cap of CHF 1.00: raise it in
+ * the Inbox Update): "No new task starts past 80% of this month's cap of $1.00: raise it in
  * Settings, or wait for next month." `ended`: said of a session that ended there ("started").
  */
-export function lineSentence(level: OuterLineLevel, capChfMicro?: number, ended = false): string {
-  return `No new task ${ended ? "started" : "starts"} past 80% of ${lineLimitWords(level, capChfMicro)}: ${lineWayOut(level)}.`;
+export function lineSentence(level: OuterLineLevel, capUsdMicro?: number, ended = false): string {
+  return `No new task ${ended ? "started" : "starts"} past 80% of ${lineLimitWords(level, capUsdMicro)}: ${lineWayOut(level)}.`;
 }
 
 /**
  * The session log's line where an 80% line kept tasks from starting, once per session: '"Write
- * the second page" did not start: no new task starts past 80% of this month's cap of CHF 1.00;
+ * the second page" did not start: no new task starts past 80% of this month's cap of $1.00;
  * raise it in Settings, or wait for next month.' The month's and the project's amounts are the
- * caps checker's USD at the day's rate, as the result's stop line says them.
+ * caps checker's, as the result's stop line says them.
  */
 export function outerLineLogText(
   line: { level: OuterLineLevel; capUsdMicro: number },
   titles: readonly string[],
-  chfPerUsd: number,
 ): string {
   const quoted = titles.map((t) => `"${t}"`);
   const names =
@@ -189,10 +184,7 @@ export function outerLineLogText(
       : quoted.length <= 3
         ? `${quoted.slice(0, -1).join(", ")} and ${quoted[quoted.length - 1]}`
         : `${quoted.slice(0, 3).join(", ")} and ${quoted.length - 3} more`;
-  const cap =
-    line.level === "plan" || !(line.capUsdMicro > 0)
-      ? undefined
-      : usdToChfMicro(line.capUsdMicro, chfPerUsd);
+  const cap = line.level === "plan" || !(line.capUsdMicro > 0) ? undefined : line.capUsdMicro;
   return `${names} did not start: no new task starts past 80% of ${lineLimitWords(line.level, cap)}; ${lineWayOut(line.level)}.`;
 }
 
@@ -207,18 +199,16 @@ export function isBudgetStopReason(stopReason: string | null | undefined): boole
 }
 
 /**
- * The outer limit a session's stop names, short ("this month's cap of CHF 0.23", "your Claude
- * subscription's share"), or null for any other stop. `capChfMicro`: the limit's amount, when
- * known (the subscription's share has none in CHF).
+ * The outer limit a session's stop names, short ("this month's cap of $0.23", "your Claude
+ * subscription's share"), or null for any other stop. `capUsdMicro`: the limit's amount, when
+ * known (the subscription's share has none in dollars).
  */
 export function stopLimitWords(
   stopReason: string | null | undefined,
-  capChfMicro?: number,
+  capUsdMicro?: number,
 ): string | null {
   const of =
-    typeof capChfMicro === "number" && capChfMicro > 0
-      ? ` of ${moneyWords(formatChf(capChfMicro), capChfMicro)}`
-      : "";
+    typeof capUsdMicro === "number" && capUsdMicro > 0 ? ` of ${usdWords(capUsdMicro)}` : "";
   switch (stopReason) {
     case MONTH_CAP_STOP:
       return `this month's cap${of}`;
@@ -443,14 +433,14 @@ export function stillWaitsText(waits: EndedWaits): string | null {
 
 /**
  * fixup-w8-l4-leftovers (L4i-left-28): whether a session that ended at an outer limit spent all of
- * it (its outcome's `spentChfMicro` against `stopCapChfMicro`, the limit's amount): a call billed
+ * it (its outcome's `spentUsdMicro` against `stopCapUsdMicro`, the limit's amount): a call billed
  * more than it was checked for can take a run past it. Without both figures: not passed.
  */
 export function outerLimitPassed(
-  o: { spentChfMicro?: unknown; stopCapChfMicro?: unknown } | null | undefined,
+  o: { spentUsdMicro?: unknown; stopCapUsdMicro?: unknown } | null | undefined,
 ): boolean {
-  const spent = o?.spentChfMicro;
-  const cap = o?.stopCapChfMicro;
+  const spent = o?.spentUsdMicro;
+  const cap = o?.stopCapUsdMicro;
   return typeof spent === "number" && typeof cap === "number" && cap > 0 && spent >= cap;
 }
 

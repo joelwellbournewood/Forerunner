@@ -1,5 +1,5 @@
 import type { TaskDetailView } from "../daemon/api-types.ts";
-import { type ChfOf, capWords, limitWordsOf } from "./event-line.ts";
+import { capWords, limitWordsOf } from "./event-line.ts";
 import { askerWords, clauseOf, helperCapWords, modelName } from "./lines.ts";
 
 /**
@@ -45,19 +45,14 @@ export function helperEntry(
   r: HelperRow,
   parentOutcome: string | null,
   cost: HelperEntry["cost"],
-  chfOf: ChfOf,
 ): HelperEntry {
   const brief = artifactOf(r.artifacts, "helper_brief");
   const result = artifactOf(r.artifacts, "helper_result");
   const measure = artifactOf(r.artifacts, "helper_used");
   const asker = askerWords(r.specialist);
-  const capChf = capWords(numOf(brief, "capUsdMicro"), chfOf);
+  const capUsd = capWords(numOf(brief, "capUsdMicro"));
   // fixup2 of helpers-visible (item C): the stopping limit's cap, as its log line says it.
-  const limit = limitWordsOf(
-    numOf(result, "stoppedByCapUsdMicro"),
-    numOf(result, "stoppedByCapChfMicro"),
-    chfOf,
-  );
+  const limit = limitWordsOf(numOf(result, "stoppedByCapUsdMicro"));
   const endedRaw = strOf(result, "ended");
   const ended =
     r.outcome === "running" && !result
@@ -67,7 +62,7 @@ export function helperEntry(
         : endedRaw === "stopped_at_cap"
           ? `Stopped at ${helperCapWords(
               (strOf(result, "stoppedBy") || null) as Parameters<typeof helperCapWords>[0],
-              capChf,
+              capUsd,
               limit,
             )}`
           : endedRaw === "stopped"

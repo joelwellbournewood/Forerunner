@@ -103,21 +103,21 @@ describe("d1109-cred-engine, run C: a refused key is asked once", () => {
     let cards = await open();
     expect(cards).toHaveLength(2);
     expect(refusedCard(cards)?.body).toMatch(
-      /^The sign-in has expired or was signed out\. Save a new one in Settings, or go on with your API key until then \(about CHF \d+\.\d\d\)\.$/,
+      /^The sign-in has expired or was signed out\. Save a new one in Settings, or go on with your API key until then \(about \$\d+\.\d\d\)\.$/,
     );
     expect(refusedCard(cards)?.choices ?? []).toEqual([]);
     expect(refusedCard(cards)?.links?.map((l) => l.label)).toEqual(["Save a new sign-in"]);
     const ask = askCard(cards);
     expect(ask?.title).toBe("Use your API key until a new sign-in is saved?");
     expect(ask?.body).toMatch(
-      /^Anthropic refused your Claude sign-in\. Your API key can do the waiting work now: about CHF \d+\.\d\d\.$/,
+      /^Anthropic refused your Claude sign-in\. Your API key can do the waiting work now: about \$\d+\.\d\d\.$/,
     );
     expect(
       ask?.choices?.map((c) => [c.label, (c.explain ?? "").replace(/\d+\.\d\d/, "N")]),
     ).toEqual([
       [
         "Use API key",
-        "Your work and chat use your API key until a new sign-in is saved: about CHF N for what waits now.",
+        "Your work and chat use your API key until a new sign-in is saved: about $N for what waits now.",
       ],
       [
         "Wait",

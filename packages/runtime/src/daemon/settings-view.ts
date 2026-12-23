@@ -6,19 +6,17 @@
  */
 
 import {
-  chfMicro,
-  chfToUsdMicro,
-  DEFAULT_MONTHLY_CAP_CHF,
-  DEFAULT_SESSION_CAP_CHF,
+  DEFAULT_MONTHLY_CAP_USD,
+  DEFAULT_SESSION_CAP_USD,
   type PricingTable,
+  usdMicro,
 } from "@forerunner/billing";
-import { monthlyCapAt, startByItselfDescription } from "@forerunner/commands";
+import { startByItselfDescription } from "@forerunner/commands";
 import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 // The subpath: the UI's fake daemon bundles this module, and the package root loads node:sqlite.
-import { budgetAt } from "@forerunner/state/budget-chf";
 import type { z } from "zod";
-import { DEFAULT_CALIBRATION_RUN_CHF, jobRunChf } from "../jobs/calibration.ts";
-import { DEFAULT_HANDOVER_RUN_CHF } from "../jobs/handover.ts";
+import { DEFAULT_CALIBRATION_RUN_USD, jobRunUsd } from "../jobs/calibration.ts";
+import { DEFAULT_HANDOVER_RUN_USD } from "../jobs/handover.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import {
   STATUS_ISSUE_SETTING,
@@ -27,6 +25,7 @@ import {
 } from "../loop/status-board-words.ts";
 import { FAST_MODE_SETTING, fastModeDescription, fastModeOf } from "../models/fast-mode.ts";
 import { DEFAULT_CEILING, speedQualityOffsetOf } from "../models/ladder.ts";
+import { formatUsd } from "../session/money-words.ts";
 import { PUSH_UNFINISHED_SETTING, pushUnfinishedOf } from "../session/push-unfinished.ts";
 import { repositoryOfLink } from "../sources/locators.ts";
 import { WEB_ACCESS_ROW_WORDS, WEB_ACCESS_SETTING, webAccessOf } from "../wiring/web-access.ts";
@@ -38,8 +37,6 @@ type Row = z.infer<typeof SettingView>;
 export interface SettingsViewInput {
   human: HumanRow;
   projects: ProjectRow[];
-  /** CHF per USD at the day's rate. */
-  chfPerUsd: number;
   providerName: string | null;
   registryDir: string;
   pricing: PricingTable;
@@ -70,44 +67,21 @@ export const NOTIFY_CHANNEL_DEFAULT = "desktop";
 
 const prefOf = (h: HumanRow, key: string): JsonValue | null => h.notify_prefs[key] ?? null;
 
-/**
- * A monthly job's value (the calibration, the handover test) with its run's cap in CHF beside
- * the `budget_usd` it is stored in (later #38: Settings said "up to USD 10" and asked for the
- * budget in USD). w8j-chf-budgets: Settings sends the CHF typed as `budget_chf` beside
- * `budget_usd`, and the CHF set is the cap kept (`jobRunChf`: a value an earlier version stored
- * as USD only reads as its CHF at 0.80): shown as set, with `budget_usd` its USD at the day's
- * rate (what the run is held to). Without one, the job's default CHF (CHF 8.00, CHF 4.00) and
- * its USD at the rate (W8j-chf-jobdefaults: before, a USD default, so its CHF moved with the rate).
- */
-function withRunChf(v: JsonValue | null, defaultChf: number, rate: number): JsonValue {
+/** A monthly job's value (the calibration, the handover test) with its run's cap, set or default. */
+function withRunUsd(v: JsonValue | null, defaultUsd: number): JsonValue {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, JsonValue>) : {};
-  const chf = jobRunChf(o) ?? defaultChf;
-  return rate > 0
-    ? { ...o, budget_chf: chf, budget_usd: Math.round((chf / rate) * 100) / 100 }
-    : { ...o, budget_chf: chf };
+  return { ...o, budget_usd: jobRunUsd(o) ?? defaultUsd };
 }
 
-/**
- * A cap as its change card named it: the CHF figure `budget.set` stored beside the USD amount
- * when there is one, else the USD amount at today's rate; unset (0), the default in CHF. Its USD
- * is what that CHF allows at the day's rate. w8j-chf-budgets (W8i-fd-capmoneyusd, W8i-m7-sessioncapusd; ADR 0008 point 2): the USD is
- * built from the CHF at `rate`, as the session's own cap is (`sessionCapFromSettings`). Before,
- * it was the USD stored at the rate of the day it was set (10000000 for CHF 8.00 set at 0.80,
- * at every rate).
- */
-function capMoney(usd: unknown, chf: unknown, defaultChf: number, rate: number): Money {
-  if (typeof usd === "number" && usd > 0) {
-    return typeof chf === "number" && Number.isInteger(chf) && chf > 0
-      ? { usdMicro: chfToUsdMicro(chf, rate), chfMicro: chf }
-      : money(usd, rate);
-  }
-  const fallback = chfMicro(defaultChf);
-  return { usdMicro: chfToUsdMicro(fallback, rate), chfMicro: fallback };
+/** A cap in micro-dollars as set, else its default in dollars. */
+function capMoney(usdMicroSet: unknown, defaultUsd: number): Money {
+  return money(
+    typeof usdMicroSet === "number" && usdMicroSet > 0 ? usdMicroSet : usdMicro(defaultUsd),
+  );
 }
 
 export function settingsView(input: SettingsViewInput): Row[] {
   const h = input.human;
-  const rate = input.chfPerUsd;
   const human = (row: Omit<Row, "scope" | "scopeId">): Row => ({
     ...row,
     scope: "human",
@@ -124,12 +98,8 @@ export function settingsView(input: SettingsViewInput): Row[] {
     human({
       key: "human.monthly_cap",
       label: "Monthly spending cap",
-      // The cap in force: the CHF figure the person set (W8i-chf-anchor: its USD at the day's
-      // rate), or the default ceiling (CHF 150) when none was set.
-      value:
-        h.monthly_cap_usd_micro > 0
-          ? monthlyCapAt(h, rate)
-          : capMoney(0, null, DEFAULT_MONTHLY_CAP_CHF, rate),
+      // The cap in force: the one the person set, or the default ceiling when none was set.
+      value: capMoney(h.monthly_cap_usd_micro, DEFAULT_MONTHLY_CAP_USD),
       // The card's own risk (later #99): lowering it is medium, raising it high; the row says
       // the second in words. 0 is refused (later #43): the cap is the limit enforced in code.
       description:
@@ -137,8 +107,8 @@ export function settingsView(input: SettingsViewInput): Row[] {
       risk: "medium",
     }),
     human({
-      // d1109-chat-depth (the owner's answer 2 of 2026-11-09): the CHF above which one chat answer
-      // asks first; a stronger model always asks. Stored in CHF (`chat_ask_above`), CHF 0.10 unset.
+      // d1109-chat-depth (the owner's answer 2 of 2026-11-09): the amount above which one chat answer
+      // asks first; a stronger model always asks. Stored in dollars (`chat_ask_above`), $0.10 unset.
       key: "human.chat_ask_above",
       label: "Chat asks first",
       value: (() => {
@@ -201,10 +171,8 @@ export function settingsView(input: SettingsViewInput): Row[] {
     human({
       key: "human.calibration",
       label: "Monthly critic calibration",
-      value: withRunChf(prefOf(h, "calibration"), DEFAULT_CALIBRATION_RUN_CHF, rate),
-      // CHF, never USD (later #38): the run's cap is the CHF set, `budget_usd` its USD today; the
-      // default CHF 8.00 at every rate (W8j-chf-jobdefaults).
-      description: `Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF ${DEFAULT_CALIBRATION_RUN_CHF.toFixed(2)}, grading the light review`,
+      value: withRunUsd(prefOf(h, "calibration"), DEFAULT_CALIBRATION_RUN_USD),
+      description: `Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about ${formatUsd(DEFAULT_CALIBRATION_RUN_USD * 1_000_000)}, grading the light review`,
       risk: "medium",
     }),
     human({
@@ -250,8 +218,7 @@ export function settingsView(input: SettingsViewInput): Row[] {
         project({
           key: "project.budget",
           label: "Project budget",
-          // w8j-chf-budgets (W8j-chf-project): the CHF set, and the USD it allows at the day's rate.
-          value: budgetAt(p, rate),
+          value: money(p.budget_usd_micro),
           // later #43: 0 is no budget (the caps hook reads 0 as none).
           description: `The most ${p.name} may spend in all. 0 means no budget: only the monthly cap limits it`,
           risk: "medium",
@@ -259,14 +226,9 @@ export function settingsView(input: SettingsViewInput): Row[] {
         project({
           key: "project.session_cap",
           label: "Budget per session",
-          value: capMoney(
-            p.settings.session_cap_usd_micro,
-            p.settings.session_cap_chf_micro,
-            DEFAULT_SESSION_CAP_CHF,
-            rate,
-          ),
+          value: capMoney(p.settings.session_cap_usd_micro, DEFAULT_SESSION_CAP_USD),
           // L4b-left-11 (design §5 rule 7): two decimals, as every money line.
-          description: `The most one session on ${p.name} may spend (CHF ${Number(DEFAULT_SESSION_CAP_CHF).toFixed(2)} unless set)`,
+          description: `The most one session on ${p.name} may spend (${formatUsd(DEFAULT_SESSION_CAP_USD * 1_000_000)} unless set)`,
           risk: "medium",
         }),
         project({
@@ -298,7 +260,7 @@ export function settingsView(input: SettingsViewInput): Row[] {
         project({
           key: "project.handover",
           label: "Monthly handover test",
-          value: withRunChf(p.settings.handover ?? null, DEFAULT_HANDOVER_RUN_CHF, rate),
+          value: withRunUsd(p.settings.handover ?? null, DEFAULT_HANDOVER_RUN_USD),
           description: `Once a month a fresh agent makes a set change on ${p.name} from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on`,
           risk: "medium",
         }),
@@ -318,7 +280,7 @@ export function settingsView(input: SettingsViewInput): Row[] {
           key: `project.${FAST_MODE_SETTING}`,
           label: "Opus fast mode",
           value: fastModeOf(p.settings),
-          description: fastModeDescription(input.pricing, rate),
+          description: fastModeDescription(input.pricing),
           risk: "medium",
         }),
         // C-57: a repository project's status as a pull request, off unless turned on.

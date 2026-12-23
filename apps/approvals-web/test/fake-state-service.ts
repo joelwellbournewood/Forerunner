@@ -139,7 +139,7 @@ function verifyEd25519(publicKeyB64: string, signatureB64: string, message: stri
 }
 
 export function money(usdMicro: number) {
-  return { usdMicro, chfMicro: Math.round(usdMicro * 0.8) };
+  return { usdMicro };
 }
 
 /** Fixtures: two projects, five open requests, two messages, one desktop device. */
@@ -230,7 +230,7 @@ export function fixtures(human: { id: string; name: string }, now: number, pcOnl
       options: ["Yes, raise it", "No"],
       blocking: false,
       risk: "high",
-      changeCard: { risk: "high", summary: "Raise the monthly cap to CHF 300.00" },
+      changeCard: { risk: "high", summary: "Raise the monthly cap to $300.00" },
       createdAt: iso(-120_000),
     },
     {

@@ -64,15 +64,15 @@ export async function sessionSwitches(
   return { first, tasks };
 }
 
-/** What the ledger booked on the switch's credential in this session since the switch (CHF). */
+/** What the ledger booked on the switch's credential in this session since the switch. */
 export async function switchSpend(
   store: Pick<StateStore, "costLedger">,
   sessionId: string,
   first: FirstSwitch,
-): Promise<{ chfMicro: number; usdMicro: number }> {
-  if (!first.toSourceId) return { chfMicro: 0, usdMicro: 0 };
+): Promise<{ usdMicro: number }> {
+  if (!first.toSourceId) return { usdMicro: 0 };
   const sum = await store.costLedger
     .sum({ sessionId, billingSourceId: first.toSourceId, from: first.at })
     .catch(() => null);
-  return { chfMicro: sum?.chf_micro ?? 0, usdMicro: sum?.usd_micro ?? 0 };
+  return { usdMicro: sum?.usd_micro ?? 0 };
 }

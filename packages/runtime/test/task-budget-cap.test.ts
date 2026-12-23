@@ -211,11 +211,10 @@ describe("a task's run is capped at its budget, not at the estimate (U-042)", ()
     // (no critic, no failed try), no longer `needs_human`.
     expect(provider.calls).toHaveLength(1);
     expect(result.outcome).toBe("paused");
-    // In CHF (design §5 rule 7, live walk 2 B2), with what the runner needs to file the card.
+    // In dollars (design §5 rule 7, live walk 2 B2), with what the runner needs to file the card.
     expect(result.summary).toBe(
-      // A01 (ADR 0008): USD 0.499 at 0.80 is CHF 0.3992, in whole centimes toward zero (before,
-      // half-up: "it spent CHF 0.40", all of its budget).
-      "The run stopped at its budget of CHF 0.40: it spent CHF 0.39, and its next step would have gone over.",
+      // 499,000 micro-dollars, to the nearest cent.
+      "The run stopped at its budget of $0.50: it spent $0.50, and its next step would have gone over.",
     );
     expect(result.budgetStop).toEqual({
       capUsdMicro: 500_000,
@@ -238,7 +237,7 @@ describe("a task's run is capped at its budget, not at the estimate (U-042)", ()
     // ADR 0112: a pause at its budget (before: `needs_human`), with nothing left by a run.
     expect(result).toEqual({
       outcome: "paused",
-      summary: "Its budget of CHF 0.40 is spent (CHF 0.40 so far), so nothing ran.",
+      summary: "Its budget of $0.50 is spent ($0.50 so far), so nothing ran.",
       costUsdMicro: 0,
       budgetStop: {
         capUsdMicro: 500_000,
@@ -264,8 +263,8 @@ describe("a task's run is capped at its budget, not at the estimate (U-042)", ()
     expect(result.outcome).toBe("paused");
     expect(result.budgetStop?.source).toBe("session");
     expect(result.summary).toBe(
-      // A01 (ADR 0008): CHF 0.3596 spent reads CHF 0.35 (before, half-up: CHF 0.36).
-      "The run stopped at this session's budget of CHF 0.36: it spent CHF 0.35, and its next step would have gone over.",
+      // 449,500 micro-dollars, to the nearest cent.
+      "The run stopped at this session's budget of $0.45: it spent $0.45, and its next step would have gone over.",
     );
   });
 

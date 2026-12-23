@@ -97,7 +97,7 @@ one-line explanation shown with the button) and its states.
 - New project asks Name, Goal, Brief (optional repository). After Create the project page says
   "Drafting the plan…", then "Waiting for you: approve the plan [Open]".
 - **The plan card** (in the Inbox and on the project page) shows the plan **once**: the tasks in
-  order, who does each ("coder", "you: answer 2 questions"), the cost ("about CHF 1"), and "Needs
+  order, who does each ("coder", "you: answer 2 questions"), the cost ("about $1"), and "Needs
   Docker" next to a full-review task when Docker is not ready. Under each task, the skills it gets
   ("Skills: release-notes"), nothing when it gets none; when the plan names a skill that is not
   switched on for the task's specialist, the line under that task says so ("pdf is not switched on
@@ -179,9 +179,9 @@ one-line explanation shown with the button) and its states.
 ### 3.6 Start dialog
 
 - **Job:** say what a session will do before it starts.
-- **Shows:** "This session runs "Create index.html" (about CHF 0.12) and continues with up to
-  6 more as they become ready (about CHF 0.80)." Budget prefilled with the real default
-  ("CHF 5.00"). At most three blocker lines ("Waiting for Docker: "Check every file loads"
+- **Shows:** "This session runs "Create index.html" (about $0.12) and continues with up to
+  6 more as they become ready (about $0.80)." Budget prefilled with the real default
+  ("$5.00"). At most three blocker lines ("Waiting for Docker: "Check every file loads"
   [Settings]"), then "and 3 more".
 - **Must not show:** a list of what will not run when something will; raw statuses.
 - **Actions:** **Start**: "Works until nothing more can run, the budget is used, or you stop
@@ -334,7 +334,8 @@ dialogs, errors, and the status texts given to the chat model.
 5. **No zero counts.** Name up to three items; beyond that "and 4 more".
 6. **Plain words.** No raw states, tier, ladder, verdict, ceiling, rung, "(s)" plurals,
    "Undo." as text, markdown asterisks, JSON, stack traces, module or secret names.
-7. **CHF everywhere**, two decimals, "about" for estimates. Never USD.
+7. **US dollars everywhere** ("$1.20", ADR 0128), two decimals, "about" for estimates, "less than
+   $0.01" under a cent. No other currency.
 8. **Errors** are one sentence of what went wrong plus what to do: "Claude did not answer
    (network). Try again." not the exception text.
 9. **No promises the code does not keep.** If the hint says "the agent reads it", a test shows
@@ -349,12 +350,12 @@ dialogs, errors, and the status texts given to the chat model.
   on every load in script.js" waits on "Create the page skeleton in index.html" (ready);
   "Style the page in styles.css" waits on "Create the page skeleton in index.html" (ready); …
   Done: 1. Failed: 0. Needs you: 0. Sent back by the critic: 0. In review: 0. Not started: 0
-  of 1 planned. Spent CHF 0.01." After: "Did 5 tasks: index.html, script.js, styles.css,
-  README.md and a check. Nothing left. CHF 0.80." With a blocker: ""Style the page" failed 4
-  times and needs your decision. 2 tasks done; 1 waits on it. CHF 0.06."
+  of 1 planned. Spent $0.01." After: "Did 5 tasks: index.html, script.js, styles.css,
+  README.md and a check. Nothing left. $0.80." With a blocker: ""Style the page" failed 4
+  times and needs your decision. 2 tasks done; 1 waits on it. $0.06."
 - **Start dialog.** Before: "Not in this session:" plus 6 lines of `"X" waits on "Y" (ready).`
-  After: "This session runs "Create index.html" (about CHF 0.12) and continues with 6 more as
-  they become ready (about CHF 0.80)."
+  After: "This session runs "Create index.html" (about $0.12) and continues with 6 more as
+  they become ready (about $0.80)."
 - **Retry card.** Before: "Retry ladder exhausted for "Style the page in styles.css" after 4
   failed attempt(s) (ceiling opus): [stand-in model] Sent back for rework: the worker reports
   it could not do the work." with buttons accept / revise / cancel. After: title ""Style the
@@ -374,7 +375,7 @@ dialogs, errors, and the status texts given to the chat model.
 - **Move dialog.** Before: "ready → needs_human" and "Recorded on the task and in the change
   log; your agent reads it." After: "Pause "Create notes/todo.md"? No session runs it until you
   press Resume." and "Note for the agent (optional): goes into the task's next brief."
-- **Log line.** Before: "Finished task: done (CHF 0.00). **Summary** [stand-in model] I could
+- **Log line.** Before: "Finished task: done ($0.00). **Summary** [stand-in model] I could
   not complete this task. … **Criteria** - styles.css e". After: "The designer could not style
   the page: "the work needs something I do not have here". Trying again."
 - **Stop.** Before: "error  Error: killed session stopped during task" and "Notified you:
@@ -384,14 +385,14 @@ dialogs, errors, and the status texts given to the chat model.
   "Your last session was interrupted when Forerunner closed. "Create the page skeleton" is
   ready again. [Continue]"
 - **Budget.** Before: "Left out for budget: … (about $0.78) …; this session's work budget was
-  $0.50". After: "Left for next time: "Add a share button" (about CHF 0.43); this session's
-  CHF 0.90 was used."
+  $0.50". After: "Left for next time: "Add a share button" (about $0.43); this session's
+  $0.90 was used."
 - **Notification.** Before: "An approval is needed (work is blocked)". After: "Quote page:
   "Style the page" needs your decision". Delivery problems ("telegram skipped (no Telegram
   chat id), signal skipped …") never appear in a session log; they show once in Settings.
 - **Chat read-back.** Before: "Undo: Say undo or tap Undo in the change log. Say yes to
   confirm, or reply yes to the email." plus the same text in a yellow card. After, once: "Start
-  a session on Quote page (up to CHF 5)? [Yes] [No]"
+  a session on Quote page (up to $5)? [Yes] [No]"
 - **Rejected plan.** Before: "Intake proposal 01a196f6-3772-… was rejected on
   2026-11-01T11:55:03.649Z: nothing from the proposal was written; …". After: "You rejected the
   plan. Nothing from it was written. [Draft a new plan]"
@@ -407,7 +408,7 @@ Settings opens on **Basics**: your name and the agent's name, Claude, GitHub, bu
 session, monthly cap, default autonomy (by name), quiet hours, Docker status. Everything else
 (models, credential order, voice, devices, sources, daemon connection, desktop allowlist,
 fast mode, the generic settings table) is under **Advanced**, collapsed. Money fields accept
-any amount in CHF with a point or a comma; 0 is explained ("0 means no cap").
+any amount in dollars with a point or a comma; 0 is explained ("0 means no cap").
 
 Why: the walks showed the loop spread over five places and buried under eight equal screens.
 Memory, Performance, Reviews and Costs show internals a person does not act on day to day;

@@ -1530,8 +1530,8 @@ describe("w8f-journey (W8e-left-50): the session's end, read in the window", () 
   const B = "Check that index.html, styles.css and script.js work together";
   // What the Overview's Last result showed in the dry run of 2026-12-01 (--attach, bench
   // fix-w8f-journey-win), and the session's summary the daemon kept for it.
-  const shown = `Did 2 tasks: "${A}" and "${B}".\nNothing left. CHF 0.04.`;
-  const summary = `Did 2 tasks: "${A}" and "${B}".\nNothing left. CHF 0.04.`;
+  const shown = `Did 2 tasks: "${A}" and "${B}".\nNothing left. $0.04.`;
+  const summary = `Did 2 tasks: "${A}" and "${B}".\nNothing left. $0.04.`;
 
   it("lists titles as the app does: one, two, three, and more than three", () => {
     expect(namesOf(["a"])).toBe('"a"');
@@ -1543,7 +1543,7 @@ describe("w8f-journey (W8e-left-50): the session's end, read in the window", () 
   it("passes when Last result names every done task in the app's words and is the session's own summary", () => {
     expect(lastResultVerdict(shown, { summary, doneTitles: [A, B] })).toEqual({
       ok: true,
-      detail: `Did 2 tasks: "${A}" and "${B}". Nothing left. CHF 0.04.`,
+      detail: `Did 2 tasks: "${A}" and "${B}". Nothing left. $0.04.`,
     });
     // The window's order is the session's; the task list may list them otherwise.
     expect(lastResultVerdict(shown, { summary, doneTitles: [B, A] }).ok).toBe(true);
@@ -1553,9 +1553,9 @@ describe("w8f-journey (W8e-left-50): the session's end, read in the window", () 
     const before = lastResultVerdict("No session yet.", { summary, doneTitles: [A, B] });
     expect(before.ok).toBe(false);
     expect(before.detail).toBe(
-      `shown: No session yet.; expected the first line: Did 2 tasks: "${A}" and "${B}".; the session's summary: Did 2 tasks: "${A}" and "${B}". Nothing left. CHF 0.04.`,
+      `shown: No session yet.; expected the first line: Did 2 tasks: "${A}" and "${B}".; the session's summary: Did 2 tasks: "${A}" and "${B}". Nothing left. $0.04.`,
     );
-    const older = `Did 1 task: "${A}".\nCHF 0.02.`;
+    const older = `Did 1 task: "${A}".\n$0.02.`;
     expect(lastResultVerdict(older, { summary, doneTitles: [A, B] }).ok).toBe(false);
     expect(
       lastResultVerdict(shown, { summary: older, doneTitles: [A, B] }).ok,

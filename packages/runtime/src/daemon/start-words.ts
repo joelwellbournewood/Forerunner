@@ -15,10 +15,10 @@ import { shortTitle } from "./task-words.ts";
 /**
  * W8e-left-8 (the session lead's decision (b) of 2026-11-30, ADR 0118 amended 2026-11-30): what a
  * start that names no budget is told before it starts, when its project's session budget is above
- * what is left of the month's cap (exact text; the left part as `formatChf` writes it).
+ * what is left of the month's cap (exact text; the left part as `formatUsd` writes it).
  */
-export function monthPauseSentence(leftChf: string): string {
-  return `This month's cap has ${leftChf} left: the work pauses there until you raise the cap or the month ends.`;
+export function monthPauseSentence(leftUsd: string): string {
+  return `This month's cap has ${leftUsd} left: the work pauses there until you raise the cap or the month ends.`;
 }
 
 /**
@@ -27,8 +27,8 @@ export function monthPauseSentence(leftChf: string): string {
  * session budget (`moneyRefusal`), so it does not pause at the cap: it starts then only if the
  * cap covers that budget. What its answer says instead of `monthPauseSentence` (exact text).
  */
-export function monthKeptSentence(budgetChf: string, leftChf: string): string {
-  return `It starts then only if this month's cap has its ${budgetChf} budget left (${leftChf} now).`;
+export function monthKeptSentence(budgetUsd: string, leftUsd: string): string {
+  return `It starts then only if this month's cap has its ${budgetUsd} budget left (${leftUsd} now).`;
 }
 
 /**
@@ -40,13 +40,13 @@ export function monthKeptSentence(budgetChf: string, leftChf: string): string {
  * for it and the person learned it only after the reset, from the missed line.
  *
  * w8g-start-tail (W8g-sm2-monthkept, never cut): it says what Continue does ("Continue starts
- * Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now)."): Allow sessions again,
+ * Atlas at 09:30 if this month's cap has $5.00 left ($2.40 now)."): Allow sessions again,
  * beside it, starts nothing. One consequence line of at most 100 characters (design section 5
  * rule 1): a name that does not fit is cut at a word; with no room for twelve characters of it the
  * line leaves out what is left now ("Continue starts The family recipe… at Tue 1 Dec, 09:30 if
- * this month's cap has CHF 25.00 left."; w8i-redo-words, W8h-st2-polish: before, it left out the
+ * this month's cap has $25.00 left."; w8i-redo-words, W8h-st2-polish: before, it left out the
  * name, so with several stopped projects the bar did not say which one). Before: "A session of Atlas starts
- * at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).", a start stated
+ * at 09:30 only if this month's cap has its $5.00 budget left ($2.40 now).", a start stated
  * as a fact before the press, 104 characters and over 120 with a long name or a day.
  *
  * w8i-redo-minor-b (W8i-rw-blockerlength): with a budget so long that not even twelve characters
@@ -57,11 +57,11 @@ export function monthKeptSentence(budgetChf: string, leftChf: string): string {
 export function monthKeptAtSentence(
   projectName: string,
   when: string,
-  budgetChf: string,
-  leftChf: string,
+  budgetUsd: string,
+  leftUsd: string,
 ): string {
   const say = (name: string, now: boolean) =>
-    `Continue starts ${name} ${when} if this month's cap has ${budgetChf} left${now ? ` (${leftChf} now)` : ""}.`;
+    `Continue starts ${name} ${when} if this month's cap has ${budgetUsd} left${now ? ` (${leftUsd} now)` : ""}.`;
   const name = projectName.replace(/\s+/g, " ").trim() || "the project";
   const full = say(name, true);
   if (full.length <= LINE_MAX) return full;
@@ -153,28 +153,28 @@ export function heldByOthersSentence(held: readonly HeldStartTask[]): string {
 /**
  * w8f-start-money (W8e-left-9), fixup-w8f-start-money: what the project's line and the Overview's
  * Next say of a kept start (or the person's session waiting to go on) the month's cap refused at
- * its time `at` (a clock time in the person's zone), computed when shown. `leftChf`: what is left
- * of the month's cap NOW while that is still below its budget (`budgetChf`); null once the budget
+ * its time `at` (a clock time in the person's zone), computed when shown. `leftUsd`: what is left
+ * of the month's cap NOW while that is still below its budget (`budgetUsd`); null once the budget
  * fits (the cap was raised, or the month turned): no line then, and Next keeps the missed fact
  * with no figure.
  */
 export function startMissedWords(o: {
   continuation: boolean;
   at: string;
-  leftChf: string | null;
-  budgetChf: string;
+  leftUsd: string | null;
+  budgetUsd: string;
 }): { status: string | null; next: string } {
   const head = o.continuation
     ? `Your session did not go on at ${o.at}`
     : `Your Start at ${o.at} did not run`;
-  if (o.leftChf === null)
+  if (o.leftUsd === null)
     return { status: null, next: `${head}: the month's cap had too little left then.` };
   // w8g-start-money (W8f-left-26): the line says what to do (design section 5 rule 8), with the
   // project line's Open Settings, within 80 characters also with a day in the time ("Sat 31 Oct,
   // 10:02"); the figure is said once, in Next. Before: "Not started at 10:02: this month's cap
-  // has CHF 2.40 left", with no action.
+  // has $2.40 left", with no action.
   return {
     status: `Not started at ${o.at}: raise this month's cap in Settings`,
-    next: `${head}: this month's cap has ${o.leftChf} left, below its ${o.budgetChf} budget.`,
+    next: `${head}: this month's cap has ${o.leftUsd} left, below its ${o.budgetUsd} budget.`,
   };
 }

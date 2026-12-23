@@ -1,4 +1,4 @@
-import { CHF_TWO_DECIMALS, isWholeCents } from "@forerunner/billing/cents";
+import { isWholeCents, TWO_DECIMALS } from "@forerunner/billing/cents";
 import { z } from "zod";
 import { DEVICES_ROUTES } from "../devices/types.ts";
 import { DEFAULT_TASK_PRIORITY, TASK_PRIORITIES, TaskPrioritySchema } from "../priority.ts";
@@ -123,11 +123,11 @@ export {
 /**
  * Local daemon API contract (ADR 0011). The desktop and Android shells, the approvals web
  * page and the CLI talk to the runtime through this API; the UI never touches the database.
- * Every shape is a zod schema so both sides validate. Money is USD micro-units plus a CHF
- * figure computed by the daemon at the day's rate; the UI shows CHF.
+ * Every shape is a zod schema so both sides validate. Money is whole
+ * micro-dollars.
  */
 
-export const Money = z.object({ usdMicro: z.number().int(), chfMicro: z.number().int() });
+export const Money = z.object({ usdMicro: z.number().int() });
 export type Money = z.infer<typeof Money>;
 
 export const ProjectCard = z.object({
@@ -334,15 +334,6 @@ export const ProjectCard = z.object({
     })
     .nullable()
     .optional(),
-  /**
-   * W8h-st2-typedbudget: one US dollar in CHF at the daemon's rate (FORERUNNER_CHF_PER_USD or
-   * the day's), the pair a CHF amount the person types for a task is sent at (New task, the
-   * drawer's Edit). A project with no budget of its own carries Money 0/0, which has no rate.
-   * The state service's cards carry it too (W8h-st5-mobilerate: its FORERUNNER_CHF_PER_USD, or
-   * the rate its ledger last recorded; services/state-api views.ts `projectCard`), and the phone
-   * converts at it first. Optional and appended: an older daemon or service sends none.
-   */
-  rate: Money.optional(),
 });
 export type ProjectCard = z.infer<typeof ProjectCard>;
 
@@ -779,7 +770,7 @@ export const TaskDetailView = z.object({
         .optional(),
       /**
        * C5-left-1, CS-6 (d1109-cred-screens): a run the policy moved to another credential than
-       * the stopped first choice: 'On your API key after your subscription's limit · CHF 0.43'.
+       * the stopped first choice: 'On your API key after your subscription's limit · $0.43'.
        * Absent for any other run, and from an older daemon.
        */
       switchLine: z.string().optional(),
@@ -838,7 +829,7 @@ export const TaskDetailView = z.object({
         model: z.string().nullable(),
         cost: Money,
         durationMs: z.number().int().nullable(),
-        /** "Working", "Finished", "Stopped at its cap of CHF 0.30", "Stopped", "Ran out of time", "Failed". */
+        /** "Working", "Finished", "Stopped at its cap of $0.30", "Stopped", "Ran out of time", "Failed". */
         ended: z.string(),
         /** "Could not run checks here: no container sandbox", "Ran 3 commands without error", "Ran no checks". */
         checks: z.string(),
@@ -973,8 +964,8 @@ export const SessionView = z.object({
   /**
    * C5-left-1, CS-6 (d1109-cred-screens): a session that moved to another credential than the
    * stopped first choice, from its log's first switch and the ledger: 'On your API key since
-   * 14:20 (your subscription's limit): CHF 0.42 so far.' while it works, 'Your API key took over
-   * at 14:20 (your subscription's limit): CHF 0.42 of CHF 0.62.' once it ended; null when it
+   * 14:20 (your subscription's limit): $0.42 so far.' while it works, 'Your API key took over
+   * at 14:20 (your subscription's limit): $0.42 of $0.62.' once it ended; null when it
    * never moved. Absent from an older daemon.
    */
   switchLine: z.string().nullable().optional(),
@@ -1054,7 +1045,7 @@ export const ProjectSessionRowView = z.object({
   endedWords: z.string().nullable(),
   /** The cost ledger's figure for the session, as booked, read when shown. */
   spent: Money,
-  /** "CHF 0.80 on your API key", "CHF 0.40 so far on your API key". */
+  /** "$0.80 on your API key", "$0.40 so far on your API key". */
   spentWords: z.string(),
   /** Why it started when the person did not press Start ("started on its schedule"), else null. */
   startedBy: z.string().nullable(),
@@ -1078,7 +1069,7 @@ export const ProjectSessionsView = z.object({
   rows: z.array(ProjectSessionRowView),
   /** The cursor of the next page (`?before=`), null on the last. */
   next: z.string().nullable(),
-  /** "Chat about this project: CHF 0.30." when chat about it cost anything; first page only. */
+  /** "Chat about this project: $0.30." when chat about it cost anything; first page only. */
   chat: z.object({ spent: Money, words: z.string() }).nullable(),
   /**
    * d1109-onerepo-join (OJ-10): the projects closed into this one by Make one project, whose
@@ -1103,13 +1094,13 @@ export const SessionTaskView = z.object({
   id: z.string(),
   title: z.string(),
   projectId: z.string(),
-  /** What happened to it in this session: "Done", "Failed", "Paused at its budget of CHF 0.40". */
+  /** What happened to it in this session: "Done", "Failed", "Paused at its budget of $0.40". */
   here: z.string(),
   /** Its status now, when that differs ("Done"); null when it is still what happened here. */
   now: z.string().nullable(),
   /** What this session spent on it (the ledger's rows for the session and the task). */
   spent: Money,
-  /** "CHF 0.40", "less than CHF 0.01"; empty when this session spent nothing on it. */
+  /** "$0.40", "less than $0.01"; empty when this session spent nothing on it. */
   spentWords: z.string(),
 });
 export type SessionTaskView = z.infer<typeof SessionTaskView>;
@@ -1138,15 +1129,15 @@ export const EventView = z.object({
   lineCost: Money.optional(),
   /**
    * fixup live-early (B2): the figure the line shows under Details when it differs from `cost`: a
-   * line that names a review whose own line ("Critic review of the work … CHF x.") is in the log
+   * line that names a review whose own line ("Critic review of the work … $x.") is in the log
    * (the critic's verdict, the session review's line) shows only what is beyond that review's
-   * CHF, so each figure is on one line and Details adds up to the session's spend too.
+   * cost, so each figure is on one line and Details adds up to the session's spend too.
    */
   detailCost: Money.optional(),
   /**
-   * fixup2 live-early (N5): the words the line's `text` says its own cost in ("CHF 0.02" in
-   * 'Finished "X" (CHF 0.02).', at its end; fixup3 live-early, R3: "CHF 0.03" in a paused run's
-   * '... ran out: it spent CHF 0.03 and listed 2 things left to do.'). The session page shows
+   * fixup2 live-early (N5): the words the line's `text` says its own cost in ("$0.02" in
+   * 'Finished "X" ($0.02).', at its end; fixup3 live-early, R3: "$0.03" in a paused run's
+   * '... ran out: it spent $0.03 and listed 2 things left to do.'). The session page shows
    * each line's part of the session's spend (the rounded running total), so the figures add up
    * as read, and says that part in these words' place where it reads otherwise. Absent: the text
    * says no figure of its own.
@@ -1158,7 +1149,7 @@ export const EventView = z.object({
    */
   costQuoteAt: z.number().int().nonnegative().optional(),
   /**
-   * A01 (W8j-lce-stopquote): the most, in whole centimes, the page may say in `costQuote`'s place
+   * A01 (W8j-lce-stopquote): the most, in whole cents, the page may say in `costQuote`'s place
    * for the line's sentence to stay true (the limit it names less the room kept for its review, a
    * helper's cap, below the task's spend in all). Absent: no bound.
    */
@@ -1336,10 +1327,8 @@ export const HumanRequestView = z.object({
          */
         estimateUsdMicro: z.number().int().nullable().optional(),
         /**
-         * w8g-start-tail (W8g-sm2-rate): `estimateUsdMicro` with its CHF at the daemon's rate
-         * (FORERUNNER_CHF_PER_USD or the day's rate), the rate the session's start line says the
-         * plan's figure at; null where `estimateUsdMicro` is. The card shows this CHF. Absent from
-         * an older service (the card then converts at the default rate).
+         * w8g-start-tail (W8g-sm2-rate): `estimateUsdMicro` as money, the figure the card shows;
+         * null where `estimateUsdMicro` is. Absent from an older service.
          */
         estimate: Money.nullable().optional(),
         /**
@@ -1350,8 +1339,7 @@ export const HumanRequestView = z.object({
         note: z.string().nullable().optional(),
         /**
          * D4 (d1109-oversize-start): the task's figure alone is more than the project's session
-         * work budget, in one sentence for the card ("More than a session's work budget (CHF
-         * 4.00): it pauses with its work kept and asks you to continue."); null when it fits.
+         * work budget, in one sentence for the card ("More than a session's work budget ($4.00): it pauses with its work kept and asks you to continue."); null when it fits.
          * Absent from an older service.
          */
         oversized: z.string().nullable().optional(),
@@ -1442,15 +1430,15 @@ export const CostView = z.object({
   /**
    * d1109-onerepo-join (OJ-07): for a project's costs, what each project closed into it spent
    * before it joined, as booked (its rows stay booked to it): 'Spent in "Kite club" before it
-   * joined: CHF 3.20'. Absent without one.
+   * joined: $3.20'. Absent without one.
    */
   joinedSpend: z
     .array(z.object({ projectId: z.string(), name: z.string(), spent: Money, words: z.string() }))
     .optional(),
   /**
    * CS-9 (d1109-cred-screens, CE-11's CostView.byCredential): the window's spend by the kind of
-   * credential that paid it, largest first, adding up to `totals`: 'Your API key: CHF 1.20',
-   * 'Your Claude subscription: CHF 2.10 (estimate, 12% of its allowance)'. Absent from an older
+   * credential that paid it, largest first, adding up to `totals`: 'Your API key: $1.20',
+   * 'Your Claude subscription: $2.10 (estimate, 12% of its allowance)'. Absent from an older
    * daemon.
    */
   byCredential: z
@@ -1639,13 +1627,13 @@ export const ConversationTurnView = z.object({
       sources: z.array(RecordSourceView).optional(),
       /** d1109-chat-depth: "quick", "longer", "stronger" or "best". Optional for an older daemon. */
       depth: z.string().optional(),
-      /** The muted line under a longer answer, or "You stopped this answer: CHF 0.02 spent.". */
+      /** The muted line under a longer answer, or "You stopped this answer: $0.02 spent.". */
       footer: z.string().nullable().optional(),
       /** What the app offers under the answer (the newest answer's only has an action). */
       offer: ChatOfferView.nullable().optional(),
       /**
        * C5-left-3: under the newest hold reply, "Use API key" with 'Answers this question on your
-       * API key: about CHF 0.02.'; null otherwise. Absent from an older daemon.
+       * API key: about $0.02.'; null otherwise. Absent from an older daemon.
        */
       oneOff: ChatOneOffView.nullable().optional(),
       /** w8f-chat-tail (appended): where the reply points in the app; null for none. */
@@ -1725,28 +1713,21 @@ export const KILL_ACTIVE_START_MESSAGE =
 export const NOT_YOUR_AGENT_START = "That agent is not one of yours, so no session starts for it.";
 
 /**
- * A01 (W8j-lce-budgetround, never cut: money; ADR 0008's amendment of 2026-12-09): a CHF budget a
- * person types has at most two decimals. A body's `budgetChfMicro` off a whole centime is refused
- * in one sentence (`CHF_TWO_DECIMALS`); before, CHF 0.015 was kept and read "CHF 0.02".
+ * A01 (W8j-lce-budgetround, never cut: money; ADR 0008's amendment of 2026-12-09): a dollar budget a
+ * person types has at most two decimals. A body's `budgetUsdMicro` off a whole cent is refused
+ * in one sentence (`TWO_DECIMALS`); before, $0.015 was kept and read "$0.02".
  */
-export const BudgetChfMicro = z
+export const BudgetUsdMicro = z
   .number()
   .int()
   .nonnegative()
-  .refine(isWholeCents, { message: CHF_TWO_DECIMALS });
+  .refine(isWholeCents, { message: TWO_DECIMALS });
 
 export const StartSessionBody = z.object({
   agentId: z.string(),
   projectId: z.string().optional(),
-  /** The session budget in micro-USD (an API caller's); read as its CHF at the rate of the press. */
-  budgetUsdMicro: z.number().int().positive().optional(),
-  /**
-   * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the session budget
-   * as the person typed it, in micro-CHF (the Start dialog sends this). It is the budget: the
-   * session runs on the USD it allows at the rate of the moment it starts, also when the start
-   * waits in line or is kept for a credential's reset. Wins over `budgetUsdMicro` when both come.
-   */
-  budgetChfMicro: BudgetChfMicro.refine((n) => n > 0).optional(),
+  /** The session budget in micro-dollars, as the person typed it. */
+  budgetUsdMicro: BudgetUsdMicro.refine((n) => n > 0).optional(),
   trigger: z.enum(["manual", "remote"]).default("manual"),
   reason: z.string().optional(),
   /**
@@ -1807,7 +1788,7 @@ export const StartSessionView = z.object({
   /**
    * w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): a start that names no budget runs
    * with the project's session budget; when that is above what is left of the month's cap, the
-   * cap pauses its work there, said in one sentence ("This month's cap has CHF 1.60 left: the
+   * cap pauses its work there, said in one sentence ("This month's cap has $1.60 left: the
    * work pauses there until you raise the cap or the month ends."). Absent otherwise (a start
    * that names a budget above what is left is refused instead).
    */
@@ -2178,11 +2159,11 @@ export const KillBody = z.object({
  * allowed). `monthPause`: Continue's starts name no budget, so they are not refused above what is
  * left of the month's cap; when one of them would start now on a project whose session budget is
  * above what is left, the one sentence that says the cap pauses its work there ("This month's cap
- * has CHF 1.60 left: the work pauses there until you raise the cap or the month ends."); null
+ * has $1.60 left: the work pauses there until you raise the cap or the month ends."); null
  * otherwise. w8g-start-money (W8f-left-25): for a stopped project whose start Continue would keep
  * for a Claude credential's reset, measured then at its budget, the same field says when and on
- * what condition it starts ("Continue starts Quote page at 09:30 if this month's cap has CHF 5.00
- * left (CHF 2.40 now).", `monthKeptAtSentence`, w8g-start-tail); the first stopped project
+ * what condition it starts ("Continue starts Quote page at 09:30 if this month's cap has $5.00
+ * left ($2.40 now).", `monthKeptAtSentence`, w8g-start-tail); the first stopped project
  * with a sentence speaks.
  */
 export const KillStateView = z.object({
@@ -2198,12 +2179,7 @@ export const CreateProjectBody = z.object({
   brief: z.string().optional(),
   repos: z.array(z.string()).optional(),
   autonomyLevel: z.number().int().min(0).max(4).optional(),
-  budgetUsdMicro: z.number().int().nonnegative().optional(),
-  /**
-   * w8j-chf-budgets: the project budget as the CHF the person set (stored as that figure; the USD
-   * it allows follows the day's rate). Wins over `budgetUsdMicro`.
-   */
-  budgetChfMicro: BudgetChfMicro.optional(),
+  budgetUsdMicro: BudgetUsdMicro.optional(),
   /**
    * PM intake (spec A.2, ADR 0055): true runs the intake in the background once the project
    * exists, so the proposal (plan, doc set, first-session plan) lands in the inbox; the card
@@ -2361,12 +2337,7 @@ export const CreateTaskBody = z.object({
   priority: TaskPrioritySchema.default(DEFAULT_TASK_PRIORITY),
   milestoneId: z.string().optional(),
   dependsOn: z.array(z.string()).default([]),
-  budgetUsdMicro: z.number().int().nonnegative().default(0),
-  /**
-   * w8j-chf-budgets (W8j-chf-task): the task's own budget as the CHF typed in New task, stored as
-   * that figure; the USD it allows follows the day's rate. Wins over `budgetUsdMicro`.
-   */
-  budgetChfMicro: BudgetChfMicro.optional(),
+  budgetUsdMicro: BudgetUsdMicro.default(0),
   status: z.enum(["draft", "ready"]).default("ready"),
   /**
    * Who does it (design §3.5 "Who does it"): a specialist's name, `person` ("Me: ask me in the
@@ -2427,12 +2398,7 @@ export const UpdateTaskBody = z.object({
   acceptanceCriteria: z.array(z.string()).optional(),
   priority: TaskPrioritySchema.optional(),
   riskTier: z.number().int().min(0).max(3).optional(),
-  budgetUsdMicro: z.number().int().nonnegative().optional(),
-  /**
-   * w8j-chf-budgets (W8j-chf-task): the budget as the CHF typed in Edit, stored as that figure;
-   * the USD it allows follows the day's rate. Wins over `budgetUsdMicro`.
-   */
-  budgetChfMicro: BudgetChfMicro.optional(),
+  budgetUsdMicro: BudgetUsdMicro.optional(),
   /** A specialist's name, `person`, or null to let the agent choose. */
   specialist: z.string().trim().min(1).max(80).nullable().optional(),
   note: TaskNote,
@@ -2482,8 +2448,7 @@ export type StartCheckTaskView = z.infer<typeof StartCheckTaskView>;
 /**
  * `GET /projects/:id/start-check`'s `oversized` (D4, d1109-oversize-start): the task larger than
  * the session's work budget a session started now takes after the work that fits, with the room
- * it gets, and the warning the Start dialog shows (`sentence`: '"Build the shop" needs about CHF
- * 6.00, more than this session's work budget of CHF 4.00: it works until that budget is used,
+ * it gets, and the warning the Start dialog shows (`sentence`: '"Build the shop" needs about $6.00, more than this session's work budget of $4.00: it works until that budget is used,
  * keeps its work, and asks you to continue.'). Start is not refused for it.
  */
 export const StartCheckOversizedView = z.object({
@@ -2534,7 +2499,7 @@ export const StartCheckView = z.object({
           /**
            * fixup-l4-starts-carried (L4g-left-1 on the waiting list): what holds a dependency
            * that waits on the person (`needs_human`), in the dialog's words (`heldDependency`):
-           * `state` after its name ("paused at the project's budget of CHF 0.06", "which you
+           * `state` after its name ("paused at the project's budget of $0.06", "which you
            * paused", "which is paused", "which needs your answer") and `advice`, what to do.
            * Absent for any other status, or from an older daemon (the dialog then reads the
            * status alone).
@@ -2631,7 +2596,7 @@ export const StartCheckView = z.object({
    * w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): asked without a budget, a start
    * runs with the project's session budget and is not refused above the month's cap; when that
    * budget is above what is left, this sentence says the cap pauses the work there ("This
-   * month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month
+   * month's cap has $1.60 left: the work pauses there until you raise the cap or the month
    * ends."). Null when asked with a budget (a larger one is refused), or from an older daemon.
    */
   monthPause: z.string().nullable().default(null),
@@ -2680,7 +2645,7 @@ export const StartCheckView = z.object({
     .default(null),
   /**
    * C4b-left-5 (d1109-cred-screens, BA-12): the tasks the session takes whose own budget may
-   * leave too little for their review, each with the dialog's line ('"X": its budget of CHF 0.10
+   * leave too little for their review, each with the dialog's line ('"X": its budget of $0.10
    * may leave too little for its review, which then waits for Continue.'), in run order; empty
    * from an older daemon.
    */
@@ -2982,7 +2947,7 @@ export const HumanView = z.object({
   monthlyCap: Money,
   /**
    * fixup2 live-early (N6): the budget one session of a new project may spend, billing's
-   * `DEFAULT_SESSION_CAP_CHF` (CHF 5.00), its USD at the day's rate: the figure the setup
+   * `DEFAULT_SESSION_CAP_USD` ($5.00): the figure the setup
    * assistant's Done step names, so the page keeps no copy of its own. Absent from an older
    * daemon (the Done step then names no figure).
    */
@@ -4124,7 +4089,6 @@ export const EmailCommandSettingsView = z.object({
   /** The private subject tag, e.g. "[FR-7k2q]"; `POST .../email/rotate-marker` replaces it. */
   marker: z.string(),
   pollIntervalMs: z.number().int(),
-  perEmailCapChfMicro: z.number().int(),
   perEmailCapUsdMicro: z.number().int().nullable(),
   dailyTaskCap: z.number().int(),
   autonomyLevel: z.number().int().min(0).max(4),
@@ -4756,9 +4720,9 @@ export const DAEMON_ROUTES = {
   events:
     "GET /events (SSE: session.event, inbox.changed, session.changed, project.changed, agent.changed ({ id, name }: an agent was renamed, or POST /setup/profile saved the person's name or time zone (w8f-own-devices-tail, W8e-left-35); re-read /me and /agents), extension.changed, restart.requested, notification, desktop.indicator, speak.started, run.changed (RunningView[]: what runs now, d1109-run-visible), heartbeat; ?client=shell or X-Forerunner-Client: shell marks a stream that shows notification frames as toasts; ?speech=play marks a stream whose client plays the speak.started utterances)",
   projectSessions:
-    "GET /projects/:id/sessions?before=&limit= (ProjectSessionsView: the project's Sessions list, d1109-sessions, ADR 0116: the sessions that ran a task, spent money or work now, planning calls included, never the conversation; the working ones on top (first page), then the ended ones newest first by start, `limit` a page (20, at most 50), `next` the opaque cursor of the page after (null on the last; it stays valid across a restart); `count` in all, no money total; each row's words are the daemon's and its figure the cost ledger's as booked, read when shown; `chat` 'Chat about this project: CHF 0.30.' when above zero; 404 NO_SUCH_PROJECT (w8f-own-devices-tail, W8e-left-38); 400 for a cursor it cannot read)",
+    "GET /projects/:id/sessions?before=&limit= (ProjectSessionsView: the project's Sessions list, d1109-sessions, ADR 0116: the sessions that ran a task, spent money or work now, planning calls included, never the conversation; the working ones on top (first page), then the ended ones newest first by start, `limit` a page (20, at most 50), `next` the opaque cursor of the page after (null on the last; it stays valid across a restart); `count` in all, no money total; each row's words are the daemon's and its figure the cost ledger's as booked, read when shown; `chat` 'Chat about this project: $0.30.' when above zero; 404 NO_SUCH_PROJECT (w8f-own-devices-tail, W8e-left-38); 400 for a cursor it cannot read)",
   joinPreview:
-    "GET /projects/:id/join-preview?with= (JoinPreviewView: d1109-onerepo-join OJ-05, the Make one project dialog's facts for the projects on this computer that share the project's repository or folder, `with` a comma-separated list of the other ids to show (all of them when empty): each with its open and done tasks, open pull requests, spent so far in CHF, budget per session, project budget, who merges and what research reads; per project as the kept one what moves, what stays, each of its settings that differs and the sentence that holds the join now (null when nothing does); read only; 404 for an unknown project)",
+    "GET /projects/:id/join-preview?with= (JoinPreviewView: d1109-onerepo-join OJ-05, the Make one project dialog's facts for the projects on this computer that share the project's repository or folder, `with` a comma-separated list of the other ids to show (all of them when empty): each with its open and done tasks, open pull requests, spent so far in dollars, budget per session, project budget, who merges and what research reads; per project as the kept one what moves, what stays, each of its settings that differs and the sentence that holds the join now (null when nothing does); read only; 404 for an unknown project)",
   running:
     "GET /running (RunningView[]: d1109-run-visible V-1, the run indicator: the sessions that run now in the daemon's words (never the conversation or a plan being drafted), the critic's monthly check, and a person's session waiting to go on after its Claude credential wait, with what Stop or Cancel offers; [] when nothing runs or waits; the same list is the run.changed frame on GET /events, sent at most once a second when it changes)",
   sessionTasks:

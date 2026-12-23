@@ -348,7 +348,7 @@ describe("VoiceLoop push-to-talk", () => {
 
   it("logs a spoken approval with the exact transcript line", async () => {
     const { clock, loop, events } = setup({
-      scripts: [{ final: "Yes, approve the twelve franc run." }],
+      scripts: [{ final: "Yes, approve the twelve dollar run." }],
       sentences: ["Done."],
     });
     pttTurn(loop, clock);
@@ -357,12 +357,17 @@ describe("VoiceLoop push-to-talk", () => {
     await loop.idle();
     const final = events.find((e) => e.type === "transcript_final");
     if (final?.type !== "transcript_final") throw new Error("no final");
-    const rec = spokenApprovalRecord(final.turn, final.entry.text, clock, "start session (12 CHF)");
+    const rec = spokenApprovalRecord(
+      final.turn,
+      final.entry.text,
+      clock,
+      "start session (12 dollars)",
+    );
     expect(rec).toMatchObject({
       turn: 1,
       approved: true,
       matched: "yes",
-      line: "Yes, approve the twelve franc run.",
+      line: "Yes, approve the twelve dollar run.",
     });
   });
 

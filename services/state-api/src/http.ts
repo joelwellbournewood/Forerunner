@@ -46,8 +46,6 @@ export interface RouteContext {
   /** Highest schema version the code knows (MIGRATIONS.length). */
   codeSchemaVersion: number;
   startedAt: number;
-  /** Configured CHF/USD fallback rate (undefined: use the latest ledger rate). */
-  chfPerUsd: number | undefined;
 }
 
 export function principal(c: Ctx): Principal {

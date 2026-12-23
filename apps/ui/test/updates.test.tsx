@@ -286,13 +286,13 @@ describe("Updates asks first (U-076)", () => {
     const harness = createHarness();
     renderApp("/updates", harness);
     const button = await screen.findByTestId("model-watch-evaluate");
-    // The report's eval budget, USD 2.50, in CHF at the cards' rate.
-    expect(button).toHaveTextContent("Run evaluations (up to CHF 2.00)");
-    expect(screen.getByTestId("model-watch-deferred")).toHaveTextContent("(up to CHF 2.00)");
+    // The report's eval budget (`eval_budget_usd_micro`, 2_500_000).
+    expect(button).toHaveTextContent("Run evaluations (up to $2.50)");
+    expect(screen.getByTestId("model-watch-deferred")).toHaveTextContent("(up to $2.50)");
     await user.click(button);
     const dialog = await screen.findByTestId("updates-confirm");
     expect(within(dialog).getByTestId("updates-confirm-text")).toHaveTextContent(
-      "1 evaluation run will cost up to CHF 2.00 (an estimate: the most these runs may spend), counted against your caps.",
+      "1 evaluation run will cost up to $2.50 (an estimate: the most these runs may spend), counted against your caps.",
     );
     await user.click(within(dialog).getByTestId("updates-confirm-no"));
     expect(postedCalls(harness, "/model-watch/reports/mw_2/answer")).toHaveLength(0);

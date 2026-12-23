@@ -137,7 +137,6 @@ async function setup(
     clock: h.clock,
     ports: {
       memory: memoryCommandPort(memory),
-      chfPerUsd: async () => 0.8,
       startSession: async (req) => {
         started.push(req);
         return { sessionId: "s-1" };
@@ -351,7 +350,7 @@ describe("conversation agent over the command registry", () => {
 
   it("a combined request is one change card: read back, confirmed with yes, one change log entry, undo", async () => {
     const w = await setup();
-    const text = "work on pharmawatch now and give it 20 francs tonight";
+    const text = "work on pharmawatch now and give it 20 dollars tonight";
     const r1 = await w.chat(text, { source: "voice" });
     expect(w.provider.calls).toHaveLength(0); // deterministic: no model call
     expect(r1.pendingConfirmation).not.toBeNull();
@@ -361,7 +360,7 @@ describe("conversation agent over the command registry", () => {
     // switch had no question, so the plan read back as the rendered card with "Say yes to
     // confirm, or reply yes to the email." (review of d1109-chat-guard).
     expect(r1.reply).toBe(
-      "Switch to PharmaWatch and raise tonight's session budget for PharmaWatch to CHF 20.00 until 06:00? Say yes or no.",
+      "Switch to PharmaWatch and raise tonight's session budget for PharmaWatch to $20.00 until 06:00? Say yes or no.",
     );
     expect(r1.actions).toEqual([]);
     // Nothing changed yet.
@@ -374,12 +373,12 @@ describe("conversation agent over the command registry", () => {
     expect(r2.actions[0]?.undoToken).toBeTruthy();
     expect(r2.reply).toContain("Switched the active project to PharmaWatch. Undo.");
     expect(r2.reply).toContain(
-      "Raised tonight's session budget for PharmaWatch from CHF 5.00 to CHF 20.00, until 06:00. Undo.",
+      "Raised tonight's session budget for PharmaWatch from $5.00 to $20.00, until 06:00. Undo.",
     );
     expect(r2.activeProjectId).toBe(w.pharma);
     expect(w.agent.getActiveProject(w.human)).toBe(w.pharma);
     expect((await w.store.project.mustGet(w.pharma)).settings[SESSION_OVERRIDE_KEY]).toMatchObject({
-      cap_chf_micro: 20_000_000,
+      cap_usd_micro: 20_000_000,
     });
     const rows = await w.store.changeLog.list();
     expect(rows).toHaveLength(1);
@@ -419,7 +418,7 @@ describe("conversation agent over the command registry", () => {
 
   it("no cancels the pending card and nothing changes; the inbox request is answered", async () => {
     const w = await setup();
-    const r1 = await w.chat("give it 20 francs tonight");
+    const r1 = await w.chat("give it 20 dollars tonight");
     expect(r1.pendingConfirmation).not.toBeNull();
     const open = await w.store.humanRequest.open({ humanId: w.human });
     expect(open.some((q) => q.id === r1.pendingConfirmation?.id)).toBe(true);
@@ -612,14 +611,14 @@ describe("conversation agent over the command registry", () => {
   // any budget (before: a cheap one started at once).
   it("starts a session only after yes, a costly one and a cheap one alike", async () => {
     const w = await setup();
-    const r1 = await w.chat("start a session on pharmawatch with 20 francs");
+    const r1 = await w.chat("start a session on pharmawatch with 20 dollars");
     expect(r1.pendingConfirmation?.commands).toEqual(["session.start"]);
     expect(w.started).toHaveLength(0);
     await w.chat("yes");
     expect(w.started).toHaveLength(1);
     expect(w.started[0]).toMatchObject({ projectId: w.pharma });
-    const r3 = await w.chat("start a session on the game with 1 franc");
-    expect(r3.pendingConfirmation?.readback).toBe("Start a session on Game (up to CHF 1.00)?");
+    const r3 = await w.chat("start a session on the game with 1 dollars");
+    expect(r3.pendingConfirmation?.readback).toBe("Start a session on Game (up to $1.00)?");
     expect(w.started).toHaveLength(1);
     await w.chat("yes");
     expect(w.started).toHaveLength(2);
@@ -1155,8 +1154,8 @@ describe("a reply cut off at max_tokens", () => {
     const context = "The renderer flickers when the menu opens over the map. ".repeat(10_500);
     const res = await w.chat(`${context}\nWhat should I look at first?`);
     expect(w.provider.calls).toHaveLength(0);
-    // The person reads CHF (U-074): the USD 0.25 ceiling at the default rate.
-    expect(res.reply).toMatch(/CHF 0\.20 a chat turn may spend/);
+    // The person reads the amount in dollars (U-074): the ceiling of 250,000 micro-dollars.
+    expect(res.reply).toMatch(/\$0\.25 a chat turn may spend/);
     expect(res.reply).not.toMatch(/USD/);
     expect(res.reply).toMatch(/shorter|cheaper model/);
     const reply = (await w.log()).find((e) => e.type === "chat.reply");

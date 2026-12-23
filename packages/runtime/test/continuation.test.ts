@@ -124,8 +124,6 @@ async function compose(
     limited?: number;
     limitedAt?: number[];
     onCall?: (w: World) => Promise<void>;
-    /** The day's CHF per USD (default: the configured 0.80). */
-    chfPerUsd?: number;
     /** The input tokens each critic review call reports (default 100). */
     reviewTokensIn?: number;
   } = {},
@@ -146,7 +144,6 @@ async function compose(
       [SECRET_NAMES.anthropicOauth]: OAUTH,
       [SECRET_NAMES.anthropic]: API_KEY,
     }),
-    ...(opts.chfPerUsd !== undefined ? { chfPerUsd: opts.chfPerUsd } : {}),
     provider: new AcceptingCriticProvider(provider, 0, opts.reviewTokensIn ?? 100),
     sdkQuery: claudeCode(calls, {
       ...(opts.limited !== undefined ? { limited: opts.limited } : {}),
@@ -323,11 +320,11 @@ describe("d1109-starts-engine S-10: the person's session goes on after its crede
     expect(events[0]?.type).toBe(CONTINUES_EVENT);
     expect(events[1]?.type).toBe("session.started");
     // w8i-words-nc (W8e-left-67, one place per fact): the budget line says the budget only; the
-    // two first lines say "goes on" once (before: 'It goes on with a budget of CHF ...').
+    // two first lines say "goes on" once (before: 'It goes on with a budget of $...').
     const firstTwo = events
       .slice(0, 2)
       .map((e) => describeEvent(e.type, (e.payload ?? {}) as Record<string, unknown>));
-    expect(firstTwo[1]).toMatch(/^It has CHF \d+\.\d{2} left of its budget\.$/);
+    expect(firstTwo[1]).toMatch(/^It has \$\d+\.\d{2} left of its budget\.$/);
     expect(firstTwo.filter((l) => /goes on/i.test(l))).toEqual([
       "Goes on with your session of 10:00.",
     ]);
@@ -723,87 +720,77 @@ describe("w8g-start-money, wave 8: a running continuation's Sessions row while i
 });
 
 /**
- * A01 (SK-hv-2, rule continue-budget-chf-roundtrip, never cut: money; ADR 0008's amendment of
- * 2026-12-09). The continuation a credential wait keeps goes on with the figure its session's
- * page names: the CHF set less the CHF its ledger booked, cut to whole centimes, whatever the rate
- * at the reset. A first task done and reviewed (the critic reads at length), the second meeting
- * the subscription's limit; the session booked at one rate and goes on after a restart at
- * another. Before, the runner kept the CHF set less the session row's live USD counter at the
- * rate of the moment, a counter that misses the critic's review.
+ * A01 (SK-hv-2, never cut: money; ADR 0128). The continuation a credential wait keeps goes on with
+ * the figure its session's page names: the amount set less the amount its ledger booked, cut to
+ * whole cents. A first task done and reviewed (the critic reads at length), the second meeting the
+ * subscription's limit; the session goes on after a restart. Before, the runner kept the amount set
+ * less the session row's live counter, which misses the critic's review.
  */
-describe("A01: the continuation a credential wait keeps has the CHF its page names (SK-hv-2)", () => {
-  const CHF_8 = 8_000_000;
-  it.each([
-    [0.7, 1.25],
-    [1.25, 0.7],
-  ])(
-    "booked at %s, gone on after a restart at %s: kept, shown and started with CHF 8.00 less the CHF booked, never more",
-    async (rate, laterRate) => {
-      const clock = new SimulatedClock(START);
-      const calls: string[] = [];
-      const w1 = await compose({
-        clock,
-        calls,
-        limitedAt: [2],
-        chfPerUsd: rate,
-        reviewTokensIn: 60_000,
-      });
-      const { project, task } = await changelog(w1.rt);
-      const second = await w1.rt.store.task.insert({
-        project_id: project.id,
-        title: "Write the release note",
-        outcome: "the release note is written",
-        acceptance_criteria: ["it is written"],
-        risk_tier: 0,
-        status: "ready",
-        priority: 4,
-        est_cost_usd_micro: 100_000,
-        reason: "seed",
-      });
-      const started = await w1.post<{ result: string; session: { id: string } | null }>(
-        "/sessions",
-        { agentId: w1.rt.agent.id, projectId: project.id, budgetChfMicro: CHF_8 },
-      );
-      expect(started.json.result).toBe("started");
-      const id = started.json.session?.id ?? "";
-      await until("the session to end", async () => {
-        const row = await w1.rt.store.session.mustGet(id);
-        return !["running", "planned", "paused"].includes(row.status);
-      });
-      await settleSessions(w1.rt);
-      expect((await w1.rt.store.task.mustGet(task.id)).status).toBe("done");
-      expect((await w1.rt.store.task.mustGet(second.id)).status).toBe("ready");
-      const booked = await w1.rt.store.costLedger.sum({ sessionId: id });
-      // More than a centime booked (the work and its review), so CHF 7.99 is not what is left.
-      expect(booked.chf_micro).toBeGreaterThan(10_000);
-      const left = Math.floor((CHF_8 - booked.chf_micro) / 10_000) * 10_000;
-      const kept = await keptContinuationOf(w1.rt.store, project.id);
-      expect(kept?.kept.continues).toBe(id);
-      expect(kept?.kept.budgetChfMicro).toBe(left);
-      expect((kept?.kept.budgetChfMicro ?? 0) + booked.chf_micro).toBeLessThanOrEqual(CHF_8);
-      const page = await w1.get<{ waitBlock: { budgetLeft: { chfMicro: number } } | null }>(
-        `/sessions/${id}`,
-      );
-      expect(page.json.waitBlock?.budgetLeft.chfMicro).toBe(left);
-      await w1.close();
+describe("A01: the continuation a credential wait keeps has the amount its page names (SK-hv-2)", () => {
+  const USD_8 = 8_000_000;
+  it("gone on after a restart: kept, shown and started with $8.00 less the amount booked, never more", async () => {
+    const clock = new SimulatedClock(START);
+    const calls: string[] = [];
+    const w1 = await compose({
+      clock,
+      calls,
+      limitedAt: [2],
+      reviewTokensIn: 60_000,
+    });
+    const { project, task } = await changelog(w1.rt);
+    const second = await w1.rt.store.task.insert({
+      project_id: project.id,
+      title: "Write the release note",
+      outcome: "the release note is written",
+      acceptance_criteria: ["it is written"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 4,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const started = await w1.post<{ result: string; session: { id: string } | null }>("/sessions", {
+      agentId: w1.rt.agent.id,
+      projectId: project.id,
+      budgetUsdMicro: USD_8,
+    });
+    expect(started.json.result).toBe("started");
+    const id = started.json.session?.id ?? "";
+    await until("the session to end", async () => {
+      const row = await w1.rt.store.session.mustGet(id);
+      return !["running", "planned", "paused"].includes(row.status);
+    });
+    await settleSessions(w1.rt);
+    expect((await w1.rt.store.task.mustGet(task.id)).status).toBe("done");
+    expect((await w1.rt.store.task.mustGet(second.id)).status).toBe("ready");
+    const booked = await w1.rt.store.costLedger.sum({ sessionId: id });
+    // More than a cent booked (the work and its review), so $7.99 is not what is left.
+    expect(booked.usd_micro).toBeGreaterThan(10_000);
+    const left = Math.floor((USD_8 - booked.usd_micro) / 10_000) * 10_000;
+    const kept = await keptContinuationOf(w1.rt.store, project.id);
+    expect(kept?.kept.continues).toBe(id);
+    expect(kept?.kept.budgetUsdMicro).toBe(left);
+    expect((kept?.kept.budgetUsdMicro ?? 0) + booked.usd_micro).toBeLessThanOrEqual(USD_8);
+    const page = await w1.get<{ waitBlock: { budgetLeft: { usdMicro: number } } | null }>(
+      `/sessions/${id}`,
+    );
+    expect(page.json.waitBlock?.budgetLeft.usdMicro).toBe(left);
+    await w1.close();
 
-      const w2 = await compose({ home: w1.home, clock, calls, chfPerUsd: laterRate });
-      await atTheReset(w2);
-      await until("the continuation to end", async () =>
-        (await sessionsOf(w2.rt, project.id)).some((s) => s.id !== id && s.ended_at !== null),
-      );
-      await nothingMore(w2.rt);
-      const goesOn = (await sessionsOf(w2.rt, project.id)).find((s) => s.id !== id);
-      expect((goesOn?.plan as { startedBy?: unknown } | null)?.startedBy).toMatchObject({
-        by: "continuation",
-        continues: id,
-      });
-      expect(goesOn?.budget_cap_chf_micro).toBe(left);
-      expect(goesOn?.budget_cap_usd_micro).toBe(Math.round(left / laterRate));
-      await w2.close();
-    },
-    90_000,
-  );
+    const w2 = await compose({ home: w1.home, clock, calls });
+    await atTheReset(w2);
+    await until("the continuation to end", async () =>
+      (await sessionsOf(w2.rt, project.id)).some((s) => s.id !== id && s.ended_at !== null),
+    );
+    await nothingMore(w2.rt);
+    const goesOn = (await sessionsOf(w2.rt, project.id)).find((s) => s.id !== id);
+    expect((goesOn?.plan as { startedBy?: unknown } | null)?.startedBy).toMatchObject({
+      by: "continuation",
+      continues: id,
+    });
+    expect(goesOn?.budget_cap_usd_micro).toBe(left);
+    await w2.close();
+  }, 90_000);
 });
 
 /**
@@ -1062,9 +1049,7 @@ describe("w8h-start-tests, wave 8: the handover test's session keeps no continua
     // Its log and its result name the seed; the person's task, ready all along, is not its own.
     expect(r.log.join(" | ")).toContain(`"${seed?.title}"`);
     expect(r.own).not.toContain("Write the changelog");
-    expect(r.overview.lastSession?.summary).toBe(
-      `Did 1 task: "${seed?.title}".\nLess than CHF 0.01.`,
-    );
+    expect(r.overview.lastSession?.summary).toBe(`Did 1 task: "${seed?.title}".\nLess than $0.01.`);
     expect((await w.rt.store.task.mustGet(task.id)).status).toBe("ready");
   }, 90_000);
 });

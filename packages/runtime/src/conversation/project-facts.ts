@@ -27,8 +27,8 @@ import {
   mergeModeOf,
   throughNumberOf,
 } from "../loop/merge-mode.ts";
-import { chfMicroWords, chfWordsAt } from "../money-words.ts";
 import type { IntakeState } from "../session/intake.ts";
+import { usdWords } from "../session/money-words.ts";
 import { elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
 import { type LastSessionOutcome, stopWords } from "../session/result.ts";
 import { repositoryOfLink } from "../sources/locators.ts";
@@ -596,7 +596,6 @@ const names = (l: readonly { title: string }[] | undefined) => (l ?? []).map((t)
 export async function lastSessionNow(
   store: StateStore,
   project: ProjectRow,
-  chfPerUsd = 1,
   /**
    * fixup-w8g-start-tail: this install's device (`resultAfterWait`'s `here`); live-early
    * (W8j-lce-factdates): with the person's zone, the day the header names.
@@ -608,11 +607,11 @@ export async function lastSessionNow(
   };
   const stored = cache.last_session?.summary;
   const zone = here?.timezone;
-  if (typeof stored !== "string" || !stored) return lastSessionBlock(project, chfPerUsd, zone);
+  if (typeof stored !== "string" || !stored) return lastSessionBlock(project, zone);
   const since =
     typeof cache.last_session?.ended_at === "string" ? cache.last_session.ended_at : null;
   const now = await resultAfterWait(store, project.id, since, stored, here).catch(() => stored);
-  if (now === stored) return lastSessionBlock(project, chfPerUsd, zone);
+  if (now === stored) return lastSessionBlock(project, zone);
   const shown = {
     ...project,
     summary_cache: {
@@ -620,7 +619,7 @@ export async function lastSessionNow(
       last_session: { ...(cache.last_session as object), summary: now },
     },
   } as ProjectRow;
-  return lastSessionBlock(shown, chfPerUsd, zone);
+  return lastSessionBlock(shown, zone);
 }
 
 /**
@@ -628,7 +627,7 @@ export async function lastSessionNow(
  * its lists by name: what was done, what failed and why, what needs the person, what is left.
  * Empty before the project's first session. The chat reads it through `lastSessionNow`.
  */
-export function lastSessionBlock(project: ProjectRow, chfPerUsd = 1, timeZone = "UTC"): string {
+export function lastSessionBlock(project: ProjectRow, timeZone = "UTC"): string {
   const o = outcomeOf(project);
   // Before the first session: what is planned next (the intake writes it), if anything.
   if (!o.summary && !o.outcome)
@@ -661,14 +660,13 @@ export function lastSessionBlock(project: ProjectRow, chfPerUsd = 1, timeZone = 
       lines.push(`Waiting for Docker: ${names(out.waitingForDocker).join(", ")}`);
     // In words (design §5.6; phase E: before, the raw reason, "Ended because: plan awaiting
     // approval"); a session that simply ran out of work says nothing more.
-    const ended = out.stopReason ? stopWords(out.stopReason, out.stopCapChfMicro) : "";
+    const ended = out.stopReason ? stopWords(out.stopReason, out.stopCapUsdMicro) : "";
     if (ended) lines.push(`How it ended: ${ended}`);
-    if (typeof out.spentChfMicro === "number" && out.spentChfMicro > 0)
-      // A01 fix-up 2: above zero under a centime "less than CHF 0.01", never "CHF 0.00".
-      lines.push(`Spent: ${chfMicroWords(out.spentChfMicro)}`);
+    if (typeof out.spentUsdMicro === "number" && out.spentUsdMicro > 0)
+      // A01 fix-up 2: above zero under a cent "less than $0.01", never "$0.00".
+      lines.push(`Spent: ${usdWords(out.spentUsdMicro)}`);
   }
   if (o.nextSteps.length) lines.push(`Next: ${o.nextSteps.map(quote).join(", ")}`);
-  void chfPerUsd;
   return lines.join("\n");
 }
 
@@ -686,7 +684,6 @@ export async function workingNowBlock(
   agentId: string,
   projectId: string | null,
   now: number,
-  chfPerUsd = 1,
   here?: { deviceId: string | null; timezone?: string | undefined },
 ): Promise<string> {
   const running = (await store.session.active(agentId)).filter(
@@ -703,7 +700,7 @@ export async function workingNowBlock(
     if (!project) return "";
     const o = outcomeOf(project);
     const how = o.outcome?.stopReason
-      ? stopWords(o.outcome.stopReason, o.outcome.stopCapChfMicro)
+      ? stopWords(o.outcome.stopReason, o.outcome.stopCapUsdMicro)
       : "";
     const day = factDay(o.endedAt, here?.timezone);
     return [
@@ -732,7 +729,7 @@ export async function workingNowBlock(
       last?.type === "task.started" && typeof p.title === "string"
         ? `: ${quote(p.title)}${typeof p.specialist === "string" ? ` (the ${p.specialist})` : ""}`
         : ": between tasks";
-    const spent = chfWordsAt(s.spent_usd_micro, chfPerUsd);
+    const spent = usdWords(s.spent_usd_micro);
     const seen = here
       ? await elsewhereOf(store, s, { deviceId: here.deviceId, nowMs: now }).catch(() => null)
       : null;

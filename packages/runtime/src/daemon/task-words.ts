@@ -134,11 +134,11 @@ export interface TaskDisplayContext {
   sandboxReady: boolean | null;
   /**
    * R0-16 (U-116, spec I.5): this month's cap or the project's budget whose 80% line the spend
-   * has reached now (`RuntimeApp.outerLine`), with its amount in CHF: no session starts a new
+   * has reached now (`RuntimeApp.outerLine`), with its amount in dollars: no session starts a new
    * task, so a ready task says it waits and why ("Waits: this month's cap is past 80%"). Absent
    * or null where the caller does not read it, or while both are under their lines.
    */
-  moneyLine?: { level: Exclude<OuterLineLevel, "plan">; capChfMicro?: number } | null;
+  moneyLine?: { level: Exclude<OuterLineLevel, "plan">; capUsdMicro?: number } | null;
   /**
    * The latest run of each task: when it began, who runs it and whether it still runs (the
    * executor writes its row with `outcome` "running"; a run that ended has its result).
@@ -623,7 +623,7 @@ export function reviewWaitsNext(title: string, label: string): string | null {
 /**
  * d1109-oversize-pause: a paused task's label and line from its whole card. L3-left-3: a run that
  * heard the wrap-up paused before its limit ran out, as its card, its session's line, the result
- * and chat say it ("paused before its budget of CHF 0.40 ran out"), so the row says "Paused
+ * and chat say it ("paused before its budget of $0.40 ran out"), so the row says "Paused
  * before its budget ran out" (before: "Paused at its budget" beside them). OP-4: after a pause that
  * got no further the row asks, and never says it goes on by itself.
  */
@@ -1200,7 +1200,7 @@ function statusDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay {
       // session's result does. Before, it said "Ready" while no Start would run it.
       if (ctx.moneyLine)
         return display("cap", `Waits: ${lineLimitWords(ctx.moneyLine.level)} is past 80%`, "warn", {
-          detail: lineSentence(ctx.moneyLine.level, ctx.moneyLine.capChfMicro),
+          detail: lineSentence(ctx.moneyLine.level, ctx.moneyLine.capUsdMicro),
           ...(ctx.heldWork?.has(task.id)
             ? { cancelWork: cancelWorkOf(task, { paused: true }) }
             : {}),

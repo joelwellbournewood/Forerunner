@@ -1,7 +1,7 @@
 /**
  * The daemon's views of the voice bridge (`api-types.ts` shapes): sessions, turns, approvals
  * and the event frames of the SSE stream. Audio is base64 16-bit PCM in the frame and goes
- * nowhere else; money is rendered in CHF at the day's rate like every other view.
+ * nowhere else; money is in dollars like every other view.
  */
 
 import type { ChatReply, PendingConfirmation } from "../conversation/agent.ts";
@@ -29,24 +29,24 @@ import type { VoicePreference } from "./providers.ts";
 import type { VoiceAvailability, VoiceSession } from "./sessions.ts";
 import type { SpeakEntry, SpeakRecord, Utterance } from "./speak.ts";
 
-export function chatPendingView(p: PendingConfirmation, chf: number): ChatPendingView {
+export function chatPendingView(p: PendingConfirmation): ChatPendingView {
   return {
     id: p.id,
     readback: p.readback,
-    estimate: money(p.costUsdMicro ?? 0, chf),
+    estimate: money(p.costUsdMicro ?? 0),
     commands: p.commands,
     decision: p.decision ?? null,
   };
 }
 
-export function voiceChatReplyView(r: ChatReply, chf: number): ChatReplyView {
+export function voiceChatReplyView(r: ChatReply): ChatReplyView {
   return {
     reply: r.reply,
     actions: r.actions,
-    pendingConfirmation: r.pendingConfirmation ? chatPendingView(r.pendingConfirmation, chf) : null,
+    pendingConfirmation: r.pendingConfirmation ? chatPendingView(r.pendingConfirmation) : null,
     question: r.question,
     ttftMs: r.ttftMs,
-    cost: money(r.costUsdMicro, chf),
+    cost: money(r.costUsdMicro),
     transcriptId: r.transcriptId,
     activeProjectId: r.activeProjectId,
   };
@@ -70,12 +70,12 @@ export function voiceLatencyView(l: LatencyReport): VoiceLatencyView {
   };
 }
 
-/** The registry's result as the views carry it: the cost in CHF at the day's rate. */
-export function commandResultJson(r: CommandResultView, chf: number): CommandResultJson {
+/** The registry's result as the views carry it: the cost in dollars. */
+export function commandResultJson(r: CommandResultView): CommandResultJson {
   const { costUsdMicro, ...rest } = r;
   return {
     ...rest,
-    ...(typeof costUsdMicro === "number" ? { cost: money(costUsdMicro, chf) } : {}),
+    ...(typeof costUsdMicro === "number" ? { cost: money(costUsdMicro) } : {}),
   };
 }
 
@@ -96,7 +96,7 @@ export function voiceApprovalView(a: VoiceApproval): VoiceApprovalView {
   };
 }
 
-export function voiceTurnView(t: VoiceTurn, chf: number): VoiceTurnView {
+export function voiceTurnView(t: VoiceTurn): VoiceTurnView {
   return {
     turn: t.turn,
     source: t.source,
@@ -105,10 +105,10 @@ export function voiceTurnView(t: VoiceTurn, chf: number): VoiceTurnView {
     carriedFrom: t.carriedFrom,
     said: t.said,
     heard: t.heard,
-    reply: t.reply ? voiceChatReplyView(t.reply, chf) : null,
+    reply: t.reply ? voiceChatReplyView(t.reply) : null,
     approval: t.approval ? voiceApprovalView(t.approval) : null,
-    outcome: t.outcome ? commandResultJson(t.outcome, chf) : null,
-    pending: t.pending ? chatPendingView(t.pending, chf) : null,
+    outcome: t.outcome ? commandResultJson(t.outcome) : null,
+    pending: t.pending ? chatPendingView(t.pending) : null,
     latency: voiceLatencyView(t.latency),
     audioChunks: t.audioChunks,
     audioStored: t.audioStored,
@@ -121,7 +121,6 @@ export function voiceTurnView(t: VoiceTurn, chf: number): VoiceTurnView {
 /** `recent`: include the recent turns (only `GET /voice/sessions/:id` does). */
 export function voiceSessionView(
   s: VoiceSession,
-  chf: number,
   opts: { recent?: boolean } = {},
 ): VoiceSessionView {
   const b = s.bridge;
@@ -135,13 +134,13 @@ export function voiceSessionView(
     projectId: b.projectId,
     conversationSessionId: b.sessionId,
     providers: { stt: s.providers.stt, tts: s.providers.tts },
-    pending: b.pending ? chatPendingView(b.pending, chf) : null,
+    pending: b.pending ? chatPendingView(b.pending) : null,
     startedAt: b.startedAt,
     endedAt: b.endedAt,
     turns: b.turns.length,
-    lastTurn: b.lastTurn ? voiceTurnView(b.lastTurn, chf) : null,
+    lastTurn: b.lastTurn ? voiceTurnView(b.lastTurn) : null,
     ...(opts.recent
-      ? { recentTurns: b.turns.slice(-VOICE_RECENT_TURNS).map((t) => voiceTurnView(t, chf)) }
+      ? { recentTurns: b.turns.slice(-VOICE_RECENT_TURNS).map((t) => voiceTurnView(t)) }
       : {}),
     lastSeq: b.lastSeq,
   };
@@ -176,12 +175,11 @@ export function voiceStatusView(a: VoiceAvailability): VoiceStatusView {
 export function voiceAnswerView(
   r: { pendingId: string; result: CommandResultView; approval: VoiceApproval },
   answer: "tap" | "no",
-  chf: number,
 ): VoiceAnswerView {
   return {
     pendingId: r.pendingId,
     answer,
-    result: commandResultJson(r.result, chf),
+    result: commandResultJson(r.result),
     approval: voiceApprovalView(r.approval),
   };
 }
@@ -207,7 +205,7 @@ export function decodePcm(
 }
 
 /** One event as the stream sends it; the loop's fields minus `type` and `turn`. */
-export function voiceEventView(entry: VoiceBridgeEntry, chf: number): VoiceEventView {
+export function voiceEventView(entry: VoiceBridgeEntry): VoiceEventView {
   const e = entry.event;
   const base = { seq: entry.seq, at: entry.at, type: e.type, turn: "turn" in e ? e.turn : null };
   switch (e.type) {
@@ -236,7 +234,7 @@ export function voiceEventView(entry: VoiceBridgeEntry, chf: number): VoiceEvent
         },
       };
     case "voice.readback":
-      return { ...base, data: { pending: chatPendingView(e.pending, chf) } };
+      return { ...base, data: { pending: chatPendingView(e.pending) } };
     case "voice.approval":
       return { ...base, data: { approval: voiceApprovalView(e.approval) } };
     case "voice.answer":
@@ -245,11 +243,11 @@ export function voiceEventView(entry: VoiceBridgeEntry, chf: number): VoiceEvent
         data: {
           pendingId: e.pendingId,
           answer: e.answer,
-          result: commandResultJson(e.result, chf),
+          result: commandResultJson(e.result),
         },
       };
     case "voice.turn":
-      return { ...base, data: { record: voiceTurnView(e.record, chf) } };
+      return { ...base, data: { record: voiceTurnView(e.record) } };
     default: {
       const { type: _type, ...rest } = e as { type: string } & Record<string, unknown>;
       const data = { ...rest };

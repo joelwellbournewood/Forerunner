@@ -96,10 +96,7 @@ export async function createProjectRecord(
     repos: body.repos ?? [],
     stage: "planning",
     status: "active",
-    // w8j-chf-budgets: a CHF budget is stored as that figure (the store builds its USD).
-    ...(body.budgetChfMicro !== undefined
-      ? { budget_chf_micro: body.budgetChfMicro }
-      : { budget_usd_micro: body.budgetUsdMicro ?? 0 }),
+    budget_usd_micro: body.budgetUsdMicro ?? 0,
     autonomy_level: autonomy,
     summary_cache: body.brief ? { brief: body.brief } : {},
     data_assets: [],

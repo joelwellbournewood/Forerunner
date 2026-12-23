@@ -311,7 +311,7 @@ describe("phase 5 gate: a simulated week through the UI and the phone (fake prov
     expect(budget?.row.scope).toBe("session");
     expect(budget?.row.expiresAt).toBe("2026-11-05T05:00:00.000Z"); // 06:00 Zurich on Thursday
     expect(budget?.row.sentence).toBe(
-      "Raised tonight's session budget for Sample service from CHF 5.00 to CHF 20.00, until 06:00. Undo.",
+      "Raised tonight's session budget for Sample service from $5.00 to $20.00, until 06:00. Undo.",
     );
     const autonomy = report.settings.find((s) => s.change === "autonomy");
     expect(autonomy?.row.sentence).toBe(
@@ -334,8 +334,8 @@ describe("phase 5 gate: a simulated week through the UI and the phone (fake prov
       sessionTrigger: "remote",
       sessionRunner: "pc",
       sessionStatus: "completed",
-      budgetCapUsdMicro: 18_750_000, // CHF 15 at 0.8 CHF per USD
-      overrideChfMicro: 15_000_000,
+      budgetCapUsdMicro: 15_000_000,
+      overrideUsdMicro: 15_000_000,
       activeProjectAfter: x.game.id,
       undone: true,
       activeProjectAfterUndo: w.project.id,

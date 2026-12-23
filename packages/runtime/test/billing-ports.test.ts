@@ -49,8 +49,6 @@ describe("billing wiring", () => {
       billing_source_id: null,
       kind: "api",
       usd_micro: 40_000_000,
-      chf_micro: 32_000_000,
-      rate_chf_per_usd: 0.8,
       model: "claude-sonnet-5-5",
       tokens_in: 1,
       tokens_out: 1,

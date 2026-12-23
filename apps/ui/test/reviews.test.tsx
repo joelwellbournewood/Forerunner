@@ -111,7 +111,7 @@ describe("l4-money-pause, run L4: a session check reads noted, never sent back (
         taskId: null,
         severity: "medium",
         description:
-          "Planned tasks cost CHF 0.11, over their estimate of CHF 0.07 by 51%, with one task tried twice",
+          "Planned tasks cost $0.11, over their estimate of $0.07 by 51%, with one task tried twice",
         requiredAction: "Record the overrun against the estimate so the next plan is calibrated",
         status: "open",
         resolvedByRun: null,
@@ -148,7 +148,7 @@ describe("l4-money-pause, run L4: a session check reads noted, never sent back (
         taskId: null,
         severity: "medium",
         description:
-          "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1426%, with one task tried twice",
+          "Planned tasks cost $0.37, over their estimate of $0.02 by 1426%, with one task tried twice",
         // What the real daemon sends for this finding (session-review.ts).
         requiredAction:
           "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
@@ -167,7 +167,7 @@ describe("l4-money-pause, run L4: a session check reads noted, never sent back (
     );
     expect(within(finding).getByTestId("finding-state")).toHaveTextContent("noted");
     expect(finding).toHaveTextContent(
-      "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1426%, with one task tried twice",
+      "Planned tasks cost $0.37, over their estimate of $0.02 by 1426%, with one task tried twice",
     );
     expect(finding).not.toHaveTextContent(/to fix/i);
     expect(finding).not.toHaveTextContent(/Record the overrun/);

@@ -11,7 +11,7 @@ describe("l4-starts-carried, run L4", () => {
   const card = (over: Record<string, unknown>) => ({
     key: "task:budget_stop",
     task_title: "Write the club motto",
-    title: '"Write the club motto" paused at this month\'s cap of CHF 5.00',
+    title: '"Write the club motto" paused at this month\'s cap of $5.00',
     source: "month",
     resets_at: "2026-12-01T00:00:00.000Z",
     ...over,
@@ -20,10 +20,10 @@ describe("l4-starts-carried, run L4", () => {
   it("L4g-left-1: the month's cap says Settings and the reset day; the share says the reset first", () => {
     expect(outerLimitHold(card({}), resetDay)).toEqual({
       clause:
-        "paused at this month's cap of CHF 5.00; raise it in Settings, or it resets on 1 December",
+        "paused at this month's cap of $5.00; raise it in Settings, or it resets on 1 December",
       to: "/settings",
       // fixup-l4-starts-carried: the limit alone and what changes it, for the waiting list.
-      limit: "paused at this month's cap of CHF 5.00",
+      limit: "paused at this month's cap of $5.00",
       raise: "Raise the monthly cap in Settings",
     });
     const share = outerLimitHold(
@@ -72,14 +72,14 @@ describe("l4-starts-carried, run L4", () => {
     const project = outerLimitHold(
       card({
         source: "project",
-        title: '"Write the club motto" paused at the project\'s budget of CHF 0.06',
+        title: '"Write the club motto" paused at the project\'s budget of $0.06',
       }),
       resetDay,
     );
     if (!project) throw new Error("no hold");
     expect(heldDependency({ title: "Write the club motto", why: "limit", ...project })).toEqual({
       why: "limit",
-      state: "paused at the project's budget of CHF 0.06",
+      state: "paused at the project's budget of $0.06",
       advice:
         "Raise the project's budget in Settings, or change what it waits for on the Tasks tab.",
     });
