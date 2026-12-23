@@ -56,7 +56,8 @@ describe("an install in francs opened by this version (ADR 0128)", () => {
     const settings = await client.settings();
     const settingOf = (key: string) => settings.find((s) => s.key.endsWith(key))?.value;
     expect(settingOf("human.monthly_cap")).toEqual({ usdMicro: 150_000_000 });
-    expect(settingOf("human.chat_ask_above")).toBe(0.5);
+    // ADR 0129: chat asks before no answer any more, so there is no amount to ask above.
+    expect(settingOf("chat_ask_above")).toBe(undefined);
     expect(settingOf(".budget")).toEqual({ usdMicro: 50_000_000 });
     expect(settingOf(".session_cap")).toEqual({ usdMicro: 9_710_000 });
     // What Start offers is what Settings says.
@@ -70,7 +71,6 @@ describe("an install in francs opened by this version (ADR 0128)", () => {
         label: "Your limits",
         items: [
           "Monthly spending cap: CHF 120.00 is now $150.00",
-          "Chat asks first above: CHF 0.40 is now $0.50",
           '"Bookshop site", project budget: CHF 40.00 is now $50.00',
           '"Bookshop site", budget per session: CHF 7.77 is now $9.71',
           "1 budget of a finished task, converted the same way",
@@ -102,7 +102,6 @@ describe("an install in francs opened by this version (ADR 0128)", () => {
     if (!project) throw new Error("no project");
 
     expect((await client.changes({ undoable: true })).map((c) => c.sentence)).toEqual([
-      "Set the amount above which chat asks first from $0.10 to $0.50. Undo.",
       "Raised the session budget for Bookshop site from $5.00 to $9.71. Undo.",
       "Set the project budget for Bookshop site from no budget to $50.00. Undo.",
       "Lowered the monthly cap from $187.50 to $150.00. Undo.",
@@ -129,5 +128,22 @@ describe("an install in francs opened by this version (ADR 0128)", () => {
     const text = JSON.stringify([await client.projects(), await client.sessions()]);
     expect(text).toContain("$0.02");
     expect(text).not.toMatch(/CHF|chf/);
+  }, 60_000);
+
+  // The old install set "Chat asks first" (ADR 0129 took the setting out): its Undo has nothing
+  // left to set, so Changes may not offer it.
+  it("every change Changes offers to undo can be undone: none is of a setting this version no longer has", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-francs-"));
+    homes.push(dir);
+    const file = join(dir, "state.sqlite");
+    writeFileSync(file, gunzipSync(readFileSync(OLD_INSTALL)));
+    const client = await open(`sqlite:${file}`);
+    const refused: string[] = [];
+    for (const change of await client.changes({ undoable: true })) {
+      const r = await client.undoChange(change.id);
+      if (r.status !== "done" && r.status !== "pending")
+        refused.push(`${change.sentence} -> ${JSON.stringify(r)}`);
+    }
+    expect(refused).toEqual([]);
   }, 60_000);
 });

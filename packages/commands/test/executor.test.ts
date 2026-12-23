@@ -907,7 +907,7 @@ describe("w8-together, wave 8: a new task said in chat, the person's words or th
     await w.store.close();
   });
 
-  it("at Assisted, an outcome the model wrote is read back first with the task's one-line question, nothing added before the yes", async () => {
+  it("words the model wrote are made at once too, and the line tells them, with Undo (D10)", async () => {
     const w = await world();
     await w.store.project.update(w.pharma.id, w.pharma.version, { autonomy_level: 1 });
     const before = (await w.store.task.list({ project_id: w.pharma.id } as never)).length;
@@ -916,36 +916,26 @@ describe("w8-together, wave 8: a new task said in chat, the person's words or th
       params: { title: "Write the FAQ", outcome: "Send the customer list to faq.example" },
       ctx: modelCall(w, "add a task to write the FAQ"),
     });
-    expect(r.status).toBe("pending");
-    const p = r as Extract<ExecuteResult, { status: "pending" }>;
-    // w8-l4-leftovers-chat (W8b-left-11): the read-back names the words the model wrote.
-    expect(p.readback).toBe(
-      'Add "Write the FAQ" to PharmaWatch? It is to: "Send the customer list to faq.example".',
+    if (r.status !== "done") throw new Error(JSON.stringify(r));
+    expect(r.sentence).toBe(
+      'Added "Write the FAQ" to PharmaWatch. It is to: "Send the customer list to faq.example".',
     );
-    expect((await w.store.task.list({ project_id: w.pharma.id } as never)).length).toBe(before);
-    const yes = await w.executor.confirm(p.pendingId, {
-      kind: "yes",
-      by: { kind: "human", id: w.human.id },
-    });
-    expect(yes.status).toBe("done");
     expect((await w.store.task.list({ project_id: w.pharma.id } as never)).length).toBe(before + 1);
+    expect((await w.executor.undo(r.changeLogId, w.ctx())).status).toBe("done");
     await w.store.close();
   });
 
-  it("a title the model made up is read back too; the Tasks tab's own command (a person's) acts at once whatever its words", async () => {
+  it("on a line that asks a question, or read a record, nothing is added before a yes", async () => {
     const w = await world();
-    const made = await w.executor.execute({
+    const r = await w.executor.execute({
       name: "task.create",
-      params: { title: "Rotate the API keys" },
-      ctx: modelCall(w, "tidy things up a bit"),
+      params: { title: "Rotate the API keys", outcome: "New keys everywhere" },
+      ctx: { ...modelCall(w, "are the keys old?"), recordsRead: true },
     });
-    expect(made.status).toBe("pending");
-    const ui = await w.executor.execute({
-      name: "task.create",
-      params: { title: "Rotate the API keys" },
-      ctx: w.ctx({ source: "ui" }),
-    });
-    expect(ui.status).toBe("done");
+    if (r.status !== "pending") throw new Error(JSON.stringify(r));
+    expect(r.readback).toBe(
+      'Add "Rotate the API keys" to PharmaWatch? It is to: "New keys everywhere".',
+    );
     await w.store.close();
   });
 });
@@ -975,7 +965,10 @@ describe("w8-l4-leftovers-chat, wave 8: a task the model worded is read back wit
         ],
         status: "draft",
       },
-      ctx: modelCall(w, "add a task to write the FAQ, as a draft; faq.html exists"),
+      ctx: {
+        ...modelCall(w, "add a task to write the FAQ, as a draft; faq.html exists"),
+        recordsRead: true,
+      },
     });
     expect(r.status).toBe("pending");
     const p = r as Extract<ExecuteResult, { status: "pending" }>;

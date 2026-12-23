@@ -124,6 +124,23 @@ export function isChatOnlyCard(row: { change_card: unknown }): boolean {
   );
 }
 
+/**
+ * Whether a request is a change waiting for its yes (the executor's pending card, filed with
+ * its command, decision and email token): never what an answer by reference means. Request ids
+ * are time-ordered, so the read-back of an answer filed a moment after the card it answers
+ * shares its first characters; before, the yes to "answer 01a19caa" then found both and was
+ * refused with "several open requests start with 01a19caa" (phase E bench walk).
+ */
+export function isPendingChange(row: { change_card: unknown }): boolean {
+  const card = row.change_card as Record<string, unknown> | null;
+  return (
+    !!card &&
+    typeof card === "object" &&
+    typeof card.command === "string" &&
+    (card.decision === "needs_yes" || card.decision === "needs_device")
+  );
+}
+
 /** The word of an inbox answer: the string itself, or the `choice` / `answer` of an object. */
 export function answerWord(answer: JsonValue | null): string | null {
   const raw =

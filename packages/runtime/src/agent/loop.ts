@@ -124,6 +124,13 @@ export function wrapUpText(spentUsdMicro: number, capUsdMicro: number): string {
 }
 
 /**
+ * ADR 0129 (D10): what the person told a working agent since it was last asked, as the text to
+ * give it, or null. A run asks between its steps, and once more when it is about to hand its work
+ * in (`atEnd`); never after it was told to wrap up, whose money left is for handing in.
+ */
+export type Hear = (opts: { atEnd: boolean }) => Promise<string | null>;
+
+/**
  * How often in a row a run continues a turn the provider paused (`pause_turn`, a long web search;
  * 'web-search'). Each continuation is a model call, counted against the run's and the session's
  * step caps like any other; past this the run ends with an error that says so.
@@ -231,6 +238,8 @@ export interface RunRequest {
    * when it is sent (W15-16). Absent (chat, planning, reviews): it never hears one.
    */
   wrapUp?: string | ((spentUsdMicro: number, capUsdMicro: number) => string);
+  /** What the person told this run since its last step (`Hear`, ADR 0129). Absent: nobody does. */
+  hear?: Hear;
   /**
    * Anthropic's web search ('web-search', the owner's decision of 2026-11-02): offered on each
    * call while the run's token grants `web_search`, the provider runs it
@@ -639,6 +648,18 @@ export class LoopAgentDriver {
         }
         // Stopped between calls (the caller's signal, the kill switch, the timeout): no new call.
         if (controller.signal.aborted) throw controller.signal.reason;
+        // ADR 0129: what the person said since the last step goes after its tool results, before
+        // this call is priced; while a search is pending it waits, as the wrap-up below does.
+        if (
+          turn > 1 &&
+          req.hear &&
+          !wrapUpDue &&
+          messages.at(-1)?.role === "user" &&
+          pendingServerToolUses(messages).length === 0
+        ) {
+          const said = await req.hear({ atEnd: false });
+          if (said) appendText(messages, said);
+        }
         // The cached prefix counts only while the previous call's entry certainly lives; the
         // input is never less than that prefix plus what was added since (the count is an
         // estimate, the prefix the provider's own figure).
@@ -1179,6 +1200,12 @@ export class LoopAgentDriver {
         if (toolUses.length === 0 || (response.stop_reason !== "tool_use" && !keptFromCut)) {
           if (response.stop_reason === "max_tokens") {
             emit({ type: "warning", message: "model hit max_tokens; output may be truncated" });
+          }
+          const said =
+            req.hear && !wrapUpDue && turn < maxTurns ? await req.hear({ atEnd: true }) : null;
+          if (said) {
+            appendText(messages, said);
+            continue;
           }
           break;
         }

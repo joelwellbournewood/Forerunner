@@ -119,10 +119,10 @@ describe("resolveRunSettings (spec D.4, ADR 0072)", () => {
 
   it("uses the effort table in force (an adopted effort reaches the default)", () => {
     const config = builtinModelConfig();
-    config.modeDefaults.text_chat = { ...config.modeDefaults.text_chat, effort: "medium" };
+    config.modeDefaults.text_chat = { ...config.modeDefaults.text_chat, effort: "high" };
     expect(
       resolveRunSettings({ mode: "text_chat", modeDefaults: config.modeDefaults }).effort,
-    ).toBe("medium");
+    ).toBe("high");
   });
 
   it("keeps a temperature only for a provider that accepts one", () => {
@@ -286,19 +286,19 @@ describe("the settings screen's view (GET /settings/models)", () => {
     expect(v.provider).toEqual({ name: "fake", acceptsTemperature: false, fastMode: false });
     const alice = v.agents[0];
     expect(alice?.editable).toBe(true);
-    // d1109-chat-depth: chat's thorough answers are the principal's third mode (Sonnet, medium).
+    // d1109-chat-depth: chat's thorough answers are the principal's third mode (Sonnet, high).
     expect(alice?.modes.map((m) => m.mode)).toEqual(["planning", "text_chat", "chat_thorough"]);
     expect(alice?.modes[2]).toMatchObject({
       model: "fake-sonnet",
-      effort: { value: "medium" },
+      effort: { value: "high" },
       maxTokens: { value: 4096, default: 4096, source: "table" },
       timeoutMinutes: { value: 2, source: "table" },
       speedMode: { value: "standard" },
     });
     expect(alice?.modes[1]).toMatchObject({
       model: "fake-haiku",
-      maxTokens: { value: 1024, default: 1024, source: "table" },
-      timeoutMinutes: { value: 0.5, source: "table" },
+      maxTokens: { value: 4096, default: 4096, source: "table" },
+      timeoutMinutes: { value: 2, source: "table" },
       speedMode: { value: "standard" },
     });
     expect(v.agents[1]).toMatchObject({ kind: "critic", editable: false });

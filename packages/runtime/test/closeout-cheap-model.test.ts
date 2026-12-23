@@ -33,9 +33,14 @@ describe("N.5: the cheap rung for quick chat and routing", () => {
 
   it("text_chat, voice_chat and routing default to the cheapest rung of the ladder", () => {
     expect(cheapest).toBe("haiku");
-    for (const mode of ["text_chat", "voice_chat", "routing"] as const) {
+    // Typed chat thinks a little more, for a right answer (ADR 0129).
+    for (const [mode, effort] of [
+      ["text_chat", "medium"],
+      ["voice_chat", "low"],
+      ["routing", "low"],
+    ] as const) {
       expect(MODE_DEFAULTS[mode].tier, mode).toBe(cheapest);
-      expect(MODE_DEFAULTS[mode].effort, mode).toBe("low");
+      expect(MODE_DEFAULTS[mode].effort, mode).toBe(effort);
     }
   });
 

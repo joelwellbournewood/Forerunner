@@ -192,13 +192,19 @@ describe("l4-selftasks-carried, run L4: a merged card's row on Changes names bot
         humanName: "Robin",
       },
     );
+    const own = harness.daemon.state.changes[1];
+    if (!own) throw new Error("no agent row");
+    harness.daemon.state.changes.unshift({ ...own, id: "chg_asked", askedByYou: true });
     renderApp("/changes", harness);
     const rows = await screen.findAllByTestId("change");
     const both = rows.find((r) => r.getAttribute("data-change-id") === "chg_both");
     const agent = rows.find((r) => r.getAttribute("data-change-id") === "chg_agent_only");
-    if (!both || !agent) throw new Error("rows missing");
+    const asked = rows.find((r) => r.getAttribute("data-change-id") === "chg_asked");
+    if (!both || !agent || !asked) throw new Error("rows missing");
     expect(both).toHaveTextContent("Robin and Alice");
     expect(agent).toHaveTextContent("Alice");
     expect(agent).not.toHaveTextContent("Robin");
+    // What Chat did at once on the person's line says who asked for it.
+    expect(asked).toHaveTextContent("Alice, asked by Robin");
   });
 });

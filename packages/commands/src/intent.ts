@@ -122,6 +122,32 @@ const RUNNER_TAIL =
   /\s+(?:on|in|auf)\s+(?:my|the|meinem|dem|der)?\s*(pc|computer|desktop|laptop|rechner|cloud(?:\s+runner)?|cloud-runner)\s*$/i;
 const QUESTION_RE =
   /\?\s*$|^\s*(?:what|why|how|when|where|who|which|wie|was|warum|wann|wo|wer|welche[rs]?)\b/i;
+/** "Can you pause it?" asks for the change; "can you tell me …?" asks for an answer. */
+const POLITE_RE =
+  /^\s*(?:(?:hey|hi|ok|okay|please|bitte)[,\s]+)?(?:(?:can|could|would|will)\s+(?:you|we)|(?:kannst|könntest|würdest)\s+du)\s+(?!(?:please\s+|bitte\s+)?(?:(?:mir|me|us)\s+)?(?:tell|say|explain|show|see|check|look|remember|find|sagen|erklären|zeigen|sehen|schauen)\b)/i;
+
+/**
+ * "Should I pause it?", "is it better to …", "do you think …", "I wonder if I should …": the
+ * person asks what to do. It orders nothing, with or without its question mark.
+ */
+const ADVICE_RE =
+  /(?:^|[,;:–—]\s*|\b(?:and|but|so|or|und|aber|oder)\s+)(?:(?:should|shall)\s+(?:i|we|it|they|the)\b|(?:soll(?:te)?|sollen|sollten)\s+(?:ich|wir)\b|(?:is|would)\s+it\s+(?:be\s+)?(?:better|best|wise|worth|smart|good|a\s+good)\b|(?:do|would)\s+you\s+(?:think|suggest|recommend)\b|(?:glaubst|meinst|denkst)\s+du\b|(?:wäre|ist)\s+es\s+(?:besser|gut|sinnvoll)\b)|\b(?:wonder(?:ing)?|not\s+sure|unsure|frage\s+mich)\b.{0,30}?\b(?:if|whether|ob)\b/i;
+
+/**
+ * Whether a line asks for an answer and for no change: every sentence of it is a question that is
+ * no polite request, or one of them asks what to do. "what if we tried the new renderer? keep that
+ * in mind" asks for a change.
+ */
+export function asksForAnswer(text: string): boolean {
+  const sentences = text
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => /\p{L}/u.test(s));
+  return (
+    sentences.some((s) => ADVICE_RE.test(s)) ||
+    (sentences.length > 0 && sentences.every((s) => QUESTION_RE.test(s) && !POLITE_RE.test(s)))
+  );
+}
 /** Words that open a line and ask nothing ("ok, ...", "alright, ..."). */
 const FILLER_RE = /^(?:ok|okay|alright|all\s+right|right|so|good|great|fine|sure)$/i;
 
@@ -374,43 +400,6 @@ export function goOnTaskOf(text: string, titles: readonly string[] = []): string
   // Unquoted, the task's name is the rest: one that goes on ("..., and add ...") is no name.
   if (/[,;:]|\b(?:and|then|but|also|so)\b/i.test(name) || ASKS_MORE_RE.test(name)) return null;
   return name;
-}
-
-/** Words that point at the one task meant without naming it ("go on with it"). */
-const POINTER_RE =
-  /^(?:it|that|this|(?:that|this|the)\s+(?:one|task)|the\s+paused\s+(?:one|task))$/i;
-
-/** The words after the verb, without "now", "thanks" and the like after them. */
-function bareRest(rest: string): string {
-  let bare = rest.trim();
-  while (GO_ON_TAIL_RE.test(bare)) bare = bare.replace(GO_ON_TAIL_RE, "");
-  return bare;
-}
-
-/**
- * U-105 join review: the task a "go on" line names that `goOnTaskOf` leaves to the model
- * ('go ahead with "X"', 'Let's continue with "X"'), as `goOnTaskOf` reads it; "" when its words
- * only point ("go on with it", "carry on with that one"); null for a line that asks for more, a
- * question or no going on. The conversation agent reads it only after the claim guard put
- * "Nothing changed" in place of the model's answer: then the one task the person paused that
- * the line names is read back as its Resume. Words that only point count after "go on", "carry
- * on", "continue" and the like, not after "go ahead" or "proceed": those answer what the model
- * proposed ("Shall I add the criterion?" then "go ahead with that"), not a paused task.
- */
-export function goOnAfterClaimOf(text: string, titles: readonly string[] = []): string | null {
-  const unlet = text.replace(
-    /(^|[,;.!:]\s*)(?:let['’]?s|let\s+us)\s+(?=go|carry|keep|continue|proceed|resume|pick)/i,
-    "$1",
-  );
-  const loose = unlet.replace(/\bgo\s+ahead\b/i, "go on");
-  const rest = goOnRest(loose);
-  if (rest === null) return null;
-  if (POINTER_RE.test(bareRest(rest))) {
-    // "go ahead" is no verb of its own: a line that points only after it has none here.
-    const own = goOnParts(unlet);
-    return own && !/^proceed$/i.test(own.verb) && POINTER_RE.test(bareRest(own.rest)) ? "" : null;
-  }
-  return goOnTaskOf(loose, titles);
 }
 
 /** The project a "fix the tasks of X" line names, undefined for none; null for a task's name. */

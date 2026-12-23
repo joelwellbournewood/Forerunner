@@ -30,6 +30,8 @@ export interface TranscriptReply {
   question: { text: string; options: string[] } | null;
   /** The change card this reply read back and waits a yes for, if any. */
   pendingId: string | null;
+  /** The other changes of the line that need a yes, asked one after the other. */
+  nextPending: string[];
   /** That card's read-back, as the reply's text ends with it. */
   readback: string | null;
   /**
@@ -46,38 +48,13 @@ export interface TranscriptReply {
    * at most three); empty for a reply that opened none.
    */
   sources: { kind: string; title: string; date: string; link: string | null }[];
-  /** How deep the answer went (d1109-chat-depth): "quick", or a longer pass's rung. */
-  depth?: string;
-  /** The line under a longer answer, or the stopped line; null for none. */
+  /** The line under the answer (its cost and time, a stop, another credential); null for none. */
   footer?: string | null;
-  /** The offer under the answer (an ask line with Go ahead, or a closer look with Think it through). */
-  offer?: {
-    line: string;
-    action: "go_ahead" | "think";
-    rung: "longer" | "stronger" | "best";
-    question: string;
-    estimateUsdMicro: number;
-    atMostUsdMicro: number;
-    model: string;
-    /** The rung's price when offered (live-early, W8j-lce-goaheadfloor); absent on older rows. */
-    priceUsdMicro?: number;
-  } | null;
   /**
    * live-early (W8j-lce-openoffered): the one project a refusal in this reply offered (a create
    * refused because that project uses the repository); "open it" next means that project.
    */
   offeredProjectId?: string | null;
-  /** Think it through's figures under a quick model answer of a typed turn; null otherwise. */
-  closer?: {
-    estimateUsdMicro: number;
-    atMostUsdMicro: number;
-    seconds: number;
-    model: string;
-    /** The rung's price when offered (W8j-lce-goaheadfloor); absent on older rows. */
-    priceUsdMicro?: number;
-  } | null;
-  /** A cap line under the answer ("A closer look would pass this month's cap, …"). */
-  capLine?: string | null;
   /** The person stopped this answer. */
   stopped?: boolean;
   /** The answer failed while Forerunner ran ("I could not answer this."). */
@@ -101,6 +78,8 @@ export interface TranscriptTurn {
   human: { text: string; source: string };
   /** Null while the reply is still coming, or when the turn failed before one was written. */
   reply: TranscriptReply | null;
+  /** With no reply: the changes the turn had made when Forerunner closed (`chat.did`). */
+  did?: TranscriptAction[];
   /**
    * The turn's number from the conversation's start (l4-chat-depth, L4-chat-205), kept on its
    * `chat.human` row as `turn`; absent on rows written before it.
@@ -157,17 +136,16 @@ function replyOf(p: Record<string, unknown>): TranscriptReply {
           }
         : null,
     pendingId: typeof p.pendingId === "string" ? p.pendingId : null,
+    nextPending: Array.isArray(p.nextPendingIds)
+      ? p.nextPendingIds.filter((id): id is string => typeof id === "string")
+      : [],
     readback: typeof p.readback === "string" && p.readback ? p.readback : null,
     answered: typeof p.answeredId === "string" && p.answeredId ? p.answeredId : null,
     notice: p.notice === true,
     costUsdMicro: typeof p.costUsdMicro === "number" ? p.costUsdMicro : 0,
     sources: sourcesOf(obj(p.sources).records),
-    depth: str(p.depth) || "quick",
     footer: typeof p.footer === "string" && p.footer ? p.footer : null,
-    offer: offerOf(p.offer),
-    closer: closerOf(p.closer),
     offeredProjectId: typeof p.offeredProjectId === "string" ? p.offeredProjectId : null,
-    capLine: typeof p.capLine === "string" && p.capLine ? p.capLine : null,
     stopped: p.stopped === true,
     failed: p.failed === true,
     oneOff:
@@ -241,52 +219,6 @@ export function isHoldReply(reply: TranscriptReply): boolean {
 const HOLD_REPLY_RE =
   /, so I have not answered\. (?:.+; until then )?I can still add and change tasks(?:; a Start now runs (?:at|on) [^.]+)?\.$/i;
 
-const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-
-/** The offer a chat.reply row keeps (d1109-chat-depth), or null when it is not whole. */
-function offerOf(v: unknown): NonNullable<TranscriptReply["offer"]> | null {
-  const o = obj(v);
-  const rung = o.rung === "longer" || o.rung === "stronger" || o.rung === "best" ? o.rung : null;
-  const action = o.action === "go_ahead" || o.action === "think" ? o.action : null;
-  if (!rung || !action || typeof o.line !== "string") return null;
-  return {
-    line: o.line,
-    action,
-    rung,
-    question: str(o.question),
-    estimateUsdMicro: num(o.estimateUsdMicro),
-    atMostUsdMicro: num(o.atMostUsdMicro),
-    ...usdOfOffer(o.atMostUsdMicro),
-    model: str(o.model),
-    ...priceOf(o.priceUsdMicro),
-  };
-}
-
-/** A stored offer's "at most" in dollars (A01): kept only when it is a whole number of cents. */
-function usdOfOffer(v: unknown): { atMostUsdMicro?: number } {
-  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v % 10_000 === 0
-    ? { atMostUsdMicro: v }
-    : {};
-}
-
-/** A stored offer's price (W8j-lce-goaheadfloor): kept only when it is a number. */
-function priceOf(v: unknown): { priceUsdMicro?: number } {
-  return typeof v === "number" && Number.isFinite(v) ? { priceUsdMicro: v } : {};
-}
-
-function closerOf(v: unknown): NonNullable<TranscriptReply["closer"]> | null {
-  const o = obj(v);
-  if (typeof o.atMostUsdMicro !== "number") return null;
-  return {
-    estimateUsdMicro: num(o.estimateUsdMicro),
-    atMostUsdMicro: num(o.atMostUsdMicro),
-    ...usdOfOffer(o.atMostUsdMicro),
-    seconds: num(o.seconds),
-    model: str(o.model),
-    ...priceOf(o.priceUsdMicro),
-  };
-}
-
 /** The records a chat.reply row keeps (`sources.records`), each with its four fields. */
 function sourcesOf(v: unknown): TranscriptReply["sources"] {
   if (!Array.isArray(v)) return [];
@@ -319,6 +251,7 @@ export async function readTranscript(
   const latest = await store.event.latestSeq(sessionId);
   const humans = new Map<string, EventRow>();
   const replies = new Map<string, EventRow>();
+  const did = new Map<string, EventRow[]>();
   // l4-cred-screens (L4-creds-19): a held turn the one-off press answered in its place (the
   // answering line's `replaces`): it is no turn of its own any more, here and after a restart.
   const replaced = new Set<string>();
@@ -351,6 +284,7 @@ export async function readTranscript(
         const r = obj(e.payload).replaces;
         if (typeof r === "string" && r) replaced.add(r);
       } else if (e.type === "chat.reply" && !replies.has(t)) replies.set(t, e);
+      else if (e.type === "chat.did") did.set(t, [...(did.get(t) ?? []), e]);
     }
     scanned += rows.length;
     hi = from;
@@ -361,12 +295,18 @@ export async function readTranscript(
       const h = humans.get(t) as EventRow;
       const r = replies.get(t);
       const hp = obj(h.payload);
+      const changes = r
+        ? []
+        : (did.get(t) ?? [])
+            .sort((a, b) => a.seq - b.seq)
+            .flatMap((e) => actionsOf(obj(e.payload)));
       return {
         transcriptId: t,
         at: h.created_at,
         seq: h.seq,
         human: { text: str(hp.text), source: str(hp.source) || "text" },
         reply: r ? replyOf(obj(r.payload)) : null,
+        ...(changes.length ? { did: changes } : {}),
         ...(typeof hp.turn === "number" && Number.isInteger(hp.turn) && hp.turn >= 0
           ? { index: hp.turn }
           : {}),
@@ -415,7 +355,7 @@ const CHANGE_WORDS: Record<string, string> = {
   "session.resume": "allowed sessions to start again",
   "settings.set": "changed a setting",
   "budget.set": "changed a budget",
-  "note.add": "left a note for the next session",
+  "note.add": "left a note for the agents",
   "memory.record": "kept a lesson",
   "request.answer": "answered a card",
   "project.switch": "switched the project",
@@ -456,7 +396,7 @@ export const QUOTED_RECORD_LEFT_OUT =
  * stored row only, so the history is the same bytes on every turn and after a restart (the
  * prompt cache keeps its prefix).
  */
-export function actionLines(reply: TranscriptReply): string[] {
+export function actionLines(reply: { actions: readonly TranscriptAction[] }): string[] {
   const out: string[] = [];
   for (const a of reply.actions) {
     const line = `${HISTORY_ACTION_LEAD}${changeSentence(a)}`;
@@ -519,7 +459,8 @@ const TOOL_WORDS: Readonly<Record<string, string>> = {
   recall: "the records",
   recall_open: "the record",
   files_list: "the files",
-  answer_thoroughly: "a closer look",
+  history: "the history",
+  costs: "the costs",
   fix_tasks: "the task check",
 };
 
@@ -695,7 +636,11 @@ export function historyMessages(
       // model never wrote it): the held question is the person's line alone, as a turn without
       // a reply. Before, a second held question's press showed the model "... so I have not
       // answered. I can still add and change tasks." as its own words.
-      const reply = t.reply && !isHoldReply(t.reply) ? replyInHistory(t.reply) : "";
+      const reply = !t.reply
+        ? actionLines({ actions: t.did ?? [] }).join("\n")
+        : isHoldReply(t.reply)
+          ? ""
+          : replyInHistory(t.reply);
       if (reply) out.push({ role: "assistant", content: reply });
     }
     // The turn's own line follows as a user message: the history ends with the assistant.

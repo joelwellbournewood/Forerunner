@@ -15,14 +15,7 @@ import {
   Loading,
   Money,
 } from "../components/ui.tsx";
-import {
-  amountProblem,
-  formatAmount,
-  formatUsd,
-  type MoneyLike,
-  parseUsd,
-  roundToCents,
-} from "../lib/money.ts";
+import { amountProblem, formatAmount, formatUsd, type MoneyLike, parseUsd } from "../lib/money.ts";
 import { formatDuration } from "../lib/time.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useScrollToHash } from "../lib/use-hash-scroll.ts";
@@ -112,7 +105,6 @@ export const SETTING_KEYS = [
   "model_watch",
   "handover",
   // d1109-chat-depth: the amount above which one chat answer asks first.
-  "chat_ask_above",
 ] as const;
 
 /**
@@ -191,11 +183,6 @@ export const PROJECT_BUDGET_ZERO = {
   allowed: true,
   means: "0 means no budget: only the monthly cap limits it.",
 } as const;
-/** d1109-chat-depth: 0 is taken for the amount above which chat asks first. */
-export const CHAT_ASK_ABOVE_ZERO = {
-  allowed: true,
-  means: "0 means chat asks before every longer answer.",
-} as const;
 /** The monthly cap stays positive: it is the limit enforced in code (U-074 owner question). */
 export const MONTHLY_CAP_ZERO = {
   allowed: false,
@@ -207,6 +194,7 @@ const asInt = (value: string): number | null => {
   const n = Number(value);
   return Number.isInteger(n) ? n : null;
 };
+
 /**
  * An amount in dollars as typed (design §6): any amount with a point or a comma ("12.30",
  * "150.40", "1,50", "$5"), never only steps of 0.50 or whole dollars, which the number
@@ -284,26 +272,6 @@ export function commandForSetting(s: SettingView): SettingCommand | null {
       params: (v) => {
         const level = asInt(v);
         return level === null || level < 0 || level > 4 ? null : { level, ...projectParam };
-      },
-    };
-  }
-  if (key === "human.chat_ask_above") {
-    // d1109-chat-depth: any amount in dollars with a point or a comma; 0 is taken (chat asks before
-    // every longer answer). A lower amount acts at once, a higher one is read back (settings.set).
-    return {
-      name: "settings.set",
-      inputType: "money",
-      unit: "$",
-      zero: CHAT_ASK_ABOVE_ZERO,
-      // The field opens at the amount as the row reads it.
-      initial: (current) =>
-        typeof current === "number"
-          ? (roundToCents(Math.max(0, current) * 1_000_000) / 1_000_000).toFixed(2)
-          : "0.10",
-      params: (v) => {
-        const micro = v.trim() ? parseUsd(v) : null;
-        if (micro === null || micro < 0) return null;
-        return { key: "chat_ask_above", value: micro / 1_000_000 };
       },
     };
   }
@@ -767,7 +735,6 @@ export const BASIC_SETTING_KEYS = [
   "project.session_cap",
   "human.monthly_cap",
   // d1109-chat-depth: beside the monthly cap (design §6: the money fields are in Basics).
-  "human.chat_ask_above",
   "human.default_autonomy",
   "human.quiet_hours",
 ] as const;

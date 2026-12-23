@@ -5,6 +5,8 @@ Status: accepted (the owner's decision D3 of 2026-11-09). This first part is d11
 (run C, sub-run C1): records are data, the read-back after records, the waiting merges from the
 app's own records, the person's own time, and whose records chat reads. d1109-chat-recall (C2:
 recall and recall_open) and d1109-chat-depth (C3: the thorough pass) append theirs.
+Replaced in part by [ADR 0129](0129-chat-answers-from-the-records-and-one-timeline.md) (2026-12-22): the thinking-longer passes, their asks and the lines
+that stood in place of an answer are gone; records stay data, and recall stays.
 
 ## Context
 

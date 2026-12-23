@@ -65,17 +65,11 @@ export interface ModeDefault {
 const STD = "standard" as const;
 
 /**
- * The voice and text chat modes' output cap per call. It was 400 until the real-audio run of
- * 2026-10-26, where a spoken reply was cut off mid-sentence at exactly 400 output tokens:
- * Haiku 5.5 thinks by default (adaptive, even at low effort, its thinking returned empty) and
- * thinking counts toward `max_tokens`, so the visible text got about 60 of them. 1024 is about
- * three times the largest chat turn of that run with thinking included (310 tokens out for 530
- * characters); a chat turn at low effort also asks thinking off (`ConversationAgent`), so the
- * cap is the reply's. The pre-call estimate prices the whole cap: on Haiku 5.5 that is USD
- * 0.0005 a call; a principal who moves chat to Opus (USD 20 per million out) reserves USD 0.02
- * of the turn's USD 0.05 for output.
+ * A chat answer's output cap per call. Thinking counts toward `max_tokens`, so the cap leaves room
+ * for it beside the longest answer chat writes (a few hundred tokens); what an answer may cost in
+ * all is its own budget (`CHAT_ANSWER_BUDGET_USD_MICRO`, ADR 0129).
  */
-export const CHAT_MAX_TOKENS = 1024;
+export const CHAT_MAX_TOKENS = 4096;
 
 /** A longer chat answer's output cap per call (d1109-chat-depth): thinking at medium effort fits. */
 export const CHAT_THOROUGH_MAX_TOKENS = 4096;
@@ -100,21 +94,23 @@ export const MODE_DEFAULTS: Record<Mode, ModeDefault> = {
   },
   text_chat: {
     tier: "haiku",
-    effort: "low",
+    // ADR 0129: of the settings the 60-question exam tried, the one that answered best (58 right).
+    effort: "medium",
     maxTokens: CHAT_MAX_TOKENS,
     speedMode: STD,
-    timeoutMs: 30_000,
+    // ADR 0129: an answer that reads the history first takes a while; the person sees each step.
+    timeoutMs: 120_000,
     targetMs: 1000,
     targetKind: "first_token",
   },
-  // d1109-chat-depth (ADR 0072 amended, ADR 0114): a longer chat answer on a stronger model, the
-  // stronger rung's defaults (the person may move it to Opus or high effort, as every mode): its
-  // effort held at the conversation agent's registry max_effort, its tier at the project's
-  // highest model; 4,096 output tokens a call, at most 8 calls (the agent's), 120 s, a total
-  // target of 30 s (it is no first-token answer).
+  // "think harder" (ADR 0072 amended, ADR 0129): a longer chat answer on a stronger model (the
+  // person may move it to Opus, as every mode): its effort held at the conversation agent's
+  // registry max_effort, its tier at the project's highest model; 120 s a call, a total target of
+  // 30 s (it is no first-token answer).
   chat_thorough: {
     tier: "sonnet",
-    effort: "medium",
+    // More effort than an ordinary answer (`text_chat`), not only another model.
+    effort: "high",
     maxTokens: CHAT_THOROUGH_MAX_TOKENS,
     speedMode: STD,
     timeoutMs: 120_000,

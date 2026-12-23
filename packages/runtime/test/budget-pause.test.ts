@@ -15,7 +15,7 @@ import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cutOffNote, WRAP_UP_MARK, wrapUpText } from "../src/agent/loop.ts";
 import { lastSessionBlock, workingNowBlock } from "../src/conversation/project-facts.ts";
-import { composeRuntime, type DynamicCaps, type RuntimeApp } from "../src/daemon/compose.ts";
+import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { requestWords } from "../src/daemon/request-words.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { type RunWrapUpLine, SessionBudget, wrapUpLineOf } from "../src/enforcement/budget.ts";
@@ -658,15 +658,10 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
       return t as NonNullable<typeof t>;
     });
     for (const t of paused) expect((await rt.store.task.mustGet(t.id)).status).toBe("needs_human");
-    // As the daemon's own wake asks (compose.ts): the caps read again, not from the minute's
-    // cache, so the session that goes on does not meet the old cap.
-    const roomFor = async (projectId: string) => {
-      (rt.caps as DynamicCaps).forget({ humanId: rt.human.id, projectId });
-      return (
-        (await rt.caps.check({ humanId: rt.human.id, projectId }, 1, { phase: "work" }))
-          .decision === "allow"
-      );
-    };
+    // As the daemon's own wake asks (compose.ts): the caps as they are now.
+    const roomFor = async (projectId: string) =>
+      (await rt.caps.check({ humanId: rt.human.id, projectId }, 1, { phase: "work" })).decision ===
+      "allow";
     // This month's cap as Settings has it now (compose's own port reads the same row).
     const limitNow = async () =>
       (await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro || Number.POSITIVE_INFINITY;

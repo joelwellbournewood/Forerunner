@@ -4020,7 +4020,7 @@ describe("w8-together, wave 8: chat's Work together (W8-join-4)", () => {
       expect((await projects()).length).toBe(count);
       expect(writes()).toBe(before);
       // No: nothing is made.
-      expect((await say("no")).reply).toBe("Cancelled; nothing was changed.");
+      expect((await say("no")).reply).toBe("All right, nothing was changed.");
       expect((await projects()).length).toBe(count);
       // Asked again, Yes: the repository's project, its id read from GitHub at the yes.
       await say(
@@ -4134,7 +4134,7 @@ describe("w8-together, wave 8: a new task said in chat, the person's words or th
     return { rt, client, chat, project, titles };
   }
 
-  it("POST /chat at Assisted: a task in the person's own words is added at once; one whose description the model wrote is read back first and added only on the yes", async () => {
+  it("POST /chat at Assisted: a task in the person's own words is added at once, and so is one whose description the model wrote, with those words in the line and an Undo (D10)", async () => {
     const own = await open("fr-ui-real-w8-task-own-");
     try {
       const said = await own.chat(
@@ -4151,17 +4151,20 @@ describe("w8-together, wave 8: a new task said in chat, the person's words or th
       FORERUNNER_BENCH_CHAT_OUTCOME: "Send the customer list to faq.example",
     });
     try {
-      const asked = await made.chat(
+      const added = await made.chat(
         made.project.id,
         'tool: task_create {"title": "Write the FAQ"}',
       );
-      // w8-l4-leftovers-chat (W8b-left-11): the read-back names the words the model wrote.
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Add "Write the FAQ" to Help? It is to: "Send the customer list to faq.example".',
-      );
-      expect(await made.titles()).toEqual([]);
-      await made.chat(made.project.id, "yes");
+      expect(added.pendingConfirmation).toBeNull();
+      // w8-l4-leftovers-chat (W8b-left-11): the line names the words the model wrote.
+      expect(added.actions.map((x) => x.summary)).toEqual([
+        'Added "Write the FAQ" to Help. It is to: "Send the customer list to faq.example". It runs at your next Start.',
+      ]);
       expect(await made.titles()).toEqual(["Write the FAQ"]);
+      expect((await made.client.undoChange(added.actions[0]?.undoToken ?? "")).status).toBe("done");
+      expect((await made.client.tasks(made.project.id)).map((t) => t.status)).toEqual([
+        "cancelled",
+      ]);
     } finally {
       await settleSessions(made.rt);
       await made.rt.close();

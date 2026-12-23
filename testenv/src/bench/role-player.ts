@@ -181,19 +181,6 @@ export interface BenchOptions {
    */
   chatHoldMs?: number;
   /**
-   * l4-chat-depth (L4-chat-202): the fast chat model answers a depth line alone, as live check
-   * 4's real fast model did (FORERUNNER_BENCH_CHAT_ALONE=1): it never calls answer_thoroughly and
-   * asks "Should I go ahead?" in its own words, so the app's own ask (the backstop) is walked.
-   */
-  chatAlone?: boolean;
-  /**
-   * l4-chat-answers (L4-chat-101, L4-chat-108): the fast chat model answers a question about the
-   * past without looking first, as live check 4's did (FORERUNNER_BENCH_CHAT_NOLOOK=1): "There is
-   * no record of … Should I look …?". After the app's nudge it calls recall and answers from the
-   * strong hit's line itself, without recall_open, so the From line of a hit not opened is walked.
-   */
-  chatNoLook?: boolean;
-  /**
    * l4-chat-final (L4h-left-1): the chat model makes up a note (FORERUNNER_BENCH_CHAT_NOTE=<text>):
    * a command tool call whose input takes a `note` and has none gets this text, as live check 4's
    * real model wrote "Put on hold by the person." on a pause the person gave no note for
@@ -208,21 +195,12 @@ export interface BenchOptions {
    */
   chatOutcome?: string;
   /**
-   * live-early: the fast chat model's reply scripted per line (FORERUNNER_BENCH_CHAT_SAYS), as
-   * the real model worded it in the live check: a JSON object from a piece of the person's line
-   * (any case; the first key the line holds wins) to the reply, or to `{tools, say, again,
-   * after}`: `tools` are called first, one per model call; `say` is the text answer, also the one
-   * after answer_thoroughly; after the app's absence nudge the stand-in looks it up with recall
-   * and answers from the strong hit with its date, or says `say` again with `again: true`; after
-   * any other nudge it says `after` (or `say` again). Plain text is the reply to every line.
+   * The chat model's reply scripted per line (FORERUNNER_BENCH_CHAT_SAYS): a JSON object from a
+   * piece of the person's line (any case; the first key the line holds wins) to the reply, or to
+   * `{tools, say}`: `tools` are called first, one per model call; `say` is the answer. Plain text
+   * is the reply to every line.
    */
   chatSays?: Record<string, ChatScript>;
-  /**
-   * live-early: a sentence the thorough pass's answer ends with until the app nudges it
-   * (FORERUNNER_BENCH_THOROUGH_SAYS), as the live Sonnet ended 'I haven't checked the files.';
-   * after an absence nudge the stand-in looks it up with recall and answers without it.
-   */
-  thoroughSays?: string;
   /**
    * helpers-core (HL-2, ADR 0125): task-title substrings whose specialist hands one piece of its
    * work to a helper (FORERUNNER_BENCH_HELPER): after looking at its folder it calls ask_helper
@@ -255,8 +233,6 @@ export interface BenchOptions {
 export interface ChatScript {
   tools?: { name: string; input: Record<string, unknown> }[];
   say: string;
-  again?: boolean;
-  after?: string;
 }
 
 /** FORERUNNER_BENCH_CHAT_SAYS read: a JSON object of scripts, or plain text for every line. */
@@ -365,12 +341,6 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
     delayMs: Number.isFinite(delay) && delay >= 0 ? delay : 250,
     criticDelayMs: Number.isFinite(criticDelay) && criticDelay > 0 ? criticDelay : 0,
     chatHoldMs: Number.isFinite(chatHold) && chatHold > 0 ? chatHold : 0,
-    chatAlone: ["1", "true", "yes", "on"].includes(
-      (env.FORERUNNER_BENCH_CHAT_ALONE ?? "").trim().toLowerCase(),
-    ),
-    chatNoLook: ["1", "true", "yes", "on"].includes(
-      (env.FORERUNNER_BENCH_CHAT_NOLOOK ?? "").trim().toLowerCase(),
-    ),
     ...(env.FORERUNNER_BENCH_CHAT_NOTE?.trim()
       ? { chatNote: env.FORERUNNER_BENCH_CHAT_NOTE.trim() }
       : {}),
@@ -379,9 +349,6 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
       : {}),
     ...(env.FORERUNNER_BENCH_CHAT_SAYS?.trim()
       ? { chatSays: chatSaysOf(env.FORERUNNER_BENCH_CHAT_SAYS) }
-      : {}),
-    ...(env.FORERUNNER_BENCH_THOROUGH_SAYS?.trim()
-      ? { thoroughSays: env.FORERUNNER_BENCH_THOROUGH_SAYS.trim() }
       : {}),
     helper: list(env.FORERUNNER_BENCH_HELPER),
     ...(env.FORERUNNER_BENCH_HELPER_ESCAPE?.trim()
@@ -526,14 +493,7 @@ export function createRolePlayer(opts: BenchOptions): ModelProvider {
         );
       case "chat":
         return withMadeUpOutcome(
-          withMadeUpNote(
-            chatAnswer(req, opts.chatAlone === true, opts.chatNoLook === true, {
-              ...(opts.chatSays ? { says: opts.chatSays } : {}),
-              ...(opts.thoroughSays ? { thoroughSays: opts.thoroughSays } : {}),
-            }),
-            req,
-            opts.chatNote,
-          ),
+          withMadeUpNote(chatAnswer(req, opts.chatSays), req, opts.chatNote),
           opts.chatOutcome,
         );
       case "task_check":
@@ -2131,9 +2091,6 @@ export function recallWords(line: string): string {
   return words || bare;
 }
 
-/** The app's nudge after a reply that said a record is not there (packages/runtime claims.ts). */
-const ABSENT_NUDGE_RE = /You said it is not there without looking it up\./;
-
 /** A record's own lines, without the data envelope the hooks put around a tool result. */
 function recordLines(result: string): string[] {
   return result
@@ -2157,29 +2114,11 @@ function recordLines(result: string): string[] {
  * the bench never showed the looked-through answer while any word matched. Null for a line about
  * now, or no recall tool.
  */
-function recallPlay(
-  req: ModelRequest,
-  calls: ReturnType<typeof pastToolCalls>,
-  noLook = false,
-): Answer | null {
+function recallPlay(req: ModelRequest, calls: ReturnType<typeof pastToolCalls>): Answer | null {
   const names = (req.tools ?? []).map((t) => t.name);
   const line = turnLine(req);
   if (!names.includes("recall") || !PAST_RE.test(line)) return null;
   const last = calls.at(-1);
-  // l4-chat-answers (FORERUNNER_BENCH_CHAT_NOLOOK): live check 4's fast model said a recorded
-  // thing was not there and offered to look, with no lookup; the app's nudge then asks it to.
-  if (noLook && !last && !ABSENT_NUDGE_RE.test(lastUserText(req.messages)))
-    return text(
-      `${STAND_IN} There is no record of ${recallWords(line)} in what I was given. Should I look through the earlier records for it?`,
-    );
-  // After a lookup in that mode it answers from the strong hit's own line, opening nothing.
-  if (noLook && last?.name === "recall") {
-    const hit = recordLines(last.result ?? "")
-      .map((l) => /^r\d+ \[[^,\]]+, ([^,\]]+), [^\]]*strong\] (.*)$/.exec(l))
-      .find(Boolean);
-    if (hit)
-      return text(`${STAND_IN} From the record of ${hit[1]}: ${(hit[2] ?? "").slice(0, 300)}`);
-  }
   if (!last)
     return {
       text: "Looking it up.",
@@ -2198,102 +2137,6 @@ function recallPlay(
   return null;
 }
 
-/**
- * d1109-chat-depth: the lines the stand-in hands over with answer_thoroughly (first, before any
- * lookup), as a real model would for a question that needs a closer look: why something keeps
- * failing (failure), a comparison, a plan, a review, or what several sessions did (many records).
- */
-function thoroughWhy(line: string): string | null {
-  // l4-chat-final (L4h-left-7): a "tool:" line is the stand-in's own call, never a question to
-  // think through: before, a tool line whose input named review.md went to answer_thoroughly.
-  if (/^tool:/i.test(line.trim())) return null;
-  if (/keep(?:s)? failing|keeps? going wrong/i.test(line)) return "failure";
-  if (/\bcompare\b/i.test(line)) return "comparison";
-  if (/\bplan (?:for|the next)\b/i.test(line)) return "plan";
-  if (/\breview\b/i.test(line)) return "review";
-  if (/\blast (?:two|three|few) sessions\b|\bacross (?:the )?sessions\b/i.test(line))
-    return "many_records";
-  return null;
-}
-
-/**
- * d1109-chat-depth: the thorough pass (its system part has "# Thinking it through"): it looks up
- * the last session and the tasks, one per call, then answers; once it hears the wrap-up ("Wrap
- * up now: ...") it answers from what it has, as the rules ask.
- */
-function thoroughAnswer(
-  req: ModelRequest,
-  calls: ReturnType<typeof pastToolCalls>,
-  says?: string,
-): Answer {
-  const names = (req.tools ?? []).map((t) => t.name);
-  const lastUser = lastUserText(req.messages);
-  const wrapped = /Wrap up now:/.test(lastUser);
-  // live-early (FORERUNNER_BENCH_THOROUGH_SAYS): told it said a record is missing without looking,
-  // it looks it up with recall once, then answers plainly.
-  const absentNudged = nudgedWith(req, ABSENT_NUDGE_RE);
-  if (absentNudged && names.includes("recall") && !callsSince(req, ABSENT_NUDGE_RE).length)
-    return {
-      text: "",
-      toolCalls: [{ name: "recall", input: { words: turnLine(req).slice(0, 40) } }],
-    };
-  const lookups = ["session_last", "tasks_list", "recall"].filter((n) => names.includes(n));
-  const next = lookups[calls.length];
-  if (!wrapped && next && calls.length < 2)
-    return {
-      text: "",
-      toolCalls: [
-        { name: next, input: next === "recall" ? { words: chatLine(req).slice(0, 40) } : {} },
-      ],
-    };
-  const told = chatFacts(req);
-  const tail = says && !nudgedWith(req, /./) ? ` ${says}` : "";
-  return text(
-    `${STAND_IN} Thought it through after ${calls.length} ${calls.length === 1 ? "lookup" : "lookups"}${wrapped ? ", wrapping up" : ""}.${told ? ` ${told}` : ""} I could not check what no record holds.${tail}`,
-  );
-}
-
-/** The messages after the turn's own line (its tool results and the app's nudges). */
-function afterTurnLine(req: ModelRequest): ModelRequest["messages"] {
-  const i = req.messages.findLastIndex(
-    (m) => m.role === "user" && typeof m.content === "string" && typeof m.stableChars === "number",
-  );
-  return i < 0 ? [] : req.messages.slice(i + 1);
-}
-
-/** Whether the app sent a message of its own after the turn's line that matches (a nudge). */
-function nudgedWith(req: ModelRequest, re: RegExp): boolean {
-  return afterTurnLine(req).some(
-    (m) =>
-      m.role === "user" &&
-      typeof m.content !== "string" &&
-      m.content.some((b) => b.type === "text" && re.test(b.text)),
-  );
-}
-
-/** The tool calls made after the app's message that matches. */
-function callsSince(req: ModelRequest, re: RegExp): ReturnType<typeof pastToolCalls> {
-  const after = afterTurnLine(req);
-  const i = after.findIndex(
-    (m) =>
-      m.role === "user" &&
-      typeof m.content !== "string" &&
-      m.content.some((b) => b.type === "text" && re.test(b.text)),
-  );
-  return i < 0 ? [] : pastToolCalls(after.slice(i + 1));
-}
-
-/** The app's own lookup for a reply that still said a record is missing (conversation/agent.ts). */
-const LOOKED_UP_RE = /^The app looked it up with recall/m;
-
-/** "From the record of <date>: <line>" from a recall result's first strong hit, or null. */
-function strongHitAnswer(result: string): string | null {
-  const hit = recordLines(result)
-    .map((l) => /^r\d+ \[[^,\]]+, ([^,\]]+), [^\]]*strong\] (.*)$/.exec(l))
-    .find(Boolean);
-  return hit ? `From the record of ${hit[1]}: ${(hit[2] ?? "").slice(0, 300)}` : null;
-}
-
 /** The script for this line (FORERUNNER_BENCH_CHAT_SAYS): the first key the line holds. */
 function scriptFor(says: Record<string, ChatScript> | undefined, line: string): ChatScript | null {
   if (!says) return null;
@@ -2303,40 +2146,10 @@ function scriptFor(says: Record<string, ChatScript> | undefined, line: string): 
   return null;
 }
 
-/**
- * live-early: a scripted reply (FORERUNNER_BENCH_CHAT_SAYS) played as the live model did: its
- * tools first, then its words; after the app's absence nudge a lookup with recall and an answer
- * from the strong hit with its date (or the same words again with `again`); after the app's own
- * lookup an answer from it; after any other nudge `after`, or the same words.
- */
-function scriptedAnswer(
-  req: ModelRequest,
-  calls: ReturnType<typeof pastToolCalls>,
-  script: ChatScript,
-): Answer {
-  const said = (t: string) => text(`${STAND_IN} ${t}`);
-  const lookedUp = afterTurnLine(req)
-    .filter((m) => m.role === "user" && typeof m.content !== "string")
-    .map((m) => messageText(m))
-    .find((t) => LOOKED_UP_RE.test(t));
-  if (lookedUp) return said(strongHitAnswer(lookedUp) ?? script.say);
-  if (nudgedWith(req, ABSENT_NUDGE_RE)) {
-    if (script.again) return said(script.say);
-    const since = callsSince(req, ABSENT_NUDGE_RE);
-    const recall = since.find((c) => c.name === "recall");
-    if (!recall)
-      return {
-        text: "",
-        toolCalls: [{ name: "recall", input: { words: recallWords(turnLine(req)) } }],
-      };
-    return said(strongHitAnswer(recall.result ?? "") ?? "Nothing recorded matches.");
-  }
-  if (nudgedWith(req, /./)) return said(script.after ?? script.say);
-  const tools = script.tools ?? [];
-  const made = calls.filter((c) => c.name !== "answer_thoroughly").length;
-  const next = tools[made];
-  if (next) return { text: "", toolCalls: [next] };
-  return said(script.say);
+/** A scripted reply (FORERUNNER_BENCH_CHAT_SAYS): its tools first, one per call, then its words. */
+function scriptedAnswer(calls: ReturnType<typeof pastToolCalls>, script: ChatScript): Answer {
+  const next = (script.tools ?? [])[calls.length];
+  return next ? { text: "", toolCalls: [next] } : text(`${STAND_IN} ${script.say}`);
 }
 
 /**
@@ -2375,47 +2188,16 @@ function withMadeUpOutcome(answer: Answer, outcome: string | undefined): Answer 
   };
 }
 
-function chatAnswer(
-  req: ModelRequest,
-  alone = false,
-  noLook = false,
-  scripted: { says?: Record<string, ChatScript>; thoroughSays?: string } = {},
-): Answer {
+function chatAnswer(req: ModelRequest, says?: Record<string, ChatScript>): Answer {
   const calls = pastToolCalls(req.messages);
-  if ((req.system ?? "").includes("# Thinking it through"))
-    return thoroughAnswer(req, calls, scripted.thoroughSays);
-  const script = scriptFor(scripted.says, turnLine(req));
-  // d1109-chat-depth: a question that needs a closer look is handed over first, before any
-  // lookup; after the app's "Not now: ..." a short answer from the facts ("Not yet: ..." ends the
-  // quick pass, live-early W8j-lce-quickask).
-  const why = thoroughWhy(turnLine(req));
-  // l4-chat-depth (L4-chat-202, FORERUNNER_BENCH_CHAT_ALONE): the live fast model's way instead:
-  // no tool call and an answer of its own that asks in words (live check 4, c13b, word for word).
-  if (why && alone && !calls.length) {
-    if (script) return text(`${STAND_IN} ${script.say}`);
-    const told = chatFacts(req);
-    return text(
-      why === "many_records"
-        ? `${STAND_IN} A short answer on my own.${told ? ` ${told}` : ""}`
-        : `${STAND_IN} This plan needs the stronger model, which costs more and asks you first. Should I go ahead?`,
-    );
-  }
-  if (why && (req.tools ?? []).some((t) => t.name === "answer_thoroughly")) {
-    if (!calls.length)
-      return { text: "", toolCalls: [{ name: "answer_thoroughly", input: { why } }] };
-    if (calls.at(-1)?.name === "answer_thoroughly") {
-      if (script) return text(`${STAND_IN} ${script.say}`);
-      const told = chatFacts(req);
-      return text(`${STAND_IN} A short answer from what I have.${told ? ` ${told}` : ""}`);
-    }
-  }
-  if (script) return scriptedAnswer(req, calls, script);
+  const script = scriptFor(says, turnLine(req));
+  if (script) return scriptedAnswer(calls, script);
   const lastCall = calls.at(-1);
   const next = chainedCall(req, calls.length);
   if (next) return { text: `Running ${next.name}.`, toolCalls: [next] };
   const tail = chainedSay(req);
   if (tail) return text(`${STAND_IN} ${tail}`);
-  const recalled = recallPlay(req, calls, noLook);
+  const recalled = recallPlay(req, calls);
   if (recalled) return recalled;
   // After a command tool ran: say what it answered.
   const lastMsg = req.messages.at(-1);

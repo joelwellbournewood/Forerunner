@@ -40,9 +40,9 @@ export async function recordedCalls(request: APIRequestContext): Promise<Recorde
 export async function nextChatTurn(
   request: APIRequestContext,
   turn: {
-    steps?: { text: string; reset?: boolean }[];
+    steps?: { text: string }[];
     hold?: boolean;
-    depth?: string;
+
     /** w8f-chat-tail: the reply's text and its link, as the daemon sends them. */
     reply?: string;
     link?: { label: string; to: string } | null;

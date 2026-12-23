@@ -50,6 +50,53 @@ export class QueueRepo extends Repository<QueueItemRow> {
     );
   }
 
+  /** The person's messages to a task's agent (ADR 0129) that are still theirs to give, oldest first. */
+  messagesFor(taskId: string, opts: { humanId?: string } = {}): Promise<QueueItemRow[]> {
+    return this.list(
+      {
+        task_id: taskId,
+        status: "queued",
+        ...(opts.humanId ? { human_id: opts.humanId } : {}),
+      },
+      { orderBy: [{ column: "created_at" }, { column: "id" }] },
+    );
+  }
+
+  /** The person's newest messages to a project's agents, whatever became of them. */
+  messagesIn(projectId: string, opts: { humanId: string; limit: number }): Promise<QueueItemRow[]> {
+    return this.rows(
+      `SELECT * FROM ${this.qt} WHERE "project_id" = ? AND "human_id" = ? AND "task_id" IS NOT NULL ORDER BY "created_at" DESC, "id" DESC LIMIT ?`,
+      [projectId, opts.humanId, opts.limit],
+    );
+  }
+
+  /**
+   * An agent is given these messages now. One the person took back meanwhile, or that was read
+   * before, is not marked: the ids this call marked come back. It bumps no version (as a task's
+   * `addCost`): the session that briefed an item still consumes it at the version it read.
+   */
+  async markRead(ids: readonly string[]): Promise<string[]> {
+    const marked: string[] = [];
+    for (const id of ids) {
+      const now = this.clock.nowIso();
+      const rows = await this.rows(
+        `UPDATE ${this.qt} SET "read_at" = ?, "updated_at" = ? WHERE "id" = ? AND "status" = 'queued' AND "read_at" IS NULL RETURNING "id"`,
+        [now, now, id],
+      );
+      if (rows.length) marked.push(id);
+    }
+    return marked;
+  }
+
+  /** What the agent answered a message of the person's; a second answer replaces the first. */
+  async setAnswer(id: string, answer: string): Promise<void> {
+    const now = this.clock.nowIso();
+    await this.rows(
+      `UPDATE ${this.qt} SET "answer" = ?, "answered_at" = ?, "updated_at" = ? WHERE "id" = ? RETURNING "id"`,
+      [answer, now, now, id],
+    );
+  }
+
   async consume(id: string, expectedVersion: number, sessionId: string): Promise<QueueItemRow> {
     const current = await this.mustGet(id);
     assertTransition(QUEUE_ITEM_TRANSITIONS, "queue_item", current.status, "consumed");

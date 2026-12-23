@@ -1,4 +1,5 @@
 import { ForerunnerError } from "@forerunner/platform";
+import { isPendingChange } from "@forerunner/runtime/wiring/request-answers";
 import type { HumanRequestRow } from "@forerunner/state";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
@@ -28,23 +29,6 @@ const params = z.object({
 });
 export type RequestAnswerParams = z.infer<typeof params>;
 
-/**
- * Whether a request is a change waiting for its yes (the executor's pending card, filed with
- * its command, decision and email token): never what an answer by reference means. Request ids
- * are time-ordered, so the read-back of an answer filed a moment after the card it answers
- * shares its first characters; before, the yes to "answer 01a19caa" then found both and was
- * refused with "several open requests start with 01a19caa" (phase E bench walk).
- */
-function isPendingChange(r: HumanRequestRow): boolean {
-  const card = r.change_card as Record<string, unknown> | null;
-  return (
-    !!card &&
-    typeof card === "object" &&
-    typeof card.command === "string" &&
-    (card.decision === "needs_yes" || card.decision === "needs_device")
-  );
-}
-
 async function findRequest(p: RequestAnswerParams, ctx: CommandContext): Promise<HumanRequestRow> {
   const direct = await ctx.store.humanRequest.get(p.request);
   if (direct) return direct;
@@ -69,8 +53,16 @@ async function findRequest(p: RequestAnswerParams, ctx: CommandContext): Promise
   );
 }
 
-function sentenceOf(r: HumanRequestRow, answer: string): string {
-  return `Answered ${quote(r.why, 60)} with ${quote(answer)}.`;
+function sentenceOf(r: HumanRequestRow, answer: string, title: string | null = null): string {
+  return `Answered ${quote(title ?? r.why, 80)} with ${quote(answer)}.`;
+}
+
+/**
+ * Whether a card's Done line only says the answer back ('You answered "No".'). On the card the
+ * question stands above it; on Changes and in Chat it does not, so the sentence names it there.
+ */
+function onlyEcho(outcome: string): boolean {
+  return /^(You answered ".*"|Answered)\.$/s.test(outcome);
 }
 
 /** Normalised as the answer readers compare words: case, spaces, `_` and `-` do not matter. */
@@ -183,7 +175,10 @@ export const requestAnswer: CommandDef<RequestAnswerParams> = {
     // working on them."), once the answer was applied; else the plain sentence.
     const after = await ctx.store.humanRequest.get(r.id);
     const done = after ? await ctx.ports.cardWords?.(after).catch(() => null) : null;
-    const sentence = done?.outcome ?? sentenceOf(r, p.answer);
+    const sentence =
+      done?.outcome && !onlyEcho(done.outcome)
+        ? done.outcome
+        : sentenceOf(r, p.answer, done?.title ?? null);
     return {
       before: { request_id: r.id, status: r.status, answer: r.answer },
       after: { request_id: r.id, status: "answered", answer: p.answer },

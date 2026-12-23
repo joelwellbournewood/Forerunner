@@ -10,7 +10,6 @@ import {
   SESSION_CAP_KEY,
   SETTING_SPECS,
   SMALL_PROJECT_MODE_EFFECT,
-  settingDefinitionLine,
   spokenProjectSummary,
 } from "../src/index.ts";
 import { TOMORROW_0600, world } from "./helpers.ts";
@@ -904,21 +903,12 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
     expect(draft.sentence).toBe(
       'Added "Sketch the import" to PharmaWatch as a draft (no session picks it up).',
     );
-    // Said in chat, a move is read back first (design §3.9): one question, then the yes.
-    const asked = await w.executor.execute({
-      name: "task.transition",
-      params: { task: "sketch the import", to: "ready" },
-      ctx: w.ctx(),
-    });
-    expect(asked).toMatchObject({
-      status: "pending",
-      // d1109-starts-engine S-9: no start promise (no session is running in this world).
-      readback: 'Make "Sketch the import" ready?',
-    });
+    // Said in chat, a small move happens at once (D10), with Undo.
     const ready = done(
-      await w.executor.confirmByText((asked as { pendingId: string }).pendingId, "yes", {
-        kind: "human",
-        id: w.human.id,
+      await w.executor.execute({
+        name: "task.transition",
+        params: { task: "sketch the import", to: "ready" },
+        ctx: w.ctx(),
       }),
     );
     expect(ready.sentence).toBe('"Sketch the import" is ready.');
@@ -1252,6 +1242,36 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
     await w.store.close();
   });
 
+  // The person's walk (2026-12-23): Changes and Chat said 'You answered "No".', of which question?
+  it("request.answer names its question when the card's Done line only says the answer back", async () => {
+    const w = await world();
+    let outcome = 'You answered "No".';
+    w.ports.cardWords = async () => ({ title: "Keep the old logo?", choices: [], outcome });
+    const answer = async () => {
+      const card = await w.store.humanRequest.insert({
+        kind: "decision",
+        why: "The agent on the header asks about the logo.",
+        options: ["Yes", "No"],
+        human_id: w.human.id,
+        project_id: w.pharma.id,
+        risk: "low",
+        blocking: false,
+      });
+      return done(
+        await w.executor.execute({
+          name: "request.answer",
+          params: { request: card.id, answer: "No" },
+          ctx: w.ctx({ source: "ui" }),
+          confirmation: tap(w.human.id),
+        }),
+      ).sentence;
+    };
+    expect(await answer()).toBe('Answered "Keep the old logo?" with "No".');
+    outcome = "The new logo is used; the agent goes on.";
+    expect(await answer()).toBe("The new logo is used; the agent goes on.");
+    await w.store.close();
+  });
+
   it("request.answer on a medium card from chat: one read-back the Inbox leaves out, and the yes answers the card by its short reference (phase E)", async () => {
     const w = await world();
     const plan = await w.store.humanRequest.insert({
@@ -1378,6 +1398,8 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
       note: "Use the old layout.",
     });
     expect(withNote.card?.command).toBe("task.transition");
+    if (withNote.status !== "done") throw new Error(JSON.stringify(withNote));
+    expect((await w.executor.undo(withNote.changeLogId, w.ctx())).status).toBe("done");
     const fromUi = await w.executor.execute({
       name: "task.transition",
       params: { task: "archive", to: "ready" },
@@ -1885,129 +1907,6 @@ describe("summary.speak (spec A.6 readable aloud, L.6 TTS for summaries)", () =>
         }),
       ).code,
     ).toBe("validation");
-    await w.store.close();
-  });
-});
-
-describe("d1109-chat-depth, run C: chat_ask_above", () => {
-  it("defaults to $0.10; a lower amount and 0 act at once with one Undo; a higher one is read back; a negative one is refused in words; its definition line", async () => {
-    const w = await world();
-    expect(SETTING_SPECS.chat_ask_above).toMatchObject({ scope: "global", risk: "medium" });
-    const lower = done(
-      await w.executor.execute({
-        name: "settings.set",
-        params: { key: "chat_ask_above", value: 0.05 },
-        ctx: w.ctx(),
-      }),
-    );
-    expect(lower.sentence).toBe(
-      // fixup-d1109-chat-depth: the amount in dollars, not "asks first above" twice in one sentence.
-      "Set the amount above which chat asks first from $0.10 to $0.05. Undo.",
-    );
-    expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(0.05);
-    const zero = done(
-      await w.executor.execute({
-        name: "settings.set",
-        params: { key: "chat_ask_above", value: 0 },
-        ctx: w.ctx(),
-      }),
-    );
-    expect(zero.sentence).toBe(
-      // l4-chat-depth (L4-chat-211): the meaning of 0 after the amounts, never inside a value.
-      "Set the amount above which chat asks first from $0.05 to $0.00: chat asks before every longer answer. Undo.",
-    );
-    const higher = await w.executor.execute({
-      name: "settings.set",
-      params: { key: "chat_ask_above", value: 1 },
-      ctx: w.ctx(),
-    });
-    expect(higher.status).toBe("pending");
-    expect((higher as { readback?: string }).readback).toContain(
-      "Set the amount above which chat asks first to $1.00?",
-    );
-    expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(0);
-    const negative = refused(
-      await w.executor.execute({
-        name: "settings.set",
-        params: { key: "chat_ask_above", value: -1 },
-        ctx: w.ctx(),
-      }),
-    );
-    expect(negative.reason).toBe(
-      "The amount is in dollars, 0 or more: 0 makes chat ask before every longer answer.",
-    );
-    expect(settingDefinitionLine(SETTING_SPECS.chat_ask_above as never)).toBe(
-      "- chat_ask_above (for the person): The amount in dollars above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: $0.10. Value: number. For example 0.1 or 0.",
-    );
-    await w.store.close();
-  });
-
-  // A01 (W8j-lce-budgetround, never cut: money; ADR 0008's amendment of 2026-12-09): an amount
-  // with more than two decimals names no cent. Before, $0.015 was kept and its sentence
-  // said "to $0.01" while chat went on without asking up to $0.015.
-  it("A01: $0.015 and 0.008 are refused in one sentence and nothing is kept; $0.01 is taken", async () => {
-    const w = await world();
-    for (const value of [0.015, 0.008]) {
-      const off = refused(
-        await w.executor.execute({
-          name: "settings.set",
-          params: { key: "chat_ask_above", value },
-          ctx: w.ctx(),
-        }),
-      );
-      expect(off.reason).toBe("A dollar amount has at most two decimals, like 0.01 or 0.02.");
-      expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(undefined);
-    }
-    const cent = done(
-      await w.executor.execute({
-        name: "settings.set",
-        params: { key: "chat_ask_above", value: 0.01 },
-        ctx: w.ctx(),
-      }),
-    );
-    expect(cent.sentence).toBe(
-      "Set the amount above which chat asks first from $0.10 to $0.01. Undo.",
-    );
-    expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(0.01);
-    await w.store.close();
-  });
-});
-
-// l4-chat-depth (L4-chat-211, live check 4): the Changes row read "from $0.00, so chat asks
-// before every longer answer to $0.10": the setting's meaning sat inside its value.
-describe("l4-chat-depth, run L4: chat_ask_above keeps its value and its meaning apart (L4-chat-211)", () => {
-  it("0, then 0.10 with its yes: the result sentence and the change-log row read the amounts alone; 0 says what it means after them", async () => {
-    const w = await world();
-    const zero = done(
-      await w.executor.execute({
-        name: "settings.set",
-        params: { key: "chat_ask_above", value: 0 },
-        ctx: w.ctx(),
-      }),
-    );
-    expect(zero.sentence).toBe(
-      "Set the amount above which chat asks first from $0.10 to $0.00: chat asks before every longer answer. Undo.",
-    );
-    const asked = await w.executor.execute({
-      name: "settings.set",
-      params: { key: "chat_ask_above", value: 0.1 },
-      ctx: w.ctx(),
-    });
-    expect(asked.status).toBe("pending");
-    expect((asked as { readback?: string }).readback).toContain(
-      "Set the amount above which chat asks first to $0.10?",
-    );
-    const pendingId = asked.status === "pending" ? asked.pendingId : "";
-    const yes = done(
-      await w.executor.confirmByText(pendingId, "yes", { kind: "human", id: w.human.id }),
-    );
-    expect(yes.sentence).toBe(
-      "Set the amount above which chat asks first from $0.00 to $0.10. Undo.",
-    );
-    const row = await w.store.changeLog.mustGet(yes.changeLogId);
-    expect(row.sentence).toBe(
-      "Set the amount above which chat asks first from $0.00 to $0.10. Undo.",
-    );
     await w.store.close();
   });
 });

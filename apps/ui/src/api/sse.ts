@@ -66,9 +66,10 @@ export type DaemonEvent =
   | { event: "project.changed"; data: { id: string } }
   /**
    * d1109-chat-depth: a chat turn started, took a step or ended in this conversation (null: the
-   * one outside any project); its screens re-read it (the answering line, the reply).
+   * one outside any project); its screens re-read it (the answering line, the reply). `arrived`:
+   * an answer came with it, which a window that does not show the conversation tells.
    */
-  | { event: "conversation.changed"; data: { projectId: string | null } }
+  | { event: "conversation.changed"; data: { projectId: string | null; arrived?: Arrived } }
   /** An agent was renamed (U-025): `/me` and `/agents` are read again. */
   | { event: "agent.changed"; data: { id: string; name: string } }
   | { event: "extension.changed"; data: ExtensionChanged }
@@ -100,7 +101,18 @@ const InboxChanged = z.object({
   needsYouCount: z.number().int().optional(),
 });
 const ProjectChanged = z.object({ id: z.string() });
-const ConversationChanged = z.object({ projectId: z.string().nullable() });
+/** What came into a conversation that is new to the person (ADR 0129). */
+const Arrived = z.object({
+  from: z.enum(["chat", "agent"]),
+  title: z.string().nullable(),
+  text: z.string(),
+  failed: z.boolean().optional(),
+});
+export type Arrived = z.infer<typeof Arrived>;
+const ConversationChanged = z.object({
+  projectId: z.string().nullable(),
+  arrived: Arrived.optional(),
+});
 const AgentChanged = z.object({ id: z.string(), name: z.string() });
 const ExtensionChangedSchema = z.object({ type: z.string(), id: z.string(), name: z.string() });
 const RestartRequestedSchema = z.object({

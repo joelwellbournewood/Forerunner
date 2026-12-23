@@ -716,6 +716,10 @@ Carries the common columns (see Invariants).
 | `status` | text (`queued`, `consumed`, `dismissed`) | no | `"queued"` |  | Lifecycle status. |
 | `consumed_by_session` | text | yes |  | `session.id` | Session that picked it up. |
 | `transcript` | text | yes |  |  | Voice note transcript. |
+| `task_id` | text | yes |  |  | The task whose agent it is a message to (migration 0018, ADR 0129); NULL: for the project's next session. |
+| `read_at` | timestamp | yes |  |  | When an agent was given a message (migration 0018); NULL: not yet. |
+| `answer` | text | yes |  |  | What the agent answered the person (migration 0018). |
+| `answered_at` | timestamp | yes |  |  | When it answered (migration 0018). |
 
 Indexes:
 

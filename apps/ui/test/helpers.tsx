@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { createClient, type DaemonClient, type FetchLike } from "../src/api/client.ts";
 import type { DaemonConfig } from "../src/api/config.ts";
-import type { StreamOptions } from "../src/api/sse.ts";
+import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
 import { type KeyValueStore, memoryStorage } from "../src/lib/storage.ts";
 import { AppRoutes } from "../src/routes.tsx";
 import { AppProvider } from "../src/store/context.tsx";
@@ -36,12 +36,14 @@ export interface Harness {
   daemon: ReturnType<typeof createFakeDaemon>;
 }
 
-export function createHarness(options: FakeDaemonOptions & { token?: string } = {}): Harness {
+export function createHarness(
+  options: FakeDaemonOptions & { token?: string; storage?: KeyValueStore } = {},
+): Harness {
   const token = options.token ?? "test-token";
   const daemon = createFakeDaemon({ eventDelayMs: 20, tokenDelayMs: 0, ...options, token });
   const config = testConfig(token);
   const client = createClient(config, fetchFromApp(daemon.app));
-  const storage = memoryStorage();
+  const storage = options.storage ?? memoryStorage();
   const store = createStore(config, storage);
   return { client, store, storage, daemon };
 }
@@ -64,6 +66,43 @@ export function renderApp(
     </AppProvider>,
   );
   return { ...utils, ...harness };
+}
+
+/** The daemon's /events stream from the fake daemon's listeners, open at once. */
+function liveStream(harness: Harness) {
+  return (_url: string): EventSourceLike => {
+    const listeners = new Map<string, Array<(ev: MessageEvent) => void>>();
+    const fromDaemon = (event: string, data: unknown) => {
+      for (const l of listeners.get(event) ?? []) l({ data: JSON.stringify(data) } as MessageEvent);
+    };
+    const es: EventSourceLike & { readyState: number } = {
+      readyState: 0,
+      onerror: null,
+      onopen: null,
+      addEventListener(type, listener) {
+        listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+      },
+      close() {
+        es.readyState = 2;
+        harness.daemon.state.listeners.delete(fromDaemon);
+      },
+    };
+    harness.daemon.state.listeners.add(fromDaemon);
+    queueMicrotask(() => {
+      es.readyState = 1;
+      es.onopen?.(new Event("open"));
+    });
+    return es;
+  };
+}
+
+/** `renderApp` on the daemon's live `/events` stream, as the app runs (jsdom has none: it polls). */
+export function renderLive(harness: Harness, route: string) {
+  return renderApp(route, harness, {
+    eventSource: liveStream(harness),
+    setTimer: () => 0,
+    clearTimer: () => {},
+  });
 }
 
 /** Mount one element inside the providers and a router (for page-level tests). */

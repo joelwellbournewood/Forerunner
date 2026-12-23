@@ -184,6 +184,9 @@ export function AppProvider({
               const key = conversationKey(event.data.projectId);
               if (store.getState().conversations[key])
                 void loadConversation(client, store, event.data.projectId);
+              const { arrived, projectId } = event.data;
+              if (arrived)
+                store.dispatch({ type: "arrived", notice: { ...arrived, key, projectId } });
             } else if (event.event === "agent.changed") {
               // Renamed in Settings, here or in another window (U-025).
               void refreshIdentity(client, store).catch(() => {});
@@ -371,6 +374,10 @@ export function connectionHandlers(
       // service answers (a session that ended while it did not, as at Quit, leaves the bar and
       // Working now; the stream's reopen reads it too, but polling has no reopen).
       void refreshRunning(client, store);
+      // An answer the stop cut off, or that came while nothing was heard: the conversations on
+      // the screen say so now, not at the next reload.
+      for (const [key, places] of Object.entries(store.getState().conversationsOnScreen))
+        if (places) void loadConversation(client, store, key || null);
     },
   };
 }

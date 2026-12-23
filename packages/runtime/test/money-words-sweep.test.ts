@@ -32,10 +32,6 @@ const DEFINITION = /^\s*(?:export )?(?:function|const) (?:formatUsd|formatUsdSho
 
 /** The calls each file keeps, and why no amount above zero reads $0.00 there. */
 const KEPT: Record<string, { calls: number; why: string }> = {
-  "packages/runtime/src/conversation/depth.ts": {
-    calls: 1,
-    why: 'an "at most", rounded up to whole cents',
-  },
   "packages/runtime/src/daemon/event-lines.ts": {
     calls: 2,
     why: "the session's budget the person set, and a UsdAmount pair the oversize words say with usdWords",
@@ -133,7 +129,7 @@ const KEPT: Record<string, { calls: number; why: string }> = {
     why: "a line's part in whole cents above zero; under a cent the page says less than $0.01",
   },
   "apps/ui/src/pages/SettingsFields.tsx": {
-    calls: 4,
+    calls: 3,
     why: "budgets and limits the person typed, and the run budget's fixed most",
   },
   "apps/ui/src/pages/SettingsPage.tsx": {

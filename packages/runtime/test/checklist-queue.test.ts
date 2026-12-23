@@ -72,6 +72,7 @@ describe("startup checklist: next-session queue", () => {
         text: "high priority note",
         priority: 9,
         byPerson: true,
+        taskId: null,
       },
       {
         id: edited.id,
@@ -80,6 +81,7 @@ describe("startup checklist: next-session queue", () => {
         text: "edited once (v2)",
         priority: 5,
         byPerson: false,
+        taskId: null,
       },
       {
         id: low.id,
@@ -88,6 +90,7 @@ describe("startup checklist: next-session queue", () => {
         text: "low priority note",
         priority: 1,
         byPerson: false,
+        taskId: null,
       },
     ]);
     const text = renderStateBrief(brief);

@@ -356,9 +356,6 @@ export function startByItselfEffect(
   return `sessions${of} will start by themselves when work you made ready can run${cap}. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for the session that new work starts`;
 }
 
-/** d1109-chat-depth: the key of the amount above which one chat answer asks first. */
-export const CHAT_ASK_ABOVE_SETTING = "chat_ask_above";
-
 export const SETTING_SPECS: Record<string, SettingSpec> = {
   speed_quality_offset: {
     key: "speed_quality_offset",
@@ -690,8 +687,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
   // when work the person or a raised limit made ready can run, with the project's session cap,
   // never in quiet hours or while sessions are stopped, never for the agent's own tasks; CI
   // results and pull request comments start none either (the owner's answer 9). Turning it on
-  // asks a yes; turning it off acts at once. Only the person sets it. C3's d1109-chat-depth
-  // appends chat_ask_above after this key, C5's d1109-cred-engine credential_policy after that.
+  // asks a yes; turning it off acts at once. Only the person sets it.
   [START_BY_ITSELF_SETTING]: {
     key: START_BY_ITSELF_SETTING,
     label: "when work is ready",
@@ -705,43 +701,6 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
       "When work is ready: false (the default) waits for the person's Start; true starts a session by itself when work the person made ready can run, never in quiet hours or while sessions are stopped, never for the agent's own tasks. Only the person sets it.",
     display: (value) => (value === true ? "Start a session by itself" : "Wait for my Start"),
     effect: (value, ctx) => startByItselfEffect(value === true, ctx.project),
-  },
-  // d1109-chat-depth (run C3, ADR 0114; the owner's answer 2 of 2026-11-09: "as much as needed,
-  // but if it will switch models and do an expensive task, it should warn/ask first"): the amount
-  // above which one chat answer asks first ("expensive", $0.10 by default). Below it chat
-  // thinks longer on the same model when it helps; a stronger model always asks. A lower amount
-  // acts at once (it narrows what chat may spend without a yes), a higher one is read back.
-  [CHAT_ASK_ABOVE_SETTING]: {
-    key: CHAT_ASK_ABOVE_SETTING,
-    label: "the amount above which chat asks first",
-    scope: "global",
-    risk: "medium",
-    schema: z
-      .number()
-      .refine((v) => Number.isFinite(v) && v >= 0, {
-        message:
-          "The amount is in dollars, 0 or more: 0 makes chat ask before every longer answer.",
-      })
-      .refine((v) => v <= 100, {
-        message: "The amount is at most $100.00.",
-      })
-      // A01 (W8j-lce-budgetround; ADR 0008): at most two decimals, as every amount the person
-      // types; before, $0.015 was kept and said as $0.01 while chat went on to 0.015.
-      .refine((v) => !numberHasMoreThanTwoDecimals(v), {
-        message: TWO_DECIMALS,
-      }) as unknown as z.ZodType<JsonValue>,
-    plainRefusals: true,
-    narrowingActsAtOnce: true,
-    narrows: (to, from) =>
-      typeof to === "number" && to < (typeof from === "number" ? from : CHAT_ASK_ABOVE_DEFAULT_USD),
-    description:
-      "The amount in dollars above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: $0.10.",
-    display: chatAskAboveWords,
-    // l4-chat-depth (L4-chat-211): what 0 means, after the amounts ("... to $0.00: chat asks
-    // before every longer answer."), never inside a value.
-    effect: (value) =>
-      typeof value === "number" && value <= 0 ? "chat asks before every longer answer" : "",
-    examples: [0.1, 0],
   },
   // d1109-cred-engine (CE-1, CE-13, ADR 0120; the owner's answer 4 of 2026-11-09: "it should
   // use the order that the user specifies ... There should be a nice clean options menu"): one
@@ -769,24 +728,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
   },
 };
 
-/** The default of `chat_ask_above`, in dollars: the session lead's reading of "expensive". */
-export const CHAT_ASK_ABOVE_DEFAULT_USD = 0.1;
-
-/**
- * `chat_ask_above` in words, after its label ("the amount above which chat asks first"): the
- * amount alone, "$0.10", "$0.00". fixup-d1109-chat-depth: before, "asks first above $0.10", so a sentence said "asks first" twice. l4-chat-depth (L4-chat-211): what 0 means is the
- * key's effect, after the amounts; before, it sat in the value, so the change back read "from $0.00, so chat asks before every longer answer to $0.10".
- */
-export function chatAskAboveWords(value: unknown): string {
-  const usd =
-    typeof value === "number" && Number.isFinite(value) ? value : CHAT_ASK_ABOVE_DEFAULT_USD;
-  return usdNumberWords(usd);
-}
-
-/**
- * A01 (W8j-lce-budgetround; ADR 0008): a dollar figure kept as a number of dollars, in the whole
- * cents it holds ("$0.10"); before, `toFixed(2)` said a stored $0.015 as $0.02.
- */
+/** A dollar figure kept as a number of dollars, in the whole cents it holds: "$0.10". */
 function usdNumberWords(usd: number): string {
   return formatUsd(Math.round(Math.max(0, usd) * 1_000_000));
 }
@@ -795,6 +737,9 @@ function usdNumberWords(usd: number): string {
 export function settingRisk(spec: SettingSpec, value: unknown): Risk {
   return spec.riskFor ? spec.riskFor(value) : spec.risk;
 }
+
+/** Why a change to a setting an update took out has no Undo (ADR 0129: "Chat asks first above"). */
+const SETTING_GONE = "this version of Forerunner no longer has that setting";
 
 /** Own keys only: "constructor" or "__proto__" are unknown settings, not prototype lookups. */
 export function settingSpec(key: string): SettingSpec {
@@ -1261,7 +1206,8 @@ export const settingsSet: CommandDef<SettingsSetParams> = {
   // CE-13: an Undo of an older credential key's row once credential_policy is stored.
   async undoBlocked(_p, before, _after, ctx) {
     const b = asObject(before);
-    if (typeof b.key !== "string" || !Object.hasOwn(SETTING_SPECS, b.key)) return null;
+    if (typeof b.key !== "string") return null;
+    if (!Object.hasOwn(SETTING_SPECS, b.key)) return SETTING_GONE;
     const spec = settingSpec(b.key);
     if (!spec.replacedBy) return null;
     const human = await ctx.store.human.get(ctx.humanId);

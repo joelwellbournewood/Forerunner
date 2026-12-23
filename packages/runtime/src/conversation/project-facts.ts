@@ -20,7 +20,7 @@ import {
   runOrder,
   taskDisplay,
 } from "../daemon/task-display.ts";
-import { TASK_PROPOSAL_KEY } from "../daemon/task-proposal-words.ts";
+import { POINTS_SHOWN } from "../daemon/task-words.ts";
 import {
   MERGED_THROUGH,
   type MergeMode,
@@ -145,51 +145,41 @@ const COUNT_WORDS: Readonly<Record<string, string>> = {
   claude: "waiting for Claude",
 };
 
-/** The status words a reply may put in quotes by mistake (`withoutQuotedStatus`). */
-const STATUS_WORDS =
-  /"(Accepted|Ready|Done|Merged|Merging|Failed|Running|Paused|Stuck|Draft|Cancelled|Waiting|Blocked)"/g;
+/** The Tasks tab's words for a finished task whose pull request waits for the person. */
+const WAITS_FOR_MERGE = /waiting for (?:you to merge|your merge)/i;
 
 /**
- * live-early (W8j-lce-quotedstatus): a status word the reply put in quotes, when it is no task's
- * title, said plainly in lower case ('The "Accepted" FAQ task' becomes 'The accepted FAQ
- * task'); a task titled "Done" keeps its quotes.
- */
-export function withoutQuotedStatus(reply: string, titles: readonly string[]): string {
-  const named = new Set(titles.map((t) => t.trim().toLowerCase()));
-  return reply.replace(STATUS_WORDS, (whole, word: string) =>
-    named.has(word.toLowerCase()) ? whole : word.toLowerCase(),
-  );
-}
-
-/**
- * live-early (W8j-lce-readycount): each state's count as the Tasks tab groups them, in its
- * Status filter's order: "9 ready to run, 1 waiting for you to merge, 3 done". A done task's
- * group is its badge after "Accepted · " ("waiting for you to merge", "merging") or "merged" /
- * "done". Before, the head counted only done and open tasks, and the live model counted up to
- * 15 lines itself: "Six tasks are ready to run ... That is nine, so let me correct myself".
+ * Each state's count as the Tasks tab groups them, in its Status filter's order, the done ones
+ * together as the tab counts them: "4 done (1 waiting for you to merge, 1 merged), 9 ready to
+ * run". Before, "2 done and 1 merged" stood beside a tab that said 4 done (F-state, ADR 0129).
  */
 export function stateCounts(shown: readonly { key: string; label: string }[]): string {
   const order = TASK_DISPLAY_FILTERS.map((f) => f.key as string);
-  // Within the done group: what waits for the person first, then merged, then done.
-  const doneOrder = ["waiting for you to merge", "merging", "merged", "done"];
-  const groups = new Map<string, { at: number; n: number }>();
-  for (const d of shown) {
-    const words =
-      d.key === "done"
-        ? statusWords(d.label.replace(/^Accepted\s+·\s+/, ""))
+  const tally = (words: readonly string[]) =>
+    [...new Set(words)].map((w) => ({ w, n: words.filter((x) => x === w).length }));
+  const groups = [...new Set(shown.map((d) => d.key))].sort((a, b) => {
+    const at = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
+    return at(a) - at(b);
+  });
+  return groups
+    .flatMap((key) => {
+      const own = shown.filter((d) => d.key === key);
+      if (key !== "done")
+        return tally(own.map((d) => COUNT_WORDS[key] ?? statusWords(d.label))).map(
+          ({ w, n }) => `${n} ${w}`,
+        );
+      // What a done task still waits for, or that it is merged; "done" alone says nothing more.
+      const parts = tally(
+        own.map((d) =>
+          statusWords(d.label.replace(/^Accepted\s+·\s+/, ""))
             .replace(/[,:(].*$/, "")
-            .trim()
-        : (COUNT_WORDS[d.key] ?? statusWords(d.label));
-    const i = order.indexOf(d.key);
-    const sub = d.key === "done" ? doneOrder.indexOf(words) : 0;
-    const at = (i < 0 ? order.length : i) + (sub < 0 ? doneOrder.length : sub) / 10;
-    const g = groups.get(words) ?? { at, n: 0 };
-    g.n += 1;
-    groups.set(words, g);
-  }
-  return [...groups.entries()]
-    .sort((a, b) => a[1].at - b[1].at)
-    .map(([words, g]) => `${g.n} ${words}`)
+            .trim(),
+        ),
+      ).filter(({ w }) => w !== "done");
+      return [
+        `${own.length} done${parts.length ? ` (${parts.map(({ w, n }) => `${n} ${w}`).join(", ")})` : ""}`,
+      ];
+    })
     .join(", ");
 }
 
@@ -449,6 +439,8 @@ async function taskLine(
    * says it: never the row's last change.
    */
   at: string | null = null,
+  /** What it cost, its reviews included, and what the review that accepted it left. */
+  more: { spentUsdMicro?: number; points?: readonly string[] } = {},
 ): Promise<string> {
   // l4-chat-answers (L4-chat-101): a renamed task names its earlier title, so "what happened to
   // the README task?" is answered from the facts after "Write the README" became "Write the
@@ -496,6 +488,14 @@ async function taskLine(
   if (t.attempt > 0 && !["draft", "ready"].includes(t.status)) {
     const review = await store.review.latestForTask(t.id);
     if (review) parts.push(`critic: ${reviewSentence(review.verdict).replace(/\.$/, "")}`);
+    // A review can accept and still leave points; without them chat said there were none.
+    if (more.points?.length)
+      parts.push(
+        `points it left: ${more.points
+          .slice(0, POINTS_SHOWN)
+          .map((p) => p.replace(/[.\s]+$/, ""))
+          .join(" / ")}`,
+      );
     // What the critic still asks for, in its words: the "why" behind a send-back or a failure.
     if (t.status !== "done") {
       const open = review ? await store.finding.openFor(t.id) : [];
@@ -504,6 +504,8 @@ async function taskLine(
       if (asked) parts.push(`still asked for: ${asked}`);
     }
   }
+  if (t.budget_usd_micro > 0) parts.push(`its own budget: ${usdWords(t.budget_usd_micro)}`);
+  if (more.spentUsdMicro) parts.push(`cost: ${usdWords(more.spentUsdMicro)}`);
   return parts.join("; ");
 }
 
@@ -527,6 +529,8 @@ export async function tasksBlock(
     here?: { deviceId: string | null } | undefined;
     /** live-early (W8j-lce-factdates): the person's zone, for the days on past lines. */
     timezone?: string | undefined;
+    /** Filled with the titles whose pull request waits for the person's Merge. */
+    mergesWaiting?: string[];
   } = {},
 ): Promise<string> {
   const rows = await store.task.forProject(projectId, {}, { limit: 10_000 });
@@ -537,8 +541,13 @@ export async function tasksBlock(
   const changes = await changesOf(store, projectId);
   const earlier = renamesIn(changes);
   const days = await taskDaysOf(store, projectId, rows, changes, ctx.merges);
+  const spent = new Map(
+    (await store.costLedger.byTaskOf(projectId)).map((b) => [b.key, b.usd_micro]),
+  );
   const max = opts.max ?? CONTEXT_TASKS_MAX;
   const shown = new Map(ordered.map((t) => [t.id, taskDisplay(t, ctx)]));
+  for (const t of ordered)
+    if (WAITS_FOR_MERGE.test(shown.get(t.id)?.label ?? "")) opts.mergesWaiting?.push(t.title);
   const lines: string[] = [];
   for (const t of ordered.slice(0, max))
     lines.push(
@@ -552,10 +561,19 @@ export async function tasksBlock(
         // A merged task's day is its merge's; any other's is when it reached its status
         // (fixup-live-early, review B3; `taskDaysOf`).
         days.get(t.id) ?? null,
+        { spentUsdMicro: spent.get(t.id) ?? 0, points: ctx.points?.get(t.id)?.points ?? [] },
       ),
     );
-  // live-early (W8j-lce-readycount): the counts as the Tasks tab groups them.
-  const head = `${opts.heading ?? "# Tasks"} (run order; ${rows.length} in all: ${stateCounts([...shown.values()])})`;
+  // live-early (W8j-lce-readycount): the counts as the Tasks tab groups them, so they add up to
+  // the tab's total; and the figure Home and the Overview show, which leaves cancelled tasks out.
+  const all = [...shown.values()];
+  const cancelled = all.filter((d) => d.key === "cancelled").length;
+  const done = all.filter((d) => d.key === "done").length;
+  const head = `${opts.heading ?? "# Tasks"} (run order; ${all.length} in all: ${stateCounts(all)}${
+    cancelled
+      ? `; Home and the Overview say "${done} of ${all.length - cancelled} done", without the cancelled ${cancelled === 1 ? "one" : "ones"}`
+      : ""
+  })`;
   const more = ordered.length > max ? [`(and ${ordered.length - max} more not listed)`] : [];
   return [head, ...lines, ...more].join("\n");
 }
@@ -750,53 +768,6 @@ export async function workingNowBlock(
 }
 
 /**
- * A card's names a reply can mention it by: its task's title and the subject of its question
- * (the words before the first colon or full stop, a quoted title left out).
- */
-export function cardNames(r: Pick<HumanRequestRow, "why">, taskTitle: string | null): string[] {
-  const why = plainReason(r.why.split(/\r?\n/)[0] ?? r.why, 200);
-  const out: string[] = [];
-  if (taskTitle && taskTitle.trim().length >= 4) out.push(taskTitle.trim());
-  const head = (why.replace(/^"[^"]*"\s*/, "").split(/[:.]\s/)[0] ?? "").slice(0, 60).trim();
-  if (head.length >= 6) out.push(head);
-  return out;
-}
-
-/** Words that say nothing about which card is meant. */
-const COMMON_WORDS = new Set(
-  "about after again answer answers before cancel decide decision decisions failed needs other please should their there these those times waits which while would without".split(
-    " ",
-  ),
-);
-
-/** The words of a name that tell it apart (five letters or more, not common). */
-function telling(name: string): string[] {
-  return [
-    ...new Set(
-      name
-        .toLowerCase()
-        .split(/[^a-z0-9äöüéèàß]+/i)
-        .filter((w) => w.length >= 5 && !COMMON_WORDS.has(w) && !/^\d+$/.test(w)),
-    ),
-  ];
-}
-
-/**
- * Whether a reply names the card: one of its names whole, or two of a name's telling words
- * ("the model watch report" names "Model watch 2026-10-26: 10 new models").
- */
-export function replyNames(reply: string, names: readonly string[]): boolean {
-  const r = reply.toLowerCase();
-  const words = new Set(r.split(/[^a-z0-9äöüéèàß]+/i));
-  return names.some((n) => {
-    if (!n) return false;
-    if (r.includes(n.toLowerCase())) return true;
-    const t = telling(n);
-    return t.length >= 2 && t.filter((w) => words.has(w)).length >= 2;
-  });
-}
-
-/**
  * A card in full for the model: project, task, the question, the specialist's reason and the
  * options the Inbox offers (W15-30: before, the stored options alone, "Cancel the task", while
  * the Inbox offered Send answers, Go ahead without and Cancel task, and no reason). A card of
@@ -846,27 +817,6 @@ export function cardLine(
         )
       : line;
   return `${where ? `[${where}] ` : ""}${own}`;
-}
-
-/**
- * Whether a card's line (`cardLine`) quotes words Forerunner did not write (d1109-chat-guard,
- * ADR 0114): a specialist's questions, why it asks or what it said (`context`, `said`), the
- * critic's words, a proposed specialist's description, or any card a specialist or the critic
- * filed. A chat turn whose facts list such a card in full reads every change back first, since
- * those words may be what asks for it. A card in Forerunner's own words (a budget pause, the
- * Docker card, a merge left to the person) does not.
- */
-export function quotesOthersWords(r: Pick<HumanRequestRow, "change_card" | "steps">): boolean {
-  const card = (r.change_card ?? {}) as Record<string, unknown>;
-  const said = (k: string) => typeof card[k] === "string" && (card[k] as string).trim() !== "";
-  if (said("context") || said("said") || said("description")) return true;
-  if (card.source === "specialist" || card.source === "critic") return true;
-  // l4-selftasks-carried (L4b-left-4): the agent's suggested changes to the tasks quote a run's
-  // report or a review (its `quotes`, the new tasks' titles from the check's reply).
-  if (card.key === TASK_PROPOSAL_KEY) return true;
-  return (
-    typeof card.key === "string" && card.key.startsWith("person_questions:") && r.steps.length > 0
-  );
 }
 
 /** Where the plan from the brief stands, as the chat is told it (`IntakeService.status`). */

@@ -7,6 +7,7 @@ import { LoopAgentDriver } from "../src/agent/loop.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { KillSwitch } from "../src/enforcement/killswitch.ts";
 import { TokenIssuer } from "../src/enforcement/token.ts";
+import { frontPriority } from "../src/priority.ts";
 import { LoopTaskExecutor, type SpecialistSpec } from "../src/session/executor.ts";
 import { notesForTask, type QueueNote, renderQueueNotes } from "../src/session/next-session.ts";
 import {
@@ -305,6 +306,40 @@ describe("the approved first session decides the first session (U-038)", () => {
     const next = await start(w, r.exec);
     expect(next.status).toBe("completed");
     expect(r.calls.map((c) => c.title).slice(3)).toEqual(["Later, high", "Later, low"]);
+  });
+
+  it("a task moved to the front since the approval comes before the approved ones (ADR 0129)", async () => {
+    const w = await world();
+    const { urgent } = await approvedFirstSession(w);
+    await w.store.task.patch(urgent.id, { priority: frontPriority([9, 3, 5]) });
+    const r = recorder();
+    await start(w, r.exec);
+    expect(r.calls.map((c) => c.title)).toEqual([
+      "Fix the urgent typo",
+      "Scaffold the repository",
+      "Set up continuous integration",
+    ]);
+  });
+
+  it("a task moved to the front while the session runs is its next one (ADR 0129)", async () => {
+    const w = await world();
+    await w.task("Add a button", 9);
+    await w.task("Tidy the styles", 9);
+    const footer = await w.task("Fix the footer", 1);
+    const r = recorder();
+    const { execute } = r.exec;
+    await start(w, {
+      async execute(ctx) {
+        if (ctx.task.title === "Add a button")
+          await w.store.task.patch(footer.id, { priority: frontPriority([9, 9]) });
+        return execute.call(r.exec, ctx);
+      },
+    });
+    expect(r.calls.map((c) => c.title)).toEqual([
+      "Add a button",
+      "Fix the footer",
+      "Tidy the styles",
+    ]);
   });
 
   it("the mark survives a restart: a reopened store plans by priority", async () => {

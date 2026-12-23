@@ -32,9 +32,15 @@ import { cors } from "hono/cors";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ZodType, z } from "zod";
+import { agentLines, agentMessages, messageOf } from "../conversation/agent-messages.ts";
+import { WRAP_UP_STEP } from "../conversation/answer-words.ts";
 import { cardFate } from "../conversation/card-fate.ts";
-import { thinkItThroughExplain, yesUsdMicro } from "../conversation/depth.ts";
-import { readTranscript, TRANSCRIPT_SHOW_LIMIT } from "../conversation/transcript.ts";
+import { sessionLines } from "../conversation/session-lines.ts";
+import {
+  readTranscript,
+  TRANSCRIPT_SHOW_LIMIT,
+  type TranscriptAction,
+} from "../conversation/transcript.ts";
 import { createDataRoutes } from "../data/routes.ts";
 import { createDeviceRoutes } from "../devices/routes.ts";
 import { readKillRequest, writeKillRequest } from "../enforcement/killfile.ts";
@@ -426,12 +432,7 @@ export function createDaemonApp(
     activeProjectId: r.activeProjectId,
     // d1109-chat-recall: the records the reply rests on.
     ...(r.sources?.records?.length ? { sources: r.sources.records } : {}),
-    // d1109-chat-depth: how deep it went, the line under it, what it offers.
-    ...(r.depth ? { depth: r.depth } : {}),
     footer: r.footer ?? null,
-    offer: r.offer
-      ? { line: r.offer.line, action: r.offer.action, explain: r.offer.explain ?? null }
-      : null,
     // C5-left-3 (CE-9): the hold reply's "Use API key" for this one question.
     oneOff: r.oneOff ?? null,
     // w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app.
@@ -1375,6 +1376,8 @@ export function createDaemonApp(
       workingElsewhere: async (sessionId) =>
         (await rt.running.views()).find((v) => v.sessionId === sessionId)?.elsewhere ?? null,
     });
+  // Chat says how a project stands in the header's own sentence (ADR 0129).
+  if (rt.conversation) rt.conversation.projectCardOf = (id) => projectCardOf(id);
   app.get("/projects", async (c) => {
     const rows = await rt.store.project.active({ limit: 100 });
     return c.json(await Promise.all(rows.map((p) => projectCardOf(p.id))));
@@ -3687,11 +3690,11 @@ export function createDaemonApp(
       ...(body.projectTab ? { projectTab: true } : {}),
       text: body.text,
       source: body.source,
-      ...(body.depth ? { depth: body.depth } : {}),
-      ...(body.offer ? { offer: body.offer } : {}),
       ...(body.oneOff ? { oneOffSwitch: true } : {}),
       // l4-cred-screens (L4-creds-19): the held turn the one-off press answers in its place.
       ...(body.oneOff && body.heldTurn ? { heldTurn: body.heldTurn } : {}),
+      ...(body.card ? { card: body.card } : {}),
+      ...(body.shown !== undefined ? { shown: body.shown } : {}),
     });
     await heardChat(r);
     return c.json(chatReplyView(r));
@@ -3720,10 +3723,10 @@ export function createDaemonApp(
           ...(body.projectTab ? { projectTab: true } : {}),
           text: body.text,
           source: body.source,
-          ...(body.depth ? { depth: body.depth } : {}),
-          ...(body.offer ? { offer: body.offer } : {}),
           ...(body.oneOff ? { oneOffSwitch: true } : {}),
           ...(body.oneOff && body.heldTurn ? { heldTurn: body.heldTurn } : {}),
+          ...(body.card ? { card: body.card } : {}),
+          ...(body.shown !== undefined ? { shown: body.shown } : {}),
           // The turn's id first (for Stop), then what it is doing at each step, then the tokens.
           onTurn: (t) => send("turn", t satisfies ChatTurnFrame),
           onStep: (text, o) =>
@@ -3776,11 +3779,14 @@ export function createDaemonApp(
     if (!entry) return c.json({ stopped: false } satisfies ChatStopView);
     return c.json({ stopped: rt.conversation?.turnsOf().stop(id) ?? false } satisfies ChatStopView);
   });
-  /** Answer now: a longer pass's next call carries the wrap-up (its answer comes from that call). */
+  /** Answer now: the next call finishes the answer with what it has. */
   app.post("/chat/turns/:id/answer-now", async (c) => {
-    const { entry, refused } = await turnOf(c);
+    const { id, entry, refused } = await turnOf(c);
     if (refused) return refused;
-    return c.json({ done: entry?.answerNow?.() ?? false } satisfies ChatAnswerNowView);
+    const done = entry?.answerNow?.() ?? false;
+    // Said at once: the call that runs now may take some seconds to end.
+    if (done) rt.conversation?.turnsOf().step(id, WRAP_UP_STEP);
+    return c.json({ done } satisfies ChatAnswerNowView);
   });
 
   // One conversation per project (design §3.9): the Chat tab and Talk read the same turns from
@@ -3796,7 +3802,13 @@ export function createDaemonApp(
     const chatTurns = rt.conversation?.turnsOf() ?? null;
     const inFlight = chatTurns?.inFlight(projectId) ?? null;
     // The change still waiting for a yes: the newest read-back whose card the registry holds.
-    const lastAsked = [...turns].reverse().find((t) => t.reply?.pendingId)?.reply?.pendingId;
+    const askedAt = turns.findLastIndex((t) => t.reply?.pendingId);
+    // Several changes of one line wait one after the other: one answered in the Inbox makes way.
+    const asked = turns[askedAt]?.reply;
+    const lastAsked =
+      [asked?.pendingId, ...(asked?.nextPending ?? [])].find(
+        (id) => id && rt.commands.pendingCard(id),
+      ) ?? null;
     const live = lastAsked ? rt.commands.pendingCard(lastAsked) : null;
     // What became of each read-back: its request row says whether it was answered and how
     // (`cardFate`: an Inbox "no" is a no, a yes the registry refused is still your yes).
@@ -3811,8 +3823,11 @@ export function createDaemonApp(
     // The session a chat start began (phase E: its change log's `after.session_id`, known
     // once the start waited for its run), so the turn links it.
     const startedSession = new Map<string, string>();
+    // ADR 0129: the messages to agents sent from this conversation, by their change; `only`: the
+    // change was the message and nothing else.
+    const sentMessage = new Map<string, { id: string; only: boolean }>();
     for (const t of turns)
-      for (const a of t.reply?.actions ?? [])
+      for (const a of t.reply?.actions ?? t.did ?? [])
         if (a.id && !undoable.has(a.id)) {
           const row = await rt.store.changeLog.get(a.id);
           undoable.set(a.id, row?.undo_state === "undoable");
@@ -3822,33 +3837,32 @@ export function createDaemonApp(
               ? (after as { session_id?: unknown }).session_id
               : undefined;
           if (typeof session === "string" && session) startedSession.set(a.id, session);
+          const sent = messageOf(after);
+          if (sent) sentMessage.set(a.id, sent);
         }
+    const messages = await agentMessages(
+      rt.store,
+      projectId
+        ? { projectId, humanId: rt.human.id }
+        : { ids: [...sentMessage.values()].map((m) => m.id) },
+    );
+    // A message the agent has read cannot be taken back, so it offers no Undo.
+    const read = new Set(messages.filter((m) => m.readAt).map((m) => m.id));
+    for (const [change, m] of sentMessage)
+      if (m.only && read.has(m.id)) undoable.set(change, false);
+    const actionViews = (actions: readonly TranscriptAction[]) =>
+      actions.map((a) => ({
+        kind: a.kind,
+        sentence: a.summary,
+        changeId: a.id ?? null,
+        canUndo: !!a.id && a.kind !== "undo" && undoable.get(a.id) === true,
+        sessionId: (a.id ? startedSession.get(a.id) : undefined) ?? null,
+      }));
     return {
       projectId,
       turns: turns.map((t, i) => {
         const r = t.reply;
         const newest = i === turns.length - 1;
-        // Think it through's consequence line, from the figures the answer kept (d1109-chat-depth).
-        const explain = r?.closer
-          ? thinkItThroughExplain({
-              seconds: r.closer.seconds,
-              // A01: the amount the closer kept, as Think it through will budget it.
-              atMostUsdMicro: yesUsdMicro(r.closer),
-            })
-          : null;
-        const offer = !r
-          ? null
-          : r.offer
-            ? {
-                line: r.offer.line === r.text ? null : r.offer.line,
-                action: newest ? r.offer.action : null,
-                explain: newest && r.offer.action === "think" ? explain : null,
-              }
-            : r.capLine
-              ? { line: r.capLine, action: null, explain: null }
-              : newest && explain && !r.notice
-                ? { line: null, action: "think" as const, explain }
-                : null;
         const answeringNow = inFlight?.turnId === t.transcriptId;
         // The reply's text ends with the read-back the card shows: it is shown once, there.
         const text =
@@ -3863,24 +3877,17 @@ export function createDaemonApp(
           reply: r
             ? {
                 text,
-                actions: r.actions.map((a) => ({
-                  kind: a.kind,
-                  sentence: a.summary,
-                  changeId: a.id ?? null,
-                  canUndo: !!a.id && a.kind !== "undo" && undoable.get(a.id) === true,
-                  sessionId: (a.id ? startedSession.get(a.id) : undefined) ?? null,
-                })),
+                actions: actionViews(r.actions),
                 question: r.question,
                 notice: r.notice,
                 readback: r.readback ?? (r.pendingId ? text : null),
-                waiting: !!live && r.pendingId === lastAsked,
+                // One place has Yes and No: the newest it was asked in (it is asked again when the
+                // person says yes after something else was said).
+                waiting: !!live && i === askedAt,
                 card: r.pendingId ? (cardStates.get(r.pendingId) ?? "expired") : null,
                 // d1109-chat-recall: the records the reply rests on, as its row keeps them.
                 ...(r.sources.length ? { sources: r.sources } : {}),
-                // d1109-chat-depth: how deep, the line under it, what it offers.
-                depth: r.depth ?? "quick",
                 footer: r.footer ?? null,
-                ...(offer && (offer.line || offer.action) ? { offer } : { offer: null }),
                 // C5-left-3: the newest hold reply's "Use API key" (an older one's question
                 // has moved on: a press would answer it out of turn).
                 oneOff: newest && r.oneOff ? r.oneOff : null,
@@ -3895,15 +3902,18 @@ export function createDaemonApp(
               ? { interrupted: true }
               : { failed: true }
             : {}),
+          // What it had changed by then stands, each with its Undo.
+          ...(!r && !answeringNow && t.did ? { did: actionViews(t.did) } : {}),
           ...(r?.failed ? { failed: true } : {}),
         };
       }),
+      agentLines: agentLines(messages, turns),
+      sessionLines: await sessionLines(rt.store, [...startedSession.values()], turns),
       answering: inFlight
         ? {
             turnId: inFlight.turnId,
             step: inFlight.step,
             since: inFlight.since,
-            depth: inFlight.depth,
           }
         : null,
       waiting:
@@ -4626,9 +4636,12 @@ export function createDaemonApp(
       // d1109-chat-depth: a chat turn started, took a step or ended: the conversation's screens
       // re-read it (the answering line after a reload, the reply on the other surface).
       const offConversation =
-        rt.conversation?.turnsOf().on((projectId) => {
+        rt.conversation?.turnsOf().on((projectId, arrived) => {
           void stream
-            .writeSSE({ event: "conversation.changed", data: JSON.stringify({ projectId }) })
+            .writeSSE({
+              event: "conversation.changed",
+              data: JSON.stringify({ projectId, ...(arrived ? { arrived } : {}) }),
+            })
             .catch(() => undefined);
         }) ?? (() => undefined);
       const detachShell = isShellStream({

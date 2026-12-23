@@ -42,9 +42,10 @@ describe("plain words (U-074)", () => {
       },
     ];
     renderApp("/projects/proj_atlas/chat", harness);
-    // Design §3.9: what the chat can be asked, and that a change to a task is read back once.
+    // Design §3.9, D10 (ADR 0129): what the chat can be asked, what happens at once and what it
+    // asks first, and that it brings an agent's answer back.
     expect(await screen.findByTestId("chat-intro")).toHaveTextContent(
-      "Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.",
+      "Ask what is going on, what failed and why, or what is left. Tell me what to change: small changes happen at once, with Undo; I ask first before I raise a limit, cancel or redo a task, or start work. You can also tell the agent on a task something: I bring its answer back here.",
     );
     expect(screen.getByTestId("chat-intro")).not.toHaveTextContent("need your confirmation");
     const input = screen.getByTestId("chat-input");

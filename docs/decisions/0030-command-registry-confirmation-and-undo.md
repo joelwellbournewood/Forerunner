@@ -2,6 +2,8 @@
 
 Date: 2026-10-20
 Status: accepted
+Amended by [ADR 0129](0129-chat-answers-from-the-records-and-one-timeline.md) (2026-12-22): a yes in the app's own chat on this PC confirms a high-risk
+change as the Inbox's does, right under its question; a spoken yes, a phone's chat and an email still do not.
 
 ## Context
 

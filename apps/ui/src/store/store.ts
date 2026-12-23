@@ -1,9 +1,14 @@
 import type { AgentView, HealthView, HumanView, ProjectCard, RunningView } from "../api/client.ts";
 import type { DaemonConfig } from "../api/config.ts";
-import type { DesktopIndicatorEventData, RestartRequested, StreamMode } from "../api/sse.ts";
+import type {
+  Arrived,
+  DesktopIndicatorEventData,
+  RestartRequested,
+  StreamMode,
+} from "../api/sse.ts";
 import { type KeyValueStore, storageKey } from "../lib/storage.ts";
 import { setPersonZone } from "../lib/time.ts";
-import { type ConversationState, EMPTY_CONVERSATION } from "./conversation.ts";
+import { type ConversationState, EMPTY_CONVERSATION, type UnsentLine } from "./conversation.ts";
 
 /**
  * The one piece of app-wide state: projects, the active project, inbox count, daemon health,
@@ -14,6 +19,12 @@ import { type ConversationState, EMPTY_CONVERSATION } from "./conversation.ts";
 
 export type ConnectionStatus = "connecting" | "connected" | "disconnected";
 export type ThemePreference = "system" | "light" | "dark";
+/** An answer the person has not seen: which conversation it is in (`key`), and what it says. */
+export interface ArrivedNotice extends Arrived {
+  key: string;
+  projectId: string | null;
+}
+
 /** How the agent replies in the conversation panel's voice turns: spoken, or as text only. */
 export type VoiceReplyMode = "voice" | "text";
 
@@ -67,6 +78,13 @@ export interface UiState {
    * Nothing is kept in the browser: a reload reads them again from the daemon.
    */
   conversations: Record<string, ConversationState>;
+  /** How many places of this window show each conversation now (the Chat tab, Talk). */
+  conversationsOnScreen: Record<string, number>;
+  /**
+   * ADR 0129: answers that came into a conversation this window does not show, the newest of each,
+   * until the person opens it or puts the notice away.
+   */
+  arrived: ArrivedNotice[];
   /**
    * d1109-run-visible (V-2): what runs now, the run indicator's list in the daemon's words
    * (`GET /running` at bootstrap and on reconnect, then every `run.changed` frame, polling too).
@@ -163,6 +181,11 @@ export type UiAction =
    * from here, so both always show the same lines.
    */
   | { type: "conversation"; key: string; update: (c: ConversationState) => ConversationState }
+  /** A place that shows a conversation opened or closed: opening it reads what arrived. */
+  | { type: "conversation.screen"; key: string; open: boolean }
+  /** An answer came into a conversation; kept only while no place shows it. */
+  | { type: "arrived"; notice: ArrivedNotice }
+  | { type: "arrived.dismiss"; key: string }
   /** d1109-run-visible: the run indicator's list from the daemon (a frame or a read). */
   | { type: "running"; running: RunningView[] };
 
@@ -170,10 +193,54 @@ export const STORAGE_NAMES = {
   activeProject: "activeProject",
   theme: "theme",
   voiceReply: "voiceReply",
+  waiting: "chat-waiting",
 } as const;
 
 function isTheme(value: string | null): value is ThemePreference {
   return value === "system" || value === "light" || value === "dark";
+}
+
+/**
+ * What the person typed and the daemon does not have yet, by conversation: the line that waits
+ * for an answer to end, the one in the field and those that could not be sent. Kept in the
+ * browser, so closing the window loses none of it.
+ */
+interface TypedLines {
+  queued?: string | null;
+  shown?: string | null;
+  draft?: string | null;
+  unsent?: readonly UnsentLine[];
+}
+
+const typedLines = (c: ConversationState): TypedLines | null =>
+  c.queued || c.draft || c.unsent?.length
+    ? {
+        ...(c.queued ? { queued: c.queued, shown: c.queuedShown ?? null } : {}),
+        ...(c.draft ? { draft: c.draft } : {}),
+        ...(c.unsent?.length ? { unsent: c.unsent } : {}),
+      }
+    : null;
+
+function keptLines(stored: string | null): Record<string, ConversationState> {
+  const out: Record<string, ConversationState> = {};
+  const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+  try {
+    for (const [key, line] of Object.entries(JSON.parse(stored ?? "{}") as object)) {
+      const { queued, shown, draft, unsent } = (line ?? {}) as Record<keyof TypedLines, unknown>;
+      out[key] = {
+        ...EMPTY_CONVERSATION,
+        queued: text(queued),
+        queuedShown: text(shown),
+        draft: text(draft),
+        unsent: (Array.isArray(unsent) ? unsent : []).filter(
+          (u): u is UnsentLine => !!text(u?.said) && !!text(u?.at) && !!text(u?.error),
+        ),
+      };
+    }
+  } catch {
+    // Nothing that can be read was kept.
+  }
+  return out;
 }
 
 export function initialState(config: DaemonConfig, storage: KeyValueStore): UiState {
@@ -202,7 +269,9 @@ export function initialState(config: DaemonConfig, storage: KeyValueStore): UiSt
     extensionsVersion: 0,
     desktopControl: null,
     desktopOrder: { next: 0, applied: 0 },
-    conversations: {},
+    conversations: keptLines(storage.get(storageKey(config.installId, STORAGE_NAMES.waiting))),
+    conversationsOnScreen: {},
+    arrived: [],
     running: [],
   };
 }
@@ -293,6 +362,23 @@ export function reduce(state: UiState, action: UiAction): UiState {
         conversations: { ...state.conversations, [action.key]: action.update(prev) },
       };
     }
+    case "conversation.screen": {
+      const shown = (state.conversationsOnScreen[action.key] ?? 0) + (action.open ? 1 : -1);
+      return {
+        ...state,
+        conversationsOnScreen: { ...state.conversationsOnScreen, [action.key]: Math.max(0, shown) },
+        arrived: action.open ? state.arrived.filter((a) => a.key !== action.key) : state.arrived,
+      };
+    }
+    case "arrived":
+      return state.conversationsOnScreen[action.notice.key]
+        ? state
+        : {
+            ...state,
+            arrived: [...state.arrived.filter((a) => a.key !== action.notice.key), action.notice],
+          };
+    case "arrived.dismiss":
+      return { ...state, arrived: state.arrived.filter((a) => a.key !== action.key) };
     case "running":
       // A frame that says the same keeps the list's object (the bar does not re-render).
       return JSON.stringify(state.running) === JSON.stringify(action.running)
@@ -334,6 +420,18 @@ export function createStore(config: DaemonConfig, storage: KeyValueStore): UiSto
       }
       if (next.voiceReply !== state.voiceReply) {
         storage.set(storageKey(config.installId, STORAGE_NAMES.voiceReply), next.voiceReply);
+      }
+      if (next.conversations !== state.conversations) {
+        const lines = Object.entries(next.conversations).flatMap(([key, c]) => {
+          const typed = typedLines(c);
+          return typed ? [[key, typed] as const] : [];
+        });
+        const kept = JSON.stringify(Object.fromEntries(lines));
+        const key = storageKey(config.installId, STORAGE_NAMES.waiting);
+        if ((storage.get(key) ?? "{}") !== kept) {
+          if (lines.length) storage.set(key, kept);
+          else storage.remove(key);
+        }
       }
       // w8-two-homes (L4i-left-62): the person's zone, for every time on the screen, is set here
       // and not in the reducer, before the listeners run: `AppRoutes` reads `personZoneOf` and

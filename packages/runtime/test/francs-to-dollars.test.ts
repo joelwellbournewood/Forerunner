@@ -155,7 +155,6 @@ describe("limits set in francs become dollars once (ADR 0128)", () => {
     });
     expect(await items()).toEqual([
       "Monthly spending cap: CHF 150.00 is now $150.00",
-      "Chat asks first above: CHF 0.10 is now $0.10",
       "Monthly critic calibration, at most: CHF 8.00 is now $8.00",
       '"Site", budget per session: CHF 5.00 is now $5.00',
       '"Site", monthly handover test, at most: CHF 4.00 is now $4.00',

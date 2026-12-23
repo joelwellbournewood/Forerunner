@@ -328,6 +328,11 @@ export interface CommandTurn {
   /** The words the human used (stored in the change log). */
   wordsUsed: string;
   deviceId?: string | null;
+  /**
+   * The paired device the person types at, when that is this PC (the app's own chat): their yes,
+   * typed or pressed, confirms a high-risk change as the Inbox's does (ADR 0129). Absent for the phone and voice.
+   */
+  yesDeviceId?: string | null;
   /** The previous chat message, for "make this a task" (looked up from the log when absent). */
   lastMessage?: string;
   /**

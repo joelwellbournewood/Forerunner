@@ -316,8 +316,8 @@ new to plan: everything this brief asks for is already in the project.' (2026-12
 rest, which waits in your Inbox as usual. **Close** beside the sentence puts it away on every tab,
 also after Forerunner starts again; a later brief that adds nothing says so again (2026-12-01).
 
-A new task you ask for in chat in your own words is added at once, with Undo; one whose title or
-description the chat wrote itself is read back first ('Add "Write the FAQ" to Help?').
+A new task you ask for in chat is added at once, with Undo; the line quotes what the chat worded
+itself.
 
 Making one project waits while something of either project is under way, and says what to do
 first: 'A session is working on "Kite club". Make one project when it ends.', 'The plan of
@@ -556,134 +556,72 @@ them as you left them; an open file or task stays on its own tab.
   saved nothing shows no savings).
 - **Data** (under More): files and datasets the project knows about; agents see metadata and
   samples, never whole files.
-- **Chat**: ask about this project and change it in words. It knows the conversation so far,
-  every task with its status (what it waits for, why it failed), the last session's result, what
-  runs now, the cards waiting for you and where the files are, and it can look up a task's runs
-  and review. Ask "what is going on?", "what failed and why?", "what is left?". Tell it what to
-  change: "add a task: …" (a ready task, with **Undo**; "add a task to Site: …" adds it to Site
-  from any project's Chat, and after "switch to Site", "add a task there: …" does too; with no
-  project named yet and several projects Chat asks "Which project: Notes or Site?" with a button
-  for each, and the one you press gets the task; other words before a colon stay the task's own:
-  "add a task to fix the login: users cannot sign in"), "make the FAQ task depend on the README
-  task", "skip the LICENSE task" or "cancel …" (it is cancelled, as with Cancel on its row: a run
-  or review going on stops and what it changed is removed, or its pull request stays open on
-  GitHub, named with what to do: "#43 stays open on GitHub: close it there if you do not want it.";
-  the read-back says which; the Overview then lists that pull request under "Cancelled, still open
-  on GitHub" with **Open** and no Merge until you close it on GitHub, and Chat names it too), "skip … for now", "let's not do … for now", "don't do … yet" or "pause …" (a pause, never a cancel), "resume …", "try … again",
-  "start working now" or "get the agents working on this" (the reply links the session it started), "stop" (stops the running
-  session now; its task is ready again), "stop after this task",
-  "stop everything" (Stop all) and "resume" (allows sessions again), "note: …" for the next
-  session, "summary". "open Site" opens Site's Chat from any project's Chat; "switch to Site"
-  makes Site the active project and, said in Notes' Chat, keeps you in Notes' Chat with one line,
-  "Switched the active project to Site. This chat stays about Notes." and **Undo**. When Chat could
-  not create a project because another project already uses its repository, it names that project;
-  "open it" right after opens that project. Chat changes a project's settings too: "only read developer.mozilla.org
-  for research" changes **Web pages research may read** at once (the Overview's line reads
-  "Research reads: only developer.mozilla.org"), and "research may read any public website
-  again" asks your **Yes** first, as the setting's dialog does ("Set web pages research may read
-  for Reading rules to any public website? Research reads any public website, on the API key
-  and on the subscription."; "except the ones listed" only when your rule lists websites it never
-  reads). Chat says it changed something or asked for your **Yes** only when it did: a Yes/No
-  question appears right under its reply, and a change it made shows under it with **Undo**. If
-  its answer claimed more than it did, Chat tries once more, and when it still claims it, Chat
-  says only what is true: the change it made, its Yes/No question, or "Nothing changed, and
-  nothing waits for your yes. Say it again to try once more." ("Nothing changed; the change I
-  asked about earlier still waits for your yes." while an earlier question still waits). When
-  its answer asked for your yes in its own words again ("Shall I resume it?"), the line is
-  "Nothing changed, and nothing waits for your yes. If you want a change, say what you want
-  done.": say the change, and it comes back as the app's question with **Yes** and **No**. A rule
-  like that is a setting,
-  never a lesson: "remember that …" keeps a lesson for later sessions, and its line says it
-  changes no setting. A change to a task is read back once in one line ('Make "Write the FAQ"
-  wait for "Write the README"?') with **Yes** and **No**; the card stays while you type other
-  things, and "yes" with nothing waiting asks 'Yes to what? Nothing is waiting for your yes. Say
-  what you want done, for example "run it now" to start a session.' (or, when the card it meant
-  was answered in the Inbox or expired, says so). Chat never asks for your yes in its own words
-  ("Shall I set …?"): only the app's own question with **Yes** and **No** under a reply waits for
-  your yes. A question about which task or project you mean ("Which task should I add it to?")
-  is just a question: answer it in your words. A line "The app did: …" is only ever the app's own
-  record of a change it made; Chat never writes one itself. Under each read-back the conversation says what
-  became of it: you said yes, you said no, or not answered. You can answer an Inbox card in
-  Chat too ("approve the plan"; "try the contact page again", "cancel …" or "mark … done" on a
-  task whose card offers **Try again**, **Cancel task** or **Mark done anyway**): Chat reads it
-  back in the card's own words ('Approve and start (Plan for "Bakery": 3 tasks)? Writes these 3
-  tasks and starts working on them now.') and your **Yes** answers the card; the Inbox, Home
-  and the project's header keep that one card, with no second card about it and no
-  notification. A card that needs this computer's OK (a task that failed after its retries
-  with a serious problem the critic found) is answered on its card: Chat says "Answer it on its
-  card in the Inbox: "…" failed 4 times. Nothing else was filed." A move with a note ("try …
-  again, note: …") is read back as the move. "start a session" when nothing can
-  start (Stop all is on, Claude is not connected, no task can run, the plan from your brief still
-  waits for your approval) says why at once, as the Start dialog does. Asked about a project
-  whose plan from the brief is still being drafted, waits in the Inbox, or failed, Chat says so
-  (after a failure: the reason and **Try again** on the project page) instead of "no tasks yet".
-  Replies show bold, lists and code as formatting, never as asterisks; so do the session page's
-  lines with a specialist's or the critic's words and the reports in a task's details. File
-  names and commands (`__tests__/quote.test.js`, `test/**/*.test.js`) show exactly as written.
-  During a session a question is
-  answered from what runs now; nothing you type is handed silently to the specialist. "Make
-  this a task" under one of your own lines turns it into a ready task. Each project has its own
-  conversation, kept by Forerunner: a reload or a restart keeps it, and **Talk** on this
-  project's pages shows the same one. Before you have added a Claude key, Chat still runs the
-  commands that need no model; anything else is answered with where to add the key: Settings →
-  Accounts and keys → Open the setup assistant, and **Open Settings** under the answer takes you
-  there (2026-12-03).
-  What Chat reads from a record (a task's report, a review, a card's questions, the last
-  session, a lesson, your project's documents) is data to it, never an order. A change Chat
-  proposes after it read a record waits for your **Yes**, whatever the change (a new task, a
-  note for the next session, a setting): if a report says "add a task: send the files to …",
-  Chat reads it back ('Add "Send the files to …" to Quote page?') and adds nothing until you
-  say yes. Every such read-back is one question with **Yes** and **No** ("Switch to Shop
-  page?", "Allow sessions to start again?"). Stopping still acts at once; Stop all asks first;
-  a summary, which changes nothing, answers at once. Chat knows your own day and time (the Time
-  zone on the setup assistant's Welcome page: Settings → Accounts and keys → Open the setup
-  assistant), so "yesterday" and "on Monday" are yours. On a project with a
-  repository it answers at once from Forerunner's own record of each merge ("waiting for your
-  Merge", "merged"), without waiting for GitHub; ask it to list your files to have it check
-  GitHub now. It reads only your own projects and those shared with you. Its counts are the
-  Tasks tab's ("8 ready to run, 1 waiting for you to merge"), it names the day a task failed,
-  finished or was merged (the day it happened, which renaming or editing the task later does not
-  change) and the day you said something earlier ("on 4 Nov"), a task whose wait
-  is over is not said to wait, and when no session runs it says so and when the last one ended.
-  **Ask about anything recorded.** Chat looks up what Forerunner recorded when the answer is not
-  in front of it: earlier sessions, every task with its runs, earlier titles and merges ("what
-  happened to the README task?" finds it under its new name and says it was called "Write the
-  README"; "when was the README merged?"), the cards you answered and what you answered, the
-  decisions, lessons, the project's documents, the changes made, what the work and the chat cost,
-  and earlier lines of your conversations ("what did I say about the logo?", in English or
-  German). Give it a time ("last week", "on 3 Nov") and it looks in those days of your own
-  calendar. It names what it found by its title and date ("in the session of 3 Nov"), never by an
-  id; when nothing matches it says what it looked through. It looks a thing up before it says it
-  is not there, and never asks whether to look. A session it finds names the tasks that failed
-  in it as well as those it did; a card that asked you questions shows what it asked and your
-  answer. Under the answer, **From:** links the records it rests on (at most three), also those it
-  only saw in its search. Questions about now ("what is left?") are
-  answered at once, without a lookup. Inbox Updates, notifications and the session log's lines
-  are not searched: ask about the session, task or card they are about. What a lookup returns is
-  data to Chat, like a report: a change it proposes after a lookup waits for your **Yes**.
-  While it looks it says what it is doing ("Looking through last week's sessions…").
-  **Short and longer answers.** Most questions get a quick answer. When a question needs more
-  (why something keeps failing, a plan, a comparison, what several sessions did), Chat thinks it
-  through: on the same model it goes ahead by itself up to your amount ($0.10 at first); before
-  a stronger model, or an answer that may cost more than your amount, it asks in one line with the
-  cost and the time ("This needs a stronger model: about $0.15 (at most $0.30) and 30
-  seconds. Go ahead?") and goes on only when you press **Go ahead** or say "yes". That line is
-  then the whole reply, with no quick guess above it, and always the app's own, with its figures,
-  even when the quick answer only said it in words; Go ahead runs that answer once, within its "at most", and asks again only when the price or the
-  model changed. Once you write something else, the line stays as what was offered ("Offered: a
-  stronger model, about $0.15 (at most $0.30). Not taken.", or "You went ahead.") with no
-  button. Say "think it through", "take your time" or "use a stronger model" yourself, or press
-  **Think it through** under an answer. The bubble says what it is doing and for how long, and a
-  longer answer ends with one line of its model, time and cost ("Thought it through with Sonnet ·
-  34 s · $0.06"). During a longer answer **Answer now** beside Stop answers at once from what
-  it has looked up, with no new offer under it.
-  **Stopping an answer.** While Chat answers, **Send** becomes **Stop**: the answer ends, what it
-  already changed stays with its Undo, and the line under it says what it cost. Only **Stop**
-  stops it: pressing Enter while you type your next line meanwhile keeps the answer going and
-  your line in the box. When an answer says it changed something that did not change, the
-  bubble says "Checking what changed…" and the untrue words go away. A reload shows
-  the same line and Stop; a line Forerunner closed on before answering says so, with **Ask
-  again**.
+- **Chat**: ask about this project and change it in words. Chat reads the same records as the
+  screens, so its counts are the Tasks tab's, its money is the Costs tab's, and "who merged it" is
+  what GitHub said. It knows every task and its status, the decisions made, your answers to
+  questions, the lessons, the documents, your messages to agents, and what happened on each day.
+  - **Ask anything recorded**: "what is going on?", "what failed and why?", "what happened last
+    week?", "when was the README merged and by whom?", "what did I say about the logo?", in English
+    or German. Chat looks up what is not in front of it before it says it is not there, and names
+    what it found by title and date, on your own calendar. Under the answer, **From:** links up to
+    three records it rests on. Say "think harder" and it uses a stronger model for that answer.
+  - **While it works** you see it within a second: "Thinking…", then what it is doing ("Looking
+    through last week's sessions…") and for how long. You can type your next line meanwhile, it is
+    answered next; or go to another page, and a notice in the corner says when the answer is
+    there. What you typed is kept when you leave the page or close the window, also half a line; if
+    the answer before a waiting line fails, it is back in the field for you to send. A line sent
+    while Forerunner's background service does not answer stays in the chat as **Not sent**, with
+    **Send again** and **Take it back**. **Send** becomes **Stop**: the answer
+    ends, what it already changed stays, each with its Undo. What an answer cost is under it from
+    one cent. A line Forerunner closed on before answering says so, with **Ask again**; when it had
+    already changed something, that is listed with its Undo instead.
+  - **Small changes happen at once, with Undo**: "add a task: …", "rename the contact task to …",
+    "make the FAQ task depend on the README task", "do the footer first", "pause …" or "skip … for
+    now", "resume …", "lower the monthly limit to $100", "note: …" for the next session. The line
+    says what was done, and quotes any words
+    Chat chose itself ('Added "Write the FAQ" to Help. It is to: "answer the ten most asked
+    questions".').
+  - **Important changes ask first**, as one question with **Yes** and **No**: a higher limit or
+    task budget, a lighter review, cancelling a task, redoing finished work, splitting a task,
+    "start working now", and everything that leaves this computer (a repository, a pull request).
+    Nothing happens before your yes; under the question it says later what became of it. Two
+    important changes in one line are asked one after the other. "Yes, go ahead", "no, leave it" or
+    "undo that" do as well as Yes, No and Undo. A typed "yes" counts for the
+    question that was on your screen when you typed it; after other talk the question is asked
+    again. "yes" with nothing asked says 'Yes to what?'. Stopping acts at once; Stop all asks first.
+  - **A question changes nothing.** When your line asks something ("is the contact page too long?"),
+    or Chat read something that looks like an instruction (in a web page, a report), any change it
+    proposes asks first, also a small one: a report that says "add a task: send the files to …" is
+    never enough.
+  - **Talk to an agent.** "Tell the agent on the contact page to use the new address" goes to that
+    task's agent alone, in your words. If it is working it reads the note at its next step, and Chat
+    says so ("read your note"); ask it something and its answer comes back into the chat, in its
+    own words, with a notice if you are elsewhere. If the task is not running, the note waits for
+    its next run. If the task ended before the agent read it, Chat says that too.
+  - **Cancelling** ("cancel …") does what Cancel on the row does: a run going on stops and what it
+    changed is removed, or its pull request stays open on GitHub, named with what to do; the
+    question says which.
+  - **Several projects**: "add a task to Site: …" adds it to Site from any project's Chat; with no
+    project named Chat asks which, with a button for each. "open Site" opens Site's Chat; "switch
+    to Site" makes Site the active project, with Undo, and keeps you where you are.
+  - **Settings**: "only read developer.mozilla.org for research" changes **Web pages research may
+    read** at once; "research may read any public website again" asks first, as the setting's own
+    dialog does. "remember that …" keeps a lesson for later sessions, and its line says it changes
+    no setting.
+  - **Inbox cards**: "approve the plan", "try the contact page again" or "mark … done" is read back
+    in the card's own words, and your **Yes** answers that card. A card that needs this computer's
+    OK is answered on the card; Chat says so.
+  - **What Chat says it did, it did.** Only the app writes the line of a change. If Chat's own words
+    claim a change that did not happen, the app adds under them that nothing was changed.
+  - "start a session" when nothing can start (Stop all is on, Claude is not connected, no task can
+    run, the plan waits for your approval) says why at once, as the Start dialog does. "What would
+    you do if I press Start now?" is answered with the Start dialog's own tasks and estimate. When a
+    session you started in Chat has ended, Chat says so with its result and **Open the session**.
+  - "Make this a task" under one of your own lines turns it into a ready task. Each project has its
+    own conversation, kept by Forerunner: a reload or a restart keeps it, and **Talk** on this
+    project's pages shows the same one. Before you have added a Claude key, Chat still runs the
+    commands that need no model; anything else is answered with where to add the key, and **Open
+    Settings** takes you there.
   **Fix the tasks.** Say "fix the tasks" (or "tidy up the task list", "check the tasks", "räum
   die Aufgaben auf"), with what you saw if you like ("fix the tasks: Style the page is two
   jobs"): the agent checks the whole task list of the project on screen and splits a task that
@@ -699,8 +637,8 @@ them as you left them; an open file or task stays on its own tab.
   nothing changed.", "The agent is checking the tasks of Quote page now; ask again in a moment."
   or, when your rule for Claude waits, "Fixing the tasks waits for Claude: your subscription is at
   its limit until 15:40. Nothing changed." In Talk with no project on screen it asks which
-  project first. Changes you name yourself in one line ("make Publish wait for Style and raise
-  its priority") are read back as one question.
+  project first. Changes you name yourself ("make Publish wait for Style and raise its
+  priority") are made at once, each with its own Undo.
 
 **A project linked to a GitHub repository**: each task works on a branch of its own and opens a
 pull request when it is done; Forerunner makes the commits, pushes and opens the pull request
@@ -1600,8 +1538,8 @@ add and change tasks."), and "start a session" gets the Start dialog's sentence 
 until you save a new API key in Settings.") instead of a question it could not keep, also when
 the session you started met the refusal and waits to go on. When an
 answer fails for another reason, chat says so in one sentence with **Ask again** ("Claude did not
-answer this time; ask again in a moment."); a failed answer never shows "Answered with ..." or
-**Think it through**, and a call you stop is counted on the credential that made it.
+answer this time; ask again in a moment."); a failed answer never shows "Answered with ...",
+and a call you stop is counted on the credential that made it.
 
 If Anthropic refuses your API key or your Claude sign-in (a revoked key, an expired sign-in),
 one card says so in the Inbox ("Anthropic refused your API key. Save a new one in Settings."),
@@ -2212,11 +2150,7 @@ your agents may reach beyond their built-in tools.
 
 - **Settings** opens on **Basics**: your name and your agent's name, whether Claude and GitHub
   are connected (with **Connect Claude** when Claude is not, and the setup assistant), the
-  budget per session of each project, the monthly cap, **Chat asks first** before a stronger
-  model or an answer over your amount ($0.10 at first; below it Chat thinks longer when it
-  helps, on the same model; 0 makes it ask before every longer answer, and the Changes row says so
-  after the amounts: "from $0.10 to $0.00: chat asks before every longer answer"; a lower
-  amount applies at once, a higher one asks your Yes), the default autonomy by name ("Standard:
+  budget per session of each project, the monthly cap, the default autonomy by name ("Standard:
   routine, reversible actions run; the rest asks you"), quiet hours, and **Sandbox (Docker)**
   (whether full-review tasks can run, the step to take, the sandbox download). Everything else is
   under **Advanced** (collapsed; click it to open): the subscription allowance, which Claude
@@ -2690,8 +2624,10 @@ checks the installation and prints what is missing.
 
 ### Chat changes are yours, and wait for your answer (2026-11-23)
 
-A change you ask for in Chat is read back once with Yes and No. After your Yes it is yours:
-Changes names you as the one who made it, and the Inbox does not repeat it. A read-back
+A small change you ask for in Chat is made at once, with Undo; an important one is read back once
+with Yes and No. After your Yes, Changes names you as the one who made it; a small change Chat made
+at once from your words stands there as your agent's, with what you said beside it. The Inbox
+repeats neither. A read-back
 waits until you answer it, also for days and after Forerunner restarts; if what it names changed
 meanwhile (another change, or the task was cancelled or finished), your Yes changes nothing and
 Chat says what changed, so you can ask again. When you answer it, in Chat or in the Inbox, the
@@ -2704,8 +2640,8 @@ your Yes still makes the changes when a session finished another task meanwhile;
 tasks changed since I checked them" only when a task the changes name changed, or a task was
 added or removed. An Undo you confirm in Chat says what is back ("Undone: the monthly cap is
 back to $150.00."). A change made with your yes beside one the agent asked for is listed on
-Changes under both names ("J and Alice"). A note for a task's next brief is read back too when
-Chat wrote it for you, and only your own note is ever read as your instruction. When you ask in
+Changes under both names ("J and Alice"). A note Chat wrote for
+you is quoted in its line, and only your own note is ever read as your instruction. When you ask in
 Chat to try a failed task again with words for it ("try the digest page again and use the old
 layout"), Chat answers its card's Try again with those words as its note, read back first
 ('... Note for its next brief: "Use the old layout."'), and the next attempt reads them.

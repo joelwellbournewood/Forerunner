@@ -470,6 +470,8 @@ export interface TaskCheckInput {
   roomUsdMicro: number;
   /** Chat's request (C6); absent in a session. */
   request?: string;
+  /** The person's Stop, from chat. */
+  signal?: AbortSignal;
 }
 
 export type TaskCheckRun =
@@ -648,6 +650,7 @@ export async function runTaskCheck(
       maxTurns: 1,
       label: `task-check ${input.project.id}`,
       compression: "off",
+      ...(input.signal ? { signal: input.signal } : {}),
     });
   } catch (e) {
     failure = errorMessage(e);

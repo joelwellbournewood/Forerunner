@@ -162,7 +162,7 @@ export async function seedRecallHome(o: RecallHomeOptions): Promise<RecallHome> 
           acceptance_criteria: [],
           risk_tier: 1,
           status: "ready",
-          priority: 50,
+          priority: 5,
           depends_on: [],
           budget_usd_micro: 0,
           reason: "",
@@ -277,6 +277,8 @@ export async function seedRecallHome(o: RecallHomeOptions): Promise<RecallHome> 
         agent_id: o.agentId,
         project_id: projectId,
         session_id: row.id,
+        // As a run books it: on the task it worked on (else the Costs page says "Planning and chat").
+        task_id: tasks[(done[0] ?? failed[0]) as string],
         kind: "api",
         usd_micro: usd,
         model: "fake-sonnet",

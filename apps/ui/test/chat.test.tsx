@@ -367,57 +367,37 @@ describe("Quick chat", () => {
     expect(seedFromMessage("ok").title).toBe("ok (from chat)");
   });
 
-  it("U-105 (F13): 'go on with \"X\"' on a task you paused shows the Resume read-back with Yes and No, and no Make this a task; Yes makes it ready", async () => {
+  it("U-105 (F13): 'go on with \"X\"' on a task you paused resumes it at once with an Undo, no question and no Make this a task; also with ', thanks' after the title", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     const { state } = harness.daemon;
     const task = state.tasks.find((t) => t.title === "Decide the versioning scheme");
     if (!task) throw new Error("fixture task missing");
-    task.status = "needs_human";
-    state.taskMeta.pausedByPerson.add(task.id);
+    const status = () => state.tasks.find((t) => t.id === task.id)?.status;
     renderApp("/projects/proj_atlas/chat", harness);
     const input = await screen.findByTestId("chat-input");
     await waitFor(() => expect(input).toBeEnabled());
-    await user.type(input, 'I have seen the page now, go on with "Decide the versioning scheme"');
-    await user.click(screen.getByTestId("chat-send"));
     // Before (the owner's run, 10 Dec 2026): "Nothing changed, and nothing waits for your yes.
     // ..." with only "Make this a task" under the line.
-    const confirmation = await screen.findByTestId("pending-confirmation");
-    expect(confirmation).toHaveTextContent(
-      'Resume "Decide the versioning scheme"? It is ready again. It runs at your next Start.',
-    );
-    expect(within(screen.getByTestId("chat-human")).queryByTestId("make-task")).toBeNull();
-    await user.click(within(confirmation).getByTestId("confirm-yes"));
-    await waitFor(() => expect(screen.getAllByTestId("chat-agent")).toHaveLength(2));
-    expect(screen.getAllByTestId("chat-agent")[1]).toHaveTextContent(
-      '"Decide the versioning scheme" is ready again. It runs at your next Start.',
-    );
-    expect(state.tasks.find((t) => t.id === task.id)?.status).toBe("ready");
-    expect(
-      screen.getAllByTestId("chat-human").every((h) => !within(h).queryByTestId("make-task")),
-    ).toBe(true);
-  });
-
-  it("U-105 (F13), join review: the same line with ', thanks' after the title shows the same Resume read-back, and no Make this a task", async () => {
-    const user = userEvent.setup();
-    const harness = createHarness();
-    const { state } = harness.daemon;
-    const task = state.tasks.find((t) => t.title === "Decide the versioning scheme");
-    if (!task) throw new Error("fixture task missing");
-    task.status = "needs_human";
-    state.taskMeta.pausedByPerson.add(task.id);
-    renderApp("/projects/proj_atlas/chat", harness);
-    const input = await screen.findByTestId("chat-input");
-    await waitFor(() => expect(input).toBeEnabled());
-    await user.type(
-      input,
+    for (const [at, line] of [
+      'I have seen the page now, go on with "Decide the versioning scheme"',
       'I have seen the page now, go on with "Decide the versioning scheme", thanks',
-    );
-    await user.click(screen.getByTestId("chat-send"));
-    expect(await screen.findByTestId("pending-confirmation")).toHaveTextContent(
-      'Resume "Decide the versioning scheme"? It is ready again. It runs at your next Start.',
-    );
-    expect(within(screen.getByTestId("chat-human")).queryByTestId("make-task")).toBeNull();
+    ].entries()) {
+      task.status = "needs_human";
+      state.taskMeta.pausedByPerson.add(task.id);
+      await user.type(input, line);
+      await user.click(screen.getByTestId("chat-send"));
+      await waitFor(() => expect(screen.getAllByTestId("chat-agent")).toHaveLength(at + 1));
+      const reply = screen.getAllByTestId("chat-agent")[at] as HTMLElement;
+      await waitFor(() => expect(reply).toHaveAttribute("data-streaming", "false"));
+      expect(reply).toHaveTextContent(
+        '"Decide the versioning scheme" is ready again. It runs at your next Start.',
+      );
+      expect(within(reply).getByTestId("chat-undo")).toBeEnabled();
+      expect(screen.queryByTestId("pending-confirmation")).toBeNull();
+      expect(status()).toBe("ready");
+    }
+    expect(screen.queryByTestId("make-task")).toBeNull();
   });
 });
 
@@ -632,5 +612,118 @@ describe("l4-starts-carried, run L4", () => {
     );
     expect(harness.daemon.state.sessions).toHaveLength(sessionsBefore);
     expect(harness.daemon.state.credentialWaitNow.proj_atlas?.kept).toBe(true);
+  });
+});
+
+// ADR 0129: the Yes and the No under a question name the change they stand under, so a press
+// answers that change or none; a typed yes answers the question right above it.
+describe("Yes and No answer the question they stand under (ADR 0129)", () => {
+  const PRESSED_EARLIER =
+    "That question no longer waits for an answer, so nothing changed. This one does:";
+
+  async function asked(line = "please start a session") {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/projects/proj_atlas/chat", harness);
+    const input = await screen.findByTestId("chat-input");
+    await waitFor(() => expect(input).toBeEnabled());
+    const say = async (text: string) => {
+      const replies = screen.queryAllByTestId("chat-agent").length;
+      await user.type(input, text);
+      await user.click(screen.getByTestId("chat-send"));
+      await waitFor(() => expect(screen.getAllByTestId("chat-agent")).toHaveLength(replies + 1));
+      await waitFor(() => expect(screen.queryByTestId("chat-stop")).toBeNull());
+    };
+    await say(line);
+    const id = harness.daemon.state.pendingConfirmation?.id ?? "no question waits";
+    const sessions = harness.daemon.state.sessions.length;
+    const last = () => postedCalls(harness, "/chat/stream").at(-1)?.body as Record<string, unknown>;
+    return { user, harness, say, id, last, sessions };
+  }
+
+  it.each(["yes", "no"] as const)("a press of %s is sent with its change's id", async (word) => {
+    const t = await asked();
+    await t.user.click(screen.getByTestId(`confirm-${word}`));
+    await waitFor(() => expect(postedCalls(t.harness, "/chat/stream")).toHaveLength(2));
+    expect(t.last()).toMatchObject({ text: word, card: t.id });
+    await waitFor(() =>
+      expect(screen.getByTestId("readback-closed")).toHaveTextContent(`(you said ${word})`),
+    );
+    expect(t.harness.daemon.state.sessions).toHaveLength(t.sessions + (word === "yes" ? 1 : 0));
+  });
+
+  it("a yes typed right under the question confirms it, and names no change", async () => {
+    const t = await asked();
+    await t.say("yes");
+    expect(t.last().text).toBe("yes");
+    expect(t.last()).not.toHaveProperty("card");
+    expect(screen.getAllByTestId("chat-agent").at(-1)).toHaveTextContent(
+      "Started a session on Atlas (up to $5.00).",
+    );
+    expect(t.harness.daemon.state.sessions).toHaveLength(t.sessions + 1);
+  });
+
+  it("a yes typed after chat asked something else starts nothing: the question is asked again, and the next yes is its", async () => {
+    const t = await asked();
+    t.harness.daemon.state.nextChatReply = "Two tasks are ready. Shall I show them?";
+    await t.say("what is left?");
+    await t.say("yes");
+    expect(t.harness.daemon.state.sessions).toHaveLength(t.sessions);
+    const again = screen.getAllByTestId("chat-agent").at(-1) as HTMLElement;
+    expect(within(again).getByTestId("pending-confirmation")).toHaveTextContent(
+      "You want to start a session with a budget of $4.00.",
+    );
+    await t.say("yes");
+    expect(screen.getAllByTestId("chat-agent").at(-1)).toHaveTextContent(
+      "Started a session on Atlas (up to $5.00).",
+    );
+    expect(t.harness.daemon.state.sessions).toHaveLength(t.sessions + 1);
+  });
+
+  it("the Yes button answers its change also after chat asked something else", async () => {
+    const t = await asked();
+    t.harness.daemon.state.nextChatReply = "Two tasks are ready. Shall I show them?";
+    await t.say("what is left?");
+    await t.user.click(screen.getByTestId("confirm-yes"));
+    await waitFor(() =>
+      expect(screen.getAllByTestId("chat-agent").at(-1)).toHaveTextContent(
+        "Started a session on Atlas (up to $5.00).",
+      ),
+    );
+    expect(t.harness.daemon.state.sessions).toHaveLength(t.sessions + 1);
+  });
+
+  it("pressed in a window that had not caught up, while another change waits by now: neither happens, and the one that waits is shown", async () => {
+    const t = await asked();
+    // Another surface asked for another start; this window has not heard of it.
+    t.harness.daemon.state.pendingConfirmation = {
+      id: "confirm_newer",
+      readback: "Start a session on Atlas (up to $5.00)?",
+    };
+    await t.user.click(screen.getByTestId("confirm-yes"));
+    await waitFor(() => expect(screen.getAllByTestId("chat-agent")).toHaveLength(2));
+    const reply = screen.getAllByTestId("chat-agent")[1] as HTMLElement;
+    await waitFor(() => expect(reply).toHaveTextContent(PRESSED_EARLIER));
+    expect(await within(reply).findByTestId("pending-confirmation")).toHaveTextContent(
+      "Start a session on Atlas (up to $5.00)?",
+    );
+    expect(t.harness.daemon.state.sessions).toHaveLength(t.sessions);
+    // Its own Yes, pressed there, is that change's.
+    await t.user.click(within(reply).getByTestId("confirm-yes"));
+    await waitFor(() => expect(postedCalls(t.harness, "/chat/stream")).toHaveLength(3));
+    expect(t.last()).toMatchObject({ text: "yes", card: "confirm_newer" });
+    await waitFor(() => expect(t.harness.daemon.state.sessions).toHaveLength(t.sessions + 1));
+  });
+
+  it("pressed after the question expired: says so, and nothing starts", async () => {
+    const t = await asked();
+    t.harness.daemon.state.pendingConfirmation = null;
+    await t.user.click(screen.getByTestId("confirm-yes"));
+    await waitFor(() =>
+      expect(screen.getAllByTestId("chat-agent").at(-1)).toHaveTextContent(
+        "The change I asked about expired before your yes, so nothing was changed. Ask again if you still want it.",
+      ),
+    );
+    expect(t.harness.daemon.state.sessions).toHaveLength(t.sessions);
   });
 });

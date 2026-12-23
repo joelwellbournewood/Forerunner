@@ -1,10 +1,9 @@
-import { type Depth, STOPPING_STEP } from "./depth.ts";
+import { STOPPING_STEP } from "./answer-words.ts";
 
 /**
  * The chat turns in flight (d1109-chat-depth, ADR 0114; the owner's words of 2026-11-09: "There
  * should be something indicating what the chat is doing when waiting"): one entry per turn while
- * its answer is made, with what it is doing now, since when, how deep it goes and the controller
- * that stops it. The daemon serves it on the conversation view (`answering`), so a reload or the
+ * its answer is made, with what it is doing now, since when and the controller that stops it. The daemon serves it on the conversation view (`answering`), so a reload or the
  * other surface (the Chat tab, Talk) shows the same line and Stop; Stop aborts the controller,
  * which every model run of the turn receives as its signal. A dropped stream, a reload or a
  * closed Talk panel never ends a turn: only Stop, the turn's own end or the daemon's.
@@ -18,16 +17,39 @@ export interface ChatTurnEntry {
   step: string | null;
   /** When the turn started (ISO-8601 UTC). */
   since: string;
-  depth: Depth;
   /** Aborted by Stop: every model run of the turn ends as killed. */
   controller: AbortController;
   /** Set by Stop, so the reply says the person stopped it. */
   stopped: boolean;
-  /** Answer now (a thorough pass only): its next call carries the wrap-up. */
+  /** Answer now: the next call finishes the answer with what it has. */
   answerNow?: () => boolean;
 }
 
-export type ChatTurnListener = (conversationProjectId: string | null) => void;
+/**
+ * Something new for the person to read came into a conversation (ADR 0129): Chat's answer to a line
+ * they typed, or an agent's answer to their message. A window that does not show the conversation
+ * says so; one that does shows it already.
+ */
+export interface Arrived {
+  from: "chat" | "agent";
+  /** The task whose agent answered; null for Chat. */
+  title: string | null;
+  text: string;
+  /** Chat could not answer. */
+  failed?: boolean;
+}
+
+const ARRIVED_MAX = 160;
+
+/** The start of an answer, on one line, for the notice. */
+export function arrivedText(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length <= ARRIVED_MAX
+    ? line
+    : `${line.slice(0, ARRIVED_MAX).replace(/\s+\S*$/, "")}…`;
+}
+
+export type ChatTurnListener = (conversationProjectId: string | null, arrived?: Arrived) => void;
 
 export class ChatTurns {
   private readonly turns = new Map<string, ChatTurnEntry>();
@@ -44,12 +66,10 @@ export class ChatTurns {
     humanId: string;
     conversationProjectId: string | null;
     since: string;
-    depth?: Depth;
   }): ChatTurnEntry {
     const entry: ChatTurnEntry = {
       ...o,
       step: null,
-      depth: o.depth ?? "quick",
       controller: new AbortController(),
       stopped: false,
     };
@@ -66,16 +86,11 @@ export class ChatTurns {
     this.changed(e);
   }
 
-  setDepth(turnId: string, depth: Depth): void {
-    const e = this.turns.get(turnId);
-    if (e) e.depth = depth;
-  }
-
-  end(turnId: string): void {
+  end(turnId: string, arrived?: Arrived): void {
     const e = this.turns.get(turnId);
     if (!e) return;
     this.turns.delete(turnId);
-    this.changed(e);
+    this.touched(e.conversationProjectId, arrived);
   }
 
   get(turnId: string): ChatTurnEntry | undefined {
@@ -108,12 +123,12 @@ export class ChatTurns {
    * l4-selftasks-chat (L4-selftasks-117): something a conversation shows changed outside a turn
    * (a card it read back lapsed or was answered elsewhere): its screens read it again.
    */
-  touched(conversationProjectId: string | null): void {
+  touched(conversationProjectId: string | null, arrived?: Arrived): void {
     for (const l of this.listeners) {
       try {
-        l(conversationProjectId);
+        l(conversationProjectId, arrived);
       } catch {
-        // A listener's failure never stops the others.
+        // A listener's failure never stops the others, and never ends a turn.
       }
     }
   }
@@ -124,12 +139,6 @@ export class ChatTurns {
   }
 
   private changed(e: ChatTurnEntry): void {
-    for (const l of this.listeners) {
-      try {
-        l(e.conversationProjectId);
-      } catch {
-        // A listener's failure never ends a turn.
-      }
-    }
+    this.touched(e.conversationProjectId);
   }
 }

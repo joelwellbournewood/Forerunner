@@ -88,10 +88,6 @@ export async function probeUsdRefusals(
         params: { key: "handover", project: ids.projectId, value: { budget_usd: 0.015 } },
       },
     ],
-    [
-      "settings.set chat_ask_above",
-      { name: "settings.set", params: { key: "chat_ask_above", value: 0.015 } },
-    ],
   ] as const) {
     const params = { ...command.params } as Record<string, unknown>;
     if (["budget.set", "session.start", "task.create"].includes(command.name)) {
@@ -131,6 +127,5 @@ export const USD_REFUSALS_EXPECTED: UsdRefusal[] = [
     "task.update",
     "settings.set calibration",
     "settings.set handover",
-    "settings.set chat_ask_above",
   ].map((what) => ({ what, status: 200, code: null, reason: null, said: true })),
 ];

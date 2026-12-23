@@ -105,7 +105,10 @@ export function ChangesPage() {
       ? `${c.humanName ?? me?.name ?? "you"} and ${c.agentName ?? "the agent"}`
       : null) ??
     // d1109-selftasks-chat (SC-7): the agent's own change names the agent, never the person.
-    (c.byAgent ? (c.agentName ?? "the agent") : null) ??
+    // One it made on the person's own line says who asked for it.
+    (c.byAgent
+      ? `${c.agentName ?? "the agent"}${c.askedByYou ? `, asked by ${c.humanName ?? me?.name ?? "you"}` : ""}`
+      : null) ??
     c.humanName ??
     (c.humanId && me && c.humanId === me.id ? me.name : null) ??
     (c.humanId ? "another person" : (c.agentName ?? "the agent"));

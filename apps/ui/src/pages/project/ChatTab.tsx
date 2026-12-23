@@ -54,8 +54,10 @@ export function ChatTab({
   return (
     <div className="flex h-full min-h-[24rem] flex-col gap-2">
       <p className="text-xs text-neutral-500" data-testid="chat-intro">
-        Ask what is going on, what failed and why, or what is left. Tell me what to change: a change
-        to a task is read back once and waits for your Yes.
+        Ask what is going on, what failed and why, or what is left. Tell me what to change: small
+        changes happen at once, with Undo; I ask first before I raise a limit, cancel or redo a
+        task, or start work. You can also tell the agent on a task something: I bring its answer
+        back here.
       </p>
       <div className="min-h-0 flex-1">
         <Conversation

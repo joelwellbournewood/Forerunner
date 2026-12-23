@@ -218,6 +218,8 @@ export interface StoredCardContext {
   wordsUsed: string;
   deviceId: string | null;
   sessionId: string | null;
+  /** The card was read back where a typed yes confirms it (`CommandContext.yesHere`). */
+  yesHere?: boolean;
   /**
    * d1109-selftasks-chat: the agent's own fix of its task list (`CommandContext.planFix`), kept so
    * a card armed again after a restart is decided and told as before (no Inbox line after its
@@ -247,8 +249,9 @@ function questionOf(card: ChangeCard): string {
 function readbackOf(
   card: ChangeCard,
   decision: Exclude<ConfirmationDecision, "act">,
-  source: CommandSource,
+  ctx: { source: CommandSource; yesHere?: boolean },
 ): string {
+  const source = ctx.source;
   // A card with its one question reads back as that question (design §5: "Start a session on
   // Quote page (up to $5.00)?"); the chat shows Yes and No, voice asks for the word. In chat
   // and voice a card without one is asked in one line too (review of d1109-chat-guard: after a
@@ -256,7 +259,7 @@ function readbackOf(
   // Undo: ..." with "reply yes to the email" while email was off).
   const ask = card.ask ?? (source === "chat" || source === "voice" ? questionOf(card) : null);
   if (ask)
-    return decision === "needs_device"
+    return decision === "needs_device" && !ctx.yesHere
       ? `${ask} Confirm in the app on a paired device.`
       : source === "voice"
         ? `${ask} Say yes or no.`
@@ -275,6 +278,8 @@ interface Step {
   risk: Risk;
   /** Said in words as a command that is read back first (`askFromChat`), then redirected. */
   askedAs?: boolean;
+  /** Typed in the chat, it happens at once although its risk has it asked (`smallFromChatWhen`). */
+  small?: boolean;
   /**
    * l4-selftasks-chat (L4-selftasks-116): the step is a change the person named in their own
    * words in a conversation (`CommandContext.onPersonsWords`, or its call's mark after a restart
@@ -438,7 +443,7 @@ export class CommandExecutor {
     if (instead)
       return {
         ...(await this.prepare({ ...instead, onPersonsWords: persons }, ctx, true)),
-        askedAs: def.askFromChat === true,
+        askedAs: def.askFromChat === true || (await this.importantInWords(def, params, ctx)),
       };
     const risk = typeof def.risk === "function" ? await def.risk(params, ctx) : def.risk;
     const card = def.plan ? await def.plan(params, ctx) : genericCard(def, params, risk);
@@ -449,8 +454,8 @@ export class CommandExecutor {
       if (subjects.length) card.subjects = subjects;
     }
     await this.refuseClosedProject(def.name, card);
-    // L4i-left-4: a call whose words are the model's, not the person's, is read back first.
-    const asked = def.askFromChatWhen?.(params, ctx) === true;
+    const asked = await this.importantInWords(def, params, ctx);
+    const small = ctx.source === "chat" && (await def.smallFromChatWhen?.(params, ctx)) === true;
     return {
       def,
       params,
@@ -458,7 +463,18 @@ export class CommandExecutor {
       risk,
       ...(persons ? { persons: true } : {}),
       ...(asked ? { askedAs: true } : {}),
+      ...(small ? { small: true } : {}),
     };
+  }
+
+  /** D10: whether this call, said in chat or by voice, is important enough to be asked first. */
+  private async importantInWords(
+    def: CommandDef<unknown>,
+    params: unknown,
+    ctx: CommandContext,
+  ): Promise<boolean> {
+    if (ctx.source !== "chat" && ctx.source !== "voice") return false;
+    return (await def.askFromChatWhen?.(params, ctx)) === true;
   }
 
   /**
@@ -539,11 +555,13 @@ export class CommandExecutor {
   /** The policy on the highest risk of the steps; a limit change by an agent needs a human. */
   private decideSteps(steps: Step[], ctx: CommandContext): ConfirmationDecision {
     let risk: Risk = "low";
-    for (const s of steps) if (RISK_RANK[s.risk] > RISK_RANK[risk]) risk = s.risk;
+    const weighed = steps.filter((s) => !s.small);
+    for (const s of weighed) if (RISK_RANK[s.risk] > RISK_RANK[risk]) risk = s.risk;
     const decision = this.policy.decide(risk, ctx.actor, ctx.source, {
-      limitChange: steps.some((s) => s.def.limit === true),
+      limitChange: weighed.some((s) => s.def.limit === true),
     });
-    // Design §3.9: a change to a task said in words is read back once before it happens.
+    // D10 (ADR 0129): an important change said in words is read back once before it happens; a
+    // small one that can be undone happens at once, with Undo.
     // d1109-selftasks-run (ADR 0119): except the agent's own fix of its task list at a level that
     // frees it (Standard and up: "the agent changes its own tasks without asking"), which acts at
     // once with its Undo; a turn that read a record still reads it back (the rule below).
@@ -736,7 +754,7 @@ export class CommandExecutor {
           (await taskListFingerprint(this.store, card.projectId).catch(() => undefined)))
         : undefined;
     const emailToken = shortToken(6, "FR-");
-    const readback = readbackOf(card, decision, ctx.source);
+    const readback = readbackOf(card, decision, ctx);
     // The commands and who asked, so a restarted daemon arms the card again (`restorePending`).
     const stored: StoredCardContext = {
       actor: ctx.actor,
@@ -747,6 +765,7 @@ export class CommandExecutor {
       wordsUsed: ctx.wordsUsed,
       deviceId: ctx.deviceId ?? null,
       sessionId: ctx.sessionId ?? null,
+      ...(ctx.yesHere ? { yesHere: true } : {}),
       ...(ctx.planFix
         ? {
             planFix: {
@@ -872,7 +891,7 @@ export class CommandExecutor {
             createdAt: new Date(now).toISOString(),
             expiresAt: null,
             emailToken: typeof json.email_token === "string" ? json.email_token : "",
-            readback: readbackOf(card, decision, ctx.source),
+            readback: readbackOf(card, decision, ctx),
             wordsUsed: stored.wordsUsed,
             // l4-selftasks-carried (L4f-left-3): the card as read back says what comes back.
             perform: () => this.performUndo(undoOf, ctx, card),
@@ -946,7 +965,7 @@ export class CommandExecutor {
           createdAt: new Date(now).toISOString(),
           expiresAt: untilAnswered ? null : expiresAt,
           emailToken: typeof json.email_token === "string" ? json.email_token : "",
-          readback: readbackOf(card, decision, ctx.source),
+          readback: readbackOf(card, decision, ctx),
           wordsUsed: stored.wordsUsed,
           perform: async (by) => this.perform(await this.prepareAll(commandCalls, ctx), ctx, by),
           redecide: async () => this.redecideAll(commandCalls, ctx),

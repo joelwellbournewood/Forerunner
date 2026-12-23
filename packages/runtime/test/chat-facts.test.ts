@@ -5,12 +5,10 @@ import type { ToolExecutionContext } from "../src/agent/tools.ts";
 import {
   factDay,
   filesBlock,
-  quotesOthersWords,
   stateCounts,
   statusWords,
   tasksBlock,
   todayLine,
-  withoutQuotedStatus,
 } from "../src/conversation/project-facts.ts";
 import { readTools } from "../src/conversation/read-tools.ts";
 import { scopeOf } from "../src/conversation/scope.ts";
@@ -206,31 +204,6 @@ describe("d1109-chat-guard, run C: # Your files from the app's merge records (CG
   });
 });
 
-/**
- * l4-selftasks-carried (L4b-left-4; d1109-chat-guard, ADR 0114): the agent's suggested changes
- * to the tasks quote what a run's report or a review said (the lines "For the task list:", the
- * new tasks' titles from the check's reply), so a chat turn that lists the card in full reads
- * every change back first, as it does for a specialist's questions.
- */
-describe("l4-selftasks-carried, run L4: a task_proposal card quotes words Forerunner did not write (L4b-left-4)", () => {
-  it("counts the suggestion card; a card in Forerunner's own words still does not count", () => {
-    expect(
-      quotesOthersWords({
-        change_card: {
-          key: "task_proposal",
-          project_id: "p1",
-          quotes: ['"nothing checks the finished work end to end."'],
-          reasons: ["The report says nothing checks it."],
-        },
-        steps: ['Add "Check the finished work"'],
-      } as never),
-    ).toBe(true);
-    expect(
-      quotesOthersWords({ change_card: { key: "task:budget_stop" }, steps: [] } as never),
-    ).toBe(false);
-  });
-});
-
 describe("live-early: the facts' days, counts and status words (W8j-lce-factdates, -readycount, -quotedstatus)", () => {
   it("factDay names the day in the person's zone; an unknown zone reads as UTC; a bad time is empty", () => {
     // 23:30 UTC on 5 Nov is already 6 Nov in Zurich.
@@ -251,17 +224,11 @@ describe("live-early: the facts' days, counts and status words (W8j-lce-factdate
         { key: "ready", label: "Ready" },
         { key: "cancelled", label: "Cancelled" },
       ]),
-    ).toBe("2 ready to run, 1 failed, 1 waiting for you to merge, 1 merged, 1 done, 1 cancelled");
+    ).toBe("2 ready to run, 1 failed, 3 done (1 merged, 1 waiting for you to merge), 1 cancelled");
   });
-  it("statusWords says a badge as a status; withoutQuotedStatus unquotes a status word unless a task has it as its title", () => {
+  it("statusWords says a badge as a status", () => {
     expect(statusWords("Accepted · waiting for you to merge")).toBe(
       "accepted, waiting for you to merge",
-    );
-    expect(withoutQuotedStatus('The "Accepted" FAQ task waits; "Ready" ones run next.', [])).toBe(
-      "The accepted FAQ task waits; ready ones run next.",
-    );
-    expect(withoutQuotedStatus('"Done" is the task that tidies up.', ["Done"])).toBe(
-      '"Done" is the task that tidies up.',
     );
   });
   // fixup-live-early (review B3): the day was the row's last change (`updated_at`), so a rename,

@@ -39,7 +39,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106, U-107 and U-108 to U-119 are open; U-036 is won't fix. U-089 to U-098 are already named
+  U-106, U-107 and U-108 to U-120 are open; U-036 is won't fix. U-089 to U-098 are already named
   in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their
   entries are not written here yet.
 
@@ -140,6 +140,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-117 | 2026-12-21, step 4's live calibration subset (R3a-01, critic 1.7.0) | The review sent back correct code at 72 because the worker's own test covered one criterion of three, in tasks whose brief said "Change only the files named in the goal", while tasks under the same line with no test at all were accepted; 8 of 10 clean outputs were accepted, under the 0.9 bar. It also said "The brief says new behaviour needs a test that runs it", which no brief says: that rule is the review's own. | The critic's test rule (critic 1.8.0) decides in order: tests a brief, a criterion, your words, a note or a skill the work must follow ask for are judged as that ask; where nothing asks and an explicit limit keeps the change to files that are not tests, or the tests are left to another task, a missing or partial test is no finding; otherwise new code with no test is sent back, and a test that covers part of it is a minor point at most, which never sends the work back on its own. A review that leans on one of its rules calls it "the review rules", never your brief, and the user guide says what those are. The calibration report keeps each review's findings in words (ADR 0104, amendment of 2026-12-21, for the owner to confirm). The live re-run on the real model is still to come. | open (fix committed; fixed once step 4's live re-run passes, CI is green and the owner has tried it) |
 | U-118 | 2026-12-21, step 4's walk with the real model (F116 to F119, F162, F163) | A project linked to a folder on your computer did no work: every task ended "needs you" and asked you to widen allowed paths, which nothing in the app offers. "Never uploaded" under Local only sounded as if agents would keep what is in it to themselves. | Agents work right in your folder; what you change meanwhile stays yours; Take this work out and Put it back undo and redo a task's work there; a whole drive or your home folder is refused; the Local only line says what agents do with it (ADR 0127). | open |
 | U-119 | 2026-12-22, the owner | Amounts are in Swiss francs while Claude is charged in dollars, so no figure in the app can be compared with the bill, a limit moves with the exchange rate, and small costs are cut off instead of rounded. | US dollars for everything, to the nearest cent; limits set in francs are converted once, with an Inbox card that names each (ADR 0128). | open |
+| U-120 | 2026-12-22, step 4's walk with the real model (F76 to F81, F84, F99, F100, F105, F134 to F139, F148, F149, F159) and the owner | Chat gives wrong counts, says a decision does not exist, claims a note it did not keep, shows an answer and takes it back, talks about its own tools, and refuses a plain sentence because no title holds its words. | One capable model, given what the screens show, everything decided and what happened day by day; every tool in one go; only the app says what was changed; small changes at once with Undo; a message to a task's agent, with its answer brought back; true signs of what it does, and a notice when the answer is there (ADR 0129). | open |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -884,7 +885,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   8. Press **Yes**. The reply says the task is ready again, with Undo, and the task's row on the
      Tasks tab reads Ready.
   9. Pause the task again and type: carry on with the <a few words of its title> task. The same
-     question comes. Press **No**: "Cancelled; nothing was changed.", and the task stays Paused
+     question comes. Press **No**: "All right, nothing was changed.", and the task stays Paused
      by you. Type: continue with "<the task's title>" now. The same question comes; press **No**.
      Type: go on with "<the task's title>", thanks. The same question comes; press **No**.
   10. Type the line of step 7 with the title of a ready task. The chat answers in words; no
@@ -1870,6 +1871,53 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   `docs` folder with the plan's documents (the plan's card said so). In Tasks, click **Take this work out** on a done task: its changes leave the
   folder. Click **Put it back**: they return. New project with `C:\` as the link: it is refused, and
   says why.
+
+### U-120 Chat says what is true, does what you ask, and shows what it is doing
+
+- **Status:** open.
+- **Found:** 2026-12-22, step 4's walk with the real model, and the owner: "What I'm concerned about is
+  why the chat would say things that are wrong or make things up or not be able to recall things…",
+  "when it's doing something that takes longer, there is something that reflects that it's doing
+  something".
+- **Cause:** a quick pass at the lowest effort answered from facts that were cut short and counted
+  otherwise than the screens; a search by words missed what other words said ("hosting", "Where is
+  the page published?"); lists of phrases then judged the model's answer, made it answer again and put
+  a line in its place; and a line the parser understood by half was refused.
+- **Fix ([ADR 0129](../decisions/0129-chat-answers-from-the-records-and-one-timeline.md)):** one model
+  run with every tool, on facts made by the screens' own functions; every decision, answer and lesson,
+  and the project's history, always in front of it; no answer taken back; only the app writes what was
+  changed. A small change is made at once with Undo, an important one after a yes, and a question
+  changes nothing by itself. A message to one task's agent reaches that task alone, and the answer
+  comes back into Chat. The first sign comes within a second, then what it does, for how long, Stop
+  and Answer now; the next line can be typed meanwhile; on another page a notice says when the answer
+  is there.
+- **Found while testing, before release:** the Yes under "Raise the monthly cap to $160.00?" in Chat
+  was refused, typed or pressed: only the Inbox could confirm it. A typed yes meant for a newer
+  question would have confirmed an older one. The code review of 2026-12-23 found 15 more, all
+  fixed: a "yes" typed ahead confirmed a question that was not on the screen yet; of two important
+  changes in one line only the last was asked; "Should I pause it?" after a remark paused it; Stop
+  during "fix the tasks" left the check running, which then changed them; a change made just before
+  the app closed had no Undo in Chat; a line waiting its turn was lost with the page. A walk through
+  Chat as its owner, with the real model, found 20 more: "yes, go ahead" was not taken as a yes; "do
+  the footer first" said it came first and moved nothing; a second question threw the first away;
+  Changes named the person for what the agent had worded; a half-typed line was gone after a look at
+  another tab, and a line sent while the background service was down was gone for good; Chat never
+  said that the work it had started was finished; Talk opened on the oldest lines.
+- **Tests:** `packages/runtime/test/chat-one-loop.test.ts`, `chat-guard.test.ts`,
+  `chat-steering.test.ts`, `chat-review.test.ts`, `chat-walk.test.ts`, `yes-no.test.ts`,
+  `session-lines.test.ts`, `agent-messages.test.ts`, `timeline.test.ts`;
+  `packages/commands/test/task-first.test.ts`; `apps/ui/test/real-daemon-chat-truth.test.ts`,
+  `chat-answering.test.tsx`, `chat-not-lost.test.tsx`,
+  `chat-agent-messages.test.tsx`; with the real model 60 questions on a prepared project
+  (`tests/live/test/live-11-chat-exam.live.test.ts`): 58 right, none that changed something unasked.
+- **Check in the app:** in a project's Chat ask "how many tasks are done?" and compare it with the
+  Tasks tab; ask "what did we decide about …?" for something you decided. Type "pause the photo task"
+  with the words of no title: the right task is paused, with Undo. Type "raise my monthly limit to
+  $160", then "yes": it is raised, with Undo. While a task runs, type "tell the agent on … to use the
+  blue logo": Chat says when it was read and shows the answer. Ask something, go to Costs at once: a
+  notice says when the answer is there. Type half a line, open Tasks and come back: it is still in the
+  field. Type "start a session", then "yes, go ahead": when the session has ended, Chat says so with
+  what it did.
 
 ### U-119 US dollars for everything
 

@@ -110,7 +110,7 @@ describe("scenario 3: voice", () => {
     const statusCall = w.provider.calls[callsBefore]?.request;
     expect(w.provider.calls).toHaveLength(callsBefore + 1);
     const sessionRow = await w.store.session.mustGet(session.sessionId);
-    expect(statusCall?.system ?? "").toContain("Sample service (active)");
+    expect(statusCall?.system ?? "").toContain("Sample service (this conversation's)");
     // The session's result and the open request are in the turn's own message, computed now
     // (design §3.9), after any earlier turns of the conversation.
     const turnMessage = String(statusCall?.messages.at(-1)?.content);

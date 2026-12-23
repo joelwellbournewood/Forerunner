@@ -101,7 +101,7 @@ import {
 import { ContextManager } from "../context/manager.ts";
 import { contextSettingsFrom } from "../context/pipeline.ts";
 import { ConversationAgent } from "../conversation/agent.ts";
-import { ChatTurns } from "../conversation/chat-turns.ts";
+import { arrivedText, ChatTurns } from "../conversation/chat-turns.ts";
 import { conversationOfCard } from "../conversation/transcript.ts";
 import { DataAssets } from "../data/assets.ts";
 import { DataImporter } from "../data/import.ts";
@@ -322,6 +322,7 @@ import { IntakeService, type IntakeSyncResult } from "../session/intake.ts";
 import { type LateApprovalSyncResult, syncLateApprovals } from "../session/late-approval.ts";
 import { LiveClaims } from "../session/live-claims.ts";
 import { LiveSessions } from "../session/live-sessions.ts";
+import { ANSWER_PERSON_TOOL } from "../session/person-messages.ts";
 import {
   askPersonTool,
   decisionRecordForProject,
@@ -1825,14 +1826,9 @@ export function droppedToolAudit(deps: {
  * unset or zero cap is unbounded). Exported for its tests.
  */
 export class DynamicCaps implements CapsPort {
-  private readonly cache = new Map<
-    string,
-    { at: number; projectUsdMicro: number; monthUsdMicro: number }
-  >();
   constructor(
     private readonly store: StateStore,
     private readonly checker: CapChecker,
-    private readonly clock: Clock,
   ) {}
   async check(
     scope: CapScope,
@@ -1851,15 +1847,6 @@ export class DynamicCaps implements CapsPort {
   }
 
   /**
-   * Forget the caps read for this human and project, so the next check reads them again. A
-   * task paused at one of them goes on once the person raised it (`wakeBudgetWaits`): its
-   * session must not meet the old cap from the minute's cache and pause again at once.
-   */
-  forget(scope: Pick<CapScope, "humanId" | "projectId">): void {
-    this.cache.delete(`${scope.humanId}:${scope.projectId ?? ""}`);
-  }
-
-  /**
    * The checker's room over the human's month and the project's budget (CapsPort.roomUsdMicro).
    * The session level here is unbounded (SessionBudget enforces it in-process), so it is never
    * the smallest.
@@ -1875,19 +1862,15 @@ export class DynamicCaps implements CapsPort {
     scope: CapScope,
     opts: { phase: "work" | "review"; billing?: CapsBilling },
   ): Promise<CapCheckOptions> {
-    const key = `${scope.humanId}:${scope.projectId ?? ""}`;
-    let caps = this.cache.get(key);
-    if (!caps || this.clock.now() - caps.at > 60_000) {
-      const human = await this.store.human.get(scope.humanId);
-      const project = scope.projectId ? await this.store.project.get(scope.projectId) : undefined;
-      caps = {
-        at: this.clock.now(),
-        // W8i-chf-anchor: the dollar figure the person set (0: none set).
-        monthUsdMicro: human?.monthly_cap_usd_micro ?? 0,
-        projectUsdMicro: project?.budget_usd_micro ?? 0,
-      };
-      this.cache.set(key, caps);
-    }
+    // Read at every check: a budget set in Chat holds for the very next message (it stood in a
+    // minute's cache before, and an answer was paid past the project's new budget).
+    const human = await this.store.human.get(scope.humanId);
+    const project = scope.projectId ? await this.store.project.get(scope.projectId) : undefined;
+    const caps = {
+      // W8i-chf-anchor: the dollar figure the person set (0: none set).
+      monthUsdMicro: human?.monthly_cap_usd_micro ?? 0,
+      projectUsdMicro: project?.budget_usd_micro ?? 0,
+    };
     // A subscription run adds the plan level (spec I.1, ADR 0044): the share the run reports
     // against the source's cap; at 80% of it finish the current task, at the cap stop.
     const plan = opts.billing?.kind === "subscription" ? opts.billing : undefined;
@@ -2491,7 +2474,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     clock,
     caps: { monthUsdMicro: Number.MAX_SAFE_INTEGER, sessionUsdMicro: Number.MAX_SAFE_INTEGER },
   });
-  const caps = new DynamicCaps(store, checker, clock);
+  const caps = new DynamicCaps(store, checker);
   /**
    * R0-16 (U-116, spec I.5): the month's cap or the project's budget whose 80% line the spend has
    * reached, read now with nothing cached (a raise counts at once, unlike the calls' minute
@@ -4944,6 +4927,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // helpers-visible (review of helpers-core): the session's grant holds it only where this
       // install offers helpers at all; before, every session's grant held it.
       ...(helpersOffered && registry.helper ? [ASK_HELPER_TOOL] : []),
+      // ADR 0129: a task's run answers what the person tells its agent (bound to each run).
+      ANSWER_PERSON_TOOL,
     ],
     // The project's workspace folder joins the paths (U-037): a project without a repository
     // runs its tasks there, and a run token derived from this grant keeps only paths inside it.
@@ -5490,13 +5475,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // An unset or zero cap is no limit (`DynamicCaps`).
         return usdMicro && usdMicro > 0 ? usdMicro : Number.POSITIVE_INFINITY;
       },
-      roomFor: async (projectId) => {
-        caps.forget({ humanId: human.id, projectId });
-        return (
-          (await caps.check({ humanId: human.id, projectId }, 1, { phase: "work" })).decision ===
-          "allow"
-        );
-      },
+      roomFor: async (projectId) =>
+        (await caps.check({ humanId: human.id, projectId }, 1, { phase: "work" })).decision ===
+        "allow",
       // S-3 (ADR 0118 amending 0112): the work made ready again is prepared; a raised or
       // reset limit starts no session by itself.
       prepare: (req) => prepareWorkPort(req),
@@ -6589,6 +6570,49 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     store,
     wait: { events, clock },
   });
+  /** `CommandPorts.startBlocked`: why a Start now would do nothing, in the dialog's sentence. */
+  const startBlockedNow = async (
+    projectId: string,
+    budgetUsdMicro: number,
+    opts?: { evenStopped?: boolean },
+  ): Promise<string | null> => {
+    const evenStopped = opts?.evenStopped === true ? { evenStopped: true } : {};
+    // The dialog's button, said in words for the chat.
+    const nextOf = (b: StartCheckView["blocked"] | undefined) =>
+      b?.kind === "stopped"
+        ? ' Say "resume" to allow sessions again.'
+        : b?.kind === "no_model"
+          ? " Connect Claude in Settings."
+          : b?.action?.label === "Open it"
+            ? " Answer it in the Inbox."
+            : b?.action?.label === "Review the plan"
+              ? " Review it in the Inbox."
+              : "";
+    let passed: Awaited<ReturnType<StartGate["check"]>>;
+    try {
+      passed = await startGateNow().check(
+        {
+          agentId: agent.id,
+          projectId,
+          budgetUsdMicro,
+        },
+        evenStopped,
+      );
+    } catch (e) {
+      if (e instanceof ForerunnerError && (e.code === "validation" || e.code === "claim_conflict"))
+        return `${e.message}${nextOf((e.details as { blocked?: StartCheckView["blocked"] }).blocked)}`;
+      throw e;
+    }
+    if (!passed.check) return null;
+    // l4-cred-engine L4-creds-8: only a refused credential refuses chat's start (the gate
+    // said it); a resting one keeps the dialog's Start ("Start at 15:40").
+    const blocked = await startGateNow().blocked(passed.check, projectId, agent.id, {
+      credentialWait: "refused",
+      ...evenStopped,
+    });
+    if (!blocked) return null;
+    return `${blocked.sentence}${nextOf(blocked)}`;
+  };
   const commands = new CommandLoop({
     store,
     clock,
@@ -6710,47 +6734,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // to run); then Stop all and a missing Claude connection, the dialog's own buttons.
       // fixup-w8-start-money: `evenStopped` for the phone's plan start, which lifts Stop all once
       // it passes (`CommandLoop.compose`'s `startLiftsStop`): every refusal but Stop all stands.
-      startBlocked: async (projectId, budgetUsdMicro, opts) => {
-        const evenStopped = opts?.evenStopped === true ? { evenStopped: true } : {};
-        // The dialog's button, said in words for the chat.
-        const nextOf = (b: StartCheckView["blocked"] | undefined) =>
-          b?.kind === "stopped"
-            ? ' Say "resume" to allow sessions again.'
-            : b?.kind === "no_model"
-              ? " Connect Claude in Settings."
-              : b?.action?.label === "Open it"
-                ? " Answer it in the Inbox."
-                : b?.action?.label === "Review the plan"
-                  ? " Review it in the Inbox."
-                  : "";
-        let passed: Awaited<ReturnType<StartGate["check"]>>;
-        try {
-          passed = await startGateNow().check(
-            {
-              agentId: agent.id,
-              projectId,
-              budgetUsdMicro,
-            },
-            evenStopped,
-          );
-        } catch (e) {
-          if (
-            e instanceof ForerunnerError &&
-            (e.code === "validation" || e.code === "claim_conflict")
-          )
-            return `${e.message}${nextOf((e.details as { blocked?: StartCheckView["blocked"] }).blocked)}`;
-          throw e;
-        }
-        if (!passed.check) return null;
-        // l4-cred-engine L4-creds-8: only a refused credential refuses chat's start (the gate
-        // said it); a resting one keeps the dialog's Start ("Start at 15:40").
-        const blocked = await startGateNow().blocked(passed.check, projectId, agent.id, {
-          credentialWait: "refused",
-          ...evenStopped,
-        });
-        if (!blocked) return null;
-        return `${blocked.sentence}${nextOf(blocked)}`;
-      },
+      startBlocked: startBlockedNow,
       // d1109-starts-engine (S-9, S-10): a command that made a task ready prepares it and says
       // what happens next; chat's read-back previews it; a start while the person's session
       // waits to go on says when it does and starts nothing.
@@ -7344,6 +7328,23 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // d1109-chat-depth: the chat turns in flight, from this daemon's start (a person's line older
   // than it without a reply was cut off by a restart: "Forerunner closed before answering this.").
   const chatTurns = new ChatTurns(clock.nowIso());
+  // ADR 0129: an agent read the person's message or answered it: the conversations show it now.
+  // A session that ended: the conversation it was started from says what came of it.
+  events.on("session", (e: SessionBusEvent) => {
+    if (
+      e.type !== "task.answered" &&
+      e.type !== "session.ended" &&
+      !(e.type === "task.notes" && e.payload?.live === true)
+    )
+      return;
+    const { title, text } = e.payload ?? {};
+    const arrived =
+      e.type === "task.answered" && typeof title === "string" && typeof text === "string"
+        ? { from: "agent" as const, title, text: arrivedText(text) }
+        : undefined;
+    chatTurns.touched(e.projectId ?? null, arrived);
+    if (e.projectId) chatTurns.touched(null);
+  });
   // U-047: Chat exists without a model too. The commands its parser understands ("add a task:
   // …", "make this a task", "skip the … task", "switch to …") need no model and run (a session
   // start says Claude is not connected, `startBlocked`); a line
@@ -7405,6 +7406,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     // w8h-own-devices-rest (W8g-od2-sessionpage): chat says where another device's session runs.
     sessionDevice: () => claimHolder.deviceId,
+    pcDevice: () => remoteDevice?.id ?? null,
+    startPreview: async (projectId) => {
+      if (busyHere(scheduler.activeStart(agent.id), projectId)) return null;
+      const project = await store.project.get(projectId);
+      if (!project || (await intake.status(projectId)).state === "drafting") return null;
+      const blocked = await startBlockedNow(projectId, sessionCapNow(project.settings));
+      if (blocked) return { blocked };
+      return { check: await startCheckNow(projectId, undefined, { skillsWaitMs: 0 }) };
+    },
+    runLimit: (name) => {
+      const d = registry.specialists.get(name);
+      return d?.runnable ? Math.round(d.max_budget_usd * 1_000_000) : undefined;
+    },
     // w8i-words-nc (W8h-st2-grouped): chat reads gone kept work as the screens do.
     keptWorkSweep: (projectId) => forgetGoneKeptWork(projectId),
     // U-105 (F15): the docs pull requests the header counts and the merges as it is done with
@@ -7567,19 +7581,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             const now = await routed
               .peek(rungModelFor(routed, modelConfig.get().modeDefaults.text_chat.tier))
               .catch(() => null);
-            if (!now) return null;
-            const sources = await stateSources(store)(human.id);
-            // CE-9 (ADR 0120, one dated line in ADR 0114): the person's first is their policy's
-            // first saved kind, the order every call follows (the owner's answer 4).
-            const order = (await policyOf(store, human.id)).rule.order;
-            const first = order.find((k) => sources.some((x) => x.kind === k)) ?? now.kind;
-            const kindOf = (k: string) =>
-              k === "subscription" || k === "api_key" || k === "plan_credits"
-                ? (k as "subscription" | "api_key" | "plan_credits")
-                : ("other" as const);
-            return now.kind === first
-              ? { kind: kindOf(now.kind) }
-              : { kind: kindOf(now.kind), notFirst: { firstKind: kindOf(first) } };
+            return now ? { kind: now.kind } : null;
           },
         }
       : {}),

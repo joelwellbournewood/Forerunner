@@ -18,6 +18,9 @@ describe("the fake daemon's log split follows the daemon's, payload marks includ
     ["task.finished", { review: true, again: true }],
     ["task.finished", { outcome: "killed" }],
     ["task.finished", { review: true }],
+    // ADR 0129: a message read while the agent works, and the notes a run started with.
+    ["task.notes", { live: true }],
+    ["task.notes", {}],
   ];
 
   it("every marked line is split as the daemon splits it", () => {
@@ -32,7 +35,11 @@ describe("the fake daemon's log split follows the daemon's, payload marks includ
   });
 
   it("unmarked lines, a payload that is not an object and the stand-in's scripted lines", () => {
-    for (const type of PERSON_EVENT_TYPES) expect(fakeEventAudience(type, {})).toBe("person");
+    // ADR 0129: the notes a run started with are the one person type whose bare line is a detail;
+    // a message the agent read while it works is marked, and the person's.
+    for (const type of PERSON_EVENT_TYPES)
+      expect(fakeEventAudience(type, {}), type).toBe(type === "task.notes" ? "detail" : "person");
+    expect(fakeEventAudience("task.notes", { live: true })).toBe("person");
     expect(fakeEventAudience("task.step", { step: 1 })).toBe("detail");
     expect(fakeEventAudience("task.started", null)).toBe("person");
     expect(fakeEventAudience("task.started", ["again"])).toBe("person");

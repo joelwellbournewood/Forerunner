@@ -159,12 +159,12 @@ describe("d1109-selftasks-run, run C: the agent's own changes through the execut
     await w.store.close();
   });
 
-  it("planFix named in a call's params changes nothing: the change is read back as before (only the runtime sets it)", async () => {
+  it("planFix named in a call's params changes nothing: a raised budget still asks (only the runtime sets it)", async () => {
     const w = await world();
-    const task = await seed(w, "Write README");
+    const task = await seed(w, "Write README", { budget_usd_micro: micro(1) });
     const p = await w.executor.execute({
       name: "task.update",
-      params: { task: task.id, title: "Write the README", planFix: { level: 4 } },
+      params: { task: task.id, budget_usd_micro: micro(50), planFix: { level: 4 } },
       ctx: w.ctx({ actor: { kind: "agent", id: w.agent.id }, source: "chat" }),
     });
     expect(p.status).toBe("pending");

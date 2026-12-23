@@ -112,7 +112,7 @@ describe("l4-chat-final, run L4: the person's own words in a chat note stay the 
     expect(saidInLine(PERSONS_LINE, "  ")).toBe(false);
   });
 
-  it("a move with the person's own words as its note: no note in the read-back, 'Your note' after the yes, queued as the person's, and its reason is the person's words", async () => {
+  it("a move with the person's own words as its note: 'Your note', queued as the person's, and its reason is the person's words", async () => {
     const w = await world();
     const faq = await readyTask(w, "Write the FAQ");
     const agent = { kind: "agent", id: w.agent.id } as const;
@@ -126,12 +126,7 @@ describe("l4-chat-final, run L4: the person's own words in a chat note stay the 
         wordsUsed: "pause the FAQ and tell it to wait for the logo",
       }),
     });
-    if (asked.status !== "pending") throw new Error(JSON.stringify(asked));
-    expect(asked.readback).toBe(
-      'Pause "Write the FAQ"? No session runs it until you press Resume.',
-    );
-    const yes = await w.executor.confirmByText(asked.pendingId, "yes", w.ctx().actor);
-    expect((yes as { sentence: string }).sentence).toBe(
+    expect((asked as { sentence: string }).sentence).toBe(
       'Paused "Write the FAQ": no session runs it until you press Resume. Your note goes into its next brief.',
     );
     const notes = await w.store.queue.list({ project_id: w.pharma.id } as never, { limit: 10 });
@@ -140,7 +135,7 @@ describe("l4-chat-final, run L4: the person's own words in a chat note stay the 
     void faq;
   });
 
-  it("a note the model wrote without the person's words is read back, 'The note' after the yes and the agent's, its words never the task's reason (L4h-left-6)", async () => {
+  it("a note the model wrote without the person's words is quoted in the line and the agent's, its words never the task's reason (L4h-left-6)", async () => {
     const w = await world();
     const faq = await readyTask(w, "Write the FAQ");
     const agent = { kind: "agent", id: w.agent.id } as const;
@@ -154,13 +149,8 @@ describe("l4-chat-final, run L4: the person's own words in a chat note stay the 
         wordsUsed: "the logo is late, so the FAQ must wait",
       }),
     });
-    if (asked.status !== "pending") throw new Error(JSON.stringify(asked));
-    expect(asked.readback).toBe(
-      'Pause "Write the FAQ"? No session runs it until you press Resume. Note for its next brief: "Put on hold by the person."',
-    );
-    const yes = await w.executor.confirmByText(asked.pendingId, "yes", w.ctx().actor);
-    expect((yes as { sentence: string }).sentence).toBe(
-      'Paused "Write the FAQ": no session runs it until you press Resume. The note goes into its next brief.',
+    expect((asked as { sentence: string }).sentence).toBe(
+      'Paused "Write the FAQ": no session runs it until you press Resume. The note "Put on hold by the person." goes into its next brief.',
     );
     const notes = await w.store.queue.list({ project_id: w.pharma.id } as never, { limit: 10 });
     expect(notes.map((n) => [n.author_human, n.author_agent])).toEqual([[null, w.agent.id]]);

@@ -209,11 +209,6 @@ export function describeSetting(s: Pick<SettingView, "key" | "value">): string |
       return v && typeof v === "object" && (v as { usdMicro?: unknown }).usdMicro === 0
         ? "no budget"
         : null;
-    // d1109-chat-depth: "Chat asks first" before a stronger model or an answer over the amount.
-    case "chat_ask_above":
-      return typeof v === "number" && v <= 0
-        ? "before every longer answer"
-        : `before a stronger model or an answer over ${formatUsd((typeof v === "number" ? v : 0.1) * 1_000_000)}`;
     case "language":
       return option(LANGUAGES);
     case "default_autonomy":

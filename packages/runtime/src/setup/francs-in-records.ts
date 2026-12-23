@@ -5,7 +5,6 @@ import {
   MICRO_PER_CENT,
   roundToCents,
 } from "@forerunner/billing";
-import { CHAT_ASK_ABOVE_DEFAULT_USD, CHAT_ASK_ABOVE_SETTING } from "@forerunner/commands";
 import {
   FRANC_RECORDS,
   type FrancRecord,
@@ -32,6 +31,9 @@ import { BUDGET_STOP_KEY } from "../session/budget-card.ts";
  */
 
 const MICRO = 1_000_000;
+/** "Chat asks first above", gone with ADR 0129: what was changed about it still reads in dollars. */
+const CHAT_ASK_ABOVE_SETTING = "chat_ask_above";
+const CHAT_ASK_ABOVE_DEFAULT_USD = 0.1;
 /** "CHF 1,250.00" in a sentence an earlier version wrote. */
 const FRANCS_IN_WORDS = /\bCHF (\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/g;
 /** The limit a result says a task paused at: "its budget of CHF 0.10", "this month's cap of …". */

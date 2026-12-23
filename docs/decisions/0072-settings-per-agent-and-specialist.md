@@ -2,6 +2,8 @@
 
 Date: 2026-10-23
 Status: accepted
+Amended by [ADR 0129](0129-chat-answers-from-the-records-and-one-timeline.md) (2026-12-22): `text_chat` is haiku at medium and `chat_thorough` sonnet at
+high; the person's own settings for them stand.
 
 ## Context
 

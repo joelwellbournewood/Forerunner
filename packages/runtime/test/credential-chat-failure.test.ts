@@ -22,7 +22,7 @@ interface ConversationBody {
   turns: {
     said: string;
     failed?: boolean;
-    reply: { text: string; footer: string | null; offer: { action: string | null } | null } | null;
+    reply: { text: string; footer: string | null } | null;
   }[];
 }
 
@@ -66,7 +66,6 @@ describe("l4-cred-engine, run L4: a chat answer that failed gets no switch note 
       const shown = await conversation();
       const failedTurn = shown.find((t) => t.said === "And what is left after that?");
       expect(failedTurn?.reply?.footer ?? "").not.toMatch(/^Answered with/);
-      expect(failedTurn?.reply?.offer ?? null).toBeNull();
 
       // Turn 3: the person saves the sign-in again; Claude Code answers. The note is under this
       // first answer the subscription gives while the key rests.
@@ -127,7 +126,6 @@ describe("l4-cred-engine, run L4: a chat answer that failed gets no switch note 
       expect(failedTurn?.reply?.text).toBe(
         "Claude did not answer this time; ask again in a moment.",
       );
-      expect(failedTurn?.reply?.offer ?? null).toBeNull();
       expect(failedTurn?.failed).toBe(true);
 
       // Turn 3: the key answers; the note is under it.

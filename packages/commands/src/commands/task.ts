@@ -21,6 +21,8 @@ import {
 // schema is needed when this module is evaluated.
 import {
   DEFAULT_TASK_PRIORITY,
+  frontPriority,
+  movedToFront,
   PRIORITY_LABELS,
   PRIORITY_VALUES,
   priorityLevel,
@@ -148,21 +150,6 @@ const budgetUsdParam = z
  */
 const ownNote = (ctx: CommandContext, note: string | undefined): boolean => notesPersons(ctx, note);
 
-/**
- * w8-together (L4i-left-4): a new task said in chat or voice whose title, outcome or acceptance
- * criteria are words the model wrote (not in the person's own line, `notesPersons`). The
- * person's own command (the Tasks tab, chat's patterns) is never asked about here.
- */
-function taskWordsAreModels(
-  params: { title: string; outcome: string; acceptance_criteria: readonly string[] },
-  ctx: CommandContext,
-): boolean {
-  if (ctx.source !== "chat" && ctx.source !== "voice") return false;
-  return [params.title, params.outcome, ...params.acceptance_criteria]
-    .filter((t) => t.trim().length > 0)
-    .some((t) => !notesPersons(ctx, t));
-}
-
 /** The note a read-back shows when the model made it up ('Note for its next brief: "…"'). */
 function noteClause(ctx: CommandContext, note: string | undefined): string {
   const text = note?.trim();
@@ -174,7 +161,8 @@ function noteClause(ctx: CommandContext, note: string | undefined): string {
 
 /** The note's end of a sentence: the person's own, or one the agent passed. */
 function noteGoes(ctx: CommandContext, note: string | undefined, cancelled = false): string {
-  const whose = ownNote(ctx, note) ? "Your note" : "The note";
+  // One the model wrote is quoted: the change is made at once, so its words are told here (D10).
+  const whose = ownNote(ctx, note) ? "Your note" : `The note ${quote(note?.trim() ?? "")}`;
   return cancelled
     ? ` ${whose} goes into its brief if you reopen it.`
     : ` ${whose} goes into its next brief.`;
@@ -336,7 +324,7 @@ async function taskSubjects(
   return [taskSubject(await findTask(params, ctx))];
 }
 
-async function findTask(
+export async function findTask(
   params: { task: string; project?: string | undefined },
   ctx: CommandContext,
 ): Promise<TaskRow> {
@@ -401,6 +389,44 @@ export function taskNoteText(task: Pick<TaskRow, "id" | "title">, note: string):
 export const WITHOUT_ANSWERS_NOTE =
   "The person chose to go ahead without answering the questions asked about this task: decide yourself and say in the report what you assumed.";
 
+/** Why a message an agent has read has no Undo. */
+export const MESSAGE_READ = "the agent already read the message; it cannot be taken back";
+
+/** When the agent of a task in this state reads a message, or null when none will. */
+function readWhen(status: TaskStatus): string | null {
+  switch (status) {
+    case "claimed":
+    case "in_progress":
+      return "It reads this at its next step and answers here.";
+    case "in_review":
+      return "Its work is being reviewed: it reads this if the review sends the work back.";
+    case "needs_human":
+      return "It reads this when the task goes on.";
+    case "failed":
+      return "It reads this when the task is tried again.";
+    case "done":
+    case "cancelled":
+      return null;
+    default:
+      return "It reads this when the task starts.";
+  }
+}
+
+/**
+ * What the person is told about a message to a task's agent (ADR 0129); refused when no agent will
+ * work on the task again. One sentence for `note.add` and for an edit that carries only a note.
+ */
+export function messageSentence(task: TaskRow, text: string): string {
+  const when = readWhen(task.status);
+  if (!when)
+    throw new ForerunnerError(
+      "validation",
+      `${quote(task.title)} is ${task.status}, so no agent works on it. ${task.status === "done" ? "Redo" : "Reopen"} it with this message, or add a new task for it.`,
+      { details: { cause: "task_closed", taskId: task.id, status: task.status } },
+    );
+  return `${RUNNING.includes(task.status) ? "Sent to" : "Kept for"} the agent on ${quote(task.title)}: ${quote(text)}. ${when} Undo.`;
+}
+
 /**
  * Queue the person's note for the task's next brief (`kind: "note"`), returning its id for the
  * undo; nothing for an empty note.
@@ -417,6 +443,8 @@ async function queueNote(
     human_id: ctx.humanId,
     kind: "note",
     text: taskNoteText(task, text),
+    // ADR 0129: a message to the task's agent; the app's own sentence about its cards is none.
+    task_id: text === WITHOUT_ANSWERS_NOTE ? null : task.id,
     priority: 0,
     status: "queued",
     // L4-selftasks-120: the person's note is theirs; one the chat's model made up is the agent's.
@@ -711,9 +739,8 @@ export function moveSentence(
   to: TaskStatus,
   extra: {
     withdrawn?: number;
-    noted?: boolean;
-    /** L4-selftasks-120: whose note it is ("Your note" only for the person's own). */
-    notedByAgent?: boolean;
+    /** The end that says where the note goes, and whose it is (`noteGoes`). */
+    noted?: string | null;
     stuck?: readonly string[];
     redo?: boolean;
     /** W15-04: the redo answered the task's merge card, so the next run starts from main. */
@@ -754,14 +781,7 @@ export function moveSentence(
     s += ` ${namesList(extra.stuck)} ${extra.stuck.length === 1 ? "waits" : "wait"} on it and ${
       extra.stuck.length === 1 ? "is" : "are"
     } stuck now.`;
-  // A cancelled task has a next brief only once it is reopened (design §5 rule 9).
-  if (extra.noted) {
-    const whose = extra.notedByAgent ? "The note" : "Your note";
-    s +=
-      to === "cancelled"
-        ? ` ${whose} goes into its brief if you reopen it.`
-        : ` ${whose} goes into its next brief.`;
-  }
+  if (extra.noted) s += extra.noted;
   return s;
 }
 
@@ -864,8 +884,7 @@ async function personMove(
     // L4i-left-20: the line after Yes says which of two same-titled tasks moved.
     sentence: moveSentence(await namedForMove(ctx, task), from, moved.status, {
       withdrawn: withdrawn.length,
-      noted: noteId !== null,
-      notedByAgent: !ownNote(ctx, opts.note),
+      noted: noteId ? noteGoes(ctx, opts.note, to === "cancelled") : null,
       stuck,
       redo: from === "done",
       fromMain: redone.ids.length > 0,
@@ -1148,10 +1167,6 @@ export const taskCreate: CommandDef<TaskCreateParams> = {
     "Add a task to a project, ready unless a draft is asked for (it joins the running session if it fits, else waits for the person's next Start): title, outcome, acceptance criteria, priority (low, medium or high; medium when not said), the tasks it waits for (titles), its review level (1 light review, the default; 2 full review: needs Docker; 3 full review and the person's sign-off) and who does it (a specialist, or 'person' for a question only the person can answer).",
   params: createParams,
   risk: "low",
-  // w8-together (L4i-left-4; the L4h-left-1 rule, session lead 2026-11-24): said in chat or
-  // voice, a task whose title and description are in the person's own words acts at once; one
-  // the model wrote (a title or an outcome the person never said) is read back first.
-  askFromChatWhen: (params, ctx) => taskWordsAreModels(params, ctx),
   scope: "project",
   reversible: true,
   undoStrategy: "cancel the created task",
@@ -1245,7 +1260,8 @@ export const taskCreate: CommandDef<TaskCreateParams> = {
         params,
         project.name,
         comesBefore.map((t) => t.title),
-      )}${noFileClause(ctx, params.specialist, [params.outcome, ...params.acceptance_criteria])}`,
+        // D10: said in chat it is made at once, so what the model wrote of it is told here.
+      )}${modelsWordsClause(params, ctx)}${noFileClause(ctx, params.specialist, [params.outcome, ...params.acceptance_criteria])}`,
       projectId: project.id,
     };
     // S-9: a task made ready (Make this a task too, ADR 0093) is prepared and its line says so.
@@ -1358,7 +1374,8 @@ async function stepBefore(
         `${quote(next.title)} is not a task of ${project.name}. Nothing was added.`,
         { details: { reason: "other_project" } },
       );
-    if (next.status !== "draft" && next.status !== "ready")
+    // A failed task, or one the person paused, waits for the new step when it is tried again.
+    if (!["draft", "ready", "failed", "needs_human"].includes(next.status))
       throw new ForerunnerError(
         "validation",
         `${quote(next.title)} is ${statusWords(next.status)}, so nothing is added before it.`,
@@ -1507,7 +1524,7 @@ export const taskTransition: CommandDef<TaskTransitionParams> = {
     return params.to === "cancelled" || params.to === "done" ? "medium" : "low";
   },
   maxRisk: "medium",
-  askFromChat: true,
+  askFromChatWhen: (params) => params.to === "cancelled" || params.to === "done",
   scope: "project",
   reversible: true,
   undoStrategy: "put the task back to the status it had",
@@ -1686,7 +1703,6 @@ export const taskPause: CommandDef<TaskPauseParams> = {
     "Pause a task: no session runs it until the person resumes it. A running task's run stops now (Stop); the session goes on with the other tasks.",
   params: pauseParams,
   risk: "low",
-  askFromChat: true,
   scope: "project",
   reversible: true,
   undoStrategy: "put the task back to ready",
@@ -1724,7 +1740,6 @@ export const taskResume: CommandDef<TaskResumeParams> = {
     "Resume a paused task, or let a task that waits for the person's answers go ahead without them: it is ready again and joins the running session if it fits, else waits for the person's next Start. Its open Inbox cards are withdrawn.",
   params: resumeParams,
   risk: "low",
-  askFromChat: true,
   scope: "project",
   reversible: true,
   undoStrategy: "pause the task again",
@@ -1793,13 +1808,23 @@ export const taskReopen: CommandDef<TaskReopenParams> = {
   name: "task.reopen",
   subjects: taskSubjects,
   description:
-    "Reopen a cancelled task (Reopen), or a done task to redo it (Redo): it is ready again and joins the running session if it fits, else waits for the person's next Start; the person's note says what to fix and goes into its brief.",
+    "Reopen a cancelled task (Reopen), redo a done task (Redo), or try a failed task again (Try again): it is ready again and joins the running session if it fits, else waits for the person's next Start; the person's note says what to fix and goes into its brief.",
   params: reopenParams,
   risk: "low",
-  askFromChat: true,
+  // Redo of finished work asks; bringing back a cancelled or a failed task does not (D10).
+  askFromChatWhen: async (params, ctx) => (await findTask(params, ctx)).status === "done",
   scope: "project",
   reversible: true,
   undoStrategy: "put the task back to cancelled or done",
+  async redirect(params, ctx) {
+    // Said of a failed task ("do it again"), it is its Try again, and its card's when one is open.
+    const task = await findTask(params, ctx).catch(() => null);
+    if (task?.status !== "failed") return null;
+    const again = { ...params, to: "ready" as const, reason: "" };
+    return (
+      (await taskTransition.redirect?.(again, ctx)) ?? { name: "task.transition", params: again }
+    );
+  },
   async plan(params, ctx) {
     const task = await findTask(params, ctx);
     assertFrom(task, ["cancelled", "done"], "cancelled or done");
@@ -2034,8 +2059,7 @@ async function moveCard(
     scope: "project",
     risk: "low",
     sentence: moveSentence(named, task.status, to, {
-      noted: !!params.note?.trim(),
-      notedByAgent: !ownNote(ctx, params.note),
+      noted: params.note?.trim() ? noteGoes(ctx, params.note, to === "cancelled") : null,
     }),
     reversible: true,
     projectId: project.id,
@@ -2066,7 +2090,7 @@ async function withNextLine(
     .prepareWork({
       projectId: task.project_id,
       taskIds: [task.id],
-      by: ctx.actor.kind === "agent" ? "agent" : "person",
+      by: workBy(ctx),
     })
     .catch(() => null);
   return line ? { ...outcome, sentence: `${outcome.sentence} ${afterMove(line)}` } : outcome;
@@ -2081,14 +2105,15 @@ function afterMove(line: string): string {
 }
 
 /**
- * w8f-chat-tail (W8g-sm2-preview): whose the Yes to a read-back is. A move chat reads back on the
- * person's own words (`onPersonsWords`, set in code by the conversation loop) runs as the person
- * once they say yes (the executor's `perform`), so its prepared work is the person's and the
- * hands-off setting may start a session for it; any other move of the agent's stays the agent's.
- * Before, every read-back previewed as the agent ("It runs at your next Start.") while the Yes
- * ran as the person and started a session by itself.
+ * w8f-chat-tail (W8g-sm2-preview): whose the work is that a move makes ready. The person asked
+ * for it in their own words in Chat (`onPersonsWords`, set in code by the conversation loop): it
+ * is theirs, said before a Yes (`withPreview`) and done, at once or after one (`withNextLine`), so
+ * the hands-off setting may start a session for it and the line says what holds it. Any other
+ * move of the agent's stays the agent's. ADR 0129: such a move happens at once, and its line said
+ * "It runs at your next Start." whatever the settings were, and started nothing. The change
+ * itself stays the agent's act on Changes until a Yes (`CommandContext.onPersonsWords`).
  */
-function previewBy(ctx: CommandContext): "person" | "agent" {
+function workBy(ctx: CommandContext): "person" | "agent" {
   return ctx.actor.kind === "agent" && ctx.onPersonsWords !== true ? "agent" : "person";
 }
 
@@ -2103,7 +2128,7 @@ async function withPreview(
   const line = await ctx.ports
     .previewWork({
       projectId: task.project_id,
-      by: previewBy(ctx),
+      by: workBy(ctx),
       // L4g-left-2: the running session reads the task's estimate, as its admit does.
       taskIds: [task.id],
     })
@@ -2119,6 +2144,10 @@ const updateParams = z.object({
   outcome: z.string().trim().min(3).optional(),
   acceptance_criteria: z.array(z.string()).optional(),
   priority: TaskPrioritySchema.optional(),
+  first: z
+    .boolean()
+    .optional()
+    .describe("true: it runs before every other open task ('do this first', 'move it to the top')"),
   /** 1 light review (0 is reviewed as light too, ADR 0104), 2 full review (needs Docker), 3 full and your sign-off. */
   risk_tier: z.number().int().min(0).max(3).optional(),
   budget_usd_micro: budgetUsdParam.optional(),
@@ -2141,7 +2170,12 @@ const EDIT_FIELDS = [
 type EditField = (typeof EDIT_FIELDS)[number];
 type EditPatch = Partial<Pick<TaskRow, EditField>>;
 
-function editPatch(params: TaskUpdateParams, task: TaskRow): EditPatch {
+/** `front`: the priority that puts it before the project's other open tasks (`frontOf`). */
+function editPatch(
+  params: TaskUpdateParams,
+  task: TaskRow,
+  front: number | null = null,
+): EditPatch {
   const patch: EditPatch = {};
   if (params.title !== undefined && params.title !== task.title) patch.title = params.title;
   if (params.outcome !== undefined && params.outcome !== task.outcome)
@@ -2151,7 +2185,13 @@ function editPatch(params: TaskUpdateParams, task: TaskRow): EditPatch {
     if (JSON.stringify(next) !== JSON.stringify(task.acceptance_criteria))
       patch.acceptance_criteria = next;
   }
-  if (params.priority !== undefined && PRIORITY_VALUES[params.priority] !== task.priority)
+  if (front !== null) patch.priority = front;
+  else if (
+    params.priority !== undefined &&
+    PRIORITY_VALUES[params.priority] !== task.priority &&
+    // One moved to the front is High already, and stays in front.
+    !(params.priority === "high" && movedToFront(task.priority))
+  )
     patch.priority = PRIORITY_VALUES[params.priority];
   if (params.risk_tier !== undefined && params.risk_tier !== task.risk_tier)
     patch.risk_tier = params.risk_tier;
@@ -2358,7 +2398,7 @@ function editWords(
   if (outcome && !outcome.drops) parts.push(outcome.words);
   if (patch.acceptance_criteria !== undefined)
     parts.push(...criteriaWords(task.acceptance_criteria, patch.acceptance_criteria));
-  if (patch.priority !== undefined)
+  if (patch.priority !== undefined && !movedToFront(patch.priority))
     parts.push(`priority to ${PRIORITY_LABELS[priorityLevel(patch.priority)]}`);
   if (patch.risk_tier !== undefined)
     parts.push(`review level to ${reviewLevelWords(patch.risk_tier)}`);
@@ -2372,21 +2412,109 @@ function editWords(
   return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
+/**
+ * The priority that puts the task before every other open task of its project; null when it is
+ * not asked for, or when the task is already there.
+ */
+async function frontOf(params: TaskUpdateParams, task: TaskRow, ctx: CommandContext) {
+  if (!params.first) return null;
+  const others = (await ctx.store.task.forProject(task.project_id, {}, { limit: 10_000 })).filter(
+    (t) => t.id !== task.id && !["done", "cancelled"].includes(t.status),
+  );
+  const front = frontPriority(others.map((t) => t.priority));
+  return task.priority >= front ? null : front;
+}
+
+/** When a task moved to the front runs: what it still waits for, else what runs next. */
+async function frontLine(task: TaskRow, ctx: CommandContext): Promise<string> {
+  const deps = await Promise.all(task.depends_on.map((id) => ctx.store.task.get(id)));
+  const undone = deps.filter((d) => d && d.status !== "done").map((d) => d?.title ?? "");
+  if (undone.length)
+    return `It still waits for ${namesList(undone)}: it runs first once ${undone.length === 1 ? "that is" : "they are"} done.`;
+  if (task.specialist === PERSON_SPECIALIST) return "It is yours to do.";
+  if (task.status !== "ready") return "";
+  const working = (
+    await ctx.store.session.list({ project_id: task.project_id, status: "running" }, { limit: 1 })
+  ).length;
+  return working
+    ? "It runs next, when the task that runs now is done, if the session's budget has room for it."
+    : "It runs first at your next Start.";
+}
+
+/** D10: an edit that raises the task's budget or lowers its review level is asked first in Chat. */
+async function loosens(params: TaskUpdateParams, ctx: CommandContext): Promise<boolean> {
+  const task = await findTask(params, ctx);
+  const patch = editPatch(params, task);
+  const { budget_usd_micro: budget, risk_tier: level } = patch;
+  const had = task.budget_usd_micro;
+  // 0 is no budget of its own: from a budget to none is a raise, from none to one is not.
+  const raised = budget !== undefined && had > 0 && (budget <= 0 || budget > had);
+  return raised || (level !== undefined && level < task.risk_tier);
+}
+
+const nothingToChange = (task: TaskRow, params: TaskUpdateParams) =>
+  new ForerunnerError(
+    "validation",
+    params.first
+      ? `${quote(task.title)} is already before every other open task.`
+      : `Nothing to change on ${quote(task.title)}.`,
+    { details: { taskId: task.id, reason: "unchanged" } },
+  );
+
+/** An edit in words: what is asked, what it is afterwards, and the sentence in Changes. */
+async function changeWords(patch: EditPatch, task: TaskRow, ctx: CommandContext) {
+  const title = quote(task.title);
+  const fields = editWords(patch, task);
+  if (!movedToFront(patch.priority ?? 0))
+    return {
+      value: fields || "unchanged",
+      ask: `Change ${title}: ${fields || "nothing"}?`,
+      done: `Changed ${title}: ${fields || "nothing"}.`,
+    };
+  const when = await frontLine({ ...task, ...patch }, ctx);
+  return {
+    value: `before every other open task${fields ? `, ${fields}` : ""}`,
+    ask: `Move ${title} to the front${fields ? ` and change ${fields}` : ""}?`,
+    done: `Moved ${title} to the front${fields ? ` and changed ${fields}` : ""}.${when ? ` ${when}` : ""}`,
+  };
+}
+
 export const taskUpdate: CommandDef<TaskUpdateParams> = {
   name: "task.update",
   subjects: taskSubjects,
   description:
-    "Edit a task that is not running, done or cancelled: its title, outcome, acceptance criteria, priority, review level (1 light review; 2 full review: needs Docker; 3 full review and sign-off), budget or specialist ('person' for the person).",
+    "Edit a task that is not running, done or cancelled: its title, outcome, acceptance criteria, priority, its place at the front (first), review level (1 light review; 2 full review: needs Docker; 3 full review and sign-off), budget or specialist ('person' for the person).",
   params: updateParams,
   risk: "low",
-  askFromChat: true,
+  askFromChatWhen: loosens,
   scope: "project",
   reversible: true,
   undoStrategy: "put the fields back as they were",
   async plan(params, ctx) {
     const task = await findTask(params, ctx);
-    const patch = editPatch(params, task);
+    const patch = editPatch(params, task, await frontOf(params, task, ctx));
+    const words = await changeWords(patch, task, ctx);
     const project = await ctx.store.project.mustGet(task.project_id);
+    // ADR 0129: an edit of nothing is refused before anything is asked, and one that carries only
+    // words for the agent is that message (before: 'Change "Add the night mode": nothing?').
+    if (Object.keys(patch).length === 0) {
+      const text = params.note?.trim();
+      if (!text) throw nothingToChange(task, params);
+      return buildCard({
+        command: "task.update",
+        what: `the message to the agent on ${quote(task.title)}`,
+        oldValue: "no message",
+        newValue: text,
+        scope: "project",
+        risk: "low",
+        sentence: messageSentence(task, text),
+        reversible: true,
+        projectId: project.id,
+        projectName: project.name,
+        usesActiveProject: !params.project && !(await ctx.store.task.get(params.task)),
+        ask: `Tell the agent on ${quote(task.title)}: ${quote(text)}?`,
+      });
+    }
     // l4-selftasks-carried (L4-other-1 D-6): an edit that gives the task to a specialist that
     // writes no file, or changes such a task's words, says what New task and Edit say.
     const noFile = editNoFile(ctx, patch, task);
@@ -2394,38 +2522,36 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
       command: "task.update",
       what: `the task ${quote(task.title)}`,
       oldValue: "as it is",
-      newValue: editWords(patch, task) || "unchanged",
+      newValue: words.value,
       scope: "project",
       risk: "low",
-      sentence: `Changed ${quote(task.title)}: ${editWords(patch, task) || "nothing"}.`,
+      sentence: words.done,
       reversible: true,
       projectId: project.id,
       projectName: project.name,
       usesActiveProject: !params.project && !(await ctx.store.task.get(params.task)),
-      ask: `Change ${quote(task.title)}: ${editWords(patch, task) || "nothing"}?${noFile}${noteClause(ctx, params.note)}`,
+      ask: `${words.ask}${noFile}${noteClause(ctx, params.note)}`,
     });
   },
   async run(params, ctx) {
     const task = await findTask(params, ctx);
-    const patch = editPatch(params, task);
+    const patch = editPatch(params, task, await frontOf(params, task, ctx));
     const fields = Object.keys(patch);
-    if (fields.length === 0 && !params.note?.trim()) {
-      throw new ForerunnerError("validation", `Nothing to change on ${quote(task.title)}.`, {
-        details: { taskId: task.id, reason: "unchanged" },
-      });
-    }
+    if (fields.length === 0 && !params.note?.trim()) throw nothingToChange(task, params);
     // S-8 (ADR 0118): edits apply before a task starts and never during its run (a change mid-run
-    // would mix two briefs): the fields stay as they are, and the note it carries is kept for the
-    // task's next attempt. Before, the refusal dropped the note.
+    // would mix two briefs): the fields stay as they are, and the note it carries is a message to
+    // the agent, which reads it at its next step. Before, the refusal dropped the note.
     if (fields.length > 0 && RUNNING.includes(task.status)) {
       const kept = await queueNote(ctx, task, params.note);
       throw new ForerunnerError(
         "validation",
-        `${quote(task.title)} is running now: it is not changed mid-run${kept ? "; your note goes into its next attempt" : ""}.`,
+        `${quote(task.title)} is running now: it is not changed mid-run${kept ? `; ${ownNote(ctx, params.note) ? "your" : "the"} note is sent to its agent, which reads it at its next step` : ""}.`,
         { details: { taskId: task.id, reason: "running", ...(kept ? { noteId: kept } : {}) } },
       );
     }
-    const words = editWords(patch, task);
+    const words = await changeWords(patch, task, ctx);
+    // Before the write: a closed task refuses the message and keeps nothing.
+    const told = fields.length ? null : messageSentence(task, params.note?.trim() ?? "");
     const updated = fields.length
       ? await ctx.store.task.edit(
           task.id,
@@ -2434,8 +2560,8 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
           // l4-chat-final (L4h-left-6): a note the chat model made up is never the reason.
           givenReason(ctx, params.note) ??
             (ctx.actor.kind === "agent"
-              ? `Changed by the agent: ${words}`
-              : `Changed by you: ${words}`),
+              ? `Changed by the agent: ${words.value}`
+              : `Changed by you: ${words.value}`),
           actorOf(ctx),
         )
       : task;
@@ -2448,9 +2574,9 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
         fields: fieldsOf(updated, fields),
         ...(noteId ? { note_id: noteId } : {}),
       },
-      sentence: `${fields.length ? `Changed ${quote(task.title)}: ${words}.${editNoFile(ctx, patch, task)}` : `Noted for ${quote(task.title)}.`}${
-        noteId ? noteGoes(ctx, params.note) : ""
-      }`,
+      sentence:
+        told ??
+        `${words.done}${editNoFile(ctx, patch, task)}${noteId ? noteGoes(ctx, params.note) : ""}`,
       projectId: task.project_id,
       reversible: true,
     };
@@ -2463,6 +2589,9 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
     const now = fieldsOf(task, Object.keys(asObject(a.fields)));
     if (JSON.stringify(now) !== JSON.stringify(asObject(a.fields)))
       return `${quote(task.title)} was changed again since; undo would not put it back as it was`;
+    // Only a message, and the agent has it: there is nothing left to put back.
+    if (!Object.keys(asObject(a.fields)).length && typeof a.note_id === "string")
+      return (await ctx.store.queue.get(a.note_id))?.read_at ? MESSAGE_READ : null;
     return null;
   },
   undoSentence(_params, before) {
@@ -2673,7 +2802,6 @@ export const taskDependencies: CommandDef<TaskDependenciesParams> = {
     "Change what a task waits for: the tasks (by title) that must be done before it runs (depends_on: the whole list; an empty list lets it run on its own), or add: tasks to wait for besides what it waits for now. Refused for a cancelled task, the task itself or a cycle.",
   params: dependenciesParams,
   risk: "low",
-  askFromChat: true,
   scope: "project",
   reversible: true,
   undoStrategy: "put back what it waited for",

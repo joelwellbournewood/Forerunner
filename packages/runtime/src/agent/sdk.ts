@@ -26,7 +26,7 @@ import {
 import { siteCovers, type WebAccess } from "../wiring/web-access.ts";
 import { serverDomainOf } from "../wiring/web-ports.ts";
 import { unconfirmedToolOutput } from "./cc-tool-outputs.ts";
-import type { RunEvent, RunOutcome, RunPricing } from "./loop.ts";
+import type { Hear, RunEvent, RunOutcome, RunPricing } from "./loop.ts";
 import type { ToolExecutionContext, ToolRegistry, ToolSpec } from "./tools.ts";
 
 /**
@@ -92,6 +92,11 @@ export interface SdkRunRequest {
    */
   wrapUp?: string | ((spentUsdMicro: number, capUsdMicro: number) => string);
   /**
+   * What the person told this run since its last step (`Hear`, ADR 0129): PostToolUse's
+   * `additionalContext`, and the Stop hook's when the run is about to end. Absent: nobody does.
+   */
+  hear?: Hear;
+  /**
    * The project's "Web pages research may read" ('sites'): Claude Code's WebSearch is given it
    * through PreToolUse's `updatedInput` (`webSearchInputFor`). Absent: any public website.
    */
@@ -135,6 +140,8 @@ interface WrapUpState {
   sent: boolean;
   /** F7: the line that applied when the hooks answered `wrap_up` (its reserve may have grown). */
   line?: { lineUsdMicro: number; reserveUsdMicro: number };
+  /** What the person says while it works (`SdkRunRequest.hear`), until it is told to wrap up. */
+  hear?: Hear;
 }
 
 export interface SdkDriverDeps {
@@ -199,13 +206,15 @@ export const SDK_SERVER_TOOLS: ReadonlySet<string> = new Set([
   // own container lease (never Claude Code's Bash).
   "ask_helper",
   "run_command",
+  // ADR 0129: a task's run answers the person's message; what it returns is the app's own words.
+  "answer_person",
 ]);
 
 /**
  * helpers-core (HL-6, ADR 0125): what each tool served through the tool server returns, as data
  * the post hook wraps and scans: a page (`web_page`), a helper's result (`agent_output`, origin
  * `helper:<runId>`), a served command's output (`tool_output`); null for a skill the person chose
- * (SK-12: not wrapped, the secret guard still runs). Every `SDK_SERVER_TOOLS` entry has one (a
+ * (SK-12: not wrapped, the secret guard still runs) and for the app's own words. Every `SDK_SERVER_TOOLS` entry has one (a
  * test holds it), so a later server tool cannot reach Claude Code unclassified.
  */
 export const SDK_SERVER_TOOL_SOURCE: Readonly<Record<string, ContentSource | null>> = {
@@ -213,6 +222,7 @@ export const SDK_SERVER_TOOL_SOURCE: Readonly<Record<string, ContentSource | nul
   use_skill: null,
   ask_helper: "agent_output",
   run_command: "tool_output",
+  answer_person: null,
 };
 
 /**
@@ -395,6 +405,7 @@ export class SdkAgentDriver {
     // The wrap-up (ADR 0112): due when the hooks answer `wrap_up`, given once by PostToolUse.
     const wrap: WrapUpState = {
       ...(req.wrapUp ? { text: req.wrapUp } : {}),
+      ...(req.hear ? { hear: req.hear } : {}),
       due: false,
       sent: false,
     };
@@ -1231,7 +1242,12 @@ export class SdkAgentDriver {
         untrusted?.source === "repo_file" && r.report?.suspicious
           ? repoFileFlaggedNote(untrusted.origin)
           : undefined;
-      const context = [flaggedFile, wrapUp].filter((t): t is string => !!t).join("\n\n");
+      // ADR 0129: for the run itself, never for one of Claude Code's own subagents' steps.
+      const said =
+        wrap.hear && !wrap.due && !wrap.sent && !input.agent_id
+          ? await wrap.hear({ atEnd: false })
+          : null;
+      const context = [flaggedFile, said, wrapUp].filter((t): t is string => !!t).join("\n\n");
       return context || "updatedToolOutput" in replaced
         ? {
             hookSpecificOutput: {
@@ -1242,7 +1258,13 @@ export class SdkAgentDriver {
           }
         : {};
     };
+    // ADR 0129: about to end, the run hears what was said during its last step and goes on.
+    const stop = async () => {
+      const said = wrap.hear && !wrap.due && !wrap.sent ? await wrap.hear({ atEnd: true }) : null;
+      return said ? { hookSpecificOutput: { hookEventName: "Stop", additionalContext: said } } : {};
+    };
     return {
+      ...(wrap.hear ? { Stop: [{ hooks: [stop] }] } : {}),
       PreToolUse: [{ hooks: [pre] }],
       PostToolUse: [{ hooks: [post] }],
       PostToolUseFailure: [{ hooks: [failed] }],

@@ -195,13 +195,13 @@ describe("fixup-w8g-start-tail, wave 8: work your other computer kept for GitHub
     expect(await block({ deviceId: desk })).toBe(
       [
         // live-early (W8j-lce-readycount, -quotedstatus, -factdates; changed for design).
-        "# Tasks of P (run order; 1 in all: 1 pull request opens on your other computer)",
+        "# Tasks of P (run order; 1 in all: 1 done (1 pull request opens on your other computer))",
         `- "${OFFLINE}": status: accepted, pull request opens on your other computer; finished 2 Dec`,
       ].join("\n"),
     );
     expect(await block({ deviceId: laptop })).toBe(
       [
-        "# Tasks of P (run order; 1 in all: 1 pull request opens once GitHub answers)",
+        "# Tasks of P (run order; 1 in all: 1 done (1 pull request opens once GitHub answers))",
         `- "${OFFLINE}": status: accepted, pull request opens once GitHub answers; finished 2 Dec`,
       ].join("\n"),
     );

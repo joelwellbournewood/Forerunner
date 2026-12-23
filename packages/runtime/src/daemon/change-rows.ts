@@ -3,6 +3,14 @@ import { joinedIntoOf } from "./join-words.ts";
 import { changeLogView } from "./views.ts";
 
 /**
+ * Whether the person asked for it in their own words, in Chat, by voice or by email: the agent
+ * made the change, on their line.
+ */
+export function askedInWords(row: Pick<ChangeLogRow, "source" | "words_used">): boolean {
+  return ["chat", "voice", "email"].includes(row.source) && !!row.words_used.trim();
+}
+
+/**
  * The Changes page's rows with their project and people in words (W15-36, design §5 rule 3:
  * never another person's or a removed project's id), read once per id: the one function behind
  * `GET /changes` and chat's recall of changes (d1109-chat-recall, ADR 0114), so both name a
@@ -51,6 +59,7 @@ export async function changeRowViews(
         agentName: row.agent_id ? ((await agentOf(row.agent_id))?.name ?? null) : null,
         // d1109-selftasks-chat (SC-7): the agent's own change, said as the agent's.
         byAgent: !!row.author_agent && !row.author_human,
+        askedByYou: !!row.author_agent && !row.author_human && !!row.human_id && askedInWords(row),
         // l4-selftasks-carried (L4f-left-4): a set of the agent's fixes with a change the person
         // named (one card, one yes): the row names both.
         byYouAndAgent: !!row.author_agent && !!row.author_human,

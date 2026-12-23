@@ -119,27 +119,26 @@ const draftBody = (title: string) => ({
  * waits for GitHub (W8g-ghw2-handsoff), nothing while sessions are stopped, and held the start in
  * quiet hours. Now the read-back follows `prepareWork`'s steps, read-only.
  */
-describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes does with 'Start a session by itself' on (W8g-sm2-preview)", () => {
-  it("the person's own words: chat's 'make it ready' reads back that a session starts for it; the Yes says one started, and exactly one session ran it", async () => {
+describe("w8f-chat-tail, wave 8: chat's move of a task says what it does with 'Start a session by itself' on (W8g-sm2-preview)", () => {
+  // D10 (ADR 0129): making a task ready is a small change, done at once; before, it was read back
+  // and these cases held the read-back and the Yes to one sentence.
+  it("the person's own words: chat's 'make it ready' happens at once and says that a session started for it, and exactly one session ran it", async () => {
     const a = await open("fr-ui-chat-tail-preview-start-");
     try {
       const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
       await startByItself(a, project.id);
-      const task = await a.client.createTask(project.id, draftBody("Write the intro"));
-      const asked = await a.chat(
+      await a.client.createTask(project.id, draftBody("Write the intro"));
+      const made = await a.chat(
         project.id,
         'tool: task_transition {"task": "Write the intro", "to": "ready"}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Make "Write the intro" ready? A session starts for it (this project starts by itself when work is ready).',
-      );
-      // Nothing moved or started before the Yes.
-      expect((await a.rt.store.task.mustGet(task.id)).status).toBe("draft");
-      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
-      const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toContain(
-        '"Write the intro" is ready. A session started for it (this project starts by itself when work is ready).',
-      );
+      expect(made.pendingConfirmation).toBeNull();
+      expect(made.actions.map((x) => [x.kind, x.summary])).toEqual([
+        [
+          "task.transition",
+          '"Write the intro" is ready. A session started for it (this project starts by itself when work is ready).',
+        ],
+      ]);
       await settleSessions(a.rt);
       expect((await a.client.sessions({ projectId: project.id })).length).toBe(1);
     } finally {
@@ -172,24 +171,24 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
     }
   }, 60_000);
 
-  it("sessions stopped: chat's 'make it ready' reads back that sessions are stopped and it runs at the next Start once allowed; the Yes says the same and starts nothing", async () => {
+  it("sessions stopped: chat's 'make it ready' says that sessions are stopped and it runs at the next Start once allowed, and starts nothing", async () => {
     const a = await open("fr-ui-chat-tail-preview-stop-");
     try {
       const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
       await startByItself(a, project.id);
       const task = await a.client.createTask(project.id, draftBody("Write the intro"));
       await a.client.kill({ scope: "all" });
-      const asked = await a.chat(
+      const made = await a.chat(
         project.id,
         'tool: task_transition {"task": "Write the intro", "to": "ready"}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Make "Write the intro" ready? Sessions are stopped; it runs at your next Start once you allow them again.',
-      );
-      const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toContain(
-        '"Write the intro" is ready. Sessions are stopped; it runs at your next Start once you allow them again.',
-      );
+      expect(made.pendingConfirmation).toBeNull();
+      expect(made.actions.map((x) => [x.kind, x.summary])).toEqual([
+        [
+          "task.transition",
+          '"Write the intro" is ready. Sessions are stopped; it runs at your next Start once you allow them again.',
+        ],
+      ]);
       expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
       expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
       expect(a.rt.scheduler.pendingFor(a.rt.agent.id)).toBeUndefined();
@@ -199,7 +198,7 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
     }
   }, 60_000);
 
-  it("quiet hours: chat's 'make it ready' reads back that it runs after the quiet hours, as the Yes then says; no session starts in them", async () => {
+  it("quiet hours: chat's 'make it ready' says that it runs after the quiet hours; no session starts in them", async () => {
     const a = await open("fr-ui-chat-tail-preview-quiet-");
     try {
       const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
@@ -219,15 +218,14 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
       if (quiet.status === "pending")
         await a.client.confirmCommand(quiet.pendingId ?? "", { answer: "yes" });
       const task = await a.client.createTask(project.id, draftBody("Write the intro"));
-      const asked = await a.chat(
+      const made = await a.chat(
         project.id,
         'tool: task_transition {"task": "Write the intro", "to": "ready"}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Make "Write the intro" ready? It runs after your quiet hours.',
-      );
-      const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toContain('"Write the intro" is ready. It runs after your quiet hours.');
+      expect(made.pendingConfirmation).toBeNull();
+      expect(made.actions.map((x) => [x.kind, x.summary])).toEqual([
+        ["task.transition", '"Write the intro" is ready. It runs after your quiet hours.'],
+      ]);
       expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
       expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
     } finally {
@@ -281,7 +279,7 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
    * 'A session starts for it (this project starts by itself when work is ready).' and the Yes said
    * only '"X" is ready.' with no session.
    */
-  it("a task that waits for an unfinished task: the read-back promises no start, the Yes says the same, and no session starts", async () => {
+  it("a task that waits for an unfinished task: chat's answer promises no start, and no session starts", async () => {
     const a = await open("fr-ui-chat-tail-preview-waits-");
     try {
       const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
@@ -291,13 +289,14 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
         ...draftBody("Write the intro"),
         dependsOn: [outline.id],
       });
-      const asked = await a.chat(
+      const made = await a.chat(
         project.id,
         'tool: task_transition {"task": "Write the intro", "to": "ready"}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe('Make "Write the intro" ready?');
-      const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toBe('"Write the intro" is ready.');
+      expect(made.pendingConfirmation).toBeNull();
+      expect(made.actions.map((x) => [x.kind, x.summary])).toEqual([
+        ["task.transition", '"Write the intro" is ready.'],
+      ]);
       expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
       expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
       expect(a.rt.scheduler.pendingFor(a.rt.agent.id)).toBeUndefined();
@@ -307,7 +306,7 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
     }
   }, 60_000);
 
-  it("a task planned for the person: the read-back promises no start, the Yes says the same, and no session starts", async () => {
+  it("a task planned for the person: chat's answer promises no start, and no session starts", async () => {
     const a = await open("fr-ui-chat-tail-preview-person-");
     try {
       const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
@@ -316,13 +315,14 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
         ...draftBody("Call the printer"),
         specialist: "person",
       });
-      const asked = await a.chat(
+      const made = await a.chat(
         project.id,
         'tool: task_transition {"task": "Call the printer", "to": "ready"}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe('Make "Call the printer" ready?');
-      const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toBe('"Call the printer" is ready.');
+      expect(made.pendingConfirmation).toBeNull();
+      expect(made.actions.map((x) => [x.kind, x.summary])).toEqual([
+        ["task.transition", '"Call the printer" is ready.'],
+      ]);
       expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
       expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
       expect(a.rt.scheduler.pendingFor(a.rt.agent.id)).toBeUndefined();
@@ -332,7 +332,7 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
     }
   }, 60_000);
 
-  it("the siblings that share the read-back, Reopen and Resume of a task that waits for an unfinished task, promise no start either; without the setting the read-back no longer says 'It runs at your next Start.'", async () => {
+  it("the siblings, Reopen and Resume of a task that waits for an unfinished task, promise no start either, nor does the read-back of a done one's redo; without the setting neither says 'It runs at your next Start.'", async () => {
     const a = await open("fr-ui-chat-tail-preview-siblings-");
     try {
       const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
@@ -345,29 +345,31 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
         ...draftBody("Write the ending"),
         dependsOn: [outline.id],
       });
-      // The setting off: the Yes says no line, so the read-back says none.
-      await a.rt.store.task.patch(intro.id, { status: "cancelled", reason: "Cancelled by you" });
-      const off = await a.chat(project.id, 'tool: task_reopen {"task": "Write the intro"}');
-      expect(off.pendingConfirmation?.readback).toBe(
-        'Reopen "Write the intro"? It is ready again.',
-      );
-      await a.chat(project.id, "no");
-      await startByItself(a, project.id);
-      const reopen = await a.chat(project.id, 'tool: task_reopen {"task": "Write the intro"}');
-      expect(reopen.pendingConfirmation?.readback).toBe(
-        'Reopen "Write the intro"? It is ready again.',
-      );
-      const reopened = await a.chat(project.id, "yes");
-      expect(reopened.reply).toBe('Reopened "Write the intro": it is ready again.');
-      expect((await a.rt.store.task.mustGet(intro.id)).status).toBe("ready");
+      const did = async (line: string) => {
+        const r = await a.chat(project.id, line);
+        expect(r.pendingConfirmation, line).toBeNull();
+        return r.actions.map((x) => x.summary);
+      };
+      const status = async (id: string) => (await a.rt.store.task.mustGet(id)).status;
+      const REOPENED = ['Reopened "Write the intro": it is ready again.'];
+      const reopen = 'tool: task_reopen {"task": "Write the intro"}';
+      for (const setting of [false, true]) {
+        if (setting) await startByItself(a, project.id);
+        await a.rt.store.task.patch(intro.id, { status: "cancelled", reason: "Cancelled by you" });
+        expect(await did(reopen)).toEqual(REOPENED);
+        expect(await status(intro.id)).toBe("ready");
+        // A done task's redo is asked first.
+        await a.rt.store.task.patch(intro.id, { status: "done" });
+        const redo = await a.chat(project.id, reopen);
+        expect(redo.pendingConfirmation?.readback).toBe('Redo "Write the intro"?');
+        await a.chat(project.id, "no");
+        expect(await status(intro.id)).toBe("done");
+      }
       await a.rt.store.task.patch(ending.id, { status: "needs_human", reason: "Paused by you" });
-      const resume = await a.chat(project.id, 'tool: task_resume {"task": "Write the ending"}');
-      expect(resume.pendingConfirmation?.readback).toBe(
-        'Resume "Write the ending"? It is ready again.',
-      );
-      const resumed = await a.chat(project.id, "yes");
-      expect(resumed.reply).toBe('"Write the ending" is ready again.');
-      expect((await a.rt.store.task.mustGet(ending.id)).status).toBe("ready");
+      expect(await did('tool: task_resume {"task": "Write the ending"}')).toEqual([
+        '"Write the ending" is ready again.',
+      ]);
+      expect(await status(ending.id)).toBe("ready");
       expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
       expect(a.rt.scheduler.pendingFor(a.rt.agent.id)).toBeUndefined();
     } finally {
@@ -391,12 +393,13 @@ describe("w8f-chat-tail, wave 8: a chat reply names no tool (L4-chat-113)", () =
         project.id,
         "tool: session_last {} then say: The session_last lookup also reported no session.",
       );
-      expect(r.reply).toBe("[stand-in model] The last session also reported no session.");
+      // The stand-in says what it runs first ("Running session_last."), in the person's words too.
+      const SAID =
+        "Running the last session.\n\n[stand-in model] The last session also reported no session.";
+      expect(r.reply).toBe(SAID);
       const kept = await a.client.conversation(project.id);
       // The person's own line keeps what they typed; the reply kept is the person's words.
-      expect(kept.turns.at(-1)?.reply?.text).toBe(
-        "[stand-in model] The last session also reported no session.",
-      );
+      expect(kept.turns.at(-1)?.reply?.text).toBe(SAID);
     } finally {
       await settleSessions(a.rt);
       await a.rt.close();
@@ -417,7 +420,7 @@ describe("w8f-chat-tail, wave 8: a card finds its conversation without scanning 
       await a.client.createTask(project.id, draftBody("Write the intro"));
       const asked = await a.chat(
         project.id,
-        'tool: task_transition {"task": "Write the intro", "to": "ready"}',
+        'tool: task_transition {"task": "Write the intro", "to": "cancelled"}',
       );
       const cardId = asked.pendingConfirmation?.id ?? "";
       expect(cardId).not.toBe("");
@@ -481,7 +484,7 @@ describe("w8f-chat-tail, wave 8: a card finds its conversation without scanning 
  * GitHub had not answered, and "Start a session by itself" counted it as work: a change that made
  * it runnable started a session that could only wait for GitHub again. Now the wait stays through
  * an edit (PUT /tasks/:id, the drawer's Save) and through chat's change of what it waits for,
- * also after a restart, and chat's answer says what the Yes did.
+ * also after a restart, and chat's answer says what it did.
  */
 describe("w8i-words-nc, wave 8: a task that waits for GitHub keeps its wait through an edit (W8h-ct8-waitkept)", () => {
   it("edited in the drawer, made to wait for another task in chat, the daemon started again, then let run in chat: the row says Waiting for GitHub throughout, chat's answer says it runs at your next Start once GitHub answers, and no session starts", async () => {
@@ -513,14 +516,12 @@ describe("w8i-words-nc, wave 8: a task that waits for GitHub keeps its wait thro
         detail: "It runs at your next Start once GitHub answers.",
       });
       // Chat: make it wait for the outline too (a draft, so it is not runnable).
-      const asked = await a.chat(
+      const waits = await a.chat(
         project.id,
         'tool: task_dependencies {"task": "Write the intro page", "add": ["Write the outline"]}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Make "Write the intro page" wait for "Write the outline"?',
-      );
-      await a.chat(project.id, "yes");
+      expect(waits.pendingConfirmation).toBeNull();
+      expect(waits.actions.map((x) => x.kind)).toEqual(["task.dependencies"]);
       expect((await rowOf(a))?.display?.label).toBe('Waiting for "Write the outline"');
       await settleSessions(a.rt);
       await a.rt.close();
@@ -531,13 +532,10 @@ describe("w8i-words-nc, wave 8: a task that waits for GitHub keeps its wait thro
         project.id,
         'tool: task_dependencies {"task": "Write the intro page", "depends_on": []}',
       );
-      expect(again.pendingConfirmation?.readback).toBe(
-        'Let "Write the intro page" run without waiting for another task?',
-      );
-      const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toBe(
+      expect(again.pendingConfirmation).toBeNull();
+      expect(again.actions.map((x) => x.summary)).toEqual([
         '"Write the intro page" waits for no other task now. It runs at your next Start once GitHub answers.',
-      );
+      ]);
       expect((await rowOf(a))?.display?.label).toBe("Waiting for GitHub");
       await settleSessions(a.rt);
       expect(await a.client.sessions({ projectId: project.id })).toEqual([]);

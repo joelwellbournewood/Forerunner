@@ -470,7 +470,7 @@ describe("l4-selftasks-carried, run L4: a value read back in chat that moved sin
   }> = [
     {
       label: "the monthly cap",
-      asked: { name: "budget.set", params: { scope: "month", amountUsd: 100 } },
+      asked: { name: "budget.set", params: { scope: "month", amountUsd: 300 } },
       elsewhere: { name: "budget.set", params: { scope: "month", amountUsd: 120 } },
       line: /^The monthly cap is \$120\.00 now, not \$150\.00 as I read it back\. Nothing was changed; ask again if you still want it\.$/,
     },
@@ -519,7 +519,7 @@ describe("l4-selftasks-carried, run L4: a value read back in chat that moved sin
       const w = await world();
       const asked = await w.executor.execute({
         name: "budget.set",
-        params: { scope: "month", amountUsd: 100 },
+        params: { scope: "month", amountUsd: 300 },
         ctx: w.ctx({ source: "chat" }),
       });
       if (asked.status !== "pending") throw new Error(JSON.stringify(asked));

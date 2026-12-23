@@ -1537,7 +1537,9 @@ describe("l4-money-pause, run L4", () => {
         // bullet, 216 tokens more of system prompt in each review call (1456% before). Its
         // review's fix adds step 5's "A minor test point is never alone a send-back.", 10 tokens
         // more in each review call (1460% before).
-        "Session review: planned tasks cost $0.47, over their estimate of $0.03 by 1461%, with one task tried twice (grade 85, 1 finding).",
+        // ADR 0129: the coder is offered answer_person, one tool more in each coder call (1461%
+        // before).
+        "Session review: planned tasks cost $0.47, over their estimate of $0.03 by 1464%, with one task tried twice (grade 85, 1 finding).",
       );
       // The project's reviews: the session check is a review with no task, and its verdict is
       // the UI's to word ("noted"); the daemon's own summary never says "sent back".
@@ -1553,7 +1555,7 @@ describe("l4-money-pause, run L4", () => {
       // 1460% before U-117's review fix).
       expect(check?.findings.map((f) => [f.description, f.requiredAction])).toEqual([
         [
-          "Planned tasks cost $0.47, over their estimate of $0.03 by 1461%, with one task tried twice",
+          "Planned tasks cost $0.47, over their estimate of $0.03 by 1464%, with one task tried twice",
           "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
         ],
       ]);
@@ -4036,19 +4038,6 @@ describe("A01: a typed dollar budget has at most two decimals, and a stored one 
         }),
       );
       expect(job).toContain(SAID);
-      // A01 (part b): the amount above which chat asks first is a dollar figure too; before, 0.015
-      // was kept, a figure Settings could not say.
-      const askAbove = JSON.stringify(
-        await client.executeCommands({
-          commands: [{ name: "settings.set", params: { key: "chat_ask_above", value: 0.015 } }],
-          source: "ui",
-          confirm: "tap",
-        }),
-      );
-      expect(askAbove).toContain(SAID);
-      expect((await rt.store.human.mustGet(rt.human.id)).notify_prefs.chat_ask_above).toBe(
-        undefined,
-      );
       // A01 fixup1: every way the UI's client sends 0.015, chat's own commands included (the
       // review removed the session.start and task refines with no case failing), answered as the
       // fake answers them (money-typed-a01.test.tsx runs the same probe against the fake).

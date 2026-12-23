@@ -82,8 +82,8 @@ describe("GET /performance on the daemon", () => {
     expect(empty.modes.every((m) => m.samples === 0)).toBe(true);
     expect(empty).toMatchObject({ projectId, days: 7, effortOffset: -1 });
     // The slider (-1) reaches every mode a run reads it in (spec D.16): the critic's medium
-    // one step down, planning's high to medium, the researcher's high to medium; chat and
-    // voice start at low and stay there. Each is held at the registry's max_effort.
+    // one step down, planning's high to medium, the researcher's high to medium, typed chat's
+    // medium to low; voice starts at low and stays there. Each is held at the registry's max_effort.
     expect(modeOf(empty, "critic_t1")).toMatchObject({
       baseEffort: "medium",
       effort: "low",
@@ -91,7 +91,7 @@ describe("GET /performance on the daemon", () => {
     });
     expect(modeOf(empty, "planning")).toMatchObject({ effort: "medium", maxEffort: "max" });
     expect(modeOf(empty, "researcher")).toMatchObject({ effort: "medium", maxEffort: "high" });
-    expect(modeOf(empty, "text_chat")).toMatchObject({ effort: "low", maxEffort: "medium" });
+    expect(modeOf(empty, "text_chat")).toMatchObject({ effort: "low", maxEffort: "high" });
     expect(modeOf(empty, "routing")).toMatchObject({ offsetApplied: false, maxEffort: null });
     // A tier 3 review runs at max, one step down with the slider; the coder runs at low, and at
     // risk tier 2+ at high one step down.
@@ -202,7 +202,10 @@ describe("GET /performance on the daemon", () => {
         effort: "high",
         maxEffort: "high",
       });
-      expect(modeOf(v, "text_chat")).toMatchObject({ effortSource: "table", baseEffort: "low" });
+      expect(modeOf(v, "text_chat")).toMatchObject({
+        effortSource: "table",
+        baseEffort: "medium",
+      });
       // A malformed document applies no override, as the runs read it.
       const row = await rt.store.agent.mustGet(rt.agent.id);
       await rt.store.agent.update(rt.agent.id, row.version, {
@@ -343,7 +346,7 @@ describe("l3-money-engine, run L3: calls their timeout cuts off on the Performan
         }),
       }),
       1_000,
-      60_000,
+      200_000,
     );
     expect(chat.status).toBe(200);
     await expect(pastTimeout(rt.intake.propose(projectId), 10_000, 900_000)).rejects.toMatchObject({
@@ -355,7 +358,7 @@ describe("l3-money-engine, run L3: calls their timeout cuts off on the Performan
     const text = v.modes.find((m) => m.mode === "text_chat");
     const planning = v.modes.find((m) => m.mode === "planning");
     // Each timed-out call is a sample (its total time), with no first token: before the fix the
-    // chat's read 30 s and the planning call's 5 min.
+    // chat's read its whole timeout and the planning call's 5 min.
     expect(text).toMatchObject({ samples: 1, ttftP50Ms: null, ttftP90Ms: null });
     expect(text?.totalP50Ms).not.toBeNull();
     expect(planning).toMatchObject({ samples: 1, ttftP50Ms: null, ttftP90Ms: null });

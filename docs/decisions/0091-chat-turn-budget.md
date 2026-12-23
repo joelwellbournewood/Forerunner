@@ -2,6 +2,8 @@
 
 Date: 2026-10-26
 Status: accepted
+Replaced for chat by [ADR 0129](0129-chat-answers-from-the-records-and-one-timeline.md) (2026-12-22): one answer may spend $0.50; the reply when the first
+call does not fit is unchanged.
 
 ## Context
 

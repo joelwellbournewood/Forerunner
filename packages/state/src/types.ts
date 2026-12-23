@@ -725,6 +725,12 @@ export interface QueueItemRow extends BaseRow {
   status: QueueStatus;
   consumed_by_session: string | null;
   transcript: string | null;
+  /** The task whose agent it is a message to (ADR 0129); null: for the project's next session. */
+  task_id: string | null;
+  /** When an agent was given the message, what it answered the person, and when. */
+  read_at: string | null;
+  answer: string | null;
+  answered_at: string | null;
 }
 export type NewQueueItem = New<QueueItemRow, "project_id" | "human_id" | "kind" | "text">;
 

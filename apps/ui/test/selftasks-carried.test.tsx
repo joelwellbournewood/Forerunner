@@ -2,10 +2,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import type { EventSourceLike } from "../src/api/sse.ts";
 import { AppRoutes } from "../src/routes.tsx";
 import { AppProvider } from "../src/store/context.tsx";
-import { createHarness, type Harness } from "./helpers.tsx";
+import { createHarness, type Harness, renderLive } from "./helpers.tsx";
 
 /**
  * l4-selftasks-carried, run L4. The owner, 2026-11-17: every chat read-back "stays open in chat
@@ -13,48 +12,6 @@ import { createHarness, type Harness } from "./helpers.tsx";
  * whatever route, leaves no stale "Waiting for you" in the header or the Inbox badge (L4f-left-1),
  * and an open chat is read again only when its card closed, not on every count (L4f-left-6).
  */
-
-/** The daemon's /events stream from the fake daemon's listeners, open at once. */
-function liveStream(harness: Harness) {
-  return (_url: string): EventSourceLike => {
-    const listeners = new Map<string, Array<(ev: MessageEvent) => void>>();
-    const fromDaemon = (event: string, data: unknown) => {
-      for (const l of listeners.get(event) ?? []) l({ data: JSON.stringify(data) } as MessageEvent);
-    };
-    const es: EventSourceLike & { readyState: number } = {
-      readyState: 0,
-      onerror: null,
-      onopen: null,
-      addEventListener(type, listener) {
-        listeners.set(type, [...(listeners.get(type) ?? []), listener]);
-      },
-      close() {
-        es.readyState = 2;
-        harness.daemon.state.listeners.delete(fromDaemon);
-      },
-    };
-    harness.daemon.state.listeners.add(fromDaemon);
-    queueMicrotask(() => {
-      es.readyState = 1;
-      es.onopen?.(new Event("open"));
-    });
-    return es;
-  };
-}
-
-function renderLive(harness: Harness, route: string) {
-  return render(
-    <AppProvider
-      client={harness.client}
-      store={harness.store}
-      streamOptions={{ eventSource: liveStream(harness), setTimer: () => 0, clearTimer: () => {} }}
-    >
-      <MemoryRouter initialEntries={[route]}>
-        <AppRoutes />
-      </MemoryRouter>
-    </AppProvider>,
-  );
-}
 
 /** The chat read-back's card as the daemon files it: an Inbox request with the same id. */
 function fileReadBack(harness: Harness, projectId: string) {

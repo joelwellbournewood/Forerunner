@@ -302,19 +302,16 @@ the run's closure reports it (the month's rows before the run plus the run's spe
 session, task, run and month caps as the ledger says, and the plan level is checked on top
 (`planUsageShare` against `planShareCap`, 80% finish-current, 100% stop).
 
-### A longer chat answer's budget (d1109-chat-depth, ADR 0091 amended)
+### What a chat answer may spend (ADR 0129)
 
-A chat answer that thinks longer (`packages/runtime/src/conversation/agent.ts`) runs within its
-own `SessionBudget`: min(the person's `chat_ask_above`, the outer room) when it
-goes ahead without asking (fixup-d1109-chat-depth: before, also twice the median, so cheap past
-answers made a pass wrap up early), min(the "at most" its ask line or Think it through's press
-named, the room) after a yes. "At most" is twice the estimate rounded up to the cent; the estimate is the
-median cost of the last 20 answers on that rung and model, else five worst cases of the pass's
-first call; the floor is three worst cases (below it nothing runs). The outer room is
-`CapChecker.room` over the month cap and the project's budget (the smaller names the cap line).
-No daily sum. Every call is booked on the ledger as before (run id `<turn id>:thorough`), a
-stopped one too; the reply's cost is the turn's rows. On a Claude subscription the same
-API-equivalent figures are used.
+One answer runs within its own `SessionBudget` (`packages/runtime/src/conversation/agent.ts`): the
+smaller of `CHAT_ANSWER_BUDGET_USD_MICRO` ($0.50) and the room `CapChecker.room` leaves under the
+month cap and the project's budget (the smaller names the cap line); it may take up to
+`CHAT_MAX_MODEL_CALLS` (14) calls. Before the last one it is told to answer with what it has, so a
+limit never cuts an answer off. Every call is booked on the ledger with the turn's id, a stopped one
+too; the reply's cost is the turn's rows, shown from one cent. On a Claude subscription the same
+API-equivalent figures are used. Until ADR 0129 a longer answer had an estimate, an "at most" and
+an amount to ask above (`chat_ask_above`); all three are gone.
 
 ### Caps (`src/caps.ts`, `src/defaults.ts`)
 

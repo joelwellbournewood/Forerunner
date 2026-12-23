@@ -6384,14 +6384,12 @@ describe("d1109-cred-screens, run C", () => {
       expect(held.oneOff?.explain).toMatch(
         /^Answers this question on your API key: (about \$\d+\.\d\d|less than \$0\.01)\.$/,
       );
-      expect(held.offer ?? null).toBeNull();
       expect(keyCalls()).toBe(0);
       expect(await keyRows()).toBe(0);
-      // The conversation shows the press under its newest reply, and no Think it through.
+      // The conversation shows the press under its newest reply.
       const conv = await client.conversation(null);
       const last = conv.turns.at(-1)?.reply;
       expect(last?.oneOff?.label).toBe("Use API key");
-      expect(last?.offer ?? null).toBeNull();
       const answered = await client.chat({
         humanId: me.id,
         agentId,
@@ -10819,13 +10817,15 @@ describe("w8f-words-fake, wave 8: a task your gone computer's session holds is n
     const facts = deskModel.calls
       .map((c) => JSON.stringify(c.messages))
       .find((m) => m.includes("# Working now"));
-    expect(facts).toContain("running_sessions: 0");
+    expect(facts).toContain(
+      `A session on Club site is on your other computer, last seen at 08:00: \\"Fix the menu\\" (the coder); nothing here knows that it still works, and this computer cannot stop it.`,
+    );
     // live-early (W8j-lce-quotedstatus): the facts say "status:" and the badge in lower case
     // after the title, so no status word stands right after a quoted title.
     expect(facts).toContain(
       `\\"Fix the menu\\": status: on your other computer, last seen at 08:00`,
     );
-    expect(facts).not.toContain("Running");
+    expect(facts).not.toMatch(/is running|Running/);
 
     await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
     await settleSessions(other);

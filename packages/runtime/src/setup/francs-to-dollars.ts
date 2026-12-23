@@ -2,12 +2,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { DEFAULT_MONTHLY_CAP_USD, DEFAULT_SESSION_CAP_USD } from "@forerunner/billing";
 import { formatAmount, formatUsd } from "@forerunner/billing/cents";
 import { email as agentEmail } from "@forerunner/capabilities";
-import {
-  CHAT_ASK_ABOVE_DEFAULT_USD,
-  CHAT_ASK_ABOVE_SETTING,
-  SESSION_CAP_KEY,
-  SESSION_OVERRIDE_KEY,
-} from "@forerunner/commands";
+import { SESSION_CAP_KEY, SESSION_OVERRIDE_KEY } from "@forerunner/commands";
 import { type AppDirs, errorMessage, log } from "@forerunner/platform";
 import {
   convertSessionCaps,
@@ -142,7 +137,7 @@ export async function francsToDollars(opts: {
 type Say = (what: string, francMicro: number, usdMicro: number) => void;
 
 /**
- * This person's monthly cap, "Chat asks first" and monthly calibration's cap. Another person on a
+ * This person's monthly cap and monthly calibration's cap. Another person on a
  * shared store has their own Forerunner, which converts theirs and tells them.
  */
 async function convertPerson(
@@ -173,13 +168,6 @@ async function convertPerson(
     // A cap at 0 stays as it is stored.
     if (francs > 0) monthly = dollars(francs, DEFAULT_MONTHLY_CAP_USD);
     say("Monthly spending cap", francs, monthly);
-    const above = amount(prefs[CHAT_ASK_ABOVE_SETTING]);
-    if (above !== null && above > 0) {
-      const micro = Math.round(above * MICRO);
-      const usd = dollars(micro, CHAT_ASK_ABOVE_DEFAULT_USD);
-      next[CHAT_ASK_ABOVE_SETTING] = usd / MICRO;
-      say("Chat asks first above", micro, usd);
-    }
   }
   const calibration = runCapIn(prefs.calibration, DEFAULT_CALIBRATION_RUN_USD, dollars, (f, u) =>
     say("Monthly critic calibration, at most", f, u),

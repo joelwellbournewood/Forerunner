@@ -2,6 +2,8 @@
 
 Date: 2026-10-20
 Status: accepted
+Amended by [ADR 0129](0129-chat-answers-from-the-records-and-one-timeline.md) (2026-12-22): chat runs at medium effort (haiku), and "think harder"
+at high (sonnet).
 
 ## Context
 

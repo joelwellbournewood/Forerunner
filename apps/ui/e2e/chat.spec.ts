@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { nextChatTurn, recordedCalls, resetDaemon } from "./helpers.ts";
+import { daemonUrl, nextChatTurn, recordedCalls, resetDaemon } from "./helpers.ts";
 
 test.beforeEach(async ({ request }) => resetDaemon(request));
 
@@ -73,11 +73,57 @@ test("the waiting line names the step, Send becomes Stop, and Stop ends the answ
   await expect(page.getByTestId("chat-waiting")).toContainText(/ · \d+ s$/, { timeout: 10_000 });
   await stop.click();
   await expect(page.getByTestId("chat-footer")).toHaveText(
-    "You stopped this answer: under $0.01 spent.",
+    "You stopped this answer: less than $0.01 spent.",
   );
   await expect(page.getByTestId("chat-send")).toBeVisible();
   const stops = (await recordedCalls(request)).filter((c) =>
     /^\/chat\/turns\/[^/]+\/stop$/.test(c.path),
   );
   expect(stops).toHaveLength(1);
+});
+
+// The person's walk of 2026-12-23: Talk opened on the oldest lines of a long conversation (it was
+// drawn before its dialog had a height), and with "Not connected" above the page the message field
+// was half off the window. Both need a real layout.
+test("Talk opens on the newest line, and the message field stays in the window while nothing answers", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const headers = { Authorization: `Bearer ${process.env.FORERUNNER_UI_FAKE_TOKEN ?? ""}` };
+  const me = (await (await request.get(`${daemonUrl()}/me`, { headers })).json()) as { id: string };
+  for (let i = 1; i <= 14; i++) {
+    const res = await request.post(`${daemonUrl()}/chat`, {
+      headers,
+      data: {
+        humanId: me.id,
+        agentId: "agent_alice",
+        projectId: "proj_atlas",
+        text: `question number ${i}`,
+        source: "text",
+      },
+    });
+    expect(res.ok()).toBe(true);
+  }
+  // The conversation is read already when Talk opens, so nothing new comes to scroll it down.
+  await page.goto("/projects/proj_atlas/chat");
+  await expect(page.getByTestId("chat-agent").last()).toBeInViewport();
+  await page.getByTestId("talk-open").click();
+  const talk = page.getByTestId("conversation");
+  await expect(talk.getByTestId("conversation-human").last()).toContainText("question number 14");
+  await expect(talk.getByTestId("conversation-agent").last()).toBeInViewport();
+  await expect(talk.getByTestId("conversation-human").first()).not.toBeInViewport();
+
+  await page.goto("/projects/proj_atlas/chat");
+  const input = page.getByTestId("chat-input");
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("chat-agent").last()).toBeInViewport();
+  await page.route(`${daemonUrl()}/**`, (route) => route.abort("connectionrefused"));
+  await request.post(`${daemonUrl()}/__test/end-streams`, { headers });
+  await expect(page.getByTestId("not-connected")).toBeVisible({ timeout: 10_000 });
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await input.fill("what is left?");
+  await page.getByTestId("chat-send").click();
+  await expect(page.getByTestId("chat-unsent")).toContainText("Not sent.");
+  await expect(page.getByTestId("chat-unsent")).toBeInViewport();
 });

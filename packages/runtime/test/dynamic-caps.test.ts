@@ -63,7 +63,7 @@ describe("DynamicCaps.roomUsdMicro", () => {
       clock,
       caps: { monthUsdMicro: Number.MAX_SAFE_INTEGER, sessionUsdMicro: Number.MAX_SAFE_INTEGER },
     });
-    return { store, human, project, caps: new DynamicCaps(store, checker, clock) };
+    return { store, human, project, caps: new DynamicCaps(store, checker) };
   };
 
   it("with the month cap unset, the project's 80% line bounds the room, never the session", async () => {
@@ -131,7 +131,7 @@ describe("DynamicCaps: the month's cap is the figure the person set (W8i-chf-anc
         clock,
         caps: { monthUsdMicro: Number.MAX_SAFE_INTEGER, sessionUsdMicro: Number.MAX_SAFE_INTEGER },
       });
-      const caps = new DynamicCaps(store, checker, clock);
+      const caps = new DynamicCaps(store, checker);
       const scope = { humanId: human.id };
       // Nothing spent: the room is the 80% line of $80 less one micro-dollar.
       expect(await caps.roomUsdMicro(scope, { phase: "work" })).toBe(63_999_999);
@@ -151,10 +151,9 @@ describe("DynamicCaps: the month's cap is the figure the person set (W8i-chf-anc
         occurred_at: clock.nowIso(),
       });
       expect((await caps.check(scope, 2_000_000, { phase: "work" })).decision).toBe("stop");
-      // The person raises it (read again, as after the minute's cache).
+      // The person raises it: it counts at the very next check, with no clock moved.
       const now = await store.human.mustGet(human.id);
       await store.human.update(now.id, now.version, { monthly_cap_usd_micro: 142_860_000 });
-      caps.forget(scope);
       expect((await caps.check(scope, 2_000_000, { phase: "work" })).capUsdMicro).toBe(142_860_000);
     } finally {
       await store.close();

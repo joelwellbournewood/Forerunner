@@ -144,6 +144,9 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   "task.retrying",
   "task.sandbox_waiting",
   "task.moved_while_running",
+  // ADR 0129: the person's message to a task's agent was read while it worked, and its answer.
+  "task.notes",
+  "task.answered",
   "task.blocked_by_findings",
   REVIEW_RESUMED_EVENT,
   "critic.verdict",
@@ -198,6 +201,8 @@ export function eventAudience(type: string, p: Record<string, unknown> = {}): Ev
       ? "person"
       : "detail";
   if (!PERSON_EVENT_TYPES.has(type)) return "detail";
+  // ADR 0129: the notes a run started with are a detail; a message it read while it works is not.
+  if (type === "task.notes" && p.live !== true) return "detail";
   // A run the person's own stop ended is told once, by the stop's line ("Stopped by you
   // during ..."), not again as a finished task.
   if (type === "task.finished" && p.outcome === "killed") return "detail";

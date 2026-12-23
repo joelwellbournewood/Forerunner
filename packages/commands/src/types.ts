@@ -641,6 +641,11 @@ export interface CommandContext {
    */
   conversation?: string | null;
   /**
+   * The person is at a paired device (the app's own chat on this PC): their yes there confirms a
+   * high-risk change as the Inbox's does (ADR 0129), so its read-back sends them nowhere else. A phone's chat, a voice and an email reply never set it.
+   */
+  yesHere?: boolean;
+  /**
    * d1109-chat-guard (ADR 0114): the chat turn this change comes from read a record (a read
    * tool's or a command's answer marked untrusted, a card listed in full in words Forerunner did
    * not write, a flagged excerpt, lesson or task line in the facts). The executor then reads
@@ -717,16 +722,22 @@ export interface CommandDef<P = unknown> {
   /** Static, or a function of the parameters and the current state. */
   risk: Risk | RiskFn<P>;
   /**
-   * A change said in words (chat, voice) is read back for a yes first, whatever its risk
-   * (design §3.9): the words were interpreted, so the person sees which task it touches
-   * before it happens. The Tasks tab's buttons (source ui) act at once, with Undo.
+   * D10 (ADR 0129): said in words (chat, voice), a small change that can be undone happens at
+   * once, with Undo; this one is important, so it is read back for a yes first, whatever its
+   * risk. The screens' buttons (source ui) act at once, with Undo.
    */
   askFromChat?: boolean;
   /**
-   * w8-together (L4i-left-4): read back once in chat or voice when this says so for the call
-   * (`task.create`: when its title or description is the model's words, not the person's).
+   * The same, when only some calls of the command are important (an edit that raises a task's
+   * budget; the redo of finished work).
    */
-  askFromChatWhen?(params: P, ctx: CommandContext): boolean;
+  askFromChatWhen?(params: P, ctx: CommandContext): boolean | Promise<boolean>;
+  /**
+   * D10 (ADR 0129): typed in the chat, this call is a small change although the command's risk
+   * has it asked (a limit that is lowered: the safe direction, and Undo brings it back). It then
+   * happens at once, with Undo. Never for the voice, which mishears figures.
+   */
+  smallFromChatWhen?(params: P, ctx: CommandContext): boolean | Promise<boolean>;
   /** The highest risk a dynamic risk can reach; the tool spec and the command table use it. */
   maxRisk?: Risk;
   /**

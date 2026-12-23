@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appDirs, join, SimulatedClock, SystemClock } from "@forerunner/platform";
 import { WRAP_UP_MARK } from "@forerunner/runtime/agent/loop";
+import { NOTHING_CHANGED_LINE } from "@forerunner/runtime/conversation/agent";
 import {
   type ComposeOptions,
   composeRuntime,
@@ -37,7 +38,7 @@ import {
   ScriptedProvider,
   settleSessions,
 } from "../../../packages/runtime/test/helpers.ts";
-import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
+import { ModelCallLog, type ModelCallRecord } from "../../../testenv/src/bench/call-log.ts";
 import {
   type BenchOptions,
   benchOptionsFromEnv,
@@ -1994,21 +1995,20 @@ describe("one conversation per project, stored by the daemon (design §3.9)", ()
         dependsOn: [],
         budgetUsdMicro: 0,
       });
-    const readme = await task("Write the README");
+    await task("Write the README");
     const faq = await task("Write the FAQ");
     await say(quote.id, "what is going on?");
     await say(notes.id, "add a task: write the changelog");
-    const card = await say(quote.id, "make the FAQ task depend on the README task");
-    expect(card.pendingConfirmation?.readback).toBe(
-      'Make "Write the FAQ" wait for "Write the README"?',
-    );
+    // Cancelling a task is read back with Yes and No (D10: a small change happens at once).
+    const card = await say(quote.id, "cancel the FAQ task");
+    expect(card.pendingConfirmation?.readback).toBe('Cancel "Write the FAQ"? Drops it.');
     await say(quote.id, "how much will it cost?");
 
     const seen = await client.conversation(quote.id);
     expect(seen.projectId).toBe(quote.id);
     expect(seen.turns.map((t) => t.said)).toEqual([
       "what is going on?",
-      "make the FAQ task depend on the README task",
+      "cancel the FAQ task",
       "how much will it cost?",
     ]);
     expect(seen.turns[0]?.reply?.text).toBe("Nothing has run yet: two tasks are ready.");
@@ -2037,14 +2037,10 @@ describe("one conversation per project, stored by the daemon (design §3.9)", ()
     );
     // The Yes/No card survived the restart (design §3.9): it still waits, and "yes" runs it.
     expect(again.waiting?.id).toBe(card.pendingConfirmation?.id);
+    expect((await client.task(faq.id)).task.status).toBe("ready");
     const yes = await say(quote.id, "yes");
-    // l4-chat-depth (L4-chat-207): the sentence says when the task runs.
-    expect(yes.reply).toBe(
-      '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start.',
-    );
-    expect((await client.tasks(quote.id)).find((t) => t.id === faq.id)?.dependsOn).toEqual([
-      readme.id,
-    ]);
+    expect(yes.reply).toBe('Cancelled "Write the FAQ".');
+    expect((await client.task(faq.id)).task.status).toBe("cancelled");
     const after = await client.conversation(quote.id);
     expect(after.waiting).toBeNull();
     // The read-back says what became of it.
@@ -2109,30 +2105,40 @@ describe("one conversation per project, stored by the daemon (design §3.9)", ()
     const status = async () =>
       (await client.tasks(quote.id)).find((t) => t.id === faq.id)?.display?.label;
 
-    // No: the card's No, then "yes". ("Skip the FAQ task" cancels it since L-10; a pause is
-    // "pause" or "skip it for now".)
-    const first = await say("pause the FAQ task");
-    expect(first.pendingConfirmation?.readback).toMatch(/^Pause "Write the FAQ"\?/);
-    expect((await say("no")).reply).toBe("Cancelled; nothing was changed.");
+    // A small change happens at once (D10), so a "yes" after it answers nothing.
+    const paused = await say("skip the FAQ task for now");
+    expect(paused.pendingConfirmation).toBeNull();
+    expect(paused.actions.map((a) => a.kind)).toEqual(["task.pause"]);
+    expect(await status()).toBe("Paused by you");
+    expect((await say("yes")).reply).toBe(YES_TO_WHAT_L4);
+    expect((await say("resume the FAQ task")).actions.map((a) => a.kind)).toEqual(["task.resume"]);
+    expect(await status()).toBe("Ready");
+
+    // No: the card's No, then "yes". ("Skip the FAQ task" cancels it since L-10.)
+    const first = await say("skip the FAQ task");
+    expect(first.pendingConfirmation?.readback).toBe('Cancel "Write the FAQ"? Drops it.');
+    expect((await say("no")).reply).toBe("All right, nothing was changed.");
     expect((await say("yes")).reply).toBe(YES_TO_WHAT_L4);
     expect(await status()).toBe("Ready");
 
     // Yes: the card's Yes, then "yes".
-    await say("skip the FAQ task for now");
-    expect((await say("yes")).actions.map((a) => a.kind)).toEqual(["task.pause"]);
-    expect(await status()).toBe("Paused by you");
+    await say("cancel the FAQ task");
+    expect((await say("yes")).actions.map((a) => a.kind)).toEqual(["task.transition"]);
+    expect(await status()).toBe("Cancelled");
     expect((await say("yes")).reply).toBe(YES_TO_WHAT_L4);
+    // A cancelled task is opened again at once, with nothing to lose.
+    expect((await say("reopen the FAQ task")).actions.map((a) => a.kind)).toEqual(["task.reopen"]);
+    expect(await status()).toBe("Ready");
 
     // The Inbox: the card answered there with the option the Inbox shows for "no".
-    const asked = await say("resume the FAQ task");
+    const asked = await say("cancel the FAQ task");
     const id = asked.pendingConfirmation?.id ?? "";
     const card = (await client.inbox(me.id)).requests.find((r) => r.id === id);
     expect(card?.options).toEqual(["yes", "no"]);
     // The Inbox shows the chat's card as the same one-line question the chat read back (design
     // §3.8, §3.9), not the change card's object ('the task "Write the FAQ"').
-    expect(card?.title).toBe('Resume "Write the FAQ"?');
-    // d1109-starts-engine S-9: the read-back says what happens next; no session starts for it.
-    expect(card?.body).toBe("It is ready again. It runs at your next Start.");
+    expect(card?.title).toBe('Cancel "Write the FAQ"?');
+    expect(card?.body).toBe("Drops it.");
     // Its buttons say Yes and No with what each does (wave 2: "yes"/"no" with no line); the
     // Yes no longer repeats the body under it (W15-76: "Makes the change now.").
     expect(card?.choices?.map((c) => [c.label, c.explain])).toEqual([
@@ -2144,11 +2150,11 @@ describe("one conversation per project, stored by the daemon (design §3.9)", ()
       version: card?.version ?? 0,
       answer: card?.choices?.[1]?.label ?? "",
     });
-    expect(await status()).toBe("Paused by you");
+    expect(await status()).toBe("Ready");
     expect((await say("yes")).reply).toBe(
       "You already answered the change I asked about in the Inbox: you said no. Nothing else is waiting for your yes.",
     );
-    expect(await status()).toBe("Paused by you");
+    expect(await status()).toBe("Ready");
 
     // What the conversation shows under each read-back.
     const seen = await client.conversation(quote.id);
@@ -3046,12 +3052,31 @@ describe("the UI client against the real daemon: answers do what the person said
     const action = seen.turns.at(-1)?.reply?.actions[0];
     expect(action?.kind).toBe("session.start");
     expect(action?.sessionId).toBe(started?.id);
+    // Its end is told in the conversation it was started from, with its result (ADR 0129), and
+    // the screens hear that there is something new; while it works there is no such line.
+    expect(seen.sessionLines).toEqual([]);
+    const heard: (string | null)[] = [];
+    const off = rt.conversation?.turnsOf().on((id) => heard.push(id));
+    const told = async () => (await client.conversation(project.id)).sessionLines ?? [];
     await eventually(
-      async () => (await client.session(started?.id ?? "")).status !== "running",
-      "the started session to end",
+      async () => (await told()).length > 0,
+      "the conversation to say that the session ended",
       async () => (await client.session(started?.id ?? "")).status,
       30_000,
     );
+    const session = await client.session(started?.id ?? "");
+    expect(session.status).not.toBe("running");
+    expect(await told()).toEqual([
+      {
+        id: `session:${session.id}`,
+        at: session.endedAt,
+        afterTurn: seen.turns.at(-1)?.id,
+        sessionId: session.id,
+        text: `The session you started here has ended. ${session.summary?.replace(/\n/g, " ")}`,
+      },
+    ]);
+    off?.();
+    expect(heard).toContain(project.id);
   }, 90_000);
 
   it("a Settings confirmation says in the Answered list what came of it: the change made, or nothing changed (phase C leftover C-29)", async () => {
@@ -4516,7 +4541,7 @@ describe("w15-chat, wave 15", () => {
       const facts = model.calls
         .map((c) => JSON.stringify(c.messages.at(-1)?.content ?? ""))
         .find((t) => t.startsWith('"research may read any public website again'));
-      expect(facts).toContain("- Research reads: only developer.mozilla.org");
+      expect(facts).toContain("- research reads: only developer.mozilla.org");
       // A widening waits for the person's yes.
       // l3-chat-claims (L3-run-9): no site is listed, so none is excepted.
       expect(widened.pendingConfirmation?.readback).toBe(
@@ -4965,7 +4990,7 @@ describe("l3-chat-claims, run L3", () => {
     return { project, me, say };
   }
 
-  it("Talk: the second request's history says what the first turn changed; a claimed yes with no command is nudged once and the Yes/No read-back comes; nothing widens before Yes, also after a restart (L3-run-1, L3-run-9)", async () => {
+  it("Talk: the second request's history says what the first turn changed, also after a restart; the widening is read back with Yes and No and nothing widens before Yes (L3-run-1, L3-run-9)", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-l3-chat-claims-"));
     const first = new FakeProvider({
       clock: new SystemClock(),
@@ -4998,7 +5023,6 @@ describe("l3-chat-claims, run L3", () => {
       latency: "none",
       onNoMatch: "echo",
       replies: scripted([
-        textReply(CLAIM),
         toolReply("settings_set", { key: "web_access", value: { mode: "any" } }),
         textReply("That widens research, so it needs your yes."),
       ]),
@@ -5016,25 +5040,23 @@ describe("l3-chat-claims, run L3", () => {
         source: "text",
       });
       const calls = second.calls.map((c) => c.request).filter(chatTurn);
-      // 1. The history carries turn 1's change in the app's words, not only "Done.".
+      // 1. The history carries turn 1's change in the app's words, never the model's "Done.".
       expect(calls[0]?.messages.slice(0, -1)).toEqual([
         { role: "user", content: "only read developer.mozilla.org for research" },
-        { role: "assistant", content: `Done.\n\n${DID}` },
+        { role: "assistant", content: DID },
       ]);
       // The registry's prompt and the runtime's rules say it, word for word.
       expect(calls[0]?.system).toContain(
-        'Never say you asked for a yes, sent a request, or that a change waits for\n   confirmation unless a tool answered "Needs confirmation" in this turn;',
+        "never write that something is done, noted,\n  sent, set or started.",
       );
       expect(calls[0]?.system).toContain(
-        'An earlier reply\'s line "The app did: …" is what that turn\nchanged; a reply without one changed nothing.',
+        'In an earlier reply, only the lines "The app did: …" and "The app asked, with Yes and No: …" tell what was changed; you never write such a line.',
       );
-      // 2. The claim was nudged once; the read-back is what the person gets.
-      expect(calls).toHaveLength(3);
+      // 2. The call and the answer, no more; the read-back is what the person gets.
+      expect(calls).toHaveLength(2);
       expect(said.pendingConfirmation?.readback).toBe(READBACK);
-      expect(said.reply).not.toContain("I've asked");
       const conversation = await b.client.conversation(projectId);
       expect(conversation.waiting?.readback).toBe(READBACK);
-      expect(conversation.turns.at(-1)?.reply?.text).not.toContain("I've asked");
       // 3. Nothing widened before the yes; Yes widens it.
       expect((await b.client.project(projectId)).researchReads).toBe(
         "Research reads: only developer.mozilla.org",
@@ -5056,7 +5078,9 @@ describe("l3-chat-claims, run L3", () => {
     }
   }, 60_000);
 
-  it("Talk: a claim the model makes again after the nudge reaches the person as what is true; no card, nothing in the Inbox, the rule stays (L3-run-1)", async () => {
+  // ADR 0129: the answer the person saw stays as it was written; the app adds, once and without
+  // another call, that it changed nothing.
+  it("Talk: under a claim no command made, the app says it changed nothing; no second call, no card, nothing in the Inbox, the rule stays (L3-run-1)", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-l3-chat-claims-again-"));
     const provider = new FakeProvider({
       clock: new SystemClock(),
@@ -5069,18 +5093,18 @@ describe("l3-chat-claims, run L3", () => {
         }),
         textReply("Done."),
         textReply(CLAIM),
-        textReply(CLAIM),
       ]),
     });
     const { rt, client } = await composeOn(home, provider);
     try {
       const { project, me, say } = await readingRules(client);
       await say("only read developer.mozilla.org for research");
+      const before = provider.calls.length;
       const said = await say("research may read any public website again");
-      expect(said.reply).toBe(
-        "Nothing changed, and nothing waits for your yes. Say it again to try once more.",
-      );
+      expect(said.reply).toBe(`${CLAIM}\n\n${NOTHING_CHANGED_LINE}`);
+      expect(provider.calls.length - before).toBe(1);
       expect(said.pendingConfirmation).toBeNull();
+      expect(said.actions).toEqual([]);
       const conversation = await client.conversation(project.id);
       expect(conversation.waiting).toBeNull();
       expect(conversation.turns.at(-1)?.reply?.text).toBe(said.reply);
@@ -5097,14 +5121,12 @@ describe("l3-chat-claims, run L3", () => {
     }
   }, 60_000);
 
-  // The review of the guard: it judged a claim one way only, so "Nothing changed, and nothing
-  // waits for your yes" stood above the turn's own Yes/No card and above a change the turn made,
-  // and "I've changed nothing" was nudged and replaced. The reply, its card and its changes as
-  // the person gets them from POST /chat and GET /projects/:id/conversation.
-  it("Talk: the reply agrees with its own Yes/No card and with the change it made, and 'I've changed nothing' reaches the person as said (L3-run-1, review)", async () => {
+  // The review of the guard: it judged a claim one way only, so "nothing changed" stood above the
+  // turn's own Yes/No card and above a change the turn made. The reply, its card and its changes
+  // as the person gets them from POST /chat and GET /projects/:id/conversation.
+  it("Talk: the reply agrees with its own Yes/No card, and 'I've changed nothing' reaches the person as said (L3-run-1, review)", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-l3-chat-claims-agree-"));
     const UPDATED = "I've updated research to read any public website once you confirm.";
-    const ASKED = "Added the task. I've asked for your confirmation to widen research.";
     const NOTHING = "I've changed nothing; research reads any public website.";
     const provider = new FakeProvider({
       clock: new SystemClock(),
@@ -5118,10 +5140,6 @@ describe("l3-chat-claims, run L3", () => {
         textReply("Done."),
         toolReply("settings_set", { key: "web_access", value: { mode: "any" } }),
         textReply(UPDATED),
-        textReply(UPDATED),
-        toolReply("task_create", { title: "Check the links" }),
-        textReply(ASKED),
-        textReply(ASKED),
         textReply(NOTHING),
       ]),
     });
@@ -5130,17 +5148,14 @@ describe("l3-chat-claims, run L3", () => {
       const { project, say } = await readingRules(client);
       await say("only read developer.mozilla.org for research");
       const chatCalls = () => provider.calls.map((c) => c.request).filter(chatTurn);
-      // A widening read back in the turn: a "changed" claim is nudged with what is true, and the
-      // person gets the read-back with Yes and No, never "nothing waits for your yes".
+      // A widening read back in the turn beside a "changed" claim: the person gets the read-back
+      // with Yes and No, never that nothing changed or waits.
       let before = chatCalls().length;
       const widened = await say("research may read any public website again");
-      expect(chatCalls().length - before).toBe(3);
-      expect(JSON.stringify(chatCalls().at(-1)?.messages.at(-1)?.content)).toContain(
-        "nothing changed yet, and the change your command read back waits for the person's yes, with Yes and No under your reply. Do not call that command again.",
-      );
+      expect(chatCalls().length - before).toBe(2);
       expect(widened.pendingConfirmation?.readback).toBe(READBACK);
       expect(widened.reply).toBe(READBACK);
-      let conversation = await client.conversation(project.id);
+      const conversation = await client.conversation(project.id);
       const asked = conversation.turns.at(-1)?.reply;
       expect(asked?.readback).toBe(READBACK);
       expect(asked?.waiting).toBe(true);
@@ -5154,32 +5169,44 @@ describe("l3-chat-claims, run L3", () => {
       expect((await client.project(project.id)).researchReads).toBe(
         "Research reads: any public website",
       );
-      // A change made in the turn: an "asked" claim beside it is replaced with the change's own
-      // sentence, the one its row with Undo shows; nothing waits.
-      before = chatCalls().length;
-      // w8-together (L4i-left-4): the task's title is in the person's own words, so it is
-      // added at once (a title the model wrote itself is read back first).
-      const added = await say("check the links, can you see to it?");
-      expect(chatCalls().length - before).toBe(3);
-      // d1109-starts-engine S-9: the line says when the new task runs (no session is running).
-      const sentence = 'Added "Check the links" to Reading rules. It runs at your next Start.';
-      expect(added.actions.map((x) => [x.kind, x.summary])).toEqual([["task.create", sentence]]);
-      expect(added.reply).toBe(sentence);
-      expect(added.pendingConfirmation).toBeNull();
-      conversation = await client.conversation(project.id);
-      const made = conversation.turns.at(-1)?.reply;
-      expect(made?.text).toBe(sentence);
-      expect(made?.actions.map((x) => [x.kind, x.sentence, x.canUndo])).toEqual([
-        ["task.create", sentence, true],
-      ]);
-      expect(conversation.waiting).toBeNull();
-      expect((await client.tasks(project.id)).map((t) => t.title)).toContain("Check the links");
       // A negated answer claims nothing: one model call, the words as the model said them.
       before = chatCalls().length;
       const asking = await say("did you change the research rule?");
       expect(chatCalls().length - before).toBe(1);
       expect(asking.reply).toBe(NOTHING);
       expect((await client.conversation(project.id)).turns.at(-1)?.reply?.text).toBe(NOTHING);
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+
+  it("Talk: a turn that added a task and claims a confirmation it never asked for shows the change with Undo, and never says the app changed nothing", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-l3-chat-claims-made-"));
+    const provider = new FakeProvider({
+      clock: new SystemClock(),
+      latency: "none",
+      onNoMatch: "echo",
+      replies: scripted([
+        toolReply("task_create", { title: "Check the links" }),
+        textReply("Added the task. I've asked for your confirmation to widen research."),
+      ]),
+    });
+    const { rt, client } = await composeOn(home, provider);
+    try {
+      const { project, say } = await readingRules(client);
+      const added = await say("check the links and see to it");
+      // d1109-starts-engine S-9: the line says when the new task runs (no session is running).
+      const sentence = 'Added "Check the links" to Reading rules. It runs at your next Start.';
+      expect(added.actions.map((x) => [x.kind, x.summary])).toEqual([["task.create", sentence]]);
+      expect(added.pendingConfirmation).toBeNull();
+      const conversation = await client.conversation(project.id);
+      const made = conversation.turns.at(-1)?.reply;
+      expect(made?.actions.map((x) => [x.kind, x.sentence, x.canUndo])).toEqual([
+        ["task.create", sentence, true],
+      ]);
+      expect(conversation.waiting).toBeNull();
+      expect((await client.tasks(project.id)).map((t) => t.title)).toContain("Check the links");
+      expect(made?.text).not.toContain("The app changed nothing here.");
     } finally {
       await rt.close();
     }
@@ -6038,6 +6065,15 @@ describe("d1109-chat-recall, run C", () => {
   });
 });
 
+/** The model calls the stand-in answered in this home so far, oldest first. */
+function modelCallsIn(home: string): ModelCallRecord[] {
+  const file = join(home, "model-calls.jsonl");
+  return (existsSync(file) ? readFileSync(file, "utf8") : "")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as ModelCallRecord);
+}
+
 /**
  * d1109-chat-depth (run C, ADR 0114; the owner's words of 2026-11-09: "There should be something
  * indicating what the chat is doing when waiting", "knowing that this will take more time to
@@ -6122,13 +6158,15 @@ describe("d1109-chat-depth, run C", () => {
       expect(order[0]).toBe("turn");
       expect(order.lastIndexOf("token")).toBeGreaterThan(order.indexOf("step"));
       expect(turnId).toBe(reply.transcriptId);
-      expect(steps).toContain("Reading the last session…");
+      // The first sign, then what is read: each replaces the one before in the bubble.
+      expect(steps.slice(0, 2)).toEqual(["Thinking…", "Reading the last session…"]);
       for (const s of steps) {
         expect(s.length).toBeLessThanOrEqual(80);
         expect(s).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
       }
-      expect(reply.depth).toBe("quick");
-      expect(reply.footer).toBeNull();
+      // From one cent on, what the answer cost stands under it; it took no ten seconds.
+      expect(reply.cost.usdMicro).toBeGreaterThanOrEqual(10_000);
+      expect(reply.footer).toBe(`$${(Math.round(reply.cost.usdMicro / 10_000) / 100).toFixed(2)}`);
       // A client that knows only tokens and the reply (the phone, an older shell) still gets it.
       const plain = await streamChat(a.client, {
         humanId: a.me.id,
@@ -6186,8 +6224,18 @@ describe("d1109-chat-depth, run C", () => {
         10_000,
       );
       // The view after a reload: the person's line with the answering line and Stop.
+      await eventually(
+        async () => (await a.client.conversation(project.id)).answering?.step === "Thinking…",
+        "the answering line's step (10 s)",
+        async () => JSON.stringify((await a.client.conversation(project.id)).answering),
+        10_000,
+      );
       const during = await a.client.conversation(project.id);
-      expect(during.answering).toMatchObject({ turnId, step: null, depth: "quick" });
+      expect(during.answering).toEqual({
+        turnId,
+        step: "Thinking…",
+        since: during.turns.at(-1)?.at,
+      });
       expect(during.turns.at(-1)).toMatchObject({ id: turnId, reply: null });
       expect(during.turns.at(-1)?.interrupted).toBeUndefined();
       // Another person's Stop is refused.
@@ -6233,8 +6281,8 @@ describe("d1109-chat-depth, run C", () => {
         10_000,
       );
       drop.abort();
-      // The turn goes on: still answering after the client went away (well within the quick
-      // pass's 30 s timeout), until Stop ends it.
+      // The turn goes on: still answering after the client went away (well within the
+      // call's own timeout), until Stop ends it.
       await new Promise((r) => setTimeout(r, 200));
       expect((await a.client.conversation(project.id)).answering?.turnId).toBe(second);
       expect(await a.client.stopChatTurn(second)).toEqual({ stopped: true });
@@ -6251,43 +6299,6 @@ describe("d1109-chat-depth, run C", () => {
     } finally {
       events.abort();
       await a.rt.close();
-    }
-  }, 60_000);
-
-  it("GET /settings: 'Chat asks first' is $0.10 unset; settings.set chat_ask_above 0.05 acts at once, 1.00 is read back, and the value is the same after the daemon composes again", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-d1109-chat-depth-setting-"));
-    const a = await open(home);
-    try {
-      const row = async (c: DaemonClient) =>
-        (await c.settings()).find((x) => x.key === "human.chat_ask_above");
-      expect(await row(a.client)).toMatchObject({
-        label: "Chat asks first",
-        value: 0.1,
-        description: "Below that it thinks longer when it helps, on the same model.",
-      });
-      const lower = await a.client.executeCommands({
-        commands: [{ name: "settings.set", params: { key: "chat_ask_above", value: 0.05 } }],
-        wordsUsed: "Chat asks first (Settings)",
-        source: "ui",
-      });
-      expect(lower.status).toBe("done");
-      const higher = await a.client.executeCommands({
-        commands: [{ name: "settings.set", params: { key: "chat_ask_above", value: 1 } }],
-        wordsUsed: "Chat asks first (Settings)",
-        source: "ui",
-      });
-      expect(higher.status).toBe("pending");
-      expect((await row(a.client))?.value).toBe(0.05);
-    } finally {
-      await a.rt.close();
-    }
-    const b = await open(home);
-    try {
-      expect((await b.client.settings()).find((x) => x.key === "human.chat_ask_above")?.value).toBe(
-        0.05,
-      );
-    } finally {
-      await b.rt.close();
     }
   }, 60_000);
 
@@ -6322,17 +6333,16 @@ describe("d1109-chat-depth, run C", () => {
     }
   }, 60_000);
 
-  // fixup-d1109-chat-depth (review blocking 2, L3-left-9): the claim guard's nudge step sends a
-  // step with reset, so the live bubble drops the false claim streamed before it. Before, the
-  // nudge sent no step: "I've added the task …" stayed on screen for the whole nudge call.
-  it("POST /chat/stream: a reply that claims a change no command made is followed by the step 'Checking what changed…' with reset before the nudge, and nothing streams after it; the reply is the true line", async () => {
+  // ADR 0129: the app sends no second call about a claim. What was said stays, and the app's own
+  // line under it says what is true, once.
+  it("POST /chat/stream: a reply that claims a change no command made is asked once, streams once, and ends with the app's own line that nothing changed", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-d1109-chat-depth-claim-"));
     const a = await open(home);
     try {
       const project = await a.client.createProject({ name: "Garden Notes", goal: "Notes" });
-      const order: string[] = [];
-      const steps: { text: string; reset: boolean }[] = [];
+      const steps: string[] = [];
       let live = "";
+      const claim = 'I\'ve added the task "Write the FAQ" for you.';
       const reply = await streamChat(
         a.client,
         {
@@ -6340,64 +6350,26 @@ describe("d1109-chat-depth, run C", () => {
           agentId: a.agentId,
           projectId: project.id,
           projectTab: true,
-          text: 'say: I\'ve added the task "Write the FAQ" for you.',
+          text: `say: ${claim}`,
           source: "text",
         },
         {
-          onStep: (s) => {
-            order.push(s.reset ? "reset" : "step");
-            steps.push({ text: s.text, reset: s.reset });
-            if (s.reset) live = "";
-          },
+          onStep: (s) => steps.push(s.text),
           onToken: (_t, soFar) => {
-            if (order.at(-1) !== "token") order.push("token");
             live = soFar;
           },
         },
       );
-      // The claim streamed first, then the guard's step with reset, and no token after it.
-      expect(order.indexOf("token")).toBeGreaterThanOrEqual(0);
-      expect(order.indexOf("reset")).toBeGreaterThan(order.indexOf("token"));
-      expect(order.at(-1)).toBe("reset");
-      expect(steps.find((s) => s.reset)?.text).toBe("Checking what changed…");
-      expect(live).toBe("");
-      expect(reply.reply).not.toContain("I've added");
-      expect(reply.reply).toBe(
-        "Nothing changed, and nothing waits for your yes. Say it again to try once more.",
-      );
-    } finally {
-      await a.rt.close();
-    }
-  }, 60_000);
-
-  // fixup-d1109-chat-depth (review blocking 4): Think it through never sits under a command's
-  // sentence. Before, "Added "Write the FAQ page" to Garden Notes. Undo" offered it.
-  it("GET /projects/:id/conversation: a model turn whose command made a change offers no Think it through; the quick answer after it does", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-d1109-chat-depth-think-"));
-    const a = await open(home);
-    try {
-      const project = await a.client.createProject({ name: "Garden Notes", goal: "Notes" });
-      const body = {
-        humanId: a.me.id,
-        agentId: a.agentId,
-        projectId: project.id,
-        projectTab: true,
-        source: "text" as const,
-      };
-      const changed = await streamChat(a.client, {
-        ...body,
-        text: 'tool: task_create {"title": "Write the FAQ page", "outcome": "An FAQ page."}',
-      });
-      expect(changed.actions.map((x) => x.kind)).toContain("task.create");
-      let view = await a.client.conversation(project.id);
-      const turn = view.turns.find((t) => t.id === changed.transcriptId);
-      expect(turn?.reply?.actions.some((x) => x.canUndo)).toBe(true);
-      expect(turn?.reply?.offer).toBeNull();
-      const quick = await streamChat(a.client, { ...body, text: "what is left?" });
-      view = await a.client.conversation(project.id);
-      const after = view.turns.find((t) => t.id === quick.transcriptId);
-      expect(after?.reply?.offer?.action).toBe("think");
-      expect(after?.reply?.offer?.explain).toMatch(/^Thinks longer on this model: about /);
+      expect(modelCallsIn(home)).toHaveLength(1);
+      expect(steps).toEqual(["Thinking…"]);
+      expect(live).toContain(claim);
+      expect(reply.reply.endsWith(`${claim}\n\n${NOTHING_CHANGED_LINE}`)).toBe(true);
+      expect(reply.reply.split(NOTHING_CHANGED_LINE)).toHaveLength(2);
+      expect(reply.actions).toEqual([]);
+      expect(await a.client.tasks(project.id)).toEqual([]);
+      // What stays on the screen after a reload is the same.
+      const view = await a.client.conversation(project.id);
+      expect(view.turns.at(-1)?.reply?.text).toBe(reply.reply);
     } finally {
       await a.rt.close();
     }
@@ -6879,8 +6851,9 @@ describe("d1109-selftasks-chat, run C", () => {
         ["chat", LINE, true, true],
         ["chat", LINE, true, true],
       ]);
+      // ADR 0129: added at once, so the line says what the agent wrote for the task.
       expect(rows.map((r) => r.sentence).sort()).toEqual([
-        'Added "Check that the links work" to Quote page, for the coder. It runs at your next Start.',
+        'Added "Check that the links work" to Quote page, for the coder. It is to: "Checked: the links work". It runs at your next Start.',
         'Split "Style the page" into "Style the page: layout" and "Style the page: colours".',
       ]);
       const inbox = await a.client.inbox((await a.client.me()).id);
@@ -7521,113 +7494,50 @@ describe("l4-chat-depth, run L4", () => {
     );
     const me = await client.me();
     const agentId = (await client.agents())[0]?.id ?? "";
-    const chat = (
-      projectId: string,
-      text: string,
-      extra: { offer?: string; depth?: "longer" } = {},
-    ) => client.chat({ humanId: me.id, agentId, projectId, projectTab: true, text, ...extra });
-    return { rt, client, me, agentId, chat, home: dir, log };
+    const chat = (projectId: string, text: string) =>
+      client.chat({ humanId: me.id, agentId, projectId, projectTab: true, text });
+    return { rt, client, me, agentId, chat, home: dir };
   }
 
-  // L4-chat-201 (live check 4, L4-chat-12): after one stronger answer, every later Go ahead
-  // under "This needs a stronger model …" showed the same ask again, install-wide.
-  it("POST /chat: Go ahead under 'use a stronger model:' runs Sonnet once, and again after cheap stronger answers, with no ask line said twice", async () => {
-    const a = await open("fr-ui-real-l4-chat-depth-201-");
+  // ADR 0129: one model for every line. "Think harder", in words, asks the question before it
+  // again with more effort; it asks nothing first, and alone it has nothing to think about.
+  it("POST /chat 'think harder': alone it asks what about and calls no model; after a question it answers that question again, once, on the settings for thorough answers", async () => {
+    const a = await open("fr-ui-real-l4-chat-depth-harder-");
     try {
       const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
-      const sessionId =
-        (await a.rt.conversation?.conversationSessionId(a.agentId, project.id)) ?? "";
-      for (const [i, q] of [
-        'why does "Style the page" keep failing?',
-        "compare the two ways to style the page",
-      ].entries()) {
-        if (i === 1) {
-          // Earlier stronger answers on this model were cheap (as one was on the live model):
-          // twice their cost is below the pass's floor, so the floor sets the "at most".
-          const rows = await a.rt.store.event.ofTypes(sessionId, ["chat.reply"], { limit: 5 });
-          const model = (rows[0]?.payload as { passes?: { model: string }[] } | undefined)
-            ?.passes?.[0]?.model;
-          expect(model).toBeTruthy();
-          for (let n = 0; n < 3; n++)
-            await a.rt.store.event.append(sessionId, "chat.reply", {
-              transcriptId: `seed-${n}`,
-              text: "seed",
-              conversationProjectId: "elsewhere",
-              passes: [
-                {
-                  depth: "stronger",
-                  model,
-                  effort: "medium",
-                  durationMs: 5_000,
-                  costUsdMicro: 1_000,
-                },
-              ],
-            } as never);
-        }
-        const asked = await a.chat(project.id, `use a stronger model: ${q}`);
-        expect(asked.reply).toMatch(
-          /^This needs a stronger model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and \d+ seconds\. Go ahead\?$/,
-        );
-        expect(asked.offer?.action).toBe("go_ahead");
-        const go = await a.chat(project.id, "Go ahead.", { offer: asked.transcriptId });
-        expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · \d+ s · /);
-        // Never the same ask again under the answer. (On the cheap figures the stand-in's three
-        // calls reach the pass's wrap-up, so the strongest model may be offered under it.)
-        expect(go.offer?.line ?? "").not.toMatch(/^This needs a stronger model/);
-      }
-      const view = await a.client.conversation(project.id);
-      // Two asks, two answers under them: no ask line said twice.
-      const asks = view.turns.filter((t) => /Go ahead\?$/.test(t.reply?.text ?? ""));
-      expect(asks).toHaveLength(2);
-      await settleSessions(a.rt);
-    } finally {
-      await a.rt.close();
-    }
-  }, 60_000);
-
-  // L4-chat-202 (live check 4, L4-chat-7): the real fast model never called answer_thoroughly; it
-  // asked "Should I go ahead?" in words with no cost and no button. The stand-in's answer-alone
-  // mode plays that; the app attaches its own ask.
-  it("POST /chat on the stand-in's answer-alone mode: 'make a plan for the next two sessions' gets the app's ask line with Go ahead (no thorough call before it); Go ahead runs Sonnet once; 'what is left?' gets no ask", async () => {
-    const a = await open("fr-ui-real-l4-chat-depth-202-", { FORERUNNER_BENCH_CHAT_ALONE: "1" });
-    try {
-      const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
-      const asked = await a.chat(project.id, "make a plan for the next two sessions");
-      expect(asked.reply).toMatch(
-        /^This needs a stronger model: about \$\d+\.\d{2} \(at most \$\d+\.\d{2}\) and \d+ seconds\. Go ahead\?$/,
+      const calls = () => modelCallsIn(a.home);
+      expect((await a.chat(project.id, "think harder")).reply).toBe(
+        "Think harder about what? Ask your question first.",
       );
-      expect(asked.reply).not.toContain("Should I go ahead?");
-      expect(asked.offer?.action).toBe("go_ahead");
-      const calls = () =>
-        readFileSync(join(a.home, "model-calls.jsonl"), "utf8")
-          .trim()
-          .split("\n")
-          .map((l) => JSON.parse(l) as { system?: string; role?: string });
-      const thorough = () =>
-        calls().filter((c) => (c.system ?? "").includes("# Thinking it through"));
-      expect(thorough()).toHaveLength(0);
-      // The conversation view shows the ask line with Go ahead under the newest turn.
-      const view = await a.client.conversation(project.id);
-      expect(view.turns.at(-1)?.reply?.offer?.action).toBe("go_ahead");
-      const go = await a.chat(project.id, "Go ahead.", { offer: asked.transcriptId });
-      expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · \d+ s · /);
-      expect(thorough().length).toBeGreaterThan(0);
-      const plain = await a.chat(project.id, "what is left?");
-      expect(plain.offer?.action ?? null).not.toBe("go_ahead");
+      expect(calls()).toEqual([]);
+      await a.chat(project.id, "what is left?");
+      const harder = await a.chat(project.id, "think harder");
+      const [one, two, ...more] = calls();
+      expect(more).toEqual([]);
+      // Settings, Models: "Chat" for a line, "Chat, thorough answers" for think harder.
+      expect([one?.model, one?.effort]).toEqual(["fake-haiku", "medium"]);
+      expect([two?.model, two?.effort]).toEqual(["fake-sonnet", "high"]);
+      // The model is asked the same question again, never the words "think harder".
+      const asked = two?.messages.at(-1)?.content;
+      const words = typeof asked === "string" ? asked : JSON.stringify(asked);
+      expect(words.replace(/^\[\{"type":"text","text":"/, "")).toMatch(/^what is left\?/);
+      expect(words).not.toContain("think harder");
+      expect(harder.reply).toMatch(/^\[stand-in model\] /);
       await settleSessions(a.rt);
     } finally {
       await a.rt.close();
     }
   }, 60_000);
 
-  // L4-chat-206 (live check 4, L4-chat-18): after Answer now the answer offered the stronger model.
-  it("POST /chat/turns/:id/answer-now during 'think it through': the answer comes with no ask line and no Go ahead in the conversation view", async () => {
+  // L4-chat-206 (live check 4, L4-chat-18): Answer now ends in the answer, never in one more ask.
+  it("POST /chat/turns/:id/answer-now while an answer is made: {done: true}, the answer comes, and nothing in the conversation asks about it", async () => {
     const a = await open("fr-ui-real-l4-chat-depth-206-", {
       FORERUNNER_BENCH_CHAT_HOLD_MS: "1500",
     });
     try {
       const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
       let turnId = "";
+      const steps: string[] = [];
       const pending = streamChat(
         a.client,
         {
@@ -7635,25 +7545,28 @@ describe("l4-chat-depth, run L4", () => {
           agentId: a.agentId,
           projectId: project.id,
           projectTab: true,
-          text: "think it through: what did the last two sessions do?",
+          text: "what did the last two sessions do?",
           source: "text",
         },
-        { onTurn: (t) => (turnId = t.turnId) },
+        { onTurn: (t) => (turnId = t.turnId), onStep: (s) => steps.push(s.text) },
       );
+      // The person presses it once the model is asked (the screen shows it after ten seconds).
       await eventually(
-        async () =>
-          turnId !== "" && (await a.client.conversation(project.id)).answering?.depth === "longer",
-        "the longer pass to be answering (10 s)",
+        async () => a.rt.conversation?.turnsOf().get(turnId)?.answerNow !== undefined,
+        "the model to be asked (10 s)",
         async () => JSON.stringify((await a.client.conversation(project.id)).answering),
         10_000,
       );
       expect(await a.client.answerNow(turnId)).toEqual({ done: true });
       const reply = await pending;
-      expect(reply.reply).toContain("wrapping up");
-      expect(reply.offer).toBeNull();
+      expect(reply.reply).toContain("[stand-in model]");
+      // It looked nothing more up: the next call was told to answer with what it had.
+      expect(steps.at(-1)).toBe("Answering with what I found…");
+      expect(modelCallsIn(a.home)).toHaveLength(2);
+      expect(reply.pendingConfirmation).toBeNull();
       const view = await a.client.conversation(project.id);
-      expect(view.turns.at(-1)?.reply?.offer?.action ?? null).not.toBe("go_ahead");
-      expect(view.turns.at(-1)?.reply?.offer?.line ?? null).toBeNull();
+      expect(view.answering).toBeNull();
+      expect(view.turns.at(-1)?.reply?.text).toBe(reply.reply);
       await settleSessions(a.rt);
     } finally {
       await a.rt.close();
@@ -7665,7 +7578,7 @@ describe("l4-chat-depth, run L4", () => {
     const a = await open("fr-ui-real-l4-chat-depth-207-");
     try {
       const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
-      await a.client.createTask(project.id, {
+      const readme = await a.client.createTask(project.id, {
         title: "Write the README",
         outcome: "README.md says what the page is",
       });
@@ -7673,14 +7586,19 @@ describe("l4-chat-depth, run L4", () => {
         title: "Write the FAQ",
         outcome: "faq.md answers three questions",
       });
-      const asked = await a.chat(project.id, "make the FAQ task depend on the README task");
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Make "Write the FAQ" wait for "Write the README"?',
-      );
-      const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toBe(
+      // A small change (D10): made at once, with its Undo.
+      const said = await a.chat(project.id, "make the FAQ task depend on the README task");
+      expect(said.reply).toBe(
         '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start.',
       );
+      expect(said.pendingConfirmation).toBeNull();
+      expect(said.actions.map((x) => x.kind)).toEqual(["task.dependencies"]);
+      const waits = async () =>
+        (await a.client.tasks(project.id)).find((t) => t.id === faq.id)?.dependsOn;
+      expect(await waits()).toEqual([readme.id]);
+      expect((await a.client.undoChange(said.actions[0]?.undoToken ?? "")).status).toBe("done");
+      expect(await waits()).toEqual([]);
+      await a.chat(project.id, "make the FAQ task depend on the README task");
       // The Tasks drawer's "Change what it waits for", with nothing ticked.
       const now = (await a.client.tasks(project.id)).find((t) => t.id === faq.id);
       const own = await a.client.setTaskDependencies(faq.id, {
@@ -7725,12 +7643,9 @@ describe("l4-chat-depth, run L4", () => {
       expect((await a.client.confirmCommand(on.pendingId ?? "", { answer: "yes" })).status).toBe(
         "done",
       );
-      const asked = await a.chat(project.id, "make the FAQ task depend on the README task");
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Make "Write the FAQ" wait for "Write the README"?',
-      );
-      const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toBe(
+      const said = await a.chat(project.id, "make the FAQ task depend on the README task");
+      expect(said.pendingConfirmation).toBeNull();
+      expect(said.reply).toBe(
         '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start or when you make other work ready.',
       );
       // The README is done (seeded); the drawer's "Change what it waits for", nothing ticked:
@@ -7847,58 +7762,42 @@ describe("l4-chat-depth, run L4", () => {
       await a.rt.close();
     }
   }, 60_000);
-  // L4-chat-211 (live check 4): the Changes row read "from $0.00, so chat asks before every
-  // longer answer to $0.10": the setting's meaning sat inside its value.
-  it("settings.set chat_ask_above 0, then 0.10 with its tap: GET /changes reads the amounts alone; 0 says what it means after them", async () => {
-    const a = await open("fr-ui-real-l4-chat-depth-211-");
+  // L4-chat-208 (C3L-10): the room is the composed one, read from the project's budget.
+  const setBudget = async (a: Awaited<ReturnType<typeof open>>, project: string, usd: number) => {
+    const set = await a.client.executeCommands({
+      commands: [{ name: "budget.set", params: { scope: "project", amountUsd: usd, project } }],
+      wordsUsed: "Project budget (Settings)",
+      source: "ui",
+      confirm: "tap",
+    });
+    expect(set.status).toBe("done");
+  };
+  const REACHED = "This project's budget is reached, so I have not answered.";
+  it("POST /chat on a project whose budget is used up: says the project's budget is reached, with no model call", async () => {
+    const a = await open("fr-ui-real-l4-chat-depth-208-cap-");
     try {
-      const say = async (value: number) => {
-        const r = await a.client.executeCommands({
-          commands: [{ name: "settings.set", params: { key: "chat_ask_above", value } }],
-          wordsUsed: "Chat asks first (Settings)",
-          source: "ui",
-        });
-        return r.status === "pending" && r.pendingId
-          ? a.client.confirmCommand(r.pendingId, { answer: "tap" })
-          : r;
-      };
-      expect((await say(0)).status).toBe("done");
-      expect((await say(0.1)).status).toBe("done");
-      const rows = (await a.client.changes({ limit: 10 }))
-        .map((r) => r.sentence)
-        .filter((s) => s.includes("chat asks first"));
-      expect(rows).toEqual([
-        "Set the amount above which chat asks first from $0.00 to $0.10. Undo.",
-        "Set the amount above which chat asks first from $0.10 to $0.00: chat asks before every longer answer. Undo.",
-      ]);
-      expect(rows.join("\n")).not.toContain(", so chat asks");
+      const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
+      // An answer of the stand-in costs about a cent: the budget has room for one.
+      await setBudget(a, project.id, 0.02);
+      expect((await a.chat(project.id, "what is left?")).reply).toMatch(/^\[stand-in model\] /);
+      expect(modelCallsIn(a.home)).toHaveLength(1);
+      expect((await a.chat(project.id, "what is the next task?")).reply).toBe(REACHED);
+      expect(modelCallsIn(a.home)).toHaveLength(1);
     } finally {
       await a.rt.close();
     }
   }, 60_000);
-  // L4-chat-208 (C3L-10): the project-budget cap line had only a stubbed case (chat-depth.test.ts
-  // with a `chatRoom` dep); here the room is the composed one, read from the project's budget.
-  it("POST /chat 'think it through: …' on a project whose budget leaves under the pass's floor: the project's cap line, a quick answer, no longer call", async () => {
-    const a = await open("fr-ui-real-l4-chat-depth-208-cap-");
+
+  it("POST /chat right after the person set a project budget that is already spent: the next line is held to it", async () => {
+    const a = await open("fr-ui-real-l4-chat-depth-208-set-");
     try {
       const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
-      await a.rt.store.project.patch(project.id, { budget_usd_micro: 1_000 });
-      const thorough = () =>
-        existsSync(join(a.home, "model-calls.jsonl"))
-          ? readFileSync(join(a.home, "model-calls.jsonl"), "utf8")
-              .trim()
-              .split("\n")
-              .filter(Boolean)
-              .map((l) => JSON.parse(l) as { system?: string })
-              .filter((c) => (c.system ?? "").includes("# Thinking it through")).length
-          : 0;
-      const r = await a.chat(project.id, "think it through: what did the last two sessions do?");
-      expect(r.reply).toBe(
-        "A closer look would pass this project's budget, so this is the quick answer.",
-      );
-      expect(r.depth).toBe("quick");
-      // No longer pass was asked of the model (the cap is checked before any call).
-      expect(thorough()).toBe(0);
+      await a.chat(project.id, "what is left?");
+      await a.chat(project.id, "what is the next task?");
+      expect(modelCallsIn(a.home)).toHaveLength(2);
+      await setBudget(a, project.id, 0.01);
+      expect((await a.chat(project.id, "what is left?")).reply).toBe(REACHED);
+      expect(modelCallsIn(a.home)).toHaveLength(2);
     } finally {
       await a.rt.close();
     }
@@ -7933,20 +7832,18 @@ describe("l4-chat-answers, run L4", () => {
   afterAll(() => removeHomes(homes));
 
   /** The daemon on the bench's stand-in (the role-player), read through the UI client. */
-  async function open(prefix: string, env: Record<string, string> = {}, home?: string) {
+  async function open(prefix: string, home?: string, chatModel?: FakeProvider) {
     const dir = home ?? mkdtempSync(join(tmpdir(), prefix));
     if (!home) homes.push(dir);
     const log = new ModelCallLog({ file: join(dir, "model-calls.jsonl") });
-    const provider = createRolePlayer(
-      benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0", ...env }, log),
-    );
+    const provider = createRolePlayer(benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0" }, log));
     // The chat model's requests as sent (a copy: the loop appends to the same messages).
     const requests: ModelRequest[] = [];
     const stream = provider.stream.bind(provider);
     provider.stream = (req) => {
-      if (detectRole(req).role === "chat")
-        requests.push({ ...req, messages: structuredClone(req.messages) });
-      return stream(req);
+      if (detectRole(req).role !== "chat") return stream(req);
+      requests.push({ ...req, messages: structuredClone(req.messages) });
+      return chatModel ? chatModel.stream(req) : stream(req);
     };
     const rt = await composeRuntime({
       env: { FORERUNNER_HOME: dir },
@@ -7992,32 +7889,25 @@ describe("l4-chat-answers, run L4", () => {
   }
 
   // L4-chat-102 (live check 4, L4-l3-1, L4-session-2): chat asked for a yes in its own words
-  // with no card, and the person's typed yes met "Yes to what?" with no next step.
-  it("POST /chat: a yes asked in words is nudged and put right (never a question without a card); the typed yes after it gets 'Yes to what?' with its next step and no model call", async () => {
+  // with no card, and the person's typed yes met "Yes to what?". ADR 0129 item 5: no question of
+  // the app's waits, so the yes goes to the model, which knows what it asked and makes the change
+  // with its tool; the app itself changes nothing on it.
+  it("POST /chat: a yes the model asks in words has no card; the typed yes after it goes to the model with its question, and the app changes nothing by itself", async () => {
     const a = await open("fr-ui-real-l4-chat-answers-102-");
     try {
       const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
-      const asked = await a.chat(
-        project.id,
-        "say: Shall I set research for Garden club to any public website again?",
-      );
-      // The stand-in asks again after the nudge, so the line is put right: nothing changed.
-      // l4-chat-carried (L4c-left-7): an ask in words gets the line without "say it again".
-      expect(asked.reply).toBe(
-        "Nothing changed, and nothing waits for your yes. If you want a change, say what you want done.",
-      );
+      const before = (await a.client.project(project.id)).researchReads;
+      const ASKS = "Shall I set research for Garden club to only example.com?";
+      const asked = await a.chat(project.id, `say: ${ASKS}`);
+      expect(asked.reply).toBe(`[stand-in model] ${ASKS}`);
       expect(asked.pendingConfirmation).toBeNull();
-      expect(a.chatCalls()).toHaveLength(2);
+      expect(a.chatCalls()).toHaveLength(1);
       const yes = await a.chat(project.id, "yes");
-      expect(yes.reply).toBe(YES_TO_WHAT_L4);
+      expect(yes.reply).not.toBe(YES_TO_WHAT_L4);
+      expect(yes.actions).toEqual([]);
       expect(a.chatCalls()).toHaveLength(2);
-      // L4-selftasks-118: a read-back the model wrote itself never ends the turn as a question.
-      const own = await a.chat(project.id, 'say: Make "Write the README" high priority?');
-      expect(own.pendingConfirmation).toBeNull();
-      expect(own.reply.endsWith("?")).toBe(false);
-      // The conversation the Chat tab reads keeps the true line, never the question.
-      const view = await a.client.conversation(project.id);
-      expect(view.turns.map((t) => t.reply?.text ?? "").join("\n")).not.toContain("Shall I set");
+      expect(JSON.stringify(a.requests.at(-1)?.messages ?? [])).toContain(ASKS);
+      expect((await a.client.project(project.id)).researchReads).toBe(before);
       await settleSessions(a.rt);
     } finally {
       await a.rt.close();
@@ -8041,7 +7931,7 @@ describe("l4-chat-answers, run L4", () => {
     } finally {
       await a.rt.close();
     }
-    const b = await open("", {}, a.home);
+    const b = await open("", a.home);
     try {
       const view = await b.client.conversation(projectId);
       expect(view.turns.length).toBe(1);
@@ -8050,11 +7940,10 @@ describe("l4-chat-answers, run L4", () => {
       await b.rt.close();
     }
   }, 60_000);
-  // L4-chat-101 (live check 4, L4-chat-1/-4): the fast model said "There is no README task" for
-  // a task renamed since, and offered to look. The stand-in's "answers without looking" mode
-  // plays it; the app nudges it to look it up, and the answer comes from the record.
-  it("POST /chat on the stand-in's 'answers without looking' mode: 'what happened to the README task?' is looked up after one nudge and answered from the record, never 'There is no record'", async () => {
-    const a = await open("fr-ui-real-l4-chat-answers-101-", { FORERUNNER_BENCH_CHAT_NOLOOK: "1" });
+  // L4-chat-101 (live check 4, L4-chat-1/-4): the model said "There is no README task" for a
+  // task renamed since. What chat looks up finds it under its old name.
+  it("POST /chat: 'what happened to the README task?' after it was renamed is answered from the record, with its name now, never 'There is no record'", async () => {
+    const a = await open("fr-ui-real-l4-chat-answers-101-");
     try {
       const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
       await a.client.createTask(project.id, {
@@ -8074,12 +7963,7 @@ describe("l4-chat-answers, run L4", () => {
       for (const said of ["There is no record", "Should I look"])
         expect(r.reply).not.toContain(said);
       expect(r.reply).toContain("Write the guide");
-      // Three calls: the answer without looking, the lookup after the nudge, the answer.
-      const calls = a.chatCalls();
-      expect(calls).toHaveLength(3);
-      expect(JSON.stringify(calls[1]?.messages?.at(-1))).toContain(
-        "You said it is not there without looking it up.",
-      );
+      expect(JSON.stringify(a.requests.at(-1)?.messages ?? [])).toContain('"recall"');
       await settleSessions(a.rt);
     } finally {
       await a.rt.close();
@@ -8169,7 +8053,7 @@ describe("l4-chat-answers, run L4", () => {
       expect(def).not.toMatch(/\b[a-z]+\.[a-z_]+\b/);
       for (const tool of def.match(/\b[a-z]+_[a-z_]+\b/g) ?? []) expect(names).toContain(tool);
       expect(String(call?.system ?? "")).toContain(
-        "Never name a tool or a lookup (recall, recall_open, session_last, task_get, tasks_list,\nfiles_list, answer_thoroughly or any name with an underscore)",
+        "Say what you know, not how you found it: no lookups, tools, records, references or models.",
       );
       await settleSessions(a.rt);
     } finally {
@@ -8214,7 +8098,7 @@ describe("l4-chat-answers, run L4", () => {
     } finally {
       await a.rt.close();
     }
-    const b = await open("", {}, a.home);
+    const b = await open("", a.home);
     try {
       const again = await b.chat(projectId, "summary");
       expect(again.reply).toContain(`Last session: ${NOW}`);
@@ -8226,10 +8110,18 @@ describe("l4-chat-answers, run L4", () => {
   }, 60_000);
 
   // L4-chat-108 (live check 4, L4-chat-3): 9 of 11 recall turns answered from the hit line and
-  // had no From line, since only records opened with recall_open became sources. The stand-in's
-  // "answers without looking" mode answers from the strong hit's line and opens nothing.
+  // had no From line, since only records opened with recall_open became sources. The scripted
+  // model answers from the strong hit's line and opens nothing.
   it("POST /chat/stream on a reply from recall's hit line (no recall_open): reply.sources holds the card, and GET /projects/:id/conversation keeps it after a restart", async () => {
-    const a = await open("fr-ui-real-l4-chat-answers-108-", { FORERUNNER_BENCH_CHAT_NOLOOK: "1" });
+    const SAID =
+      'On the card "Ask for the opening hours" needs your answers, you said: Mon to Fri 9 to 18.';
+    const model = new FakeProvider({
+      clock: new SystemClock(),
+      latency: "none",
+      onNoMatch: "echo",
+      replies: [toolReply("recall", { query: "opening hours" }), textReply(SAID)],
+    });
+    const a = await open("fr-ui-real-l4-chat-answers-108-", undefined, model);
     let projectId = "";
     let source: Record<string, unknown> = {};
     let sources: unknown[] = [];
@@ -8275,22 +8167,22 @@ describe("l4-chat-answers, run L4", () => {
         text: "what did I answer about the opening hours?",
         source: "text",
       });
-      // L4-chat-107: the hit line it answered from holds the question and the answer.
-      expect(reply.reply).toContain("It asked: What are the opening hours?");
-      expect(reply.reply).toContain("Mon to Fri 9 to 18");
+      expect(reply.reply).toBe(SAID);
       // No record was opened: the lookup, then the answer from its hit line.
       const tools = JSON.stringify(a.requests.at(-1)?.messages ?? []);
       expect(tools).toContain('"recall"');
-      expect(tools).not.toContain("recall_open");
+      expect(tools).not.toContain('"name":"recall_open"');
+      // L4-chat-107: the hit line it answered from holds the question and the answer.
+      expect(tools).toContain("It asked: What are the opening hours?");
+      expect(tools).toContain("Mon to Fri 9 to 18");
       source = {
         kind: "card",
         title: '"Ask for the opening hours" needs your answers',
         date: day,
         link: `/inbox?answered=${card.id}`,
       };
-      // The card first; the stand-in quotes the whole hit line, whose outcome names the task
-      // ('"Ask for the opening hours" is done.'), so the task hit is a source too.
-      expect(reply.sources?.[0]).toEqual(source);
+      // The card alone: the task's title inside the card's does not name the task as well.
+      expect(reply.sources).toEqual([source]);
       sources = reply.sources ?? [];
       expect((await a.client.conversation(project.id)).turns.at(-1)?.reply?.sources).toEqual(
         sources,
@@ -8299,7 +8191,7 @@ describe("l4-chat-answers, run L4", () => {
     } finally {
       await a.rt.close();
     }
-    const b = await open("", { FORERUNNER_BENCH_CHAT_NOLOOK: "1" }, a.home);
+    const b = await open("", a.home);
     try {
       const view = await b.client.conversation(projectId);
       expect(view.turns.at(-1)?.reply?.sources).toEqual(sources);
@@ -8350,7 +8242,7 @@ describe("l4-chat-answers, run L4", () => {
       await a.rt.close();
     }
     // The option pressed after a restart still finishes the line that asked.
-    const b = await open("", {}, a.home);
+    const b = await open("", a.home);
     try {
       const pressed = await b.chat(notesId, "Site");
       expect(pressed.reply).toContain('"Write the shop page" to Site');
@@ -8535,16 +8427,19 @@ describe("l4-selftasks-chat, run L4", () => {
         riskTier: 1,
         priority: "normal",
         status: "ready",
+        budgetUsdMicro: 1_000_000,
       });
-      const line = 'tool: task_update {"task": "Write the contact page", "priority": "high"}';
+      // Raising a task's budget is asked first (D10: a small change happens at once).
+      const line =
+        'tool: task_update {"task": "Write the contact page", "budget_usd_micro": 2000000}';
       const asked = await a.chat(project.id, line);
       expect(asked.pendingConfirmation?.readback).toBe(
-        'Change "Write the contact page": priority to High?',
+        'Change "Write the contact page": budget to $2.00?',
       );
       // GET /commands/pending: a chat read-back waits until it is answered (no expiry).
       const pending = await a.client.pendingCommands();
       expect(pending.map((p) => [p.readback, p.expiresAt])).toEqual([
-        ['Change "Write the contact page": priority to High?', null],
+        ['Change "Write the contact page": budget to $2.00?', null],
       ]);
       const yes = await a.chat(project.id, "yes");
       expect(yes.actions).toHaveLength(1);
@@ -8554,6 +8449,33 @@ describe("l4-selftasks-chat, run L4", () => {
       expect(rows.map((r) => [r.byAgent, r.humanName, r.wordsUsed])).toEqual([[false, "J", line]]);
       const inbox = await a.client.inbox(a.me.id);
       expect(inbox.messages.filter((m) => m.projectId === project.id)).toEqual([]);
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  // D10: the same change of theirs, small enough to be made at once, is no less theirs.
+  it("L4-selftasks-116, D10: a small change the model makes at once is the agent's act on the person's words, on GET /changes and on the task, and is no GET /inbox Update", async () => {
+    const a = await open("fr-ui-real-l4-stc-own-small-");
+    try {
+      const project = await a.client.createProject({ name: "Bike shop", goal: "A shop page" });
+      const task = await a.client.createTask(project.id, taskBody("Write the contact page"));
+      const line = 'tool: task_update {"task": "Write the contact page", "priority": "high"}';
+      const made = await a.chat(project.id, line);
+      expect(made.pendingConfirmation).toBeNull();
+      expect(made.actions).toHaveLength(1);
+      expect((await a.client.task(task.id)).task.priority).toBe("high");
+      const inbox = await a.client.inbox(a.me.id);
+      expect(inbox.messages.filter((m) => m.projectId === project.id)).toEqual([]);
+      const rows = (await a.client.changes({ projectId: project.id })).filter(
+        (r) => r.source === "chat",
+      );
+      // ADR 0030 item 2: what the model did is the agent's, with the words it did it on.
+      expect(rows.map((r) => [r.byAgent, r.humanName, r.wordsUsed])).toEqual([[true, "J", line]]);
+      expect(rows[0]?.askedByYou).toBe(true);
+      expect((await a.client.task(task.id)).task.reason).toBe(
+        "Changed by the agent: priority to High",
+      );
     } finally {
       await a.rt.close();
     }
@@ -8623,7 +8545,11 @@ describe("l4-selftasks-chat, run L4", () => {
     riskTier: 1,
     priority: "normal" as const,
     status: "ready" as const,
+    budgetUsdMicro: 1_000_000,
   });
+  /** The chat model raises the task's budget of $1.00, which is asked first (D10). */
+  const raiseLine = (title: string) =>
+    `tool: task_update ${JSON.stringify({ task: title, budget_usd_micro: 2_000_000 })}`;
   /** What the Inbox shows of a project: its open cards and its Updates' words. */
   async function inboxOf(a: Awaited<ReturnType<typeof open>>, projectId: string) {
     const inbox = await a.client.inbox(a.me.id);
@@ -8665,20 +8591,17 @@ describe("l4-selftasks-chat, run L4", () => {
     return { project, create, style };
   }
 
-  it("L4-selftasks-117 (real daemon, fake clock): a priority change read back in chat still waits after 10.5 minutes and after a restart, and its Yes makes it", async () => {
+  it("L4-selftasks-117 (real daemon, fake clock): a budget raise read back in chat still waits after 10.5 minutes and after a restart, and its Yes makes it", async () => {
     const clock = new SimulatedClock("2026-11-17T09:00:00Z");
     const a = await open("fr-ui-real-l4-stc-wait-", { clock });
-    const ask = 'Change "Write the README": priority to High?';
+    const ask = 'Change "Write the README": budget to $2.00?';
     let projectId = "";
     let taskId = "";
     try {
       const project = await a.client.createProject({ name: "Docs", goal: "A README" });
       projectId = project.id;
       taskId = (await a.client.createTask(project.id, taskBody("Write the README"))).id;
-      const asked = await a.chat(
-        project.id,
-        'tool: task_update {"task": "Write the README", "priority": "high"}',
-      );
+      const asked = await a.chat(project.id, raiseLine("Write the README"));
       expect(asked.pendingConfirmation?.readback).toBe(ask);
       await clock.advance(10.5 * 60_000);
       expect((await a.client.pendingCommands()).map((p) => [p.readback, p.expiresAt])).toEqual([
@@ -8696,7 +8619,7 @@ describe("l4-selftasks-chat, run L4", () => {
       expect(await inboxOf(b, projectId)).toEqual({ open: 1, updates: [] });
       const yes = await b.chat(projectId, "yes");
       expect(yes.actions).toHaveLength(1);
-      expect((await b.client.task(taskId)).task.priority).toBe("high");
+      expect((await b.client.task(taskId)).task.budget.usdMicro).toBe(2_000_000);
       expect(await b.client.pendingCommands()).toEqual([]);
       expect(await inboxOf(b, projectId)).toEqual({ open: 0, updates: [] });
     } finally {
@@ -8788,26 +8711,23 @@ describe("l4-selftasks-chat, run L4", () => {
       const project = await a.client.createProject({ name: "Docs", goal: "A README" });
       projectId = project.id;
       taskId = (await a.client.createTask(project.id, taskBody("Write the README"))).id;
-      await a.chat(
-        project.id,
-        'tool: task_update {"task": "Write the README", "priority": "high"}',
-      );
+      await a.chat(project.id, raiseLine("Write the README"));
       const row = await a.client.task(taskId);
-      await a.client.updateTask(taskId, { version: row.task.version, priority: "low" });
+      await a.client.updateTask(taskId, { version: row.task.version, budgetUsdMicro: 500_000 });
     } finally {
       await a.rt.close();
     }
     const b = await again(a.home, "2026-11-17T09:12:00Z");
     try {
       expect((await b.client.pendingCommands()).map((p) => p.readback)).toEqual([
-        'Change "Write the README": priority to High?',
+        'Change "Write the README": budget to $2.00?',
       ]);
       const yes = await b.chat(projectId, "yes");
       expect(yes.reply).toBe(
-        '"Write the README" changed since I asked: its priority is low now. Nothing was changed; ask again if you still want it.',
+        '"Write the README" changed since I asked: its budget changed. Nothing was changed; ask again if you still want it.',
       );
       expect(yes.actions).toEqual([]);
-      expect((await b.client.task(taskId)).task.priority).toBe("low");
+      expect((await b.client.task(taskId)).task.budget.usdMicro).toBe(500_000);
     } finally {
       await b.rt.close();
     }
@@ -8850,14 +8770,14 @@ describe("l4-selftasks-chat, run L4", () => {
     const a = await open("fr-ui-real-l4-stc-gone-", {
       clock: new SimulatedClock("2026-11-17T09:00:00Z"),
     });
-    const ask = 'Pause "Write the FAQ"? No session runs it until you press Resume.';
+    const ask = 'Change "Write the FAQ": budget to $2.00?';
     let projectId = "";
     let taskId = "";
     try {
       const project = await a.client.createProject({ name: "Help", goal: "A help page" });
       projectId = project.id;
       taskId = (await a.client.createTask(project.id, taskBody("Write the FAQ"))).id;
-      const asked = await a.chat(project.id, 'tool: task_pause {"task": "Write the FAQ"}');
+      const asked = await a.chat(project.id, raiseLine("Write the FAQ"));
       expect(asked.pendingConfirmation?.readback).toBe(ask);
       const row = await a.client.task(taskId);
       await a.client.transitionTask(taskId, {
@@ -8986,15 +8906,15 @@ describe("l4-selftasks-chat, run L4", () => {
       a.rt.events.on("inbox", () => inbox.push(1));
       a.rt.events.on("project", (p: { id: string }) => projects.push(p.id));
       // A No in chat closes the card: the header and the Inbox hear it.
-      await a.chat(project.id, 'tool: task_pause {"task": "Write the FAQ"}');
+      await a.chat(project.id, raiseLine("Write the FAQ"));
       inbox.length = 0;
       projects.length = 0;
-      expect((await a.chat(project.id, "no")).reply).toBe("Cancelled; nothing was changed.");
+      expect((await a.chat(project.id, "no")).reply).toBe("All right, nothing was changed.");
       expect(inbox.length).toBeGreaterThan(0);
       expect(projects).toContain(project.id);
       expect((await a.client.inbox(a.me.id)).needsYouCount).toBe(0);
       // A Yes that what it named changed meanwhile: refused in words, and heard as well.
-      await a.chat(project.id, 'tool: task_pause {"task": "Write the FAQ"}');
+      await a.chat(project.id, raiseLine("Write the FAQ"));
       const row = await a.client.task(taskId);
       await a.client.transitionTask(taskId, {
         version: row.task.version,
@@ -9298,7 +9218,11 @@ describe("l4-selftasks-carried, run L4", () => {
     riskTier: 1,
     specialist: "coder",
     status: "ready" as const,
+    budgetUsdMicro: 1_000_000,
   });
+  /** The chat model raises the task's budget of $1.00, which is asked first (D10). */
+  const raiseLine = (title: string) =>
+    `tool: task_update ${JSON.stringify({ task: title, budget_usd_micro: 2_000_000 })}`;
 
   it("L4f-left-1: every close of a chat read-back (the Inbox's No and Yes, a chat No, a refused Yes) tells the screens: inbox.changed, project.changed, its conversation once when no turn of it runs, and the header and the Inbox count follow", async () => {
     const a = await open("fr-ui-real-l4-stcar-close-");
@@ -9307,7 +9231,7 @@ describe("l4-selftasks-carried, run L4", () => {
       const faq = (await a.client.createTask(project.id, taskBody("Write the FAQ"))).id;
       const status = async () => (await a.client.project(project.id)).statusLine?.text;
       const readBack = async (title: string) => {
-        await a.chat(project.id, `tool: task_pause {"task": "${title}"}`);
+        await a.chat(project.id, raiseLine(title));
         expect(await status()).toBe("Waiting for you: 1 change to confirm");
         expect((await a.client.inbox(a.me.id)).needsYouCount).toBe(1);
         a.reset();
@@ -9337,12 +9261,12 @@ describe("l4-selftasks-carried, run L4", () => {
       });
       await closedNow();
       expect(a.heard.conversations).toEqual([project.id]);
-      expect((await a.client.task(faq)).task.status).toBe("needs_human");
+      expect((await a.client.task(faq)).task.budget.usdMicro).toBe(2_000_000);
 
       // 3. A No in the chat: its own turn tells the conversation (the close adds no second one).
       const menu = (await a.client.createTask(project.id, taskBody("Write the menu"))).id;
       await readBack("Write the menu");
-      expect((await a.chat(project.id, "no")).reply).toBe("Cancelled; nothing was changed.");
+      expect((await a.chat(project.id, "no")).reply).toBe("All right, nothing was changed.");
       await closedNow();
       expect(a.heard.conversations.length).toBeGreaterThan(0);
       expect(a.heard.conversations.every((p) => p === project.id)).toBe(true);
@@ -9392,7 +9316,7 @@ describe("l4-selftasks-carried, run L4", () => {
       // One card names its task; beside the chat's card the line counts both.
       const ONE_QUESTION = 'Waiting for you: "Confirm the stack"';
       expect(await status()).toBe(ONE_QUESTION);
-      await a.chat(project.id, 'tool: task_pause {"task": "Write the FAQ"}');
+      await a.chat(project.id, raiseLine("Write the FAQ"));
       expect(await status()).toBe("Waiting for you: 1 question and 1 change to confirm");
       const card = (await a.client.inbox(a.me.id)).requests.find(
         (r) => r.status === "open" && r.changeCard,
@@ -9808,22 +9732,22 @@ describe("l4-chat-final, run L4", () => {
     status: "ready" as const,
   });
 
-  it("L4h-left-1: POST /chat: the person's own words as a pause's note are not read back, the Yes says 'Your note' and the note is theirs; a note the model made up is read back, 'The note' and the agent's", async () => {
+  it("L4h-left-1: POST /chat: a pause with a note happens at once: the person's own words are 'Your note' and theirs; a note the model made up is 'The note' and the agent's", async () => {
     const own = await open("fr-ui-real-l4-final-own-");
     try {
       const project = await own.client.createProject({ name: "Help", goal: "A help page" });
       await own.client.createTask(project.id, taskBody("Write the FAQ"));
-      const asked = await own.chat(
+      const paused = await own.chat(
         project.id,
         'tool: task_pause {"task": "Write the FAQ", "note": "Wait for the logo."}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Pause "Write the FAQ"? No session runs it until you press Resume.',
-      );
-      const yes = await own.chat(project.id, "yes");
-      expect(yes.reply).toContain(
-        'Paused "Write the FAQ": no session runs it until you press Resume. Your note goes into its next brief.',
-      );
+      expect(paused.pendingConfirmation).toBeNull();
+      expect(paused.actions.map((x) => [x.kind, x.summary])).toEqual([
+        [
+          "task.pause",
+          'Paused "Write the FAQ": no session runs it until you press Resume. Your note goes into its next brief.',
+        ],
+      ]);
       const notes = await own.rt.store.queue.list({ project_id: project.id } as never, {
         limit: 10,
       });
@@ -9838,14 +9762,14 @@ describe("l4-chat-final, run L4", () => {
     try {
       const project = await made.client.createProject({ name: "Help", goal: "A help page" });
       await made.client.createTask(project.id, taskBody("Write the FAQ"));
-      const asked = await made.chat(project.id, 'tool: task_pause {"task": "Write the FAQ"}');
-      expect(asked.pendingConfirmation?.readback).toBe(
-        'Pause "Write the FAQ"? No session runs it until you press Resume. Note for its next brief: "Put on hold by the person."',
-      );
-      const yes = await made.chat(project.id, "yes");
-      expect(yes.reply).toContain(
-        'Paused "Write the FAQ": no session runs it until you press Resume. The note goes into its next brief.',
-      );
+      const paused = await made.chat(project.id, 'tool: task_pause {"task": "Write the FAQ"}');
+      expect(paused.pendingConfirmation).toBeNull();
+      expect(paused.actions.map((x) => [x.kind, x.summary])).toEqual([
+        [
+          "task.pause",
+          'Paused "Write the FAQ": no session runs it until you press Resume. The note "Put on hold by the person." goes into its next brief.',
+        ],
+      ]);
       const notes = await made.rt.store.queue.list({ project_id: project.id } as never, {
         limit: 10,
       });
@@ -11573,84 +11497,97 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
         text,
         source: "text",
       });
-    return { ...w, me, agentId, project, chat };
+    /** A task of the project, paused by the person when asked. */
+    const make = async (title: string, pause: boolean) => {
+      const t = await w.client.createTask(project.id, {
+        title,
+        outcome: `${title}, done`,
+        acceptanceCriteria: [],
+        riskTier: 1,
+        priority: "normal",
+        status: "ready",
+      });
+      if (pause) {
+        const row = (await w.client.tasks(project.id)).find((x) => x.id === t.id);
+        const p = await w.client.taskAction(t.id, { version: row?.version ?? 0, action: "pause" });
+        expect(p.display?.label).toBe("Paused by you");
+      }
+      return t;
+    };
+    const label = async (id: string) =>
+      (await w.client.tasks(project.id)).find((x) => x.id === id)?.display?.label;
+    /**
+     * A line that resumes the paused task at once (D10), with no model call and no card; its
+     * Undo pauses the task again.
+     */
+    const resumes = async (line: string, t: { id: string; title: string }) => {
+      const before = w.chatCalls.length;
+      const said = await chat(line);
+      const sentence = `"${t.title}" is ready again. It runs at your next Start.`;
+      expect(said.reply, line).toBe(sentence);
+      expect(said.pendingConfirmation, line).toBeNull();
+      expect(
+        said.actions.map((x) => [x.kind, x.summary]),
+        line,
+      ).toEqual([["task.resume", sentence]]);
+      expect(w.chatCalls.length, line).toBe(before);
+      expect(await label(t.id), line).toBe("Ready");
+      expect((await w.client.undoChange(said.actions[0]?.undoToken ?? "")).status, line).toBe(
+        "done",
+      );
+      expect(await label(t.id), line).toBe("Paused by you");
+    };
+    /** An edit the chat model makes at once (D10): the change log's words, and its Undo. */
+    const edits = async (task: string, input: Record<string, unknown>, words: string) => {
+      const said = await chat(`tool: task_update ${JSON.stringify({ task, ...input })}`);
+      expect(said.pendingConfirmation, words).toBeNull();
+      expect(said.actions.map((x) => [x.kind, x.summary])).toEqual([
+        ["task.update", `Changed "${task}": ${words}.`],
+      ]);
+      const token = said.actions[0]?.undoToken ?? "";
+      return async () => expect((await w.client.undoChange(token)).status, words).toBe("done");
+    };
+    return { ...w, me, agentId, project, chat, make, label, resumes, edits };
   }
 
-  it("U-105 (F13): 'I have seen the season page now, go on with \"X\"' on a task the person paused reads back Resume with Yes and Undo, with no model call; the same words on a task that is not paused go to the model", async () => {
+  it("U-105 (F13): 'I have seen the season page now, go on with \"X\"' on a task the person paused resumes it at once with Undo, with no model call; the same words on a task that is not paused go to the model", async () => {
     const a = await world();
     try {
       const TITLE = "Add a short note on the season page to README.md";
-      const t = await a.client.createTask(a.project.id, {
-        title: TITLE,
-        outcome: "README.md has a short note on the season page",
-        acceptanceCriteria: [],
-        riskTier: 1,
-        priority: "normal",
-        status: "ready",
-      });
-      const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
-      const paused = await a.client.taskAction(t.id, {
-        version: row?.version ?? 0,
-        action: "pause",
-      });
-      expect(paused.display?.label).toBe("Paused by you");
-      const calls = a.chatCalls.length;
-      const READBACK = `Resume "${TITLE}"? It is ready again. It runs at your next Start.`;
-      const asked = await a.chat(`I have seen the season page now, go on with "${TITLE}"`);
+      const t = await a.make(TITLE, true);
       // Before: the line went to the model, which asked in words, and the app answered "Nothing
       // changed, and nothing waits for your yes. ..." with only "Make this a task".
-      expect(asked.pendingConfirmation?.readback, asked.reply).toBe(READBACK);
-      expect(asked.reply).toBe(READBACK);
-      expect(a.chatCalls.length).toBe(calls);
-      // The conversation keeps the read-back on the turn (the screen shows Yes and No there, and
-      // no "Make this a task").
-      const turn = (await a.client.conversation(a.project.id)).turns.at(-1);
-      expect(turn?.reply?.readback).toBe(READBACK);
-      const yes = await a.chat("yes");
-      expect(yes.actions.map((x) => x.kind)).toEqual(["task.resume"]);
-      expect(yes.actions[0]?.undoToken).toBeTruthy();
-      expect((await a.client.tasks(a.project.id)).find((x) => x.id === t.id)?.display?.label).toBe(
-        "Ready",
-      );
-      // Other ways to say it, on the same task paused again (each No keeps it paused).
-      const now = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
-      await a.client.taskAction(t.id, { version: now?.version ?? 0, action: "pause" });
       for (const line of [
+        `I have seen the season page now, go on with "${TITLE}"`,
         `carry on with "${TITLE}"`,
         `ok, I checked it. Continue with the short note task now`,
-      ]) {
-        const before = a.chatCalls.length;
-        const again = await a.chat(line);
-        expect(again.pendingConfirmation?.readback, line).toBe(READBACK);
-        expect(a.chatCalls.length, line).toBe(before);
-        expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
-      }
-      // The same words on a task that is not paused: no read-back, the model answers as before.
-      const other = await a.client.createTask(a.project.id, {
-        title: "Write the season page",
-        outcome: "kite/season.html lists the club days",
-        acceptanceCriteria: [],
-        riskTier: 1,
-        priority: "normal",
-        status: "ready",
-      });
+      ])
+        await a.resumes(line, t);
+      // The conversation keeps the change and its Undo on the turn, and no question.
+      const turn = (await a.client.conversation(a.project.id)).turns.at(-1);
+      expect(turn?.reply?.readback ?? null).toBeNull();
+      expect(turn?.reply?.actions.map((x) => x.kind)).toEqual(["task.resume"]);
+      // The same words on a task that is not paused: the model answers as before.
+      const other = await a.make("Write the season page", false);
       const before = a.chatCalls.length;
       const ready = await a.chat(`I have seen it now, go on with "${other.title}"`);
-      expect(ready.pendingConfirmation).toBeFalsy();
+      expect(ready.pendingConfirmation).toBeNull();
+      expect(ready.actions).toEqual([]);
       expect(a.chatCalls.length).toBeGreaterThan(before);
       // A line that asks for more than going on is the model's, paused task or not.
       const more = a.chatCalls.length;
       const asks = await a.chat(
         `go on with "${TITLE}" and also add a line about the club days to it`,
       );
-      expect(asks.pendingConfirmation?.readback ?? "").not.toBe(READBACK);
+      expect(asks.actions).toEqual([]);
       expect(a.chatCalls.length).toBeGreaterThan(more);
+      expect(await a.label(t.id)).toBe("Paused by you");
     } finally {
       await a.rt.close();
     }
   }, 60_000);
 
-  it("U-105 (F6): a change of criteria or of what done looks like is read back and confirmed with the words: a new criterion quoted, a changed one from and to, a removed one named, several counted, a long one cut with '…'; the drawer's Edit says the same", async () => {
+  it("U-105 (F6): a change of criteria or of what done looks like is made at once and said with the words: a new criterion quoted, a changed one from and to, a removed one named, several counted, a long one cut with '…'; the drawer's Edit says the same", async () => {
     const a = await world();
     try {
       const S = "Build the season page";
@@ -11664,34 +11601,25 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
         priority: "normal",
         status: "ready",
       });
-      const update = (input: Record<string, unknown>) =>
-        a.chat(`tool: task_update ${JSON.stringify({ task: S, ...input })}`);
+      const update = (input: Record<string, unknown>, words: string) => a.edits(S, input, words);
+      const now = async () => {
+        const row = (await a.client.task(t.id)).task;
+        return [row.outcome, row.acceptanceCriteria];
+      };
       const ALL =
         'The month filter also has an "All months" choice, shown first and selected when the page opens';
       const ALL_SAID =
         "\"The month filter also has an 'All months' choice, shown first and selected when the page opens\"";
-      // One criterion added: before, 'Change "Build the season page": the criteria?' and
-      // 'Changed "Build the season page": the criteria.'
-      const added = await update({ acceptance_criteria: [DAYS, FILTER, ALL] });
-      expect(added.pendingConfirmation?.readback).toBe(
-        `Change "${S}": a new criterion ${ALL_SAID}?`,
-      );
-      expect((await a.chat("yes")).reply).toBe(`Changed "${S}": a new criterion ${ALL_SAID}.`);
+      // One criterion added: before, 'Changed "Build the season page": the criteria.'
+      await update({ acceptance_criteria: [DAYS, FILTER, ALL] }, `a new criterion ${ALL_SAID}`);
       // One changed in place: from and to.
       const NEW_FILTER = "A labelled month filter lists All months, then March to October";
-      const changed = await update({ acceptance_criteria: [DAYS, NEW_FILTER, ALL] });
-      expect(changed.pendingConfirmation?.readback).toBe(
-        `Change "${S}": the criterion "${FILTER}" to "${NEW_FILTER}"?`,
-      );
-      expect((await a.chat("yes")).reply).toBe(
-        `Changed "${S}": the criterion "${FILTER}" to "${NEW_FILTER}".`,
+      await update(
+        { acceptance_criteria: [DAYS, NEW_FILTER, ALL] },
+        `the criterion "${FILTER}" to "${NEW_FILTER}"`,
       );
       // One removed: named.
-      const removed = await update({ acceptance_criteria: [NEW_FILTER, ALL] });
-      expect(removed.pendingConfirmation?.readback).toBe(
-        `Change "${S}": the criterion "${DAYS}" removed?`,
-      );
-      expect((await a.chat("yes")).reply).toBe(`Changed "${S}": the criterion "${DAYS}" removed.`);
+      await update({ acceptance_criteria: [NEW_FILTER, ALL] }, `the criterion "${DAYS}" removed`);
       // What done looks like, the live model's long words (F6): quoted, cut at a word.
       const OUTCOME =
         'Build kite/season.html with a month filter that has an "All months" choice, shown first and selected when the page opens, plus a Next club day line.';
@@ -11699,27 +11627,23 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
         "\"Build kite/season.html with a month filter that has an 'All months' choice, shown first and selected when the page…\"";
       // Join review: the old words it drops are said too.
       const GONE = 'removing "kite/season.html lists the club days with a month filter"';
-      const outcome = await update({ outcome: OUTCOME });
-      expect(outcome.pendingConfirmation?.readback).toBe(
-        `Change "${S}": what done looks like to ${OUTCOME_SAID}, ${GONE}?`,
-      );
-      expect((await a.chat("yes")).reply).toBe(
-        `Changed "${S}": what done looks like to ${OUTCOME_SAID}, ${GONE}.`,
-      );
+      await update({ outcome: OUTCOME }, `what done looks like to ${OUTCOME_SAID}, ${GONE}`);
+      expect(await now()).toEqual([OUTCOME, [NEW_FILTER, ALL]]);
       // Three added: counted, two quoted.
-      const three = await update({
-        acceptance_criteria: [
-          NEW_FILTER,
-          ALL,
-          "Each club day has an Add to calendar link",
-          "The contact email is on the page",
-          "Leaders are named by first name only",
-        ],
-      });
-      expect(three.pendingConfirmation?.readback).toBe(
-        `Change "${S}": 3 new criteria: "Each club day has an Add to calendar link", "The contact email is on the page" and 1 more?`,
+      const undo = await update(
+        {
+          acceptance_criteria: [
+            NEW_FILTER,
+            ALL,
+            "Each club day has an Add to calendar link",
+            "The contact email is on the page",
+            "Leaders are named by first name only",
+          ],
+        },
+        '3 new criteria: "Each club day has an Add to calendar link", "The contact email is on the page" and 1 more',
       );
-      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      await undo();
+      expect(await now()).toEqual([OUTCOME, [NEW_FILTER, ALL]]);
       // The drawer's Edit (PUT /tasks/:id) says the same words in its line.
       const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
       const edited = await a.client.updateTask(t.id, {
@@ -11733,35 +11657,17 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
       await a.rt.close();
     }
   }, 60_000);
-  it("U-105 (F13), review: 'go on with' reads back Resume only for the one paused task the words name among all the project's tasks; a ready task's exact title, two titles that share the words, or 'the next task' go to the model", async () => {
+  it("U-105 (F13), review: 'go on with' resumes only the one paused task the words name among all the project's tasks; a ready task's exact title, two titles that share the words, or 'the next task' go to the model", async () => {
     const a = await world();
     try {
-      const make = async (title: string, pause: boolean) => {
-        const t = await a.client.createTask(a.project.id, {
-          title,
-          outcome: `${title}, done`,
-          acceptanceCriteria: [],
-          riskTier: 1,
-          priority: "normal",
-          status: "ready",
-        });
-        if (pause) {
-          const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
-          await a.client.taskAction(t.id, { version: row?.version ?? 0, action: "pause" });
-        }
-        return t;
-      };
-      await make("Write the season page", false);
-      const tests = await make("Write the season page tests", true);
-      const next = await make(
+      await a.make("Write the season page", false);
+      const tests = await a.make("Write the season page tests", true);
+      const next = await a.make(
         "Build kite/season.html with month filter and Next club day line",
         true,
       );
-      const resumeOf = (title: string) =>
-        `Resume "${title}"? It is ready again. It runs at your next Start.`;
-      // Before (review probe): the ready task's exact title read back Resume of the paused
-      // "Write the season page tests", and "the next task" read back Resume of the task whose
-      // title holds "Next".
+      // Before (review probe): the ready task's exact title resumed the paused "Write the
+      // season page tests", and "the next task" the task whose title holds "Next".
       for (const line of [
         'go on with "Write the season page"',
         "go on with the next task",
@@ -11772,17 +11678,13 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
       ]) {
         const before = a.chatCalls.length;
         const r = await a.chat(line);
-        const readback = r.pendingConfirmation?.readback ?? "";
-        expect(readback, line).not.toBe(resumeOf(tests.title));
-        expect(readback, line).not.toBe(resumeOf(next.title));
+        expect(r.actions, line).toEqual([]);
+        expect(r.pendingConfirmation, line).toBeNull();
         expect(a.chatCalls.length, `${line} -> ${r.reply}`).toBeGreaterThan(before);
       }
-      // The paused task's own words still read back its Resume, with no model call.
-      const before = a.chatCalls.length;
-      const r = await a.chat("carry on with the season page tests task");
-      expect(r.pendingConfirmation?.readback, r.reply).toBe(resumeOf(tests.title));
-      expect(a.chatCalls.length).toBe(before);
-      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      for (const t of [tests, next]) expect(await a.label(t.id)).toBe("Paused by you");
+      // The paused task's own words still resume it, with no model call.
+      await a.resumes("carry on with the season page tests task", tests);
     } finally {
       await a.rt.close();
     }
@@ -11791,194 +11693,82 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
   it("U-105 (F13), join review: 'go on with' words two paused tasks share are answered with both titles, as a task command's refusal names them, with no model call", async () => {
     const a = await world();
     try {
-      const make = async (title: string, pause: boolean) => {
-        const t = await a.client.createTask(a.project.id, {
-          title,
-          outcome: `${title}, done`,
-          acceptanceCriteria: [],
-          riskTier: 1,
-          priority: "normal",
-          status: "ready",
-        });
-        if (pause) {
-          const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
-          await a.client.taskAction(t.id, { version: row?.version ?? 0, action: "pause" });
-        }
-      };
-      await make("Write the season page", false);
-      await make("Write the season page tests", true);
-      await make("Write the season page draft", true);
+      await a.make("Write the season page", false);
+      await a.make("Write the season page tests", true);
+      const draft = await a.make("Write the season page draft", true);
       // Before: the line went to the model, as it does when the words name one ready task too.
       const before = a.chatCalls.length;
       const r = await a.chat("go on with the season page");
       expect(r.reply).toBe(
         '2 paused tasks match "season page": "Write the season page tests" and "Write the season page draft". Say more of the title, for example "Write the season page tests".',
       );
-      expect(r.pendingConfirmation ?? null).toBeNull();
+      expect(r.pendingConfirmation).toBeNull();
+      expect(r.actions).toEqual([]);
       expect(a.chatCalls.length).toBe(before);
       // More of the title picks one.
-      const one = await a.chat("go on with the season page draft");
-      expect(one.pendingConfirmation?.readback, one.reply).toBe(
-        'Resume "Write the season page draft"? It is ready again. It runs at your next Start.',
-      );
-      expect(a.chatCalls.length).toBe(before);
-      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      await a.resumes("go on with the season page draft", draft);
     } finally {
       await a.rt.close();
     }
   }, 60_000);
 
-  it("U-105 (F13), join review: a 'go on' line the app leaves to the model ('go ahead with \"X\"', 'Let's continue with \"X\"', 'go on with it'), whose answer claims or asks a change in words, reads that the one paused task is paused with its Resume read-back, not the guard's 'Nothing changed'", async () => {
+  // ADR 0129: the model's words stay as it wrote them; under a claim no command made, the app
+  // says once that it changed nothing. "that" and "it" after the model proposed something else
+  // are the model's to read, so the paused task is never resumed for them.
+  it("U-105 (F13), join review: a 'go on' line the app leaves to the model ('go ahead with \"X\"', 'go on with it', 'go ahead with that'), whose answer claims the change, says that nothing changed; an ask in words stands alone; the paused task stays paused", async () => {
     const a = await world();
     try {
-      const make = async (title: string, pause: boolean) => {
-        const t = await a.client.createTask(a.project.id, {
-          title,
-          outcome: `${title}, done`,
-          acceptanceCriteria: [],
-          riskTier: 1,
-          priority: "normal",
-          status: "ready",
-        });
-        if (pause) {
-          const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
-          await a.client.taskAction(t.id, { version: row?.version ?? 0, action: "pause" });
-        }
-        return t;
-      };
       const TITLE = "Add a short note on the season page to README.md";
-      await make(TITLE, true);
-      await make("Write the season page", false);
+      const t = await a.make(TITLE, true);
+      await a.make("Write the season page", false);
       // The chat model claims the change, or asks for a yes in words, with no tool call: what
-      // the live model did with such lines (10 Dec 2026), on every call of the turn.
+      // the live model did with such lines (10 Dec 2026).
       const CLAIM = "I have resumed it; it runs at your next Start.";
       const ASKS = "Shall I resume it? Say yes and I will.";
+      const PROPOSES = "Shall I add the criterion?";
       let say = "";
       const model = new FakeProvider({
         clock: new SystemClock(),
         latency: "none",
         onNoMatch: "echo",
-        replies: [
-          { ...textReply(CLAIM), when: () => say === CLAIM, times: 99 },
-          { ...textReply(ASKS), when: () => say === ASKS, times: 99 },
-        ],
+        replies: [CLAIM, ASKS, PROPOSES].map((words) => ({
+          ...textReply(words),
+          when: () => say === words,
+          times: 99,
+        })),
       });
-      const stream = a.provider.stream.bind(a.provider);
-      a.provider.stream = (req) =>
-        say && detectRole(req).role === "chat" ? model.stream(req) : stream(req);
-      const SAID = `"${TITLE}" is paused. Resume "${TITLE}"? It is ready again. It runs at your next Start.`;
-      // Before: "Nothing changed, and nothing waits for your yes. ..." with Make this a task.
-      for (const [line, words] of [
-        [`go ahead with "${TITLE}"`, CLAIM],
-        [`Let's continue with "${TITLE}"`, ASKS],
-        ["go on with it", CLAIM],
+      a.provider.stream = (req) => model.stream(req);
+      const NOTHING = `${CLAIM}\n\n${NOTHING_CHANGED_LINE}`;
+      for (const [line, words, reply] of [
+        [`go ahead with "${TITLE}"`, CLAIM, NOTHING],
+        [`Let's continue with "${TITLE}"`, ASKS, ASKS],
+        ["go on with it", CLAIM, NOTHING],
+        ["the season page task should also check the dates, can you add that?", PROPOSES, PROPOSES],
+        ["go ahead with that", CLAIM, NOTHING],
+        ["proceed with it", CLAIM, NOTHING],
+        ["go on with that", CLAIM, NOTHING],
       ] as const) {
         say = words;
+        const before = model.calls.length;
         const r = await a.chat(line);
-        expect(r.reply, line).toBe(SAID);
-        expect(r.pendingConfirmation?.readback, line).toBe(
-          `Resume "${TITLE}"? It is ready again. It runs at your next Start.`,
-        );
-        say = "";
-        expect((await a.chat("no")).reply, line).toBe("Cancelled; nothing was changed.");
+        expect(r.reply, line).toBe(reply);
+        expect(r.pendingConfirmation, line).toBeNull();
+        expect(r.actions, line).toEqual([]);
+        // One answer: no second call that asks the model to put it right.
+        expect(model.calls.length - before, line).toBe(1);
       }
-      // A line that asks for more, and "it" with two paused tasks, keep the guard's line.
-      say = CLAIM;
-      const more = await a.chat("go ahead and add a line about the club days to it");
-      expect(more.reply).toBe(
-        "Nothing changed, and nothing waits for your yes. Say it again to try once more.",
-      );
-      await make("Write the season page tests", true);
-      const two = await a.chat("go on with it");
-      expect(two.reply).toBe(
-        "Nothing changed, and nothing waits for your yes. Say it again to try once more.",
-      );
-      expect(two.pendingConfirmation ?? null).toBeNull();
+      expect(await a.label(t.id)).toBe("Paused by you");
     } finally {
       await a.rt.close();
     }
   }, 60_000);
 
-  it("U-105 (F13), join review: 'go ahead with that' (or 'proceed with it') after the model proposed something else, whose answer claims the change, keeps the guard's 'Nothing changed' with one task paused; 'go on with that' and a line naming the paused task still read back its Resume", async () => {
-    const a = await world();
-    try {
-      const make = async (title: string, pause: boolean) => {
-        const t = await a.client.createTask(a.project.id, {
-          title,
-          outcome: `${title}, done`,
-          acceptanceCriteria: [],
-          riskTier: 1,
-          priority: "normal",
-          status: "ready",
-        });
-        if (pause) {
-          const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
-          await a.client.taskAction(t.id, { version: row?.version ?? 0, action: "pause" });
-        }
-        return t;
-      };
-      const TITLE = "Add a short note on the season page to README.md";
-      await make(TITLE, true);
-      await make("Write the season page", false);
-      // The model proposes a change of its own, then claims it in words with no tool call.
-      const PROPOSES = "Shall I add the criterion?";
-      const CLAIM = "I have added the criterion to the season page task.";
-      let say = "";
-      const model = new FakeProvider({
-        clock: new SystemClock(),
-        latency: "none",
-        onNoMatch: "echo",
-        replies: [
-          { ...textReply(PROPOSES), when: () => say === PROPOSES, times: 99 },
-          { ...textReply(CLAIM), when: () => say === CLAIM, times: 99 },
-        ],
-      });
-      const stream = a.provider.stream.bind(a.provider);
-      a.provider.stream = (req) =>
-        say && detectRole(req).role === "chat" ? model.stream(req) : stream(req);
-      const NOTHING =
-        "Nothing changed, and nothing waits for your yes. Say it again to try once more.";
-      for (const line of ["go ahead with that", "proceed with it"]) {
-        say = PROPOSES;
-        await a.chat(
-          `the season page task should also check that the page shows the dates, can you add that?`,
-        );
-        say = CLAIM;
-        const r = await a.chat(line);
-        // Before: '"…" is paused. Resume "…"? …' about a task the line never meant.
-        expect(r.reply, line).toBe(NOTHING);
-        expect(r.pendingConfirmation ?? null, line).toBeNull();
-      }
-      // Going on with "that", or naming the paused task, is still read as its Resume.
-      const SAID = `"${TITLE}" is paused. Resume "${TITLE}"? It is ready again. It runs at your next Start.`;
-      for (const line of ["go on with that", `go ahead with "${TITLE}"`]) {
-        say = CLAIM;
-        const r = await a.chat(line);
-        expect(r.reply, line).toBe(SAID);
-        say = "";
-        expect((await a.chat("no")).reply, line).toBe("Cancelled; nothing was changed.");
-      }
-    } finally {
-      await a.rt.close();
-    }
-  }, 60_000);
-
-  it("U-105 (F13), review: other ways to say 'go on with' the paused task read back its Resume with no model call: the task quoted after 'the task', a quote then 'task', the title unquoted, a quote then 'now', a few words of the title then 'task now'", async () => {
+  it("U-105 (F13), review: other ways to say 'go on with' the paused task resume it with no model call: the task quoted after 'the task', a quote then 'task', the title unquoted, a quote then 'now', a few words of the title then 'task now'", async () => {
     const a = await world();
     try {
       // The real paused task of 10 Dec 2026; its title starts with "Add".
       const TITLE = "Add a short note on the season page to README.md";
-      const t = await a.client.createTask(a.project.id, {
-        title: TITLE,
-        outcome: "README.md has a short section on the 2027 season page",
-        acceptanceCriteria: [],
-        riskTier: 1,
-        priority: "normal",
-        status: "ready",
-      });
-      const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
-      await a.client.taskAction(t.id, { version: row?.version ?? 0, action: "pause" });
-      const READBACK = `Resume "${TITLE}"? It is ready again. It runs at your next Start.`;
+      const t = await a.make(TITLE, true);
       // Before (review probes): the first three went to the model; 'continue with "…" now' and
       // the last line answered 'Not done: no task matches …'.
       for (const line of [
@@ -11992,19 +11782,14 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
         `go on with "${TITLE}", thanks`,
         `carry on with "${TITLE}", please`,
         `continue with "${TITLE}", now`,
-      ]) {
-        const before = a.chatCalls.length;
-        const r = await a.chat(line);
-        expect(r.pendingConfirmation?.readback, `${line} -> ${r.reply}`).toBe(READBACK);
-        expect(a.chatCalls.length, line).toBe(before);
-        expect((await a.chat("no")).reply, line).toBe("Cancelled; nothing was changed.");
-      }
+      ])
+        await a.resumes(line, t);
     } finally {
       await a.rt.close();
     }
   }, 60_000);
 
-  it("U-105 (F6), review: a long criterion or outcome with words added at its end is quoted from where it changes, the shared start cut to '…', so the new words show in the read-back, the done line and the drawer's Edit", async () => {
+  it("U-105 (F6), review: a long criterion or outcome with words added at its end is quoted from where it changes, the shared start cut to '…', so the new words show in the done line and the drawer's Edit", async () => {
     const a = await world();
     try {
       // The real task, criteria and outcome of 10 Dec 2026 (read from the app's data).
@@ -12027,46 +11812,44 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
         priority: "normal",
         status: "ready",
       });
-      const update = (input: Record<string, unknown>) =>
-        a.chat(`tool: task_update ${JSON.stringify({ task: S, ...input })}`);
+      const update = (input: Record<string, unknown>, words: string) => a.edits(S, input, words);
+      const now = async () => {
+        const row = (await a.client.task(t.id)).task;
+        return [row.outcome, row.acceptanceCriteria];
+      };
       const ADDED = "; 'All months' is shown first and selected when the page opens";
       const longer = CRITERIA.map((c) => (c === MONTH ? `${MONTH}${ADDED}` : c));
       // Before: 'the criterion "A labelled month filter has 'All months' plus March to…" to "A
       // labelled month filter has 'All months' plus March to October; picking a month shows
       // only that…"', neither with the new words.
       const WORDS = `the criterion "…not a style attribute" to "…not a style attribute${ADDED}"`;
-      const changed = await update({ acceptance_criteria: longer });
-      expect(changed.pendingConfirmation?.readback).toBe(`Change "${S}": ${WORDS}?`);
-      expect((await a.chat("yes")).reply).toBe(`Changed "${S}": ${WORDS}.`);
-      // What done looks like with a sentence added at its end: before, the read-back quoted the
-      // old outcome's first 120 characters word for word.
+      await update({ acceptance_criteria: longer }, WORDS);
+      expect(await now()).toEqual([OUTCOME, longer]);
+      // What done looks like with a sentence added at its end: before, the line quoted the old
+      // outcome's first 120 characters word for word.
       const OUTCOME_WORDS =
         "what done looks like to \"…the person said yes. The month filter shows 'All months' first and selects it when the page opens\"";
-      const outcome = await update({
-        outcome: `${OUTCOME} The month filter shows "All months" first and selects it when the page opens.`,
-      });
-      expect(outcome.pendingConfirmation?.readback).toBe(`Change "${S}": ${OUTCOME_WORDS}?`);
-      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      const added = `${OUTCOME} The month filter shows "All months" first and selects it when the page opens.`;
+      await (await update({ outcome: added }, OUTCOME_WORDS))();
       // The live edit replaced the whole outcome: quoted from its start, as before. Join review:
       // it dropped the calendar links, the email and the leaders, and the line now says that
       // the old words go, cut as an old criterion is (60 characters).
-      const rewritten = await update({
-        outcome:
-          'Build kite/season.html with a month filter that has an "All months" choice, shown first and selected when the page opens, plus a Next club day line.',
-      });
-      expect(rewritten.pendingConfirmation?.readback).toBe(
-        `Change "${S}": what done looks like to "Build kite/season.html with a month filter that has an 'All months' choice, shown first and selected when the page…", removing "kite/season.html, with its logic in a plain…"?`,
+      const rewritten = await update(
+        {
+          outcome:
+            'Build kite/season.html with a month filter that has an "All months" choice, shown first and selected when the page opens, plus a Next club day line.',
+        },
+        `what done looks like to "Build kite/season.html with a month filter that has an 'All months' choice, shown first and selected when the page…", removing "kite/season.html, with its logic in a plain…"`,
       );
-      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      await rewritten();
       // Its last sentence dropped: the new words from where they change and the dropped ones.
       const LAST =
         " It shows the contact email, and leader first names only if the person said yes.";
       const SHORTER = OUTCOME.replace(LAST, "");
       const DROPPED =
         'what done looks like to "…for each club day", removing "It shows the contact email, and leader first names only if…"';
-      const dropped = await update({ outcome: SHORTER });
-      expect(dropped.pendingConfirmation?.readback).toBe(`Change "${S}": ${DROPPED}?`);
-      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      await (await update({ outcome: SHORTER }, DROPPED))();
+      expect(await now()).toEqual([OUTCOME, longer]);
       // The drawer's Edit (PUT /tasks/:id) says the same words; here the added words go again,
       // the old criterion cut at a word (60 characters), without a dangling "and".
       const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
@@ -12079,9 +11862,9 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
       );
       // The dropped sentence through the drawer, with a criterion added: the outcome's words
       // come last, so what goes cannot be read as the new criterion.
-      const now = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
+      const latest = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
       const both = await a.client.updateTask(t.id, {
-        version: now?.version ?? 0,
+        version: latest?.version ?? 0,
         outcome: SHORTER,
         acceptanceCriteria: [...CRITERIA, "Each club day has an Add to calendar link"],
       });
@@ -12124,6 +11907,473 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
       );
     } finally {
       await a.rt.close();
+    }
+  }, 60_000);
+});
+
+/**
+ * D10 (the owner, 2026-12-22; ADR 0129): what a line in Chat does at once, with its Undo, and
+ * what it asks first with Yes and No, through POST /chat on the real daemon.
+ */
+describe("D10: small changes from Chat happen at once with Undo, important ones ask first", () => {
+  async function world() {
+    const w = await composeWithRolePlayer({});
+    const me = await w.client.me();
+    const agentId = (await w.client.agents())[0]?.id ?? "";
+    const project = await w.client.createProject({ name: "Garden club", goal: "A page" });
+    const chat = (text: string, card?: string) =>
+      w.client.chat({
+        humanId: me.id,
+        agentId,
+        projectId: project.id,
+        projectTab: true,
+        text,
+        source: "text",
+        ...(card ? { card } : {}),
+      });
+    /** The Yes button under a question, as the chat sends it. */
+    const press = (card: string) => chat("yes", card);
+    const make = (title: string, riskTier = 2) =>
+      w.client.createTask(project.id, {
+        title,
+        outcome: `${title}, done`,
+        acceptanceCriteria: ["it reads well", "it has no broken link"],
+        riskTier,
+        priority: "normal",
+        status: "ready",
+        budgetUsdMicro: 1_000_000,
+      });
+    /** What the Tasks tab reads of every task, by title. */
+    const rows = async () =>
+      Object.fromEntries(
+        (await w.client.tasks(project.id)).map((t) => [
+          t.title,
+          [
+            t.status,
+            t.display?.label,
+            t.priority,
+            t.riskTier,
+            t.budget.usdMicro,
+            [...t.dependsOn].sort(),
+          ],
+        ]),
+      );
+    return { ...w, project, chat, press, make, rows };
+  }
+  const update = (input: Record<string, unknown>) =>
+    `tool: task_update ${JSON.stringify({ task: "Write the FAQ", ...input })}`;
+
+  it("adding, editing, pausing, resuming, what a task waits for, reopening a cancelled or a failed one: done at once, and Undo puts back what was there", async () => {
+    const a = await world();
+    try {
+      await a.make("Write the README");
+      const faq = await a.make("Write the FAQ");
+      const old = await a.make("Write the old page");
+      const row = (await a.client.task(old.id)).task;
+      await a.client.transitionTask(old.id, {
+        version: row.version,
+        to: "cancelled",
+        reason: "not needed",
+      });
+      const broken = await a.make("Write the map page");
+      await a.rt.store.task.patch(broken.id, { status: "failed", reason: "The tests failed." });
+      const now = async (id: string) => (await a.client.task(id)).task;
+      for (const [line, kind, sentence, seen] of [
+        [
+          "add a task: write the changelog",
+          "task.create",
+          'Added "Write the changelog" to Garden club. It runs at your next Start.',
+          async () => (await a.client.tasks(a.project.id)).at(-1)?.title === "Write the changelog",
+        ],
+        [
+          update({ priority: "high" }),
+          "task.update",
+          'Changed "Write the FAQ": priority to High.',
+          async () => (await now(faq.id)).priority === "high",
+        ],
+        [
+          update({ risk_tier: 3 }),
+          "task.update",
+          'Changed "Write the FAQ": review level to Full review and your sign-off.',
+          async () => (await now(faq.id)).riskTier === 3,
+        ],
+        [
+          update({ budget_usd_micro: 500_000 }),
+          "task.update",
+          'Changed "Write the FAQ": budget to $0.50.',
+          async () => (await now(faq.id)).budget.usdMicro === 500_000,
+        ],
+        [
+          "make the FAQ task depend on the README task",
+          "task.dependencies",
+          '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start.',
+          async () => (await now(faq.id)).dependsOn.length === 1,
+        ],
+        [
+          "reopen the old page task",
+          "task.reopen",
+          'Reopened "Write the old page": it is ready again. It runs at your next Start.',
+          async () => (await now(old.id)).status === "ready",
+        ],
+        [
+          'tool: task_reopen {"task": "Write the map page"}',
+          "task.reopen",
+          '"Write the map page" is ready to try again. It runs at your next Start.',
+          async () => (await now(broken.id)).status === "ready",
+        ],
+        [
+          "pause the FAQ task",
+          "task.pause",
+          'Paused "Write the FAQ": no session runs it until you press Resume.',
+          async () => (await now(faq.id)).status === "needs_human",
+        ],
+      ] as const) {
+        const before = await a.rows();
+        const r = await a.chat(line);
+        expect(r.pendingConfirmation, line).toBeNull();
+        expect(
+          r.actions.map((x) => [x.kind, x.summary]),
+          `${line} -> ${r.reply}`,
+        ).toEqual([[kind, sentence]]);
+        expect(await seen(), line).toBe(true);
+        expect((await a.client.undoChange(r.actions[0]?.undoToken ?? "")).status, line).toBe(
+          "done",
+        );
+        const after = await a.rows();
+        // An added task is cancelled by its Undo; everything else is as it was.
+        if (kind === "task.create") {
+          expect(after["Write the changelog"]?.[0], line).toBe("cancelled");
+          delete after["Write the changelog"];
+        }
+        expect(after, line).toEqual(before);
+      }
+      // Resume, on a paused task.
+      await a.chat("pause the FAQ task");
+      const resumed = await a.chat("resume the FAQ task");
+      expect(resumed.pendingConfirmation).toBeNull();
+      expect(resumed.reply).toBe('"Write the FAQ" is ready again. It runs at your next Start.');
+      expect((await now(faq.id)).status).toBe("ready");
+      await a.client.undoChange(resumed.actions[0]?.undoToken ?? "");
+      expect((await now(faq.id)).status).toBe("needs_human");
+      expect(await a.client.pendingCommands()).toEqual([]);
+    } finally {
+      await a.rt.close();
+    }
+  }, 90_000);
+
+  it("cancelling a task, a done task's redo, a raised budget, no budget of its own, a lower review level, a split, a start: read back with Yes and No, and No leaves everything as it was", async () => {
+    const a = await world();
+    try {
+      await a.make("Write the FAQ");
+      const readme = await a.make("Write the README");
+      await a.rt.store.task.patch(readme.id, { status: "done" });
+      // A light review needs no Docker, so a session has work.
+      await a.make("Write the plan", 1);
+      const before = await a.rows();
+      const sessions = async () => (await a.rt.store.session.forProject(a.project.id)).length;
+      const started = await sessions();
+      for (const [line, readback] of [
+        ["cancel the FAQ task", /^Cancel "Write the FAQ"\? Drops it\.$/],
+        ["redo the README task", /^Redo "Write the README"\? It runs at your next Start\.$/],
+        [update({ budget_usd_micro: 2_000_000 }), /^Change "Write the FAQ": budget to \$2\.00\?$/],
+        [update({ budget_usd_micro: 0 }), /^Change "Write the FAQ": no budget of its own\?$/],
+        [update({ risk_tier: 1 }), /^Change "Write the FAQ": review level to Light review\?$/],
+        // One edit that also raises the budget is asked as a whole.
+        [
+          update({ priority: "high", budget_usd_micro: 2_000_000 }),
+          /^Change "Write the FAQ": priority to High and budget to \$2\.00\?$/,
+        ],
+        [
+          `tool: task_split ${JSON.stringify({
+            task: "Write the FAQ",
+            parts: [
+              { title: "FAQ words", outcome: "The words", acceptance_criteria: ["it reads well"] },
+              {
+                title: "FAQ links",
+                outcome: "The links",
+                acceptance_criteria: ["it has no broken link"],
+              },
+            ],
+          })}`,
+          /^Split "Write the FAQ" into "FAQ words" and "FAQ links"\?/,
+        ],
+        ["ok, get the agents working on this", /^Start a session/],
+      ] as const) {
+        const r = await a.chat(line);
+        expect(r.pendingConfirmation?.readback ?? `no card: ${r.reply}`, line).toMatch(readback);
+        expect(r.actions, line).toEqual([]);
+        expect(await a.rows(), line).toEqual(before);
+        expect((await a.chat("no")).reply, line).toBe("All right, nothing was changed.");
+        expect(await a.rows(), line).toEqual(before);
+      }
+      expect(await sessions()).toBe(started);
+    } finally {
+      await a.rt.close();
+    }
+  }, 90_000);
+
+  it("ADR 0129: a question asked again after chat asked something else stands once with Yes and No, and its Yes, pressed with its id, makes the change", async () => {
+    const a = await world();
+    try {
+      await a.make("Write the FAQ");
+      const asked = await a.chat("cancel the FAQ task");
+      const id = asked.pendingConfirmation?.id ?? "no question waits";
+      const model = new FakeProvider({
+        clock: new SystemClock(),
+        latency: "none",
+        onNoMatch: "echo",
+        replies: [textReply("One task is ready. Shall I show it?")],
+      });
+      a.provider.stream = (req) => model.stream(req);
+      await a.chat("what is left?");
+      const again = await a.chat("yes");
+      expect(again.pendingConfirmation).toMatchObject({
+        id,
+        readback: 'Cancel "Write the FAQ"? Drops it.',
+      });
+      expect((await a.rows())["Write the FAQ"]?.[0]).toBe("ready");
+      const view = await a.client.conversation(a.project.id);
+      expect(view.waiting?.id).toBe(id);
+      await a.press(id);
+      expect((await a.rows())["Write the FAQ"]?.[0]).toBe("cancelled");
+      // The newest place it was asked in, never the same question twice with a Yes each.
+      expect(view.turns.map((t) => [t.said, t.reply?.waiting])).toEqual([
+        ["cancel the FAQ task", false],
+        ["what is left?", false],
+        ["yes", true],
+      ]);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
+  it("a small change the model makes on a line that is a question is asked first", async () => {
+    const a = await world();
+    try {
+      await a.make("Write the FAQ");
+      const model = new FakeProvider({
+        clock: new SystemClock(),
+        latency: "none",
+        onNoMatch: "echo",
+        replies: [
+          toolReply("task_update", { task: "Write the FAQ", priority: "high" }),
+          textReply("Its priority is Medium."),
+        ],
+      });
+      a.provider.stream = (req) => model.stream(req);
+      const before = await a.rows();
+      const r = await a.chat("why is the FAQ task not at the top?");
+      expect(r.pendingConfirmation?.readback).toBe('Change "Write the FAQ": priority to High?');
+      expect(r.actions).toEqual([]);
+      expect(await a.rows()).toEqual(before);
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
+});
+
+/**
+ * D10 (ADR 0129): the person tells the agent on a task something from Chat while it works. Its
+ * answer comes back to the conversation, and a window that shows another page is told
+ * (`conversation.changed` with `arrived`), through POST /chat, GET /events and
+ * GET /projects/:id/conversation on the real daemon.
+ */
+describe("D10: a message to a task's agent from Chat, and what tells the person of an answer", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes.splice(0)));
+
+  type Told = { projectId: string | null; arrived?: Record<string, unknown> };
+
+  async function open(home: string) {
+    // The daemon starts again on the same home: its own settings folder and its records.
+    const env = { FORERUNNER_HOME: home };
+    const w = await composeWithRolePlayer(
+      {},
+      { env, dirs: appDirs({ env }), stateUrl: `sqlite:${join(home, "state.sqlite")}` },
+    );
+    const me = await w.client.me();
+    const agentId = (await w.client.agents())[0]?.id ?? "";
+    const events = new AbortController();
+    const heard: Told[] = [];
+    const res = await w.client.raw({
+      method: "GET",
+      path: "/events",
+      accept: "text/event-stream",
+      signal: events.signal,
+    });
+    void (async () => {
+      try {
+        for await (const f of readSseStream(res))
+          if (f.event === "conversation.changed") heard.push(JSON.parse(f.data));
+      } catch {
+        // closed at the end of the test
+      }
+    })();
+    const chat = (projectId: string, text: string) =>
+      w.client.chat({ humanId: me.id, agentId, projectId, projectTab: true, text, source: "text" });
+    const close = async () => {
+      events.abort();
+      await settleSessions(w.rt);
+      await w.rt.close();
+    };
+    return { ...w, agentId, heard, chat, close };
+  }
+  const arrivals = (heard: readonly Told[]) => heard.filter((h) => h.arrived);
+
+  it("the message is sent at once, the agent has it at its next step, and its answer stands in the conversation under the line, also after a restart; /events tells it once", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-d10-message-"));
+    homes.push(home);
+    const TITLE = "Write the contact page";
+    const WORDS = "Use the blue logo";
+    const ANSWER = "I use the blue logo.\nThe page is nearly done.";
+    let a = await open(home);
+    let projectId = "";
+    try {
+      const project = await a.client.createProject({
+        name: "Bike shop",
+        goal: "A shop page",
+        autonomyLevel: 2,
+      });
+      projectId = project.id;
+      const task = await a.client.createTask(project.id, {
+        title: TITLE,
+        outcome: "contact.html exists",
+        acceptanceCriteria: [],
+        riskTier: 1,
+        priority: "normal",
+        status: "ready",
+        specialist: "coder",
+      });
+      const answers = new FakeProvider({
+        clock: new SystemClock(),
+        latency: "none",
+        onNoMatch: "echo",
+        replies: [toolReply("answer_person", { text: ANSWER })],
+      });
+      const stream = a.provider.stream.bind(a.provider);
+      let sent: Awaited<ReturnType<DaemonClient["chat"]>> | null = null;
+      let read = 0;
+      a.provider.stream = (req) => {
+        if (detectRole(req).role !== "specialist") return stream(req);
+        // The person writes while the agent makes its first step.
+        if (!sent)
+          return (async function* () {
+            sent = await a.chat(
+              project.id,
+              `tool: note_add ${JSON.stringify({ task: TITLE, text: WORDS })}`,
+            );
+            yield* stream(req);
+          })();
+        const last = JSON.stringify(req.messages.at(-1)?.content ?? "");
+        if (last.includes(WORDS) && read++ === 0) return answers.stream(req);
+        return stream(req);
+      };
+      const started = await a.client.startSession({
+        agentId: a.agentId,
+        projectId: project.id,
+        trigger: "manual",
+      });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await a.client.session(sessionId)).status !== "running",
+        "the session to end",
+        async () => (await a.client.session(sessionId)).status,
+        30_000,
+      );
+      const said = sent as Awaited<ReturnType<DaemonClient["chat"]>> | null;
+      expect(said?.pendingConfirmation).toBeNull();
+      expect(said?.actions.map((x) => [x.kind, x.summary])).toEqual([
+        [
+          "note.add",
+          `Sent to the agent on "${TITLE}": "${WORDS}". It reads this at its next step and answers here. Undo.`,
+        ],
+      ]);
+      expect(read).toBe(1);
+      const view = await a.client.conversation(project.id);
+      const line = view.turns.at(-1);
+      expect(view.agentLines?.map((l) => [l.kind, l.afterTurn, l.taskId, l.title, l.text])).toEqual(
+        [["answer", line?.id, task.id, TITLE, ANSWER]],
+      );
+      // The notice's text is one line.
+      expect(arrivals(a.heard).filter((h) => h.arrived?.from === "agent")).toEqual([
+        {
+          projectId: project.id,
+          arrived: {
+            from: "agent",
+            title: TITLE,
+            text: "I use the blue logo. The page is nearly done.",
+          },
+        },
+      ]);
+    } finally {
+      await a.close();
+    }
+    a = await open(home);
+    try {
+      const again = await a.client.conversation(projectId);
+      expect(again.agentLines?.map((l) => [l.kind, l.afterTurn, l.text])).toEqual([
+        ["answer", again.turns.at(-1)?.id, ANSWER],
+      ]);
+      expect(arrivals(a.heard)).toEqual([]);
+    } finally {
+      await a.close();
+    }
+  }, 90_000);
+
+  it("GET /events tells the model's answer to a typed line as Chat's; a command's own sentence, a spoken line and an answer the person stopped are no news", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-d10-arrived-"));
+    homes.push(home);
+    const a = await open(home);
+    try {
+      const project = await a.client.createProject({ name: "Bike shop", goal: "A shop page" });
+      const me = await a.client.me();
+      await a.chat(project.id, "add a task: write the contact page");
+      await a.client.chat({
+        humanId: me.id,
+        agentId: a.agentId,
+        projectId: project.id,
+        text: "say: Spoken.",
+        source: "voice",
+      });
+      a.bench.chatHoldMs = 600_000;
+      let turnId = "";
+      const pending = streamChat(
+        a.client,
+        {
+          humanId: me.id,
+          agentId: a.agentId,
+          projectId: project.id,
+          projectTab: true,
+          text: "what is left?",
+          source: "text",
+        },
+        { onTurn: (t) => (turnId = t.turnId) },
+      );
+      await eventually(
+        async () => (await a.client.conversation(project.id)).answering?.step === "Thinking…",
+        "the held answer (10 s)",
+        async () => JSON.stringify((await a.client.conversation(project.id)).answering),
+        10_000,
+      );
+      expect(await a.client.stopChatTurn(turnId)).toEqual({ stopped: true });
+      await pending;
+      a.bench.chatHoldMs = 0;
+      expect(arrivals(a.heard)).toEqual([]);
+      const reply = await a.chat(project.id, "say: One task is left.\nIt is ready.");
+      await eventually(
+        async () => arrivals(a.heard).length > 0,
+        "the answer on /events (10 s)",
+        async () => JSON.stringify(a.heard),
+        10_000,
+      );
+      expect(arrivals(a.heard)).toEqual([
+        {
+          projectId: project.id,
+          arrived: { from: "chat", title: null, text: reply.reply.replace(/\s+/g, " ").trim() },
+        },
+      ]);
+    } finally {
+      await a.close();
     }
   }, 60_000);
 });

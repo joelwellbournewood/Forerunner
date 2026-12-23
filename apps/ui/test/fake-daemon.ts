@@ -1,4 +1,16 @@
 import { randomBytes } from "node:crypto";
+import type {
+  AgentLine,
+  AgentMessage,
+  agentLines as daemonAgentLines,
+} from "@forerunner/runtime/conversation/agent-messages";
+import {
+  FAILED_WORDS,
+  stoppedWords,
+  THINKING_STEP,
+  WRAP_UP_STEP,
+} from "@forerunner/runtime/conversation/answer-words";
+import { arrivedText } from "@forerunner/runtime/conversation/chat-turns";
 import {
   AGENT_NAME_GITHUB_LINE,
   defaultAgentName,
@@ -10,7 +22,6 @@ import type {
   BillingOrderSourceView,
   BillingOrderView,
   ChangeLogView,
-  ChatOfferView as ChatOfferViewT,
   ChatReplyView,
   CommandResultJson,
   ConsolidationProposalView,
@@ -395,13 +406,7 @@ import type {
   ModelWatchReportSummary,
   QueueItemView,
 } from "../src/api/contracts.ts";
-import {
-  floorToCents,
-  formatUsd,
-  hasMoreThanTwoDecimals,
-  TWO_DECIMALS,
-  usdWords,
-} from "../src/lib/money.ts";
+import { floorToCents, formatUsd, TWO_DECIMALS, usdWords } from "../src/lib/money.ts";
 import { FULL_REVIEW_SPECIALISTS, FULL_REVIEW_TIER } from "../src/lib/task-actions.ts";
 import { TASK_TRANSITIONS } from "../src/lib/task-transitions.ts";
 import {
@@ -1309,8 +1314,6 @@ export interface FakeDaemonState {
     readback: string;
     keptAt?: string;
     words?: string;
-    /** U-105 (F13): the paused task a "go on with "X"" line's Yes resumes. */
-    resumeTaskId?: string;
   } | null;
   /**
    * As the daemon (review of l4-chat-answers): the line the parser's "Which project: …?" asked
@@ -1325,16 +1328,18 @@ export interface FakeDaemonState {
    */
   nextChatSources: { kind: string; title: string; date: string; link: string | null }[] | null;
   /**
-   * d1109-chat-depth: what the next `/chat` or `/chat/stream` turn does beyond its reply, as the
-   * daemon does it: its step lines (with `reset` on a hand-over), a hold until Stop or Answer now
-   * (`hold`), how deep it went and the lines under it (`footer`, `offer`).
+   * What the next `/chat` or `/chat/stream` turn does beyond its reply, as the daemon does it: its
+   * step lines after "Thinking…", a hold until Stop, Answer now or `answering.release()` (`hold`;
+   * `answering.toStep` sends the next step meanwhile), the line under it (`footer`), and an answer
+   * that throws (`throws`: the stream's error frame, and the turn kept as one that failed).
    */
   nextChatTurn: {
-    steps?: { text: string; reset?: boolean }[];
+    steps?: { text: string }[];
     hold?: boolean;
-    depth?: string;
+    /** Answer now does not end a held answer: the call that runs takes its time. */
+    endsSlowly?: boolean;
     footer?: string | null;
-    offer?: ChatOfferViewT | null;
+    throws?: { code: string; message: string };
     /** C5-left-3: the turn is a hold reply with "Use API key" (the daemon's words). */
     oneOff?: { label: string; explain: string } | null;
     /** C5-left-3: the reply text of this turn (a hold reply, or the answer the press gets). */
@@ -1352,16 +1357,18 @@ export interface FakeDaemonState {
   } | null;
   /** C5-left-3: what the last chat posts asked for: the text and whether it was the one-off. */
   chatPosts: { text: string; oneOff: boolean }[];
-  /** d1109-chat-depth: the turn being answered now (the conversation's `answering`; Stop ends it). */
+  /** The turn being answered now (the conversation's `answering`; Stop ends it). */
   answering: {
     turnId: string;
     key: string;
     step: string | null;
     since: string;
-    depth: string;
     stopped: boolean;
     answeredNow: boolean;
+    endsSlowly: boolean;
     release: () => void;
+    /** The next step of a held answer: the stream's frame, and the conversation's step. */
+    toStep: (text: string) => void;
   } | null;
   /**
    * The conversations as the daemon stores them (design §3.9): one per project (the key is
@@ -1369,6 +1376,19 @@ export interface FakeDaemonState {
    * `GET /projects/:id/conversation` shows it. `/chat` and `/chat/stream` append to them.
    */
   conversations: Map<string, ConversationTurnView[]>;
+  /**
+   * ADR 0129: the person's messages to their tasks' agents, by conversation as above. The view's
+   * `agentLines` are the daemon's own function over them.
+   */
+  agentMessages: Map<string, AgentMessage[]>;
+  /**
+   * What became of a message, as the daemon tells it: kept in its conversation (one with the same
+   * id is replaced), and `conversation.changed`, with the answer when one came (`arrived`).
+   */
+  toAgent: (
+    projectId: string,
+    m: Pick<AgentMessage, "id" | "taskId" | "title" | "text"> & Partial<AgentMessage>,
+  ) => void;
   /**
    * The actions of that scripted reply, e.g. a change with its `undoToken` (the change log id),
    * as the daemon answers a chat command that ran (U-074).
@@ -1701,6 +1721,20 @@ function checkFakeDependencies(
  * daemon's (before, a copy: 5_000_000).
  */
 const FAKE_SESSION_CAP_USD_MICRO = defaultSessionCapUsdMicro();
+
+/**
+ * What the daemon says to a yes or a no that answers no waiting question (ADR 0129), its words
+ * (`fake-daemon-streams.test.ts` holds them to the daemon's: the page cannot load its module).
+ */
+export const YES_REPLIES = {
+  toWhat:
+    'Yes to what? Nothing is waiting for your yes. Say what you want done, for example "run it now" to start a session.',
+  pressedEarlier: "That question no longer waits for an answer, so nothing changed. This one does:",
+  expired:
+    "The change I asked about expired before your yes, so nothing was changed. Ask again if you still want it.",
+  answered: (where: "inbox" | "elsewhere", said: "yes" | "no") =>
+    `You already answered the change I asked about${where === "inbox" ? " in the Inbox" : ""}: you said ${said}. Nothing else is waiting for your yes.`,
+};
 
 /**
  * The daemon's start check (U-040) over the fake's tasks: ready tasks by priority, those whose
@@ -2397,10 +2431,9 @@ function bodyRefused(c: Context, error: { message: string; issues: Array<{ messa
 
 /**
  * A01 fixup1, as the commands' schemas (`budget.set` amountUsd, `session.start` budgetUsd, a
- * task's `budget_usd_micro`, a monthly job's `budget_usd`, `chat_ask_above`): an amount with more than
- * two decimals is refused in the one sentence before anything else is read. Before, the fake
- * refused it only for chat_ask_above, so a screen could pass against the fake with a 0.015 the
- * daemon refuses.
+ * task's `budget_usd_micro`, a monthly job's `budget_usd`): an amount with more than two decimals
+ * is refused in the one sentence before anything else is read. Before, the fake took it, so a
+ * screen could pass against the fake with a 0.015 the daemon refuses.
  */
 function commandUsdProblem(name: string, params: Record<string, unknown>): string | null {
   const off = (v: unknown) => typeof v === "number" && numberHasMoreThanTwoDecimals(v);
@@ -2416,10 +2449,48 @@ function commandUsdProblem(name: string, params: Record<string, unknown>): strin
     const v = params.value as { budget_usd?: unknown } | null | undefined;
     if ((params.key === "calibration" || params.key === "handover") && off(v?.budget_usd))
       return TWO_DECIMALS;
-    if (params.key === "chat_ask_above" && off(params.value)) return TWO_DECIMALS;
   }
   return null;
 }
+
+/**
+ * The daemon's `agentLines` (packages/runtime/src/conversation/agent-messages.ts), which a page
+ * cannot load (it reads the state package). fake-daemon-streams.test.ts holds the two to the same
+ * lines.
+ */
+export const agentLines: typeof daemonAgentLines = (messages, turns) => {
+  const lines = messages.flatMap((m): AgentLine[] => {
+    const line = (kind: AgentLine["kind"], at: string, text: string): AgentLine => ({
+      id: `${kind}:${m.id}`,
+      at,
+      afterTurn: turns.findLast((t) => t.at <= at)?.transcriptId ?? null,
+      kind,
+      taskId: m.taskId,
+      title: m.title,
+      text,
+    });
+    const done = m.taskStatus === "done";
+    return [
+      ...(m.missed
+        ? [
+            line(
+              "missed",
+              m.sentAt,
+              `"${m.title}" was ${done ? "finished" : "cancelled"} before the agent read this. Ask me to ${done ? "redo" : "reopen"} it with your message, or to add a task for it.`,
+            ),
+          ]
+        : []),
+      ...(m.readAt && !m.answer
+        ? [line("read", m.readAt, `The agent on "${m.title}" read your message.`)]
+        : []),
+      ...(m.answer && m.answeredAt ? [line("answer", m.answeredAt, m.answer)] : []),
+    ];
+  });
+  const oldest = turns[0]?.at;
+  return lines
+    .filter((l) => !oldest || l.at >= oldest)
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+};
 
 export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const token = options.token ?? randomBytes(16).toString("hex");
@@ -2527,6 +2598,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     chatPosts: [],
     answering: null,
     conversations: new Map(),
+    agentMessages: new Map(),
+    toAgent: () => undefined,
     nextChatActions: null,
     listeners: new Set(),
     timers: new Set(),
@@ -3032,8 +3105,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.holdSessions = body.hold === true;
     return c.json({ ok: true });
   });
-  // d1109-chat-depth: what the next chat turn does beyond its reply (its steps, a hold until
-  // Stop, its depth, footer and offer), for a browser test.
+  // What the next chat turn does beyond its reply (its steps, a hold until Stop, its footer), for
+  // a browser test.
   app.post("/__test/next-chat-turn", async (c) => {
     state.nextChatTurn = (await c.req.json()) as FakeDaemonState["nextChatTurn"];
     return c.json({ ok: true });
@@ -6597,11 +6670,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const startedSessions = new Map<string, string>();
   /** fixup-l4-starts-carried: the wait a start kept from chat replaced, by its id (its Undo). */
   const keptBefore = new Map<string, FakeDaemonState["credentialWaitNow"][string]>();
+  /** The change each turn read back, by the turn's id (the daemon keeps it on the reply's row). */
+  const askedIn = new Map<string, string>();
+  /** Whether the last `chatReply` was the model's, whose first step is "Thinking…" (ADR 0129). */
+  let askedModel = false;
   const chatReply = (
     text: string,
     projectId: string | undefined,
     projectTab = false,
+    card?: string,
+    shown?: string | null,
   ): ChatReplyView => {
+    askedModel = false;
     // As the daemon (U-056): the recorded active project is every channel's; a project's own
     // Chat tab wins for its turn only, and the reply names the active project, not the tab's.
     const active = () => state.projects.find((p) => p.active)?.id ?? null;
@@ -6725,42 +6805,40 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         actions: [{ kind: "task.create", summary: sentence, id: entry.id, undoToken: entry.id }],
       };
     }
+    // As the daemon (ADR 0129): the press of Yes or No names the change it stands under (`card`)
+    // and answers that one or none; a typed yes answers the question right above it, so after
+    // another question it is asked again.
+    const conversation = state.conversations.get(projectId ?? "") ?? [];
+    const asksAgain = (words: string): ChatReplyView => {
+      const { id, readback } = state.pendingConfirmation ?? { id: "", readback: "" };
+      return {
+        ...base,
+        reply: `${words}${readback}`,
+        pendingConfirmation: {
+          id,
+          readback,
+          estimate: money(4_000_000),
+          commands: ["session.start"],
+          decision: "needs_yes",
+        },
+      };
+    };
+    if (state.pendingConfirmation && card && card !== state.pendingConfirmation.id)
+      return asksAgain(`${YES_REPLIES.pressedEarlier} `);
+    const before = conversation.at(-1);
+    if (
+      state.pendingConfirmation &&
+      !card &&
+      lower === "yes" &&
+      ((shown !== undefined && shown !== state.pendingConfirmation.id) ||
+        (before?.reply &&
+          askedIn.get(before.id) !== state.pendingConfirmation.id &&
+          before.reply.text.includes("?")))
+    )
+      return asksAgain("");
     if (state.pendingConfirmation && lower === "yes") {
       const confirmed = state.pendingConfirmation;
       state.pendingConfirmation = null;
-      // U-105 (F13), as the daemon's task.resume from the chat: the task is ready again, with
-      // the change's sentence and its Undo.
-      const resumed = confirmed.resumeTaskId
-        ? state.tasks.find((t) => t.id === confirmed.resumeTaskId)
-        : undefined;
-      if (resumed) {
-        const from = resumed.status;
-        resumed.status = "ready";
-        state.taskMeta.pausedByPerson.delete(resumed.id);
-        resumed.reason = "Resumed by you";
-        touch(resumed);
-        const sentence = `"${resumed.title}" is ready again. It runs at your next Start.`;
-        const entry = pushChange({
-          commands: [
-            { name: "task.resume", params: { task: resumed.id, project: resumed.projectId } },
-          ],
-          before: { task_id: resumed.id, status: from, title: resumed.title },
-          after: { task_id: resumed.id, status: "ready", title: resumed.title },
-          scope: "project",
-          projectId: resumed.projectId,
-          source: "chat",
-          wordsUsed: confirmed.words ?? line,
-          sentence,
-          reversible: true,
-        });
-        return {
-          ...base,
-          reply: sentence,
-          actions: [
-            { kind: "task.resume", summary: sentence, id: confirmed.id, undoToken: entry.id },
-          ],
-        };
-      }
       // l4-starts-carried (L4a-left-5), as the daemon: a start kept for the credential's reset
       // starts no session now; the wait reads as the person's kept Start (Cancel drops it).
       if (confirmed.keptAt && turnProject) {
@@ -6827,17 +6905,23 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       state.pendingConfirmation = null;
       return { ...base, reply: "Cancelled. Nothing was started." };
     }
-    // A "yes" with nothing waiting never reaches the model (the daemon's `YES_TO_WHAT_REPLY`).
-    if (!state.pendingConfirmation && lower === "yes") {
-      // l4-chat-answers (L4-chat-102): the line names a next step.
+    // A "yes" with nothing waiting never reaches the model (the daemon's `nothingWaitingReply`):
+    // "Yes to what?" unless the last question here was answered elsewhere or expired.
+    if (!state.pendingConfirmation && (card || lower === "yes")) {
+      const last = conversation.findLast((t) => t.reply?.readback);
+      const open = last?.reply?.card === "waiting" ? (askedIn.get(last.id) ?? null) : null;
+      const answer = state.requests.find((r) => r.id === open)?.answer;
       return {
         ...base,
-        reply:
-          'Yes to what? Nothing is waiting for your yes. Say what you want done, for example "run it now" to start a session.',
+        reply: !open
+          ? YES_REPLIES.toWhat
+          : answer === "yes" || answer === "no"
+            ? YES_REPLIES.answered("inbox", answer)
+            : YES_REPLIES.expired,
       };
     }
     // U-105 (F13), as the daemon's `goOnTaskOf` with a task the person paused: 'go on with "X"'
-    // after words that only tell is read back as the Resume, with no model call.
+    // after words that only tell resumes it at once, with Undo (D10), with no model call.
     // "now", "please", "thanks" after it, with or without a comma (join review), as the daemon.
     const goOn =
       /(?:^|[,;.!]\s*)(?:go\s+on|carry\s+on|continue)\s+with\s+"([^"]+)"(?:(?:\s*,\s*|\s+)(?:now|then|please|again|for\s+me|thanks|thank\s+you|as\s+planned))*[.!]?$/i.exec(
@@ -6853,19 +6937,32 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           )
         : undefined;
     if (pausedTask) {
-      const id = nextId("confirm");
-      const readback = `Resume "${pausedTask.title}"? It is ready again. It runs at your next Start.`;
-      state.pendingConfirmation = { id, readback, words: line, resumeTaskId: pausedTask.id };
+      const from = pausedTask.status;
+      pausedTask.status = "ready";
+      state.taskMeta.pausedByPerson.delete(pausedTask.id);
+      pausedTask.reason = "Resumed by you";
+      touch(pausedTask);
+      const sentence = `"${pausedTask.title}" is ready again. It runs at your next Start.`;
+      const entry = pushChange({
+        commands: [
+          {
+            name: "task.resume",
+            params: { task: pausedTask.id, project: pausedTask.projectId },
+          },
+        ],
+        before: { task_id: pausedTask.id, status: from, title: pausedTask.title },
+        after: { task_id: pausedTask.id, status: "ready", title: pausedTask.title },
+        scope: "project",
+        projectId: pausedTask.projectId,
+        source: "chat",
+        wordsUsed: line,
+        sentence,
+        reversible: true,
+      });
       return {
         ...base,
-        reply: readback,
-        pendingConfirmation: {
-          id,
-          readback,
-          estimate: money(0),
-          commands: ["task.resume"],
-          decision: "needs_yes",
-        },
+        reply: sentence,
+        actions: [{ kind: "task.resume", summary: sentence, id: entry.id, undoToken: entry.id }],
       };
     }
     // "stop everything" is Stop all and "resume" lifts it, as the daemon's session.stop (scope
@@ -6893,6 +6990,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       };
     }
     if (state.nextChatReply !== null) {
+      askedModel = true;
       const reply = state.nextChatReply;
       const actions = state.nextChatActions ?? [];
       const sources = state.nextChatSources;
@@ -7020,6 +7118,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         link: { ...NO_MODEL_CHAT_LINK },
       };
     }
+    askedModel = true;
     return {
       ...base,
       reply: `${project ? `${project.name}: ` : ""}you asked "${text.trim()}". The last session opened PR #12; one question waits in the inbox.`,
@@ -7039,17 +7138,27 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (last?.id === body.heldTurn && last.reply?.oneOff && last.said.trim() === body.text.trim())
       state.conversations.set(key, turns.slice(0, -1));
   };
-  const keepTurn = (body: ChatRequestBody, reply: ChatReplyView, failed = false): ChatReplyView => {
+  /** `closed`: the change this line's yes or no answered (its id), if any. */
+  const keepTurn = (
+    body: ChatRequestBody,
+    reply: ChatReplyView,
+    failed = false,
+    closed: string | null = null,
+  ): ChatReplyView => {
     const key = body.projectId ?? "";
     const turns = state.conversations.get(key) ?? [];
     const readback = reply.pendingConfirmation?.readback ?? null;
-    const text =
-      readback && reply.reply.startsWith(readback)
+    if (reply.pendingConfirmation) askedIn.set(reply.transcriptId, reply.pendingConfirmation.id);
+    const text = !readback
+      ? reply.reply
+      : reply.reply.startsWith(readback)
         ? reply.reply
             .slice(readback.length)
             .replace(/^\s*Say yes to confirm\.\s*/, "")
             .trim()
-        : reply.reply;
+        : reply.reply.endsWith(readback)
+          ? reply.reply.slice(0, -readback.length).trim()
+          : reply.reply;
     turns.push({
       id: reply.transcriptId,
       at: new Date().toISOString(),
@@ -7072,10 +7181,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         card: reply.pendingConfirmation ? "waiting" : null,
         // d1109-chat-recall: the records the reply rests on, as the daemon keeps them.
         ...(reply.sources?.length ? { sources: reply.sources } : {}),
-        // d1109-chat-depth: how deep it went and the lines under it.
-        depth: reply.depth ?? "quick",
         footer: reply.footer ?? null,
-        offer: reply.offer ?? null,
         oneOff: reply.oneOff ?? null,
         // w8f-chat-tail: where the reply points in the app, as the daemon keeps it.
         link: reply.link ?? null,
@@ -7083,11 +7189,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // L4-creds-4: a reply that says the answer failed (Ask again under it).
       ...(failed ? { failed: true } : {}),
     });
-    // A yes or a no answers the card read back before it.
+    // A yes or a no answers the change read back before it, and only that one.
     const said = body.text.trim().toLowerCase();
-    if (said === "yes" || said === "no")
-      for (const t of turns.slice(0, -1)) if (t.reply?.card === "waiting") t.reply.card = said;
-    // One card waits per conversation: an earlier one is no longer waiting.
+    if (closed && (said === "yes" || said === "no"))
+      for (const t of turns.slice(0, -1))
+        if (t.reply && askedIn.get(t.id) === closed) t.reply.card = said;
+    // One card waits per conversation, in one place: the newest it was asked in (as the daemon).
     if (reply.pendingConfirmation)
       for (const t of turns.slice(0, -1)) if (t.reply) t.reply.waiting = false;
     state.conversations.set(key, turns);
@@ -7118,16 +7225,32 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         : null,
     }));
     const waiting = turns.find((t) => t.reply?.waiting);
-    // As the daemon: only the newest answer's offer can be taken.
-    turns.forEach((t, i) => {
-      if (t.reply?.offer && i < turns.length - 1)
-        t.reply = { ...t.reply, offer: { ...t.reply.offer, action: null } };
-    });
     const a = state.answering && state.answering.key === key ? state.answering : null;
     return {
       projectId: key || null,
       turns,
-      answering: a ? { turnId: a.turnId, step: a.step, since: a.since, depth: a.depth } : null,
+      agentLines: agentLines(
+        state.agentMessages.get(key) ?? [],
+        turns.map((t) => ({ transcriptId: t.id, at: t.at })),
+      ),
+      // As the daemon's `sessionLines`: the sessions started here that have ended.
+      sessionLines: turns.flatMap((t) =>
+        (t.reply?.actions ?? []).flatMap((action) => {
+          const s = state.sessions.find((x) => x.id === action.sessionId);
+          if (!s?.endedAt) return [];
+          const at = s.endedAt;
+          return [
+            {
+              id: `session:${s.id}`,
+              at,
+              afterTurn: turns.findLast((x) => x.at <= at)?.id ?? null,
+              sessionId: s.id,
+              text: `The session you started here has ended. ${(s.summary ?? "").replace(/\s*\n\s*/g, " ").trim()}`.trim(),
+            },
+          ];
+        }),
+      ),
+      answering: a ? { turnId: a.turnId, step: a.step, since: a.since } : null,
       waiting:
         waiting && state.pendingConfirmation
           ? {
@@ -7139,6 +7262,31 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             }
           : null,
     };
+  };
+  state.toAgent = (projectId, m) => {
+    const all = state.agentMessages.get(projectId) ?? [];
+    const before = all.find((x) => x.id === m.id);
+    const next: AgentMessage = {
+      sentAt: new Date().toISOString(),
+      readAt: null,
+      answer: null,
+      answeredAt: null,
+      missed: false,
+      taskStatus: "in_progress",
+      ...before,
+      ...m,
+    };
+    state.agentMessages.set(projectId, [...all.filter((x) => x.id !== m.id), next]);
+    // As compose.ts: an answer goes with the event; the conversation outside any project is told
+    // to read itself again, and carries none.
+    const answered = next.answer !== null && !before?.answer;
+    emit("conversation.changed", {
+      projectId,
+      ...(answered && next.answer
+        ? { arrived: { from: "agent", title: next.title, text: arrivedText(next.answer) } }
+        : {}),
+    });
+    emit("conversation.changed", { projectId: null });
   };
   app.get("/projects/:id/conversation", (c) => {
     const id = c.req.param("id");
@@ -7184,7 +7332,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.chatPosts.push({ text: parsed.data.text, oneOff: parsed.data.oneOff === true });
     dropHeldTurn(parsed.data);
     const waitingBefore = state.pendingConfirmation?.id ?? null;
-    const base = chatReply(parsed.data.text, parsed.data.projectId, parsed.data.projectTab);
+    const base = chatReply(
+      parsed.data.text,
+      parsed.data.projectId,
+      parsed.data.projectTab,
+      parsed.data.card,
+      parsed.data.shown,
+    );
     const closedNow =
       waitingBefore && state.pendingConfirmation?.id !== waitingBefore ? waitingBefore : null;
     const reply = keepTurn(
@@ -7192,18 +7346,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       {
         ...base,
         ...(extra?.reply ? { reply: extra.reply } : {}),
-        depth: extra?.depth ?? "quick",
         footer: extra?.footer ?? null,
-        offer: extra?.offer ?? null,
         oneOff: extra?.oneOff ?? null,
         link: extra?.link ?? base.link ?? null,
       },
       extra?.failed === true,
+      closedNow,
     );
     heardChat(reply, parsed.data.projectId, closedNow, parsed.data.text);
     return c.json(reply);
   });
-  // d1109-chat-depth: Stop and Answer now on the turn being answered, as the daemon answers them.
+  // Stop and Answer now on the turn being answered, as the daemon answers them.
   app.post("/chat/turns/:id/stop", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { humanId?: unknown };
     if (typeof body.humanId === "string" && body.humanId !== ME.id)
@@ -7217,9 +7370,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   });
   app.post("/chat/turns/:id/answer-now", (c) => {
     const a = state.answering;
-    if (!a || a.turnId !== c.req.param("id") || a.depth === "quick") return c.json({ done: false });
+    if (!a || a.turnId !== c.req.param("id")) return c.json({ done: false });
     a.answeredNow = true;
-    a.release();
+    // The call that runs ends first; the conversation says at once that the answer comes now.
+    a.step = WRAP_UP_STEP;
+    emit("conversation.changed", { projectId: a.key || null });
+    if (!a.endsSlowly) a.release();
     return c.json({ done: true });
   });
   app.post("/chat/stream", async (c) => {
@@ -7234,13 +7390,22 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.chatPosts.push({ text: parsed.data.text, oneOff: parsed.data.oneOff === true });
     dropHeldTurn(parsed.data);
     const waitingBefore = state.pendingConfirmation?.id ?? null;
-    const base = chatReply(parsed.data.text, parsed.data.projectId, parsed.data.projectTab);
+    const base = chatReply(
+      parsed.data.text,
+      parsed.data.projectId,
+      parsed.data.projectTab,
+      parsed.data.card,
+      parsed.data.shown,
+    );
     const closedNow =
       waitingBefore && state.pendingConfirmation?.id !== waitingBefore ? waitingBefore : null;
     const key = parsed.data.projectId ?? "";
     const startedAt = new Date().toISOString();
-    // d1109-chat-depth: a held turn is in its conversation without a reply (the daemon wrote the
-    // person's line) and in flight (answering) until Stop or Answer now ends it.
+    // The first sign, before anything is read (ADR 0129); a hold reply asked no model.
+    const byModel = askedModel && !extra?.oneOff;
+    const steps = [...(byModel ? [{ text: THINKING_STEP }] : []), ...(extra?.steps ?? [])];
+    // A held turn is in its conversation without a reply (the daemon wrote the person's line)
+    // and in flight (answering) until Stop or Answer now ends it.
     if (extra?.hold) {
       const turns = state.conversations.get(key) ?? [];
       turns.push({
@@ -7260,12 +7425,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       state.answering = {
         turnId: base.transcriptId,
         key,
-        step: extra.steps?.at(-1)?.text ?? null,
+        step: steps.at(-1)?.text ?? null,
         since: startedAt,
-        depth: extra.depth ?? "quick",
         stopped: false,
         answeredNow: false,
+        endsSlowly: extra.endsSlowly === true,
         release,
+        toStep: () => undefined,
       };
     const finish = (): ChatReplyView => {
       const stopped = state.answering?.turnId === base.transcriptId && state.answering.stopped;
@@ -7273,12 +7439,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const reply: ChatReplyView = {
         ...base,
         ...(extra?.reply ? { reply: extra.reply } : {}),
+        ...(extra?.throws ? { reply: FAILED_WORDS } : {}),
         ...(stopped ? { reply: "" } : {}),
         oneOff: stopped ? null : (extra?.oneOff ?? null),
         link: stopped ? null : (extra?.link ?? base.link ?? null),
-        depth: extra?.depth ?? "quick",
-        footer: stopped ? "You stopped this answer: under $0.01 spent." : (extra?.footer ?? null),
-        offer: stopped ? null : (extra?.offer ?? null),
+        footer: stopped ? stoppedWords(9_600) : (extra?.footer ?? null),
       };
       if (extra?.hold) {
         const turns = state.conversations.get(key) ?? [];
@@ -7287,9 +7452,29 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           turns.filter((t) => t.id !== base.transcriptId),
         );
       }
-      keepTurn(parsed.data, reply, extra?.failed === true && !stopped);
+      keepTurn(
+        parsed.data,
+        reply,
+        (extra?.failed === true || !!extra?.throws) && !stopped,
+        closedNow,
+      );
       heardChat(reply, parsed.data.projectId, closedNow, parsed.data.text);
-      emit("conversation.changed", { projectId: parsed.data.projectId ?? null });
+      // As the daemon: the model's answer to a typed line is news to a window that shows another
+      // page; a command's own sentence, and the answer the person stopped, are not.
+      const news = byModel && (parsed.data.source ?? "text") === "text" && !stopped;
+      emit("conversation.changed", {
+        projectId: parsed.data.projectId ?? null,
+        ...(news
+          ? {
+              arrived: {
+                from: "chat",
+                title: null,
+                text: arrivedText(reply.reply),
+                ...(extra?.throws ? { failed: true } : {}),
+              },
+            }
+          : {}),
+      });
       return reply;
     };
     if (extra?.hold) emit("conversation.changed", { projectId: parsed.data.projectId ?? null });
@@ -7298,16 +7483,29 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         event: "turn",
         data: JSON.stringify({ turnId: base.transcriptId, startedAt }),
       });
-      for (const step of extra?.steps ?? [])
-        await stream.writeSSE({
+      const sendStep = (text: string) =>
+        stream.writeSSE({
           event: "step",
-          data: JSON.stringify({
-            text: step.text,
-            at: new Date().toISOString(),
-            ...(step.reset ? { reset: true } : {}),
-          }),
+          data: JSON.stringify({ text, at: new Date().toISOString() }),
         });
-      if (extra?.hold) await ended;
+      for (const step of steps) await sendStep(step.text);
+      if (extra?.hold) {
+        const a = state.answering;
+        if (a)
+          a.toStep = (text) => {
+            a.step = text;
+            void sendStep(text);
+            emit("conversation.changed", { projectId: parsed.data.projectId ?? null });
+          };
+        await ended;
+      }
+      // As the daemon's `chat()` when a turn throws: the reply kept is that it could not be
+      // answered, and the stream ends with the error.
+      if (extra?.throws && !state.answering?.stopped) {
+        finish();
+        await stream.writeSSE({ event: "error", data: JSON.stringify(extra.throws) });
+        return;
+      }
       const reply = finish();
       const words = reply.reply.split(/(\s+)/).filter((w) => w.length > 0);
       for (const w of words) {
@@ -9317,10 +9515,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     start_by_itself: "medium",
     // d1109-cred-engine CE-13: medium, as SETTING_SPECS.credential_policy (more money asks a yes).
     credential_policy: "medium",
-    // l4-chat-depth (L4-chat-211): medium, as SETTING_SPECS.chat_ask_above (a higher amount
-    // asks a yes; a lower one acts at once). Before, it was missing here, so the fake refused
-    // "unknown setting chat_ask_above" and its own branch below never ran.
-    chat_ask_above: "medium",
   };
   /** Where `settings.set` keeps a key's value: `key`, or `key:projectId` for a project key. */
   const settingSlot = (key: string, projectId: string | null) =>
@@ -10194,53 +10388,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           },
         };
       }
-      if (key === "chat_ask_above" && typeof params.value === "number") {
-        // d1109-chat-depth, as SETTING_SPECS.chat_ask_above: a lower amount acts at once, a
-        // higher one is read back; a negative amount is refused in words; the same is refused.
-        const value = params.value;
-        if (!Number.isFinite(value) || value < 0)
-          return refuse(
-            "The amount is in dollars, 0 or more: 0 makes chat ask before every longer answer.",
-          );
-        // A01 (W8j-lce-budgetround), as SETTING_SPECS.chat_ask_above: at most two decimals.
-        if (hasMoreThanTwoDecimals(String(value))) return refuse(TWO_DECIMALS);
-        const had = state.settingValues.chat_ask_above;
-        const before = typeof had === "number" ? had : 0.1;
-        // l4-chat-depth (L4-chat-211): the amount alone; what 0 means after the amounts.
-        const words = (v: number) => `$${Math.max(0, v).toFixed(2)}`;
-        const means = value <= 0 ? ": chat asks before every longer answer" : "";
-        const what = "the amount above which chat asks first";
-        if (before === value && had !== undefined)
-          return refuse(`The amount above which chat asks first is already ${words(before)}.`);
-        const r: Risk = value < before ? "low" : risk;
-        return {
-          name,
-          params,
-          risk: r,
-          card: card(
-            {
-              command: name,
-              what,
-              oldValue: words(before),
-              newValue: words(value),
-              ask: `Set ${what} to ${words(value)}?`,
-              scope: "global",
-              sentence: `Set ${what} from ${words(before)} to ${words(value)}${means}. Undo.`,
-              projectId: null,
-              projectName: null,
-              usesActiveProject: false,
-            },
-            r,
-          ),
-          apply: () => {
-            state.settingValues.chat_ask_above = value;
-            return {
-              before: { key, project_id: null, value: had ?? null },
-              after: { key, project_id: null, value },
-            };
-          },
-        };
-      }
       if (key === "status_issue" && project && typeof params.value === "boolean") {
         // The daemon's card for this key (`SETTING_SPECS.status_issue`, w8-status-write): on/off,
         // and what the new value does, in the card and the sentence; the same value is refused.
@@ -10936,6 +11083,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         agentName: ch.agentName ?? agent?.name ?? null,
         // d1109-selftasks-chat (SC-7), as the daemon: the agent's own change says so.
         byAgent: ch.byAgent ?? false,
+        askedByYou: ch.askedByYou ?? false,
         // l4-selftasks-carried (L4f-left-4), as the daemon: a set of the agent's fixes with the
         // person's own change names both.
         byYouAndAgent: ch.byYouAndAgent ?? false,

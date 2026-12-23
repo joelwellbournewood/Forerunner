@@ -290,6 +290,12 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
   undoStrategy: "restore the previous cap (and override) stored in the change log",
   actionClass: "permission_change",
   limit: true,
+  // A lowered limit, or a first one where there was none. One that is taken away is asked.
+  smallFromChatWhen: async (p, ctx) => {
+    const { old, next } = await describe(p, ctx);
+    if (p.scope === "project" && next.usdMicro <= 0) return false;
+    return next.usdMicro < old.usdMicro || (p.scope === "project" && old.usdMicro <= 0);
+  },
   async plan(p, ctx) {
     const d = await describe(p, ctx);
     const none = p.scope === "project" && d.next.usdMicro <= 0;

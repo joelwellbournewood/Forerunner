@@ -1268,7 +1268,7 @@ describe("voice routes on the composed daemon", () => {
     const no = await turn("stop");
     expect(no.pending).toBeNull();
     expect(no.approval).toMatchObject({ approved: false, status: "cancelled" });
-    expect(no.heard).toBe("Cancelled; nothing was changed.");
+    expect(no.heard).toBe("All right, nothing was changed.");
     expect(rt.kill.isFrozen({ agentId: rt.agent.id })).toBe(false);
     // A work session of the agent runs (the row is what the agent and the kill switch read):
     // the same "stop" stops it, whatever waits for a yes. The bridge hands the line to the
@@ -1940,7 +1940,10 @@ describe("l3-money-engine, run L3: a spoken turn its timeout cuts off", () => {
       if (!done) throw new Error("the voice turn had not ended after 90 s of simulated time");
       expect((await turn).status).toBe(200);
       const spoken = tts.calls.map((c) => c.text);
-      expect(spoken).toEqual(["You have a decision waiting."]);
+      expect(spoken).toEqual([
+        "You have a decision waiting.",
+        "This answer broke off here; ask again for the rest.",
+      ]);
       expect(spoken.join(" ")).not.toContain("adopt");
       // L3-run-5 holds: the cut-off call's input is booked.
       expect((await rt.store.costLedger.sum({})).usd_micro).toBeGreaterThan(0);

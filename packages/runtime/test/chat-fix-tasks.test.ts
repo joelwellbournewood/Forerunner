@@ -4,7 +4,6 @@ import { FakeProvider, type ScriptedReply, textReply, toolReply } from "@forerun
 import { describe, expect, it } from "vitest";
 import { LoopAgentDriver } from "../src/agent/loop.ts";
 import {
-  CHAT_TASK_RULES,
   ConversationAgent,
   type ConversationDeps,
   withoutCardTalk,
@@ -85,10 +84,7 @@ interface World {
   restart(): Promise<void>;
   /** The harness's simulated clock (l4-selftasks-chat: a read-back left for days). */
   clock: ReturnType<typeof harness>["clock"];
-  chat(
-    text: string,
-    opts?: { projectId?: string | null; depth?: "longer"; offer?: string },
-  ): ReturnType<ConversationAgent["chat"]>;
+  chat(text: string, opts?: { projectId?: string | null }): ReturnType<ConversationAgent["chat"]>;
   /** The provider calls labelled as the task check. */
   checks(): FakeProvider["calls"];
   titles(): Promise<[string, string][]>;
@@ -156,7 +152,7 @@ async function setup(
       acceptance_criteria: [],
       risk_tier: 1,
       status: "ready",
-      priority: 50,
+      priority: 5,
       depends_on: [],
       budget_usd_micro: 0,
       specialist: "coder",
@@ -240,8 +236,6 @@ async function setup(
         ...(o.projectId === null ? {} : { projectId: o.projectId ?? quote, projectTab: true }),
         text,
         source: "text",
-        ...(o.depth ? { depth: o.depth } : {}),
-        ...(o.offer ? { offer: o.offer } : {}),
       }),
     checks: () => provider.calls.filter((c) => c.request.origin?.label?.startsWith("task-check")),
     titles: async () =>
@@ -251,6 +245,12 @@ async function setup(
   };
   return w;
 }
+
+/** A change that asks first in chat (D10): more money for a task that has a budget of its own. */
+const RAISE = { task: "Publish the page", budget_usd_micro: 2_000_000 };
+const RAISE_ASKED = 'Change "Publish the page": budget to $2.00?';
+const budgeted = (w: World) =>
+  w.store.task.patch(w.tasks.publish?.id ?? "", { budget_usd_micro: 1_000_000 } as never);
 
 const messageOf = (c: FakeProvider["calls"][number] | undefined): string => {
   const m = c?.request.messages[0]?.content;
@@ -278,7 +278,10 @@ describe("d1109-selftasks-chat, run C: 'fix the tasks' with the autonomy rule (S
     // Three action rows, each with its Undo; the footer says what the check cost, in dollars.
     expect(r.actions.map((a) => [a.summary, !!a.undoToken])).toEqual([
       ['Split "Style the page" into "Style the page: layout" and "Style the page: colours".', true],
-      ['Added "Check the links" before "Publish the page".', true],
+      [
+        'Added "Check the links" before "Publish the page". It is to: "Every link on the page works". Done when: "no link is broken".',
+        true,
+      ],
       [expect.stringMatching(/^Changed "Publish the page"/), true],
     ]);
     expect(r.footer).toBe("Checking the tasks cost less than $0.01.");
@@ -320,6 +323,65 @@ describe("d1109-selftasks-chat, run C: 'fix the tasks' with the autonomy rule (S
     );
     expect(await w.titles()).toContainEqual(["Style the page: layout", "ready"]);
   });
+
+  // Review of ADR 0129: Stop ended the answer, and the check went on and changed three tasks.
+  it.each([
+    ["the line itself", "fix the tasks", [textReply(THREE)]],
+    [
+      "Chat's tool",
+      "the list is a mess, sort it out",
+      [toolReply("fix_tasks", {}), textReply(THREE)],
+    ],
+  ])(
+    "Stop during the check (%s) ends it: nothing is changed, and the answer says what it cost",
+    async (_, line, replies) => {
+      const w = await setup({ replies });
+      let open: () => void = () => undefined;
+      const gate = new Promise<void>((r) => {
+        open = r;
+      });
+      let reached: () => void = () => undefined;
+      const checking = new Promise<void>((r) => {
+        reached = r;
+      });
+      const stream = w.provider.stream.bind(w.provider);
+      w.provider.stream = async function* (req) {
+        if (req.origin?.label?.startsWith("task-check")) {
+          reached();
+          const stopped = new Promise<never>((_, no) =>
+            req.signal?.addEventListener("abort", () => no(new Error("aborted")), { once: true }),
+          );
+          await Promise.race([gate, stopped]);
+        }
+        yield* stream(req);
+      };
+      const before = await w.titles();
+      let turnId = "";
+      const answer = w.agent.chat({
+        humanId: w.human,
+        agentId: w.alice,
+        projectId: w.quote,
+        projectTab: true,
+        text: line,
+        source: "text",
+        onTurn: (t) => {
+          turnId = t.turnId;
+        },
+      });
+      await checking;
+      expect(w.agent.turnsOf().stop(turnId)).toBe(true);
+      const r = await answer;
+      expect(r.actions).toEqual([]);
+      expect(r.footer).toMatch(/^You stopped this answer: /);
+      open();
+      await new Promise((done) => setTimeout(done, 50));
+      expect(await w.titles()).toEqual(before);
+      expect(await w.store.changeLog.list({ project_id: w.quote } as never, { limit: 9 })).toEqual(
+        [],
+      );
+      await w.store.close();
+    },
+  );
 
   it("'räum die Aufgaben auf' and 'tidy up the task list' run the same check; 'fix the login task' is not it", async () => {
     const w = await setup({ replies: [textReply(NONE, { times: 3 })] });
@@ -390,7 +452,7 @@ describe("d1109-selftasks-chat, run C: 'fix the tasks' with the autonomy rule (S
       "\nlook at Style the page, then tidy the tasks up as you see fit\n",
     );
     // SC-2: the chat model's tools carry fix_tasks with its definition (project only) and
-    // task_split; its system part carries CHAT_TASK_RULES.
+    // task_split.
     const first = w.provider.calls[0]?.request;
     const fix = first?.tools?.find((t) => t.name === "fix_tasks");
     expect(fix?.description).toBe(FIX_TASKS_DESCRIPTION);
@@ -398,7 +460,6 @@ describe("d1109-selftasks-chat, run C: 'fix the tasks' with the autonomy rule (S
       "project",
     ]);
     expect(first?.tools?.some((t) => t.name === "task_split")).toBe(true);
-    expect(first?.system).toContain(CHAT_TASK_RULES);
     // The tool result the model read is words, never an id.
     const results = JSON.stringify(w.provider.calls[3]?.request.messages ?? []);
     expect(results).toContain("Make these 3 changes to the tasks of Quote page?");
@@ -471,15 +532,17 @@ describe("d1109-selftasks-chat, run C: several changes the person names are one 
   it("task_update and task_dependencies in one turn: one question naming both, one card, Yes makes both as one row with one Undo", async () => {
     const w = await setup({
       replies: [
-        toolReply("task_update", { task: "Publish the page", priority: "high" }, "Raising it."),
-        toolReply("task_dependencies", { task: "Publish the page", depends_on: [] }, "Unlinking."),
+        toolReply("task_update", RAISE, "Raising it."),
+        toolReply("task_transition", { task: "Style the page", to: "cancelled" }, "Cancelling."),
         textReply("Both are waiting for your yes."),
       ],
     });
-    const r = await w.chat("Publish the page is urgent and should not wait on anything.");
+    await budgeted(w);
+    const r = await w.chat("Publish the page may cost two dollars, and drop the styling.");
     const readback = r.pendingConfirmation?.readback ?? "";
-    expect(readback).toMatch(/^Change .+ and .+\?$/);
-    expect(readback.split("?")).toHaveLength(2);
+    expect(readback).toBe(
+      'Change "Publish the page": budget to $2.00 and cancel "Style the page"? Drops it. 1 task waiting on it will be stuck.',
+    );
     // One open card for the turn: the separate ones never stay in the Inbox.
     const open = await w.store.humanRequest.open({ humanId: w.human });
     expect(open).toHaveLength(1);
@@ -487,8 +550,8 @@ describe("d1109-selftasks-chat, run C: several changes the person names are one 
     expect(yes.actions).toHaveLength(1);
     expect(yes.actions[0]?.undoToken).toBeTruthy();
     const publish = await w.store.task.mustGet(w.tasks.publish?.id ?? "");
-    expect(publish.depends_on).toEqual([]);
-    expect(publish.priority).not.toBe(w.tasks.publish?.priority);
+    expect(publish.budget_usd_micro).toBe(2_000_000);
+    expect(await w.titles()).toContainEqual(["Style the page", "cancelled"]);
   });
 });
 
@@ -535,7 +598,7 @@ describe("d1109-selftasks-chat, run C: the model-facing texts of 'fix the tasks'
   // Model-facing prompts and tool definitions are code: the other cases compare what is sent
   // against these constants, so a change of wording would pass them. Here each text is pinned as
   // the model reads it (the spec's definition and rules, SC-2).
-  it("fix_tasks' definition, its one parameter and CHAT_TASK_RULES", () => {
+  it("fix_tasks' definition and its one parameter", () => {
     expect(FIX_TASKS_DESCRIPTION).toBe(
       "Check this project's task list and fix it: split a task that is too big, add a missing step, change what waits for what, drop a duplicate, correct wording. Use it when the person asks you to fix, tidy or check the tasks; their message is passed to the check as it is. The project's autonomy decides whether the changes are made at once or read back for a yes.",
     );
@@ -549,9 +612,6 @@ describe("d1109-selftasks-chat, run C: the model-facing texts of 'fix the tasks'
       .shape;
     expect(Object.keys(shape)).toEqual(["project"]);
     expect(shape.project?.description).toBe("The project's name when it is not the one on screen.");
-    expect(CHAT_TASK_RULES).toBe(
-      "# The task list\nWhen the person asks you to fix, tidy, clean up or check the task list, call fix_tasks once with their words. For changes the person names themselves, call each change's tool; they are read back together. Give a note only with words the person said for the specialist; never write one yourself. Never say a task changed unless a tool said so.",
-    );
   });
 
   it("the check's first rule paragraph when the person asked in chat", () => {
@@ -720,7 +780,7 @@ describe("l4-selftasks-check, run L4: a change that changes nothing is left out 
       acceptance_criteria: [],
       risk_tier: 1,
       status: "ready",
-      priority: 50,
+      priority: 5,
       depends_on: [],
       budget_usd_micro: 0,
       specialist: "coder",
@@ -798,18 +858,19 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
   // The owner's rule (run C decision 52): "Changes the person names in their own words stay the
   // person's instruction". The owner, 2026-11-17: every chat read-back "stays open in chat and
   // the Inbox until the person presses Yes or No"; none lapses after 10 minutes.
-  const LINE = "Publish the page matters most now";
+  const LINE = "Publish the page may cost two dollars";
   const urgent = () => [
-    toolReply("task_update", { task: "Publish the page", priority: "high" }, "Raising it."),
+    toolReply("task_update", RAISE, "Raising it."),
     textReply('Raising "Publish the page" needs your yes. Press Yes to confirm.'),
   ];
   const publishOf = (w: World) => w.store.task.mustGet(w.tasks.publish?.id ?? "");
 
   it("L4-selftasks-116: the model's task_update on the person's line, confirmed with yes, is the person's: their row, 'Changed by you', no Inbox Update; the read-back is said once (L4-selftasks-126)", async () => {
     const w = await setup({ level: 2, replies: urgent() });
+    await budgeted(w);
     const r = await w.chat(LINE);
     const readback = r.pendingConfirmation?.readback ?? "";
-    expect(readback).toBe('Change "Publish the page": priority to High?');
+    expect(readback).toBe(RAISE_ASKED);
     // The model's own words about the card are dropped: the card says it once.
     expect(r.reply).toBe(readback);
     // The chat's model was told the app shows the question (L4-selftasks-126).
@@ -826,7 +887,7 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
     expect(rows.map((x) => [x.author_human, x.author_agent, x.words_used])).toEqual([
       [w.human, null, LINE],
     ]);
-    expect((await publishOf(w)).reason).toBe("Changed by you: priority to High");
+    expect((await publishOf(w)).reason).toBe("Changed by you: budget to $2.00");
     // The person's own chat command is in Changes and the chat, never an Inbox Update.
     expect(await w.store.message.inbox({ humanId: w.human }, { limit: 50 })).toEqual([]);
   });
@@ -840,6 +901,7 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
         textReply(""),
       ],
     });
+    await budgeted(w);
     await w.chat(LINE);
     await w.restart();
     await w.chat("yes");
@@ -853,14 +915,15 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
     expect(await w.store.message.inbox({ humanId: w.human }, { limit: 50 })).toEqual([]);
   });
 
-  it("L4-selftasks-116: Think it through's change says the question it answers, never the button's line", async () => {
+  it("'think harder' is about the line before it: its change says that line, never the words \"think harder\"", async () => {
     const w = await setup({
       level: 2,
       replies: [textReply("It is ready to run."), ...urgent()],
     });
-    const quick = await w.chat(LINE);
-    const r = await w.chat("Think it through.", { depth: "longer", offer: quick.transcriptId });
-    expect(r.pendingConfirmation?.readback).toBe('Change "Publish the page": priority to High?');
+    await budgeted(w);
+    await w.chat(LINE);
+    const r = await w.chat("think harder");
+    expect(r.pendingConfirmation?.readback).toBe(RAISE_ASKED);
     await w.chat("yes");
     const [row] = await w.store.changeLog.list({ project_id: w.quote } as never, { limit: 5 });
     expect(row?.words_used).toBe(LINE);
@@ -868,6 +931,7 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
 
   it("L4-selftasks-117: a read-back left 10.5 minutes and across a restart still waits in chat and the Inbox, and its Yes makes the change", async () => {
     const w = await setup({ level: 2, replies: urgent() });
+    await budgeted(w);
     const r = await w.chat(LINE);
     const id = r.pendingConfirmation?.id ?? "";
     await w.clock.advance(10.5 * 60_000);
@@ -877,11 +941,12 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
     expect((await w.store.humanRequest.open({ humanId: w.human })).map((x) => x.id)).toEqual([id]);
     const yes = await w.chat("yes");
     expect(yes.actions).toHaveLength(1);
-    expect((await publishOf(w)).priority).not.toBe(w.tasks.publish?.priority);
+    expect((await publishOf(w)).budget_usd_micro).toBe(2_000_000);
   });
 
   it("L4-selftasks-117: a Yes after the named task was changed elsewhere says what changed and applies nothing", async () => {
     const w = await setup({ level: 2, replies: urgent() });
+    await budgeted(w);
     await w.chat(LINE);
     const publish = await publishOf(w);
     await w.store.task.patch(publish.id, { status: "needs_human" } as never);
@@ -893,19 +958,15 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
     expect(await w.store.changeLog.list({ project_id: w.quote } as never, { limit: 5 })).toEqual(
       [],
     );
-    expect((await publishOf(w)).priority).toBe(publish.priority);
+    expect((await publishOf(w)).budget_usd_micro).toBe(1_000_000);
   });
 
   it("L4-selftasks-117 (review): a Yes after the named task was cancelled, so its change can no longer be made, says what changed in one line and applies nothing; after a restart too", async () => {
     for (const restart of [false, true]) {
-      // A pause: its plan refuses a cancelled task ("a cancelled task cannot be paused").
-      const w = await setup({
-        level: 2,
-        replies: [toolReply("task_pause", { task: "Publish the page" }), textReply("")],
-      });
-      expect((await w.chat("put Publish the page on hold")).pendingConfirmation?.readback).toBe(
-        'Pause "Publish the page"? No session runs it until you press Resume.',
-      );
+      // Its plan refuses a cancelled task.
+      const w = await setup({ level: 2, replies: urgent() });
+      await budgeted(w);
+      expect((await w.chat(LINE)).pendingConfirmation?.readback).toBe(RAISE_ASKED);
       const publish = await publishOf(w);
       await w.store.task.patch(publish.id, { status: "cancelled" } as never);
       if (restart) await w.restart();
@@ -954,11 +1015,12 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
       replies: [
         toolReply("fix_tasks", {}),
         textReply(THREE),
-        toolReply("task_update", { task: "Publish the page", priority: "low" }),
+        toolReply("task_update", RAISE),
         textReply(""),
       ],
     });
-    const r = await w.chat("tidy the list and make Publish the page less important");
+    await budgeted(w);
+    const r = await w.chat("tidy the list and give Publish the page two dollars");
     const open = await w.store.humanRequest.open({ humanId: w.human });
     expect(open).toHaveLength(1);
     const context = (open[0]?.change_card as { context?: Record<string, unknown> } | undefined)
@@ -972,9 +1034,9 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
     expect(await w.store.message.inbox({ humanId: w.human }, { limit: 50 })).toEqual([]);
     // The person's own change in the set is theirs; the agent's three stay the agent's.
     const publish = await publishOf(w);
-    expect([publish.priority, publish.reason]).toEqual([
-      expect.any(Number),
-      "Changed by you: priority to Low",
+    expect([publish.budget_usd_micro, publish.reason]).toEqual([
+      2_000_000,
+      "Changed by you: budget to $2.00",
     ]);
     const split = await w.store.task.forProject(w.quote, {}, { limit: 20 });
     expect(split.find((t) => t.title === "Style the page: layout")?.reason).toMatch(/agent/);
@@ -983,13 +1045,10 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
   it("L4-selftasks-105 (b): a Yes whose set is refused at one change says none was made and why, changes nothing and writes no row", async () => {
     const w = await setup({
       level: 2,
-      replies: [
-        toolReply("task_update", { task: "Publish the page", priority: "high" }),
-        toolReply("task_update", { task: "Publish the page", priority: "high" }),
-        textReply(""),
-      ],
+      replies: [toolReply("task_update", RAISE), toolReply("task_update", RAISE), textReply("")],
     });
-    const r = await w.chat("Publish the page is urgent, really urgent");
+    await budgeted(w);
+    const r = await w.chat("Publish the page may cost two dollars, really two");
     expect(r.pendingConfirmation).not.toBeNull();
     const yes = await w.chat("yes");
     expect(yes.reply).toBe(
@@ -998,7 +1057,7 @@ describe("l4-selftasks-chat, run L4: a change the person names is theirs, and ev
     expect(await w.store.changeLog.list({ project_id: w.quote } as never, { limit: 5 })).toEqual(
       [],
     );
-    expect((await publishOf(w)).priority).toBe(w.tasks.publish?.priority);
+    expect((await publishOf(w)).budget_usd_micro).toBe(1_000_000);
   });
 });
 
@@ -1006,7 +1065,7 @@ describe("l4-selftasks-chat, run L4: a note is the person's only when they wrote
   // Live check 4 (L4-chat-20): the chat model passed "Put on hold by the person." with a pause
   // the person gave no note for; the app said "Your note goes into its next brief." and queued it
   // as the person's.
-  it("a note the chat model passes is read back; after yes it is 'The note' and the agent's; the parameter says to pass only the person's words", async () => {
+  it("a note the chat model passes is quoted in what it did and is the agent's; the parameter says to pass only the person's words", async () => {
     const w = await setup({
       level: 2,
       replies: [
@@ -1015,13 +1074,13 @@ describe("l4-selftasks-chat, run L4: a note is the person's only when they wrote
       ],
     });
     const r = await w.chat("the logo is late, so publishing must wait");
-    expect(r.pendingConfirmation?.readback).toBe(
-      'Pause "Publish the page"? No session runs it until you press Resume. Note for its next brief: "Put on hold by the person."',
-    );
-    const yes = await w.chat("yes");
-    expect(yes.reply).toBe(
-      'Paused "Publish the page": no session runs it until you press Resume. The note goes into its next brief.',
-    );
+    expect(r.pendingConfirmation).toBeNull();
+    expect(r.actions.map((a) => [a.summary, !!a.undoToken])).toEqual([
+      [
+        'Paused "Publish the page": no session runs it until you press Resume. The note "Put on hold by the person." goes into its next brief.',
+        true,
+      ],
+    ]);
     const notes = await w.store.queue.list({ project_id: w.quote } as never, { limit: 10 });
     expect(notes.map((n) => [n.author_human, n.author_agent])).toEqual([[null, w.alice]]);
     const pause = w.commands.registry.mustGet("task.pause");
@@ -1099,16 +1158,17 @@ describe("fixup-l4-selftasks-chat: the card says the change once, and the model'
     const w = await setup({
       level: 2,
       replies: [
-        toolReply("task_pause", { task: "Publish the page" }),
+        toolReply("task_update", RAISE),
         textReply(
-          'I can confirm that the README task finished yesterday. Pausing "Publish the page" needs your yes.',
+          'I can confirm that the README task finished yesterday. Changing "Publish the page" needs your yes.',
         ),
       ],
     });
-    const r = await w.chat("did the README finish, and put Publish the page on hold");
-    const readback = 'Pause "Publish the page"? No session runs it until you press Resume.';
+    await budgeted(w);
+    const r = await w.chat("did the README finish, and give Publish the page two dollars");
+    const readback = RAISE_ASKED;
     expect(r.pendingConfirmation?.readback).toBe(readback);
-    expect(r.reply).toBe(`I can confirm that the README task finished yesterday. ${readback}`);
+    expect(r.reply).toBe(`I can confirm that the README task finished yesterday.\n\n${readback}`);
   });
 });
 
@@ -1122,11 +1182,12 @@ describe("l4-selftasks-carried, run L4: a merged card's row names both who asked
       replies: [
         toolReply("fix_tasks", {}),
         textReply(THREE),
-        toolReply("task_update", { task: "Publish the page", priority: "low" }),
+        toolReply("task_update", RAISE),
         textReply(""),
       ],
     });
-    await w.chat("tidy the list and make Publish the page less important");
+    await budgeted(w);
+    await w.chat("tidy the list and give Publish the page two dollars");
     const yes = await w.chat("yes");
     expect(yes.actions).toHaveLength(1);
     const rows = await w.store.changeLog.list({ project_id: w.quote } as never, { limit: 5 });
@@ -1135,7 +1196,7 @@ describe("l4-selftasks-carried, run L4: a merged card's row names both who asked
     expect(view).toMatchObject({ byAgent: false, byYouAndAgent: true, agentName: "Alice" });
     // The task lines agree with the row: the person's change is theirs, the split the agent's.
     expect((await w.store.task.mustGet(w.tasks.publish?.id ?? "")).reason).toBe(
-      "Changed by you: priority to Low",
+      "Changed by you: budget to $2.00",
     );
   });
 
@@ -1153,9 +1214,10 @@ describe("l4-selftasks-carried, run L4: a merged card's row names both who asked
     });
     const own = await setup({
       level: 2,
-      replies: [toolReply("task_update", { task: "Publish the page", priority: "low" })],
+      replies: [toolReply("task_update", RAISE), textReply("")],
     });
-    await own.chat("make Publish the page less important");
+    await budgeted(own);
+    await own.chat("give Publish the page two dollars");
     await own.chat("yes");
     const ownRows = await own.store.changeLog.list({ project_id: own.quote } as never, {
       limit: 5,
@@ -1174,7 +1236,7 @@ describe("l4-selftasks-carried, run L4: a merged card's row names both who asked
 describe("l4-chat-final, run L4: the person's own words in a chat note stay the person's (L4h-left-1)", () => {
   const publishOf = (w: World) => w.store.task.mustGet(w.tasks.publish?.id ?? "");
 
-  it("the person's words passed as the note: the read-back names none, the yes after a restart says 'Your note', and the note is queued as theirs", async () => {
+  it("the person's words passed as the note: it says 'Your note', and the note is queued as theirs", async () => {
     const w = await setup({
       level: 2,
       replies: [
@@ -1183,15 +1245,10 @@ describe("l4-chat-final, run L4: the person's own words in a chat note stay the 
       ],
     });
     const r = await w.chat("the logo is late: pause publishing and tell it to wait for the logo");
-    expect(r.pendingConfirmation?.readback).toBe(
-      'Pause "Publish the page"? No session runs it until you press Resume.',
-    );
-    // Composed twice on one store: the read-back waits across the restart, as it was shown.
-    await w.restart();
-    const yes = await w.chat("yes");
-    expect(yes.reply).toBe(
+    expect(r.pendingConfirmation).toBeNull();
+    expect(r.actions.map((a) => a.summary)).toEqual([
       'Paused "Publish the page": no session runs it until you press Resume. Your note goes into its next brief.',
-    );
+    ]);
     const notes = await w.store.queue.list({ project_id: w.quote } as never, { limit: 10 });
     expect(notes.map((n) => [n.author_human, n.author_agent])).toEqual([[w.human, null]]);
     expect(notes[0]?.text).toContain("Wait for the logo.");
@@ -1211,8 +1268,8 @@ describe("l4-chat-final, run L4: the person's own words in a chat note stay the 
       ],
     });
     await w.chat("make Publish the page less important");
-    await w.chat("yes");
-    expect((await publishOf(w)).reason).toBe("Changed by you: priority to Low");
+    // The model's call that nobody was asked about is recorded as the agent's act (ADR 0030).
+    expect((await publishOf(w)).reason).toBe("Changed by the agent: priority to Low");
     const own = await setup({
       level: 2,
       replies: [
@@ -1225,7 +1282,6 @@ describe("l4-chat-final, run L4: the person's own words in a chat note stay the 
       ],
     });
     await own.chat("make Publish the page less important, it can go out next week");
-    await own.chat("yes");
     expect((await publishOf(own)).reason).toBe("it can go out next week");
   });
 });

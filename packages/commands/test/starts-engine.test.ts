@@ -74,7 +74,7 @@ describe("d1109-starts-engine S-5: 'When work is ready' (start_by_itself)", () =
 
 describe("d1109-starts-engine S-8: edits apply before a task starts, never during its run", () => {
   // Before: the store refused the edit of a running task and the note it carried was dropped.
-  it("an edit of a running task is refused in one sentence, and the note it carries goes into its next attempt", async () => {
+  it("an edit of a running task is refused in one sentence, and the note it carries is sent to its agent", async () => {
     const w = await world();
     const task = await w.store.task.insert({
       project_id: w.game.id,
@@ -93,7 +93,7 @@ describe("d1109-starts-engine S-8: edits apply before a task starts, never durin
     });
     expect(r.status).toBe("refused");
     expect(r.status === "refused" ? r.reason : "").toBe(
-      '"Build the level editor" is running now: it is not changed mid-run; your note goes into its next attempt.',
+      '"Build the level editor" is running now: it is not changed mid-run; your note is sent to its agent, which reads it at its next step.',
     );
     expect((await w.store.task.mustGet(task.id)).title).toBe("Build the level editor");
     expect((await w.store.queue.pending(w.game.id)).map((q) => q.text)).toEqual([
@@ -148,7 +148,7 @@ describe("d1109-starts-engine S-11: a start in chat is the person's, read back",
       "Resume a paused task, or let a task that waits for the person's answers go ahead without them: it is ready again and joins the running session if it fits, else waits for the person's next Start. Its open Inbox cards are withdrawn.",
     );
     expect(taskReopen.description).toBe(
-      "Reopen a cancelled task (Reopen), or a done task to redo it (Redo): it is ready again and joins the running session if it fits, else waits for the person's next Start; the person's note says what to fix and goes into its brief.",
+      "Reopen a cancelled task (Reopen), redo a done task (Redo), or try a failed task again (Try again): it is ready again and joins the running session if it fits, else waits for the person's next Start; the person's note says what to fix and goes into its brief.",
     );
   });
 });

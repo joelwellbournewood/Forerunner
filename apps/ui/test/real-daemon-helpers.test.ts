@@ -421,7 +421,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
         seen.push({ kind: "call", costUsdMicro: e.ev.costUsdMicro as number });
       if (e.ev.type === "tool_call" && e.ev.name === "ask_helper") seen.push({ kind: "ask" });
     });
-    const budget = 40_000;
+    const budget = 50_000;
     const created = await client.createTask(project.id, {
       title: TITLE,
       outcome: OUTCOME,
@@ -525,18 +525,18 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
    * run's own figures: its `budget_line`, each call's `model_call_end`). There the helper's room
    * is what is left below the line, not its share: a helper with that room starts with exactly
    * it as its cap, and below one helper call the ask is refused with the line's own reason. Two
-   * task budgets put the ask on each side of one call: $0.29 starts a helper, $0.22 is
+   * task budgets put the ask on each side of one call: $0.29 starts a helper, $0.20 is
    * refused (whole cents, as a person can type them; before that rule, $0.304). When the coder's
    * prompt grows, each call costs a little more and the refused budget has to be measured again:
-   * now, of the whole cents from $0.20 to $0.43, only $0.22 is refused, at $0.23 the coder asks
-   * for none, and all others start one. Either
+   * now $0.20 is refused, at $0.21 and $0.22 the coder asks for none, and from $0.23 on it starts
+   * one. Either
    * way the parent, with its helper, reaches its wrap-up with the reserve its start line names
    * whole. Each figure is the app's; no usage is inflated (each call bills
    * what it was sent, at most its worst case).
    */
   it("a coder that asks for a helper close to its wrap-up line: the helper's cap is what is left below the line, or the ask is refused there when that is less than one call; the reserve is whole at the wrap-up and the lines add up", async () => {
     const seenBranches: string[] = [];
-    for (const budget of [290_000, 220_000]) {
+    for (const budget of [290_000, 200_000]) {
       const w = await composeWithRolePlayer({ FORERUNNER_BENCH_LONG: TITLE });
       rt = w.rt;
       homes.push(dirname(w.rt.dirs.data));

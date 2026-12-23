@@ -1030,7 +1030,7 @@ export function spokenOutcome(r: CommandResultView): string {
     case "pending":
       return r.readback ?? "Needs confirmation.";
     case "cancelled":
-      return "Cancelled; nothing was changed.";
+      return "All right, nothing was changed.";
     default:
       return `Not done: ${r.reason ?? "refused"}.`;
   }

@@ -102,6 +102,8 @@ export interface StateBrief {
       text: string;
       priority: number;
       byPerson: boolean;
+      /** ADR 0129: the task whose agent it is a message to. */
+      taskId?: string | null;
     }[];
     count: number;
   };

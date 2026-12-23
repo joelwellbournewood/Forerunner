@@ -271,9 +271,9 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
    */
   it("a run paused at its budget after a priced task says the figure beside its line, and 'Tasks in this session' says the same", async () => {
     // The usages put the guide's spend on a rounding edge: Alpha's work and its review cost
-    // $0.0827 (the session reads $0.08) and the guide $0.0331 (its own figure reads $0.03), so
-    // the session reads $0.12 after it and the guide's line says its part, $0.04. The edge holds
-    // while Alpha's spend is between $0.0819 and $0.0850. The critic's prompt grows and that
+    // $0.0837 (the session reads $0.08) and the guide $0.0214 (its own figure reads $0.02), so
+    // the session reads $0.11 after it and the guide's line says its part, $0.03. The edge holds
+    // while Alpha's spend is between $0.0836 and $0.0850. The critic's prompt grows and that
     // spend with it, so the review's usage is sized near the lower end; when this case's "reads
     // otherwise" check fails after a longer prompt, lower the usage (each token of it is billed
     // three times). Sized for the daemon's default since HL-22, helpers offered: each coder call
@@ -281,7 +281,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     const world = await composeWithRolePlayer({
       FORERUNNER_BENCH_LONG: "Write the guide",
       FORERUNNER_BENCH_USAGE: "Alpha:11403",
-      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:9000",
+      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:9200",
     });
     rt = world.rt;
     homes.push(dirname(world.rt.dirs.data));
@@ -305,7 +305,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 50_000,
+      budgetUsdMicro: 40_000,
       specialist: "coder",
       riskTier: 1,
     });
@@ -354,7 +354,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       const shown = figures.get(line.id);
       expect(shown, read).toBeDefined();
       // The case this is about: the line's part of the session's spend reads otherwise than its
-      // own spend rounded alone ($0.04 where the run's $0.0331 reads $0.03).
+      // own spend rounded alone ($0.03 where the run's $0.0214 reads $0.02).
       expect(shown?.words, read).not.toBe(formatUsd(line.cost.usdMicro));
       // The words beside the line are the words its sentence says it spent.
       expect(said(shown?.text ?? ""), read).toBe(shown?.words);

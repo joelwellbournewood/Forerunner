@@ -71,11 +71,11 @@ describe("live-early fixup 2 (W8j-lce-factdates, N3): when a pull request was me
           "closed",
         ],
       );
-      expect(await migrate(db, { clock })).toEqual({ applied: [15, 16, 17], version: 17 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [15, 16, 17, 18], version: 18 });
       expect(
         await db.query(`SELECT "id", "merged_at", "version", "updated_at" FROM "merge_record"`),
       ).toEqual([{ id: "m1", merged_at: null, version: 5, updated_at: later }]);
-      expect(await migrate(db, { clock })).toEqual({ applied: [], version: 17 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [], version: 18 });
     } finally {
       await db.close();
     }

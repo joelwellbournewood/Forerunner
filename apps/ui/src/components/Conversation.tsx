@@ -1,7 +1,20 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  Fragment,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router";
 import { streamChat } from "../api/chat-stream.ts";
-import { type ConversationTurnView, describeError } from "../api/client.ts";
+import {
+  type ConversationActionView,
+  type ConversationTurnView,
+  type ConversationView,
+  describeError,
+} from "../api/client.ts";
 import { systemClock, useNow } from "../lib/clock.ts";
 import { inAppText, withoutUndoWord } from "../lib/plain-words.ts";
 import { useClient, useIdentity, useUiState, useUiStore } from "../store/context.tsx";
@@ -10,6 +23,7 @@ import {
   conversationKey,
   EMPTY_CONVERSATION,
   loadConversation,
+  type UnsentLine,
 } from "../store/conversation.ts";
 import { RichText } from "./RichText.tsx";
 import { Button, INPUT_CLASS, Money } from "./ui.tsx";
@@ -28,10 +42,22 @@ export const ANSWER_NOW_EXPLAIN = "Answers at once from what it has looked up so
 export const CLOSED_LINE = "Forerunner closed before answering this.";
 /** A line whose answer failed while Forerunner ran. */
 export const FAILED_LINE = "I could not answer this.";
+/** The same two, when it had changed something first: that follows, with its Undo. */
+export const CLOSED_AFTER_LINE =
+  "Forerunner closed before it finished this answer. Already changed:";
+export const FAILED_AFTER_LINE = "I could not finish this answer. Already changed:";
 /** The waiting line before the first step. */
 export const THINKING = "Thinking…";
 /** The waiting line once Stop was pressed. */
 export const STOPPING = "Stopping…";
+/** The waiting line once Answer now was pressed (the daemon's `WRAP_UP_STEP`). */
+export const ANSWERING_NOW = "Answering with what I found…";
+
+/** The list follows new lines while its end is on the screen, give or take this much. */
+const AT_END_PX = 40;
+
+/** Answer now shows once an answer has taken this long: a quick one is there before it is read. */
+const ANSWER_NOW_AFTER_MS = 10_000;
 
 /** " · 7 s" after the waiting line, from 3 seconds on (design §3.9: what it is doing, and for how long). */
 export function secondsSince(since: string | null | undefined, nowMs: number): string {
@@ -40,27 +66,6 @@ export function secondsSince(since: string | null | undefined, nowMs: number): s
   if (!Number.isFinite(t)) return "";
   const s = Math.floor((nowMs - t) / 1000);
   return s >= 3 ? ` · ${s} s` : "";
-}
-
-/**
- * l4-chat-depth (L4-chat-212, C3L-8): an ask line ("This needs a stronger model: about $0.29 (at
- * most $0.57) and 30 seconds. Go ahead?") once another line follows it, in the past: "Offered:
- * a stronger model, about $0.29 (at most $0.57). Not taken.", or "... You went ahead." when
- * the next line was its yes and ran it. Before, the old line kept "Go ahead?" with no button, a
- * question the person could no longer answer (a typed yes then answered nothing). null: the line is
- * no ask line (a cap line, a plain answer), which stays as it is.
- */
-export function pastOfferLine(line: string, taken: boolean): string | null {
-  const m = /^This needs (.+?): (about .+?)(?: and [^.]+)?\. Go ahead\?$/.exec(line.trim());
-  if (!m) return null;
-  return `Offered: ${m[1]}, ${m[2]}. ${taken ? "You went ahead." : "Not taken."}`;
-}
-
-/** The next line took the ask above it: a yes (Go ahead's own "Go ahead.") that ran a closer look. */
-function tookOffer(next: ConversationTurnView | undefined): boolean {
-  if (!next?.reply) return false;
-  if (!/^\s*(?:go ahead|yes|ja|ok(?:ay)?)\b[.!]?\s*$/i.test(next.said)) return false;
-  return (next.reply.depth ?? "") !== "quick";
 }
 
 /**
@@ -80,6 +85,15 @@ export function recordLink(link: string | null): string | null {
 const OPEN_PROJECT_RE = /^\s*(?:please\s+)?(?:open|öffne|oeffne)\b/i;
 
 /**
+ * This screen's own answer has ended: its live bubble goes, and with it the daemon's word that it
+ * is being made, which stands in the view when the conversation could not be read again.
+ */
+function ended(c: ConversationState): ConversationState {
+  const answering = c.view?.answering?.turnId === c.live?.turnId ? null : c.view?.answering;
+  return { ...c, live: null, view: c.view ? { ...c.view, answering: answering ?? null } : null };
+}
+
+/**
  * One conversation (design §3.9): the project Chat tab and Talk both render this, from the
  * turns the daemon keeps, so they show the same lines and the same Yes/No card, after a reload
  * or a restart too. A reply's changes read as plain sentences with one Undo each (no "first
@@ -88,13 +102,13 @@ const OPEN_PROJECT_RE = /^\s*(?:please\s+)?(?:open|öffne|oeffne)\b/i;
  * task" is offered under the person's own lines only. `testIds` names the elements: `chat`
  * in the Chat tab, `conversation` in Talk.
  *
- * d1109-chat-depth (the owner's words of 2026-11-09: "There should be something indicating what
- * the chat is doing when waiting"): while an answer is made its bubble says what chat is doing
- * (the daemon's step lines, then " · 7 s"), Send becomes Stop, and a longer answer also has
- * Answer now; a reload or the other surface shows the same from the daemon (`answering`). Under
- * an answer: its footer (model, time, cost), the line it offers with Go ahead or Think it
- * through, the records it rests on (the From line), and for a line with no answer why, with
- * Ask again.
+ * While an answer is made (ADR 0129; the owner: "There should be something indicating what the
+ * chat is doing when waiting") its bubble says what chat is doing (the daemon's step lines, then
+ * " · 7 s"), Stop stands beside Send, after ten seconds Answer now too, and a line typed
+ * meanwhile waits its turn on screen and is sent when the answer is there. A reload or the other
+ * surface shows the same from the daemon (`answering`). Under an answer: its footer (time and
+ * cost, when they say something), the records it rests on (the From line), and for a line with
+ * no answer why, with Ask again.
  */
 export function Conversation({
   projectId,
@@ -127,18 +141,22 @@ export function Conversation({
   const identity = useIdentity();
   const key = conversationKey(projectId);
   const state = useUiState((s) => s.conversations[key]) ?? EMPTY_CONVERSATION;
-  const [input, setInput] = useState("");
   const [undoNotes, setUndoNotes] = useState<Record<string, string>>({});
   const listRef = useRef<HTMLDivElement>(null);
+  /** Whether the list follows what comes: not while the person reads further up. */
+  const atEnd = useRef(true);
   // The answer being made: this screen's own line, or (after a reload, or on the other surface)
   // the daemon's `answering`.
   const answering = state.view?.answering ?? null;
   const live = state.live;
   const liveBusy = live !== null && live.error === null;
   const busy = liveBusy || answering !== null;
+  const queued = state.queued ?? null;
+  const waiting = state.view?.waiting ?? null;
   const turnId = (liveBusy ? live?.turnId : null) ?? answering?.turnId ?? null;
   const stopping = live?.stopping === true || answering?.step === STOPPING;
-  const deep = (liveBusy ? live?.depth : answering?.depth) ?? "quick";
+  const answeringNow = live?.answeringNow === true || answering?.step === ANSWERING_NOW;
+  const since = (liveBusy ? live?.since : null) ?? answering?.since ?? null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -146,8 +164,15 @@ export function Conversation({
     return () => controller.abort();
   }, [client, store, projectId]);
 
+  // While it is on the screen, an answer needs no notice (ADR 0129).
+  useEffect(() => {
+    store.dispatch({ type: "conversation.screen", key, open: true });
+    return () => store.dispatch({ type: "conversation.screen", key, open: false });
+  }, [store, key]);
+
   // The seconds after the waiting line tick while an answer is made (the UI's clock, AGENTS.md).
   const nowMs = useNow(systemClock, 1000, busy);
+  const long = since !== null && nowMs - Date.parse(since) >= ANSWER_NOW_AFTER_MS;
 
   const turns = (state.view?.turns ?? []).filter(
     (t) =>
@@ -158,24 +183,37 @@ export function Conversation({
       !(live?.replaces && t.id === live.replaces),
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the list grows
-  useEffect(() => {
+  // The newest line is on the screen: whatever made the list longer, and when the list itself
+  // first gets a height (Talk is drawn before its dialog opens, so it opened on the oldest lines).
+  const toEnd = useCallback(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [turns.length, state.live?.text]);
+    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
+  }, []);
+  useEffect(toEnd);
+  useEffect(() => {
+    if (!listRef.current || typeof ResizeObserver === "undefined") return;
+    const seen = new ResizeObserver(toEnd);
+    seen.observe(listRef.current);
+    return () => seen.disconnect();
+  }, [toEnd]);
 
   const update = useCallback(
     (fn: (c: ConversationState) => ConversationState) =>
       store.dispatch({ type: "conversation", key, update: fn }),
     [store, key],
   );
+  // What is typed is kept with the conversation: a look at another page, or a closed window,
+  // does not lose a half-written line.
+  const input = state.draft ?? "";
+  const setInput = (next: string | ((typed: string) => string)) =>
+    update((c) => ({ ...c, draft: typeof next === "string" ? next : next(c.draft ?? "") }));
 
-  const send = async (
-    text: string,
-    extra: { offer?: string; depth?: "longer"; oneOff?: boolean; heldTurn?: string } = {},
-  ) => {
+  const send = async (text: string, extra: NonNullable<UnsentLine["extra"]> = {}) => {
     const said = text.trim();
-    if (!identity || busy || !said) return;
+    const now = store.getState().conversations[key];
+    if (!identity || now?.view?.answering || (now?.live && !now.live.error) || !said) return;
+    const at = new Date(systemClock.now()).toISOString();
+    atEnd.current = true;
     update((c) => ({
       ...c,
       live: {
@@ -185,7 +223,6 @@ export function Conversation({
         turnId: null,
         step: null,
         since: null,
-        depth: null,
         ...(extra.heldTurn ? { replaces: extra.heldTurn } : {}),
       },
     }));
@@ -205,8 +242,7 @@ export function Conversation({
             update((c) =>
               c.live ? { ...c, live: { ...c.live, turnId: t.turnId, since: t.startedAt } } : c,
             ),
-          // L3-left-9: a step with reset drops what streamed before it (a hand-over, or the
-          // claim guard's true line), so no taken-back text stays on screen.
+          // An older daemon takes text back with a reset; this one never does (ADR 0129).
           onStep: (s) =>
             update((c) =>
               c.live
@@ -215,7 +251,7 @@ export function Conversation({
                     live: {
                       ...c.live,
                       step: c.live.stopping ? STOPPING : s.text,
-                      ...(s.reset ? { text: "", depth: "longer" } : {}),
+                      ...(s.reset ? { text: "" } : {}),
                     },
                   }
                 : c,
@@ -225,7 +261,8 @@ export function Conversation({
         },
       );
       await loadConversation(client, store, projectId);
-      update((c) => ({ ...c, live: null }));
+      update(ended);
+      sendQueued();
       // "stop everything" (Stop all) and "resume" switch the kill state: the header's bar
       // follows at once (before, it read the kill state only at start, so the bar came with
       // the next reload).
@@ -250,7 +287,21 @@ export function Conversation({
         navigate(`/projects/${reply.activeProjectId}/chat`);
     } catch (err) {
       const message = describeError(err);
-      update((c) => (c.live ? { ...c, live: { ...c.live, error: message } } : c));
+      const turn = store.getState().conversations[key]?.live?.turnId;
+      if (turn) await loadConversation(client, store, projectId);
+      putBack();
+      // The daemon keeps a line it could not answer, and the conversation shows it with Ask
+      // again: said once, in the app's words. Only a line it never took shows here.
+      // A line it took and cannot tell about now is told about once the service answers again.
+      update((c) => {
+        if (!c.live || (turn && c.view?.turns.some((t) => t.id === turn))) return ended(c);
+        if (turn) return { ...c, live: { ...c.live, error: message } };
+        return {
+          ...c,
+          live: null,
+          unsent: [...(c.unsent ?? []), { said, at, error: message, extra }],
+        };
+      });
     }
   };
 
@@ -268,6 +319,7 @@ export function Conversation({
 
   const answerNow = async () => {
     if (!turnId) return;
+    update((c) => (c.live ? { ...c, live: { ...c.live, answeringNow: true } } : c));
     try {
       await client.answerNow(turnId);
     } catch {
@@ -297,17 +349,67 @@ export function Conversation({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    // While an answer is made, Enter neither stops it nor drops the line typed meanwhile: Stop
-    // ends an answer only on its own press (fixup-d1109-chat-depth; nothing ends by accident).
-    if (busy) return;
-    const text = input;
+    const text = input.trim();
+    if (!text) return;
     setInput("");
-    void send(text);
+    const shown = waiting?.id ?? null;
+    // While an answer is made, Enter neither stops it nor loses the line: it waits its turn.
+    if (busy)
+      update((c) => ({
+        ...c,
+        queued: c.queued ? `${c.queued}\n${text}` : text,
+        queuedShown: shown,
+      }));
+    else void send(text, { shown });
   };
 
-  const waiting = state.view?.waiting ?? null;
+  /** Takes the line that waits its turn, once; null when none does. */
+  const takeQueued = (): string | null => {
+    const line = store.getState().conversations[key]?.queued ?? null;
+    if (line) update((c) => ({ ...c, queued: null }));
+    return line;
+  };
+  const sendQueued = () => {
+    const now = store.getState().conversations[key];
+    // Kept while an answer still shows as being made: it goes when that one has ended.
+    if (now?.view?.answering) return;
+    const shown = now?.queuedShown ?? null;
+    const line = takeQueued();
+    if (line) void send(line, { shown });
+  };
+  const intoField = (line: string) =>
+    // The field has one line: a line break in it would vanish and join the words.
+    setInput((typed) =>
+      [line, typed]
+        .filter(Boolean)
+        .join(" ")
+        .replace(/\s*\n\s*/g, " "),
+    );
+  const putBack = () => {
+    const line = takeQueued();
+    if (line) intoField(line);
+  };
+  const unsent = state.unsent ?? [];
+  /** A line that was not sent leaves the list: sent again, or back into the field. */
+  const takeUnsent = (u: UnsentLine) =>
+    update((c) => ({ ...c, unsent: c.unsent?.filter((x) => x !== u) ?? [] }));
+  // An answer this screen did not ask for itself (after a reload, on the other surface) ends
+  // here; one that failed gives the waiting line back, for the person to decide.
+  const read = state.view !== null;
+  const newestTurn = turns.at(-1);
+  const unanswered =
+    live?.error || unsent.length > 0 || newestTurn?.failed || newestTurn?.interrupted;
+  const afterAnswer = useEffectEvent(() => (unanswered ? putBack() : sendQueued()));
+  useEffect(() => {
+    if (read && !busy && queued) afterAnswer();
+  }, [read, busy, queued]);
+
+  const sideLines: SideLine[] = [
+    ...(state.view?.agentLines ?? []),
+    ...(state.view?.sessionLines ?? []).map((l) => ({ ...l, kind: "session" as const })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   const waitingLine = (step: string | null | undefined, since: string | null | undefined) =>
-    `${stopping ? STOPPING : step || THINKING}${secondsSince(since, nowMs)}`;
+    `${stopping ? STOPPING : answeringNow ? ANSWERING_NOW : step || THINKING}${secondsSince(since, nowMs)}`;
 
   return (
     <div
@@ -316,11 +418,15 @@ export function Conversation({
     >
       <div
         ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight <= AT_END_PX;
+        }}
         className="flex-1 space-y-2 overflow-auto rounded border border-neutral-200 p-2 dark:border-neutral-800"
         data-testid={`${testIds}-messages`}
         aria-live="polite"
       >
-        {turns.length === 0 && !state.live ? (
+        {turns.length === 0 && !state.live && !unsent.length ? (
           <p className="text-sm text-neutral-500" data-testid={`${testIds}-empty`}>
             {readOnly
               ? "Nothing was said here."
@@ -341,32 +447,73 @@ export function Conversation({
             </button>
           </p>
         ) : null}
+        <SideLines
+          lines={sideLines.filter((l) => l.afterTurn === null)}
+          projectId={projectId}
+          testIds={testIds}
+        />
         {turns.map((t, i) => (
-          <Turn
-            key={t.id}
-            turn={t}
-            newest={!readOnly && i === turns.length - 1}
-            taken={tookOffer(turns[i + 1])}
-            readOnly={readOnly}
-            testIds={testIds}
-            onMakeTask={onMakeTask}
-            undoNotes={undoNotes}
-            onUndo={(id) => void undo(id)}
-            onAnswer={(word) => void send(word)}
-            onGoAhead={() => void send("Go ahead.", { offer: t.id })}
-            onThink={() => void send("Think it through.", { offer: t.id, depth: "longer" })}
-            // l4-cred-screens (L4-creds-19): the press answers this held turn in its place (the
-            // daemon drops its line and hold reply), so the question shows once.
-            onOneOff={() => void send(t.said, { oneOff: true, heldTurn: t.id })}
-            onAskAgain={() => void send(t.said)}
-            waitingEstimate={waiting && t.reply?.waiting ? waiting.estimate : null}
-            busy={busy}
-            answeringLine={
-              !liveBusy && answering?.turnId === t.id
-                ? waitingLine(answering.step, answering.since)
-                : null
-            }
-          />
+          <Fragment key={t.id}>
+            <Turn
+              turn={t}
+              newest={!readOnly && i === turns.length - 1}
+              readOnly={readOnly}
+              testIds={testIds}
+              onMakeTask={onMakeTask}
+              undoNotes={undoNotes}
+              onUndo={(id) => void undo(id)}
+              onAnswer={(word) => void send(word)}
+              onConfirm={(word) => void send(word, waiting ? { card: waiting.id } : {})}
+              // l4-cred-screens (L4-creds-19): the press answers this held turn in its place (the
+              // daemon drops its line and hold reply), so the question shows once.
+              onOneOff={() => void send(t.said, { oneOff: true, heldTurn: t.id })}
+              onAskAgain={() => void send(t.said)}
+              waitingEstimate={waiting && t.reply?.waiting ? waiting.estimate : null}
+              busy={busy}
+              answeringLine={
+                !liveBusy && answering?.turnId === t.id
+                  ? waitingLine(answering.step, answering.since)
+                  : null
+              }
+            />
+            <SideLines
+              lines={sideLines.filter((l) => l.afterTurn === t.id)}
+              projectId={projectId}
+              testIds={testIds}
+            />
+          </Fragment>
+        ))}
+        {unsent.map((u) => (
+          <Bubble key={`${u.at}-${u.said}`} who="human" testIds={testIds} via="text" waiting>
+            <span className="whitespace-pre-wrap">{u.said}</span>
+            <span
+              className="mt-1 block text-xs text-red-700 dark:text-red-300"
+              data-testid={`${testIds}-unsent`}
+            >
+              Not sent. {u.error}{" "}
+              <button
+                type="button"
+                className="underline"
+                disabled={busy}
+                onClick={() => {
+                  takeUnsent(u);
+                  void send(u.said, u.extra);
+                }}
+              >
+                Send again
+              </button>{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  takeUnsent(u);
+                  intoField(u.said);
+                }}
+              >
+                Take it back
+              </button>
+            </span>
+          </Bubble>
         ))}
         {state.live ? (
           <>
@@ -399,6 +546,17 @@ export function Conversation({
             </Bubble>
           </>
         ) : null}
+        {queued ? (
+          <Bubble who="human" testIds={testIds} via="text" waiting>
+            <span className="whitespace-pre-wrap">{queued}</span>
+            <span className="mt-1 block text-xs" data-testid={`${testIds}-queued`}>
+              Goes after this answer.{" "}
+              <button type="button" className="underline" onClick={putBack}>
+                Take it back
+              </button>
+            </span>
+          </Bubble>
+        ) : null}
       </div>
       {readOnly ? null : (
         <form onSubmit={submit} className="flex gap-2">
@@ -412,7 +570,7 @@ export function Conversation({
             aria-label="Chat message"
             data-testid={`${testIds}-input`}
           />
-          {busy && deep !== "quick" && !stopping ? (
+          {busy && long && !stopping && !answeringNow ? (
             <Button
               type="button"
               className="whitespace-nowrap"
@@ -436,16 +594,17 @@ export function Conversation({
             >
               Stop
             </Button>
-          ) : (
+          ) : null}
+          {!busy || input.trim() ? (
             <Button
-              variant="primary"
+              variant={busy ? "secondary" : "primary"}
               type="submit"
               disabled={!identity || !input.trim()}
               data-testid={`${testIds}-send`}
             >
               Send
             </Button>
-          )}
+          ) : null}
         </form>
       )}
       {readOnly ? null : (
@@ -475,25 +634,97 @@ function Bubble({
   testIds,
   via,
   streaming = false,
+  waiting = false,
   children,
 }: {
   who: "human" | "agent";
   testIds: string;
   via: string;
   streaming?: boolean;
+  /** A line that has not been sent yet. */
+  waiting?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div
       className={`max-w-[90%] rounded-lg px-3 py-2 text-sm ${
-        who === "human" ? "ml-auto bg-blue-600 text-white" : "bg-neutral-100 dark:bg-neutral-800"
+        who === "agent"
+          ? "bg-neutral-100 dark:bg-neutral-800"
+          : waiting
+            ? "ml-auto border border-blue-600 text-blue-800 dark:text-blue-200"
+            : "ml-auto bg-blue-600 text-white"
       }`}
-      data-testid={`${testIds}-${who}`}
+      data-testid={waiting ? `${testIds}-human-waiting` : `${testIds}-${who}`}
       data-via={via}
       data-streaming={streaming ? "true" : "false"}
     >
       {children}
     </div>
+  );
+}
+
+type SideLine =
+  | NonNullable<ConversationView["agentLines"]>[number]
+  | (NonNullable<ConversationView["sessionLines"]>[number] & { kind: "session" });
+
+/**
+ * What the agents did meanwhile (ADR 0129). With the person's messages to one: a small line once
+ * it read one, or when its task ended first, and its answer as a bubble of its own that says
+ * whose it is; an agent's words are shown as they are, never as formatting or links. And what
+ * came of a session the person started here, once it has ended.
+ */
+function SideLines({
+  lines,
+  projectId,
+  testIds,
+}: {
+  lines: readonly SideLine[];
+  projectId: string | null;
+  testIds: string;
+}) {
+  return lines.map((l) =>
+    l.kind === "session" ? (
+      <p
+        key={l.id}
+        className="max-w-[90%] rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700"
+        data-testid={`${testIds}-session-ended`}
+      >
+        {l.text}{" "}
+        <Link to={`/sessions/${encodeURIComponent(l.sessionId)}`} className="text-xs underline">
+          Open the session
+        </Link>
+      </p>
+    ) : l.kind === "answer" ? (
+      <div
+        key={l.id}
+        className="max-w-[90%] rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm dark:border-violet-700 dark:bg-violet-950"
+        data-testid={`${testIds}-agent-answer`}
+      >
+        <p className="mb-1 text-xs text-neutral-600 dark:text-neutral-300">
+          The agent on{" "}
+          {projectId ? (
+            <Link
+              to={`/projects/${encodeURIComponent(projectId)}/tasks?task=${encodeURIComponent(l.taskId)}`}
+              className="underline"
+            >
+              {l.title}
+            </Link>
+          ) : (
+            l.title
+          )}{" "}
+          answered you
+        </p>
+        <p className="whitespace-pre-wrap">{l.text}</p>
+      </div>
+    ) : (
+      <p
+        key={l.id}
+        className="text-xs text-neutral-600 dark:text-neutral-400"
+        data-testid={`${testIds}-agent-${l.kind}`}
+      >
+        {l.text}
+      </p>
+    ),
   );
 }
 
@@ -504,23 +735,81 @@ function Bubble({
 function isOwnRequest(turn: ConversationTurnView): boolean {
   const r = turn.reply;
   if (r && (r.actions.length > 0 || r.readback)) return false;
-  return !/^\s*(?:yes|no|ok|undo|stop|cancel|resume|go ahead|think it through)\b[.!]?\s*$/i.test(
+  return !/^\s*(?:yes|no|ok|undo|stop|cancel|resume|go ahead|think harder)\b[.!]?\s*$/i.test(
     turn.said,
   );
+}
+
+/** The changes of a turn, each a sentence with its Undo; `after` ends the last one. */
+function Changes({
+  actions,
+  after = "",
+  readOnly,
+  testIds,
+  undoNotes,
+  onUndo,
+  busy,
+}: {
+  actions: readonly ConversationActionView[];
+  after?: string;
+  readOnly: boolean;
+  testIds: string;
+  undoNotes: Record<string, string>;
+  onUndo: (changeId: string) => void;
+  busy: boolean;
+}) {
+  return actions.map((a, i) => (
+    <div
+      key={`${a.changeId ?? a.kind}-${a.sentence}`}
+      className="mt-1 flex flex-wrap items-center gap-2"
+      data-testid={`${testIds}-action`}
+    >
+      {a.sentence || (after && i === actions.length - 1) ? (
+        <span className="whitespace-pre-wrap">
+          {[withoutUndoWord(a.sentence).text, i === actions.length - 1 ? after : ""]
+            .filter(Boolean)
+            .join(" ")}
+        </span>
+      ) : null}
+      {a.sessionId ? (
+        <Link
+          to={`/sessions/${encodeURIComponent(a.sessionId)}`}
+          className="text-xs underline"
+          data-testid={`${testIds}-session-link`}
+        >
+          Open the session
+        </Link>
+      ) : null}
+      {!readOnly && a.canUndo && a.changeId && !undoNotes[a.changeId] ? (
+        <Button
+          variant="ghost"
+          className="px-2 py-0.5 text-xs"
+          onClick={() => onUndo(a.changeId as string)}
+          disabled={busy}
+          data-testid={`${testIds}-undo`}
+        >
+          Undo
+        </Button>
+      ) : null}
+      {a.changeId && undoNotes[a.changeId] ? (
+        <output className="block text-xs" data-testid={`${testIds}-undo-note`}>
+          {undoNotes[a.changeId]}
+        </output>
+      ) : null}
+    </div>
+  ));
 }
 
 function Turn({
   turn,
   newest,
-  taken,
   readOnly,
   testIds,
   onMakeTask,
   undoNotes,
   onUndo,
   onAnswer,
-  onGoAhead,
-  onThink,
+  onConfirm,
   onOneOff,
   onAskAgain,
   waitingEstimate,
@@ -529,8 +818,6 @@ function Turn({
 }: {
   turn: ConversationTurnView;
   newest: boolean;
-  /** L4-chat-212: the next line was this answer's ask taken (its yes ran the closer look). */
-  taken: boolean;
   /** OJ-06: kept to read (a closed project): no answer, Yes or No, Undo or question options. */
   readOnly: boolean;
   testIds: string;
@@ -538,8 +825,8 @@ function Turn({
   undoNotes: Record<string, string>;
   onUndo: (changeId: string) => void;
   onAnswer: (word: string) => void;
-  onGoAhead: () => void;
-  onThink: () => void;
+  /** Yes or No under the change that waits: the answer names that change. */
+  onConfirm: (word: "yes" | "no") => void;
   /** C5-left-3: the hold reply's "Use API key": this one question again, on the key. */
   onOneOff: () => void;
   onAskAgain: () => void;
@@ -570,18 +857,10 @@ function Turn({
       : "";
   const showText =
     text && !after && !(r?.actions.length && (sentences.includes(text) || joined === text.trim()));
-  const offer = r?.offer ?? null;
-  // L4-chat-212: an older ask line reads in the past, with no question and no button; the reply
-  // that was only its ask line too (the daemon then sends the line as the text).
-  const offerLine = offer?.line
-    ? newest
-      ? offer.line
-      : (pastOfferLine(offer.line, taken) ??
-        (/Go ahead\?\s*$/.test(offer.line) ? null : offer.line))
-    : null;
-  const replyText = showText && !newest ? (pastOfferLine(text, taken) ?? text) : text;
   const sources = r?.sources ?? [];
   const noAnswer = !r && !answeringLine && (turn.interrupted || turn.failed);
+  const did = turn.did ?? [];
+  const changes = { readOnly, testIds, undoNotes, onUndo, busy };
   return (
     <>
       <Bubble who="human" testIds={testIds} via={via}>
@@ -612,9 +891,17 @@ function Turn({
             className="text-neutral-600 dark:text-neutral-300"
             data-testid={`${testIds}-no-answer`}
           >
-            {turn.interrupted ? CLOSED_LINE : FAILED_LINE}
+            {did.length
+              ? turn.interrupted
+                ? CLOSED_AFTER_LINE
+                : FAILED_AFTER_LINE
+              : turn.interrupted
+                ? CLOSED_LINE
+                : FAILED_LINE}
           </p>
-          {newest ? (
+          <Changes {...changes} actions={did} />
+          {/* Asked again, the whole line would make the same changes twice. */}
+          {newest && !did.length ? (
             <Button
               className="mt-1 px-2 py-0.5 text-xs"
               onClick={onAskAgain}
@@ -628,7 +915,7 @@ function Turn({
       ) : null}
       {r ? (
         <Bubble who="agent" testIds={testIds} via={via}>
-          {showText ? <RichText text={inAppText(replyText)} /> : null}
+          {showText ? <RichText text={inAppText(text)} /> : null}
           {turn.failed && newest ? (
             <Button
               className="mt-1 px-2 py-0.5 text-xs"
@@ -639,46 +926,7 @@ function Turn({
               Ask again
             </Button>
           ) : null}
-          {r.actions.map((a, i) => (
-            <div
-              key={`${a.changeId ?? a.kind}-${a.sentence}`}
-              className="mt-1 flex flex-wrap items-center gap-2"
-              data-testid={`${testIds}-action`}
-            >
-              {a.sentence || (after && i === r.actions.length - 1) ? (
-                <span className="whitespace-pre-wrap">
-                  {[withoutUndoWord(a.sentence).text, i === r.actions.length - 1 ? after : ""]
-                    .filter(Boolean)
-                    .join(" ")}
-                </span>
-              ) : null}
-              {a.sessionId ? (
-                <Link
-                  to={`/sessions/${encodeURIComponent(a.sessionId)}`}
-                  className="text-xs underline"
-                  data-testid={`${testIds}-session-link`}
-                >
-                  Open the session
-                </Link>
-              ) : null}
-              {!readOnly && a.canUndo && a.changeId && !undoNotes[a.changeId] ? (
-                <Button
-                  variant="ghost"
-                  className="px-2 py-0.5 text-xs"
-                  onClick={() => onUndo(a.changeId as string)}
-                  disabled={busy}
-                  data-testid={`${testIds}-undo`}
-                >
-                  Undo
-                </Button>
-              ) : null}
-              {a.changeId && undoNotes[a.changeId] ? (
-                <output className="block text-xs" data-testid={`${testIds}-undo-note`}>
-                  {undoNotes[a.changeId]}
-                </output>
-              ) : null}
-            </div>
-          ))}
+          <Changes {...changes} actions={r.actions} after={after} />
           {/* w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app
               ("Open Site", "Open Settings"), under its words and the change's line; only a path
               inside the app is a link. */}
@@ -722,13 +970,13 @@ function Turn({
                 <div className="mt-1 flex gap-2">
                   <Button
                     variant="primary"
-                    onClick={() => onAnswer("yes")}
+                    onClick={() => onConfirm("yes")}
                     disabled={busy}
                     data-testid="confirm-yes"
                   >
                     Yes
                   </Button>
-                  <Button onClick={() => onAnswer("no")} disabled={busy} data-testid="confirm-no">
+                  <Button onClick={() => onConfirm("no")} disabled={busy} data-testid="confirm-no">
                     No
                   </Button>
                 </div>
@@ -740,7 +988,9 @@ function Turn({
                   ? "(you said yes)"
                   : r.card === "no"
                     ? "(you said no)"
-                    : "(not answered; ask again if you still want it)"}
+                    : r.card === "waiting"
+                      ? "(asked again below)"
+                      : "(not answered; ask again if you still want it)"}
               </p>
             )
           ) : null}
@@ -764,45 +1014,6 @@ function Turn({
                 );
               })}
             </p>
-          ) : null}
-          {offerLine ? (
-            <p className="mt-1 text-sm" data-testid={`${testIds}-offer`}>
-              {offerLine}
-            </p>
-          ) : null}
-          {offer?.action === "go_ahead" && newest ? (
-            <Button
-              variant="primary"
-              className="mt-1 px-2 py-0.5 text-xs"
-              onClick={onGoAhead}
-              disabled={busy}
-              data-testid={`${testIds}-go-ahead`}
-            >
-              Go ahead
-            </Button>
-          ) : null}
-          {/* l4-cred-engine L4-creds-4: never under a reply that says the answer failed (a paid
-              closer look at no answer). */}
-          {offer?.action === "think" && newest && via === "text" && !turn.failed ? (
-            <div className="mt-1">
-              <Button
-                className="px-2 py-0.5 text-xs"
-                onClick={onThink}
-                disabled={busy}
-                title={offer.explain ?? undefined}
-                data-testid={`${testIds}-think`}
-              >
-                Think it through
-              </Button>
-              {offer.explain ? (
-                <span
-                  className="ml-2 text-xs text-neutral-500"
-                  data-testid={`${testIds}-think-explain`}
-                >
-                  {offer.explain}
-                </span>
-              ) : null}
-            </div>
           ) : null}
           {/* C5-left-3 (d1109-cred-screens): chat waits for the person's first choice; this one
               question may go on the API key, at the cost the line names. Disabled while any

@@ -24,6 +24,106 @@ afterAll(() => removeHomes(homes));
  */
 const REGISTRY = join(process.cwd(), "evals", "registry");
 
+/**
+ * ADR 0129, found with the real model: "raise my monthly limit to $160" was read back with "Confirm
+ * in the app on a paired device", and the "yes" typed in the app itself was refused as "not enough",
+ * while the Yes button under the same question worked. Typed at this PC it is the same person.
+ */
+describe("a high-risk change confirmed in the app's own chat", () => {
+  let rt: RuntimeApp;
+  let say: (
+    text: string,
+    source?: string,
+    card?: string,
+  ) => Promise<{ reply: string; pendingConfirmation: { id: string; readback: string } | null }>;
+  const cap = async () => (await rt.store.human.mustGet(rt.human.id)).monthly_cap_usd_micro;
+
+  beforeAll(async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-chat-yes-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-22T09:00:00Z");
+    rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.1.0-test",
+      startServices: false,
+      remote: { enabled: true, deviceName: "J's PC" },
+    });
+    const { app, token } = createDaemonApp(rt);
+    say = async (text, source = "text", card) => {
+      const res = await app.request("/chat", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ humanId: rt.human.id, agentId: rt.agent.id, text, source, card }),
+      });
+      expect(res.status).toBe(200);
+      return (await res.json()) as never;
+    };
+  }, 120_000);
+  afterAll(async () => {
+    await rt?.close();
+  });
+
+  it("a typed yes raises the monthly limit; the question sends the person nowhere else", async () => {
+    const asked = await say("raise the monthly cap to 160");
+    expect(asked.pendingConfirmation?.readback).toBe("Raise the monthly cap to $160.00?");
+    expect(await cap()).toBe(150_000_000);
+    const yes = await say("yes");
+    expect(yes.reply).toBe("Raised the monthly cap from $150.00 to $160.00. Undo.");
+    expect(await cap()).toBe(160_000_000);
+  });
+
+  it("a yes after something else was said asks the waiting question again, and changes nothing", async () => {
+    const asked = await say("raise the monthly cap to 165");
+    expect(asked.pendingConfirmation?.readback).toBe("Raise the monthly cap to $165.00?");
+    // Another line and its answer: the question no longer stands right above the yes.
+    await say("what waits for me?");
+    const again = await say("yes");
+    expect(again.reply).toBe("To be sure you mean this: Raise the monthly cap to $165.00?");
+    expect(again.pendingConfirmation?.id).toBe(asked.pendingConfirmation?.id);
+    expect(await cap()).toBe(160_000_000);
+    expect((await say("yes")).reply).toBe("Raised the monthly cap from $160.00 to $165.00. Undo.");
+    expect(await cap()).toBe(165_000_000);
+  });
+
+  it("the Yes button answers the change it stands under, whatever was said since, or none", async () => {
+    const asked = await say("raise the monthly cap to 166");
+    await say("what waits for me?");
+    const old = asked.pendingConfirmation?.id as string;
+    expect((await say("yes", "text", old)).reply).toBe(
+      "Raised the monthly cap from $165.00 to $166.00. Undo.",
+    );
+    // Pressed again, on a window that had not caught up, while another change waits: neither runs.
+    const next = await say("raise the monthly cap to 167");
+    expect(next.pendingConfirmation?.readback).toBe("Raise the monthly cap to $167.00?");
+    for (const word of ["yes", "no"])
+      expect((await say(word, "text", old)).reply).toBe(
+        "That question no longer waits for an answer, so nothing changed. This one does: Raise the monthly cap to $167.00?",
+      );
+    expect(await cap()).toBe(166_000_000);
+    const id = next.pendingConfirmation?.id as string;
+    expect((await say("yes", "text", id)).reply).toBe(
+      "Raised the monthly cap from $166.00 to $167.00. Undo.",
+    );
+  });
+
+  it("a spoken yes still does not: the question says where to confirm", async () => {
+    const asked = await say("raise the monthly cap to 170", "voice");
+    expect(asked.pendingConfirmation?.readback).toBe(
+      "Raise the monthly cap to $170.00? Confirm in the app on a paired device.",
+    );
+    expect((await say("yes", "voice")).reply).toContain("confirm in the app on a paired device");
+    expect(await cap()).toBe(167_000_000);
+  });
+});
+
 describe("steering by chat (design §3.9)", () => {
   let rt: RuntimeApp;
   let app: ReturnType<typeof createDaemonApp>["app"];
@@ -66,7 +166,7 @@ describe("steering by chat (design §3.9)", () => {
       acceptance_criteria: [],
       risk_tier: 0,
       status: "ready",
-      priority: 50,
+      priority: 5,
       depends_on: [],
       budget_usd_micro: 0,
       reason: "",
@@ -98,48 +198,38 @@ describe("steering by chat (design §3.9)", () => {
     await rt?.close();
   });
 
-  it("'make the FAQ task depend on the README task' is read back in one line; after Yes the FAQ waits for the README", async () => {
+  it("'make the FAQ task depend on the README task' makes the FAQ wait for the README at once, with Undo", async () => {
     const readme = await task("Write the README");
     const faq = await task("Write the FAQ");
-    const asked = await say("make the FAQ task depend on the README task");
-    expect(asked.pendingConfirmation?.readback).toBe(
-      'Make "Write the FAQ" wait for "Write the README"?',
-    );
-    // Nothing changed before the yes.
-    expect((await rt.store.task.mustGet(faq.id)).depends_on).toEqual([]);
-    const yes = await say("yes");
+    const made = await say("make the FAQ task depend on the README task");
+    expect(made.pendingConfirmation).toBeNull();
     // l4-chat-depth (L4-chat-207): the sentence says when the task runs.
-    expect(yes.reply).toBe(
+    expect(made.reply).toBe(
       '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start.',
     );
     expect((await rt.store.task.mustGet(faq.id)).depends_on).toEqual([readme.id]);
     // "make X wait for Y" adds to what X waits for; it never drops a dependency.
     const style = await task("Style the page");
-    const also = await say("make the FAQ wait for the style task");
-    expect(also.pendingConfirmation?.readback).toBe(
-      'Make "Write the FAQ" also wait for "Style the page"?',
-    );
-    await say("yes");
+    await say("make the FAQ wait for the style task");
     const deps = (await rt.store.task.mustGet(faq.id)).depends_on;
     expect(await Promise.all(deps.map(titleOf))).toEqual(["Write the README", "Style the page"]);
     void style;
+    await say("undo");
+    expect((await rt.store.task.mustGet(faq.id)).depends_on).toEqual([readme.id]);
   });
 
-  it("'skip the LICENSE task for now' is read back as a pause; 'resume the LICENSE task' brings it back", async () => {
+  it("'skip the LICENSE task for now' pauses it; 'resume the LICENSE task' brings it back", async () => {
     const license = await task("Add a LICENSE file");
     const asked = await say("skip the LICENSE task for now");
-    expect(asked.pendingConfirmation?.readback).toBe(
-      'Pause "Add a LICENSE file"? No session runs it until you press Resume.',
+    expect(asked.pendingConfirmation).toBeNull();
+    expect(asked.reply).toBe(
+      'Paused "Add a LICENSE file": no session runs it until you press Resume.',
     );
-    await say("yes");
     const paused = await rt.store.task.mustGet(license.id);
     expect(paused.status).toBe("needs_human");
     expect(paused.reason).toBe("Paused by you");
     const back = await say("resume the license task");
-    expect(back.pendingConfirmation?.readback).toBe(
-      'Resume "Add a LICENSE file"? It is ready again. It runs at your next Start.',
-    );
-    await say("yes");
+    expect(back.pendingConfirmation).toBeNull();
     expect((await rt.store.task.mustGet(license.id)).status).toBe("ready");
   });
 
@@ -154,7 +244,6 @@ describe("steering by chat (design §3.9)", () => {
       label: "run",
     });
     await say("pause the quote list task");
-    await say("yes");
     expect(controller.signal.aborted).toBe(true);
     expect((await rt.store.task.mustGet(running.id)).status).toBe("needs_human");
     unregister();
@@ -219,7 +308,7 @@ describe("steering by chat (design §3.9)", () => {
     // The same line asks for its yes once a session can start.
     const card = await say("start a session");
     expect(card.pendingConfirmation?.readback).toMatch(/^Start a session on Quote page \(up to /);
-    expect((await say("no")).reply).toBe("Cancelled; nothing was changed.");
+    expect((await say("no")).reply).toBe("All right, nothing was changed.");
   });
 
   it("typed 'summary' and 'summarise the last session' answer in text: no voice error, one spend figure", async () => {
@@ -300,7 +389,7 @@ describe("l4-chat-depth, run L4: a dependency change says when the task runs (L4
       acceptance_criteria: [],
       risk_tier: 0,
       status: "ready",
-      priority: 50,
+      priority: 5,
       depends_on: [],
       budget_usd_micro: 0,
       reason: "",
@@ -330,20 +419,15 @@ describe("l4-chat-depth, run L4: a dependency change says when the task runs (L4
     await rt?.close();
   });
 
-  it("'make the FAQ task depend on the README task', yes: it says it runs after the README is done, at the next Start; 'let the FAQ run on its own', yes: it runs at the next Start", async () => {
+  it("'make the FAQ task depend on the README task': it says it runs after the README is done, at the next Start; 'let the FAQ run on its own': it runs at the next Start", async () => {
     const readme = await task("Write the README");
     const faq = await task("Write the FAQ");
-    await say("make the FAQ task depend on the README task");
-    const waits = await say("yes");
+    const waits = await say("make the FAQ task depend on the README task");
     expect(waits.reply).toBe(
       '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start.',
     );
     expect((await rt.store.task.mustGet(faq.id)).depends_on).toEqual([readme.id]);
-    const asked = await say("let the FAQ run on its own");
-    expect(asked.pendingConfirmation?.readback).toBe(
-      'Let "Write the FAQ" run without waiting for another task?',
-    );
-    const own = await say("yes");
+    const own = await say("let the FAQ run on its own");
     expect(own.reply).toBe(
       '"Write the FAQ" waits for no other task now. It runs at your next Start.',
     );
@@ -356,8 +440,7 @@ describe("l4-chat-depth, run L4: a dependency change says when the task runs (L4
     const done = await task("Pick the colours", { status: "done" });
     const page = await task("Draw the page");
     const guide = await task("Write the style guide", { depends_on: [done.id] });
-    await say("make the style guide task depend on the page task");
-    const yes = await say("yes");
+    const yes = await say("make the style guide task depend on the page task");
     expect(yes.reply).toBe(
       '"Write the style guide" now waits for "Pick the colours" and "Draw the page". It runs after "Draw the page" is done, at your next Start.',
     );

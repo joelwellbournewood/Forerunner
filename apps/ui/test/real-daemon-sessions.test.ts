@@ -1184,11 +1184,11 @@ describe("the UI client against the real daemon: Cancel promises a removal only 
       expect((await say("cancel the Contact page task")).pendingConfirmation?.readback).toBe(
         'Cancel "Contact page in contact.html"? Drops it.',
       );
-      expect((await say("no")).reply).toBe("Cancelled; nothing was changed.");
+      expect((await say("no")).reply).toBe("All right, nothing was changed.");
       expect((await say("cancel the About page task")).pendingConfirmation?.readback).toBe(
         'Cancel "About page in about.html"? Drops it. Its review stops and its changes are removed; Undo restores them unless the files changed.',
       );
-      expect((await say("no")).reply).toBe("Cancelled; nothing was changed.");
+      expect((await say("no")).reply).toBe("All right, nothing was changed.");
       // The row's Cancel on the one with nothing going on: the line says only that.
       const cancelled = await client.taskAction(left.id, {
         version: idle?.version ?? 0,
@@ -4824,7 +4824,7 @@ describe("l4-starts-carried, run L4", () => {
   // L4g-left-2 (sibling of L4-money-203): while a $1.00 session ran, chat's read-back of
   // "make it ready" for a draft larger than its whole work budget said 'It joins this session if
   // budget is left after its own tasks, else your next Start.': the preview had no estimate.
-  it("L4g-left-2: chat's read-back of Make ready on a draft larger than the running session's budget says it runs at your next Start, as the press does", async () => {
+  it("L4g-left-2: chat's Make ready on a draft larger than the running session's budget happens at once and says it runs at your next Start, as the press does", async () => {
     let reached: () => void = () => undefined;
     const reachedP = new Promise<void>((r) => {
       reached = r;
@@ -4894,18 +4894,18 @@ describe("l4-starts-carried, run L4", () => {
       const large = await say(
         'tool: task_transition {"task": "Research local garden suppliers", "to": "ready"}',
       );
-      expect(large.pendingConfirmation?.readback).toBe(
-        'Make "Research local garden suppliers" ready? It is larger than this session\'s budget, so it runs at your next Start.',
-      );
-      await say("no");
-      // One that fits keeps the room rule's words (the room is decided at the yes).
+      expect(large.pendingConfirmation).toBeNull();
+      expect(large.actions.map((x) => x.summary)).toEqual([
+        '"Research local garden suppliers" is ready. It is larger than this session\'s budget, so it runs at your next Start.',
+      ]);
+      // One that fits joins the session now.
       const small = await say(
         'tool: task_transition {"task": "Write the club motto", "to": "ready"}',
       );
-      expect(small.pendingConfirmation?.readback).toBe(
-        'Make "Write the club motto" ready? It joins this session if budget is left after its own tasks, else your next Start.',
-      );
-      await say("no");
+      expect(small.pendingConfirmation).toBeNull();
+      expect(small.actions.map((x) => x.summary)).toEqual([
+        '"Write the club motto" is ready. It joins the session that is running.',
+      ]);
       release();
       await eventually(
         async () =>

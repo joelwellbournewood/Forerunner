@@ -124,6 +124,7 @@ import {
   statusReadLine,
   waitsForMergeLine,
 } from "../loop/status-read.ts";
+import { movedToFront } from "../priority.ts";
 import { isSandboxNotReady } from "../sandbox/readiness.ts";
 import { usdWords } from "../session/money-words.ts";
 import { isSkillName } from "../skills/name.ts";
@@ -228,6 +229,7 @@ import {
   renderPeerFeed,
   TASK_FILES_EVENT,
 } from "./peers.ts";
+import { noteOf } from "./person-messages.ts";
 import {
   PLAN_APPROVAL_OPTIONS,
   parsePlanId,
@@ -751,6 +753,13 @@ export interface TaskExecutor {
      * brief's queue items that name it, or that name no task. Quoted data in the task's brief.
      */
     notes?: readonly QueueNote[];
+    /**
+     * ADR 0129: what the person told this task's agent since it was last asked, marked as read;
+     * the run asks between its steps. Absent: this run cannot be told anything.
+     */
+    hear?: () => Promise<readonly QueueNote[]>;
+    /** ADR 0129: the agent's answer to them, for Chat; false when no message waited for one. */
+    answerPerson?: (text: string) => Promise<boolean>;
     /** The person's note for this session (the Start dialog's), for every task's brief. */
     sessionNote?: string;
     /**
@@ -2196,6 +2205,8 @@ export class SessionRunner {
     let status: SessionRow["status"] = "completed";
     /** The queue items each task's brief carried (design §4.7: used up by finished work). */
     const notesGiven = new Map<string, string[]>();
+    /** ADR 0129: the messages to a task's agent sent since the queue was read, as they stood. */
+    const queueSeen = new Map<string, { id: string; version: number }>();
     /** Who stopped the session from outside its run (Stop now, Stop all, Quit), if anyone. */
     let personStop: PersonStop | null = null;
     /** The task whose run is going now, for the stop line. */
@@ -3513,6 +3524,7 @@ export class SessionRunner {
             if (liveHandle) liveHandle.closing = true;
             break;
           }
+          await this.frontFirst(queue);
           let item = queue.shift() as PlanItem;
           if (budget.noNewWork) {
             skipped.push(item.taskId);
@@ -3964,16 +3976,51 @@ export class SessionRunner {
             agentId: agent.id,
             deviceId: this.claimDevice(),
           });
-          // The queue's notes for this task (U-038): those naming it, or naming no task.
-          const notes = kept ? [] : notesForTask(brief.queue.items, task, [...knownTasks.values()]);
-          for (const n of notes) notesGiven.set(n.id, [...(notesGiven.get(n.id) ?? []), task.id]);
-          if (notes.length)
+          // The queue's notes for this task (U-038): those naming it, or naming no task. ADR 0129:
+          // and the messages the person sent its agent since this session read the queue.
+          const given = new Set<string>();
+          const giveNotes = async (list: readonly QueueNote[], live = false) => {
+            if (!list.length) return;
+            for (const n of list) {
+              given.add(n.id);
+              notesGiven.set(n.id, [...(notesGiven.get(n.id) ?? []), task.id]);
+            }
+            await store.queue.markRead(list.filter((n) => n.taskId).map((n) => n.id));
             await emit("task.notes", {
               taskId: task.id,
               title: task.title,
-              ids: notes.map((q) => q.id),
-              count: notes.length,
+              ids: list.map((q) => q.id),
+              count: list.length,
+              ...(live ? { live: true } : {}),
             });
+          };
+          const messages = async (): Promise<QueueNote[]> => {
+            const rows = await store.queue.messagesFor(task.id);
+            for (const q of rows) if (!queueSeen.has(q.id)) queueSeen.set(q.id, q);
+            return rows.filter((q) => !given.has(q.id)).map(noteOf);
+          };
+          const briefed = kept
+            ? []
+            : notesForTask(brief.queue.items, task, [...knownTasks.values()]).filter(
+                (n) => !n.taskId,
+              );
+          const notes = kept ? [] : [...briefed, ...(await messages())];
+          await giveNotes(notes);
+          const hear = async (): Promise<readonly QueueNote[]> => {
+            const said = await messages();
+            await giveNotes(said, true);
+            return said;
+          };
+          // The newest message this run was given is the one it answers; a second answer to it
+          // is added to the first.
+          const answerPerson = async (text: string): Promise<boolean> => {
+            const rows = (await store.queue.messagesFor(task.id)).filter((q) => given.has(q.id));
+            const to = rows.findLast((q) => q.answer === null) ?? rows.at(-1);
+            if (!to) return false;
+            await store.queue.setAnswer(to.id, to.answer ? `${to.answer}\n${text}` : text);
+            await emit("task.answered", { taskId: task.id, title: task.title, id: to.id, text });
+            return true;
+          };
           let result: TaskExecutionResult;
           const execStarted = clock.monotonic();
           // Steps are recorded in order, one after the other, and all before the task ends.
@@ -4166,6 +4213,8 @@ export class SessionRunner {
                 signal: taskController.signal,
                 heard: said.map(({ deliveredTo: _to, ...line }) => line),
                 ...(notes.length ? { notes } : {}),
+                hear,
+                answerPerson,
                 ...(opts.note?.trim() ? { sessionNote: opts.note.trim() } : {}),
                 ...githubBrief,
                 // w8j-quit-wait (W8i-ma-quitpush): the executor keeps the run's result ahead of
@@ -5479,11 +5528,12 @@ export class SessionRunner {
             session.id,
             plan.items.filter((i) => finished.has(i.taskId)),
           );
-        const used = brief.queue.items.filter(
-          (q) =>
-            (notesGiven.get(q.id) ?? []).some((id) => finished.has(id)) ||
-            (firstRan && isFirstSessionItem(q)),
-        );
+        const taken = (id: string) => (notesGiven.get(id) ?? []).some((t) => finished.has(t));
+        const briefIds = new Set(brief.queue.items.map((q) => q.id));
+        const used = [
+          ...brief.queue.items.filter((q) => taken(q.id) || (firstRan && isFirstSessionItem(q))),
+          ...[...queueSeen.values()].filter((q) => !briefIds.has(q.id) && taken(q.id)),
+        ];
         await this.consumeQueue(used, session, agent, emit);
       } catch (e) {
         this.logger.warn("queue items not marked used", {
@@ -7433,6 +7483,17 @@ export class SessionRunner {
     });
   }
 
+  /** A task moved to the front while the session runs is its next one (ADR 0129). */
+  private async frontFirst(queue: PlanItem[]): Promise<void> {
+    if (queue.length < 2) return;
+    const rows = await Promise.all(queue.map((i) => this.deps.store.task.get(i.taskId)));
+    const front = new Map(
+      rows.map((t) => [t?.id, movedToFront(t?.priority ?? 0) ? t?.priority : 0]),
+    );
+    const rank = (i: PlanItem) => front.get(i.taskId) ?? 0;
+    queue.sort((a, b) => rank(b) - rank(a));
+  }
+
   /**
    * Mark the next-session queue items the brief carried consumed by this session (spec J.2):
    * exactly those items, each at the version the checklist read them, in one store
@@ -7447,7 +7508,7 @@ export class SessionRunner {
    * here, so it consumes nothing.
    */
   private async consumeQueue(
-    items: StateBrief["queue"]["items"],
+    items: readonly Pick<StateBrief["queue"]["items"][number], "id" | "version">[],
     session: SessionRow,
     agent: AgentRow,
     emit: (type: string, payload?: Record<string, unknown>) => Promise<void>,

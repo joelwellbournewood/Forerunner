@@ -45,19 +45,14 @@ describe("w15-chat, wave 15", () => {
     expect(lines).toContain(
       "- speed_quality_offset (per project): Shifts every mode's default effort one step per project: -1 speed, 0 balanced, +1 quality. Value: integer from -1 to 1.",
     );
-    // d1109-starts-engine S-5: the project's "When work is ready" key, then d1109-chat-depth's
-    // chat_ask_above after it (run C3's merge order: start_by_itself, chat_ask_above).
-    expect(lines.at(-3)).toBe(
+    // d1109-starts-engine S-5: the project's "When work is ready" key, then d1109-cred-engine's
+    // credential_policy (its line: credential-policy.test.ts).
+    expect(lines.at(-2)).toBe(
       "- start_by_itself (per project): When work is ready: false (the default) waits for the person's Start; true starts a session by itself when work the person made ready can run, never in quiet hours or while sessions are stopped, never for the agent's own tasks. Only the person sets it. Value: true | false.",
     );
-    // d1109-chat-depth (run C3): the amount above which chat asks first, then d1109-cred-engine's
-    // credential_policy (run C5) appended last (its line: credential-policy.test.ts).
-    expect(lines.at(-2)).toBe(
-      "- chat_ask_above (for the person): The amount in dollars above which one chat answer asks first before it thinks longer (a stronger model always asks first). 0: chat asks before every longer answer. Unset: $0.10. Value: number. For example 0.1 or 0.",
-    );
-    // Every key has its line (run C3's merge: start_by_itself and chat_ask_above, 21 + 2; run C5:
-    // credential_policy added, billing_order and mid_session_limit no longer offered: 23 + 1 - 2).
-    expect(lines.filter((l) => l.startsWith("- "))).toHaveLength(22);
+    // Every key the person may still set has its line (billing_order and mid_session_limit are no
+    // longer offered; chat_ask_above went with ADR 0129).
+    expect(lines.filter((l) => l.startsWith("- "))).toHaveLength(21);
     // What the model's tool schema says of `value` (before: `{}`).
     const schema = z.toJSONSchema(settingsSet.params) as {
       properties: Record<string, { description?: string }>;
@@ -565,6 +560,25 @@ describe("w15-chat, wave 15", () => {
     await w.store.close();
   });
 
+  // ADR 0129 took "Chat asks first above" out; an install that changed it before still has the row.
+  it("a change to a setting this version no longer has offers no Undo", async () => {
+    const w = await world();
+    const set = done(
+      await w.executor.execute({
+        name: "settings.set",
+        params: { key: "quiet_hours", value: { start: "22:00", end: "07:00" } },
+        ctx: w.ctx({ source: "ui" }),
+      }),
+    );
+    const row = await w.store.changeLog.mustGet(set.changeLogId);
+    const old = { ...row, before: { ...(row.before as object), key: "chat_ask_above" } };
+    expect(await w.executor.undoBlockedReason(row, w.ctx())).toBeNull();
+    expect(await w.executor.undoBlockedReason(old as typeof row, w.ctx())).toBe(
+      "this version of Forerunner no longer has that setting",
+    );
+    await w.store.close();
+  });
+
   // W15-36, the fix-up's bench walk: after "go back" from the new project and the creation's
   // Undo, the "Switched back to Old garden." row still offered Undo, which would make the
   // removed project the active one again.
@@ -737,7 +751,8 @@ describe("w8-together, wave 8: a move names which of two same-titled tasks it mo
       w.executor.execute({
         name: "task.pause",
         params: { task, project: "Game" },
-        ctx: w.ctx({ source: "chat", wordsUsed: `pause ${task}` }),
+        // Read back (after a record, as on a question), so both its lines are seen.
+        ctx: w.ctx({ source: "chat", wordsUsed: `pause ${task}`, recordsRead: true }),
       });
     const asked = await pause("Write the guide (the older one)");
     if (asked.status !== "pending") throw new Error(`expected pending, got ${asked.status}`);

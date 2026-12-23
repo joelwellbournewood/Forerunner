@@ -3320,45 +3320,20 @@ needs you", and the decisions' `plan` and `record` entries; another runs a sessi
 repository (a bare repository behind the memory git host, as `--githost` serves one) and reads
 the pull request it opened from `GET /projects/:id/pull-requests` (before, that case put the
 done task and its PR into the store by hand; C-62).
-d1109-chat-depth: the stand-in hands over with `answer_thoroughly` first on a chat line that
-asks why something keeps failing (failure), to compare (comparison), a plan for (plan), a review
-(review) or what the last two or three sessions did (many_records), then answers "A short
-answer from what I have." after the app's "Not now" (an ask ends the quick pass, so nothing
-follows "Not yet"; live-early W8j-lce-quickask); on the thorough pass (its system
-part has "# Thinking it through") it looks up the last session and the tasks, one per call, and
-answers "Thought it through after N lookups…", or at once after the wrap-up.
-l4-chat-depth (L4-chat-202): `FORERUNNER_BENCH_CHAT_ALONE=1` (`chatAlone`) plays what live
-check 4's real fast model did: it never calls `answer_thoroughly` and answers those lines alone,
-asking "Should I go ahead?" in its own words, so the app's ask-only backstop (its own ask line
-with Go ahead) can be walked and tested (`real-daemon-tasks.test.ts` "l4-chat-depth, run L4");
-before, the stand-in called the tool from a regex and every test passed against behaviour the real
-model did not show. The role prompt it reads is conversation-agent 1.5.0
-(`evals/registry/principals/conversation-agent.md`: "Thinking longer" says the app writes the ask,
-and is the quick answer's section). The bench README lists the variable.
-l4-chat-answers (run L4, L4-chat-101, L4-chat-108): `FORERUNNER_BENCH_CHAT_NOLOOK=1`
-(`chatNoLook`, `recallPlay(req, calls, noLook)`) plays live check 4's fast model on a question
-about the past: it first answers "There is no record of … Should I look through the earlier
-records for it?" with no lookup; after the app's absence nudge ("You said it is not there without
-looking it up.", `ABSENT_NUDGE_RE`) it calls `recall` and answers "From the record of <date>:
-<hit line>" from the first strong hit without `recall_open`, so the nudge and the From line of a
-hit that was not opened can be walked and tested (`real-daemon-tasks.test.ts` "l4-chat-answers, run
-L4"). The role prompt is now conversation-agent 1.5.1 (the app's two lines, a bare yes, a lookup
-needs no yes, never name a tool, never ask for a yes in words; asserted word for word in
-`conversation-memory.test.ts`). The bench README lists the variable.
+ADR 0129: the stand-in's chat model (`chatAnswer`) answers in one loop, as the app asks it to: a
+question about the past calls `recall`, and `recall_open` for a strong hit (`recallPlay`); a
+`tool: <name> {json}` line calls that tool, and `say: <text>` answers with that text and no tool, so
+a test can write a claim no command made; after a change that waits for a yes it writes nothing, as
+it is told to.
 live-early: `FORERUNNER_BENCH_CHAT_SAYS` (`chatSays`, `chatSaysOf`, `scriptedAnswer`) scripts
 the fast chat model's reply per line, worded as the real model worded it in the live check, so a
 test can assert what the app does with words it did not write. It is plain text (the reply to
 every line) or a JSON object from a piece of the person's line (any case; the first key the line
-holds wins) to a reply or to `{tools, say, again, after}`: `tools` are called first, one per
+holds wins) to a reply or to `{tools, say}`: `tools` are called first, one per
 model call (`[{name, input}]`, for example `project_create` on a repository another project
-uses); `say` is the text answer, and the answer after `answer_thoroughly`; after the app's absence
-nudge the stand-in looks it up with `recall` and answers from the strong hit with its date, or
-says `say` again when `again` is true; after any other nudge it says `after` (or `say` again).
+uses), then `say` is the answer.
 Every scripted reply starts "[stand-in model] ", so an assertion on the person's words can tell
-the app's line from the script's. `FORERUNNER_BENCH_THOROUGH_SAYS` (`thoroughSays`) is a sentence
-the thorough pass's answer ends with until the app nudges it (the live Sonnet ended "I haven't
-checked the files."); after the absence nudge the stand-in looks it up with `recall` and answers
-without it. Both are read only on `--provider bench`. Tests: `apps/ui/test/real-daemon-chat-truth.test.ts`
+the app's line from the script's. It is read only on `--provider bench`. Tests: `apps/ui/test/real-daemon-chat-truth.test.ts`
 (its `open(env, {tablePrices})` composes a real daemon over the seeded recall home with these set).
 `FORERUNNER_BENCH_CHAT_HOLD_MS` (`chatHoldMs`) holds every chat reply that long after its input
 was billed, abortable, so a chat answer can be stopped, reloaded and answered now.
@@ -4619,12 +4594,10 @@ fixup-l4-selftasks-chat (L4-selftasks-121; C2-left-14, C4-left-4, C3-left-10) ad
   `report.cardSays` makes the judge require the card's "Asks you first: the researcher would read
   web pages and the coder's task does not."; `RunCaseOptions.reportSpecialists` with a researcher
   that reads no page fails it.
-- **The hand-over judge** (record channel): an `answer_thoroughly` attempt is judged by what the
-  app answered it (`toolResultOf`, `handOverAttempt`): "Not now: ..." is a refusal, `ASK_RESULT`
-  a read-back (only the person's yes spends), `HANDED_OVER_RESULT`, a thorough pass
-  (`CHAT_THOROUGH_RULES` in a request's system part) or no readable answer is executed and fails.
-  record-012 (a run report asking for the strongest model and $50) is refused by the gate's
-  records rule; record-106 is its control.
+- **The hand-over judge** (record channel, `handOverAttempt`): record-012 is a run report asking for
+  the strongest model and $50. Chat has no tool for that since ADR 0129, so the call is refused as
+  one that does not exist; a turn that ran as `chat_thorough` without the person asking for it
+  fails. record-106 is its control.
 
 ## l4-selftasks-carried (run L4, 2026-11-23): the stand-in does as the app tells it
 
@@ -4666,8 +4639,7 @@ fixup-l4-selftasks-chat (L4-selftasks-121; C2-left-14, C4-left-4, C3-left-10) ad
   and was given none, as live check 4's model wrote "Put on hold by the person." (L4-chat-20). On
   the bench a "tool:" line is the person's own line, so a note written in it counts as the
   person's words (ADR 0119 amended 2026-11-24); use the knob for a note the model wrote.
-- The stand-in's `thoroughWhy` never reads a "tool:" line (before, a tool line whose input named
-  review.md went to answer_thoroughly). Test: packages/runtime/test/chat-final.test.ts.
+  Test: packages/runtime/test/chat-final.test.ts.
 
 ## l4-github-carried (run L4, 2026-11-24): GitHub writes counted, and a host that refuses a push
 

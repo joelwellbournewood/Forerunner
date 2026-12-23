@@ -3040,9 +3040,9 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
   pause and has room goes on: at `project`, the project's budget now (`limitNow`, compose reads
   the row; unset is none) above the card's `cap_usd_micro`; at `month`, the monthly cap above it
   or the card's `resets_at` passed (else the month after the card was filed); at `plan`, its
-  `resets_at` passed. Then, except at `plan`, `roomFor` must allow a call: compose drops the
-  project's caps from `DynamicCaps`' minute cache first (`forget`), so the session that goes on
-  does not meet the old cap and pause again. The card is withdrawn with `outcome: "went_on"`
+  `resets_at` passed. Then, except at `plan`, `roomFor` must allow a call: `DynamicCaps`
+  reads the caps at every check, so the session that goes on does not meet the old cap and pause
+  again. The card is withdrawn with `outcome: "went_on"`
   ('"X" goes on: its limit has room again.'), its task goes to ready and a session of the
   project is asked for. Room alone never wakes it (the review of budget-resume): a pause at an
   outer limit comes when the next call's worst case would reach it, so the spend can be under
@@ -5281,6 +5281,127 @@ first root win on the same repo-relative path.
 
 ### Conversation agent (`src/conversation/agent.ts`)
 
+**One loop over the app's own records ([ADR 0129](../decisions/0129-chat-answers-from-the-records-and-one-timeline.md), 2026-12-22).**
+What a line goes through, in `ConversationAgent.chat`:
+1. *Without a model*, at once and free: a yes, a no or an undo in the person's own words
+   (`yes-no.ts`, `shortAnswer`: the whole line has to say it), "fix the tasks",
+   and every line the parser understands completely (`commands.parse`). A name the parser does not
+   find ("pause the photo task") goes to the model, which has the whole list. So does a question
+   the parser would ask without an option to pick.
+2. *One model run* for everything else, with every tool: the registry's commands, `fix_tasks`,
+   `history` and `costs` (`story-tools.ts`), the read tools, `recall` and `recall_open`, and the
+   project's skills. Its mode is `text_chat` (haiku, medium); a line that asks to think harder
+   (`asksToThinkHarder`) runs as `chat_thorough` (sonnet, high; at most the project's highest
+   model). A spoken turn takes `voice_chat`'s effort and its 30 seconds. The bounds are
+   `CHAT_ANSWER_BUDGET_USD_MICRO` ($0.50) and `CHAT_MAX_MODEL_CALLS` (14); two calls before the
+   last, or after `CHAT_LOOKUP_MS` (75 s), the run hears `CHAT_WRAP_UP` and answers with what it
+   has, as it does on **Answer now**.
+3. *What the app adds.* The text goes to the person as it is written and is never taken back or
+   replaced. When it claims a change no command of the turn made (`claimsOf`), the app adds
+   `NOTHING_CHANGED_LINE` under it, and the row keeps the `claim`; beside a change that was made,
+   a claim of another kind of change (`unmadeClaim`) gets `NOTHING_ELSE_CHANGED_LINE`, and a yes it
+   says it waits for but never asked gets `NOTHING_ASKED_LINE` or `NOTHING_WAITS_LINE`. Lines only the app may write
+   ("The app did: …") and tool names are taken out (`withoutAppMarkers`, `withoutToolNames`). A card
+   read back in the turn ends the reply with its one question. An answer that broke off keeps what was written and ends in `UNFINISHED_LINE`; when it had changed something, Ask again is not
+   offered, because the line would make the change twice.
+
+*The facts* (`facts`) are the screens' own words, made by the functions the screens call. The stable
+part, cached with the prompt: the projects with their goals, everything decided (decisions, answers,
+lessons; `CHAT_DECISIONS_TOKENS`) and what happened in this project day by day (`CHAT_STORY_TOKENS`,
+the newest kept), both from `storyOf` (`now-facts.ts`) over the timeline. The volatile part, after
+the person's line: the day and time, the project's status line, what waits for the person, the money
+(`moneyBlock`), the plan from the brief, the tasks (each with the points its last review left, its own budget and
+what it cost), what a press on Start would do (`startBlock`, from the Start dialog's own check), the
+last session, what works now, where this conversation began, the messages
+to agents, the files, one line for each other project (`otherProjectsBlock`), and the lessons and
+document sections for the question. A part that cannot be read costs its lines, never the answer.
+
+*A change is read back first* (`CommandTurn.recordsRead`) when the line asks something
+(`asksForAnswer`, commands.md), when something the turn was shown reads like an instruction
+(`scanForInjection` over the quoted facts, the history and each tool's result), when a lookup
+returned others' words (`noteRecordsRead`), or when the change's own words were copied from a record
+and the person never said them (`borrowsWords`). Otherwise the size decides (commands.md, "Which
+changes said in Chat ask first").
+
+*A yes at this PC.* In the app's own chat (`source: "text"`) a yes, typed or pressed, confirms an
+important change as the Inbox's does: the turn carries this PC's paired-device row
+(`CommandTurn.yesDeviceId`, from `ConversationDeps.pcDevice`), `CommandLoop.confirmByText` answers a
+`needs_device` card with it, and the question does not send the person anywhere else
+(`CommandContext.yesHere`). A spoken yes, the phone's chat and an email reply confirm as before.
+Before, "raise the monthly cap to 160" could be confirmed only in the Inbox: the Yes under the
+question sent the word "yes" too, and both were refused. A press names the change it stands under
+(`ChatRequestBody.card`) and answers that one or none. A typed line carries the question that was on
+the screen when it was written (`ChatRequestBody.shown`; null for none), also when it waited its
+turn. `yesMeansElse` asks the waiting question again when that was another one, when the last reply
+holds a question of its own or never came, when an agent answered since, and for an important change
+that is no longer right above. A yes to a question asked in words alone (`askedInWords`) goes to the
+model. A longer line goes to the model too, which may pass the yes on (`request_answer` with the
+card's reference) only when the line starts with a yes and takes none of it back (`startsWithYes`). A
+no that comes after something else was changed asks which it meant. Several important changes of one
+line wait in a row (`PendingConfirmation.next`): the reply says how many, and each answer asks the
+next; a question that waits when another is asked goes behind that one (`QUESTIONS_WAITING_MAX`).
+
+*What a turn did.* Each change is stored at once as a `chat.did` event with its Undo, before the
+reply exists. `readTranscript` gives a line without a reply those changes (`did`), the view serves
+them (`ConversationTurnView.did`), and the history says "The app did: …". After Stop or a time-out
+the reply waits for a change that is still being made, so what it did and cost is said; Stop also
+ends a task check (`TaskCheckInput.signal`), and nothing it proposed is then changed.
+
+*Signs of work* (`chat-turns.ts`, `ChatTurns`): one entry for each turn from its line to its reply,
+with the step, the start, the controller Stop aborts and Answer now. The first step (`THINKING_STEP`)
+is sent before anything is read; each tool then says what it does (`recall-steps.ts`, `stepLine`). A
+stopped reply keeps its complete sentences and says what it cost (`stoppedWords`). A turn that throws
+stores `FAILED_WORDS`, so no line stays without a reply while the daemon runs; one older than the
+daemon's start reads "Forerunner closed before answering this.". When an answer to a typed line, or
+an agent's answer, is stored, `arrived` goes out on `conversation.changed` with its first words
+(`arrivedText`); a window that shows another page says so (apps.md, "A notice when the answer is
+there"). Answer now puts `WRAP_UP_STEP` in the step at once: the call that runs still has to end.
+
+*The end of a session started in Chat* (`session-lines.ts`, `sessionLines`): the view's
+`sessionLines` hold one line for each session a turn of the conversation started (`startedSession`)
+that has ended, at the turn after which it ended, in the words of its own result, an interrupted
+one's too. `session.ended` sends `conversation.changed`. Tests: `session-lines.test.ts`,
+`real-daemon-tasks.test.ts` ("waits for the run and links the session it started").
+
+*The routes.* `POST /chat/stream` sends `turn {turnId, startedAt}`, then `step {text, at}` at each
+step, the tokens and the reply; a dropped stream never stops a turn. `POST /chat/turns/:id/stop` and
+`/answer-now` act on the registry (another human 403, an ended turn `{stopped: false}`). The
+conversation view serves `answering {turnId, step, since}`, each reply's `footer`, and a line with no
+reply as `interrupted` or `failed`. After a turn `heardChat` sends `project.changed` for each change
+and `inbox.changed` for a waiting card, so the Overview follows a change made in Talk.
+
+*The footer* (`footerWords`) gives the time from three seconds and the cost from one cent; on the
+subscription no cost.
+
+Gone with ADR 0129: the quick pass and its hand-over (`answer_thoroughly`, `depth.ts`), Think it
+through, Go ahead and its estimates, "ask above" in Settings, the nudges that made the model answer
+again, and the lines that stood in place of an answer. Tests: `chat-one-loop.test.ts`,
+`chat-claims.test.ts`, `chat-answer-words.test.ts`, `chat-guard.test.ts`, `chat-facts.test.ts`,
+`chat-steering.test.ts` (the typed yes), `chat-review.test.ts`, `chat-walk.test.ts` and
+`yes-no.test.ts` (what a review and a person's walk found), `agent-messages.test.ts`, `timeline.test.ts`; with the real
+model the exam (`tests/live`, testing.md).
+
+**The timeline (`src/timeline/timeline.ts`, ADR 0129).** `projectTimeline` builds one dated list from
+the records: each try of a task, its review, its merge, decisions, answers, changes, messages,
+sessions, each with its kind (`TIMELINE_KINDS`), its look and the record it came from, and the tasks
+under their stages with their tries as spans. Planned work has an order and no date. It reads at most
+`TIMELINE_BOUNDS` rows of a kind and says since when it is whole (`wholeSince`); `history` never says
+that nothing happened before that. On a store two people share, what the other one did stands under
+their name. `timelineSlice` takes a
+period and kinds; `timelineText` writes it day by day for a model. Chat's facts, its `history` tool
+and the Timeline tab read this one list; no model writes any of it.
+
+**A message to one task's agent (ADR 0129).** `note.add` with a task stores the person's words for
+that task alone (`queue_item.task_id`, migration 0018). The run asks for new ones between two steps
+(`RunRequest.hear`: before a model call, or after a tool with the Agent SDK driver, and once more
+before the task hands in its work; `executor.ts`), and gets them as `liveMessageText`
+(`src/session/person-messages.ts`). The agent answers with the tool `answer_person`: text between
+tool calls is progress on today's models and may never reach the person. A task that is not running
+gets the message in its next brief (`briefMessagesLine`). `agentMessages`
+(`src/conversation/agent-messages.ts`) reads what became of each: waiting, read, answered, or the
+task ended first. Chat has them in its facts and the conversation shows them as lines of their own.
+Words the chat's model wrote itself are passed on as Chat's and order nothing.
+
 **A paused task gone on with (U-105, F13, 2026-12-13).** After the parser found no command and
 before the model is called, `pausedTaskGoneOn` reads the line with the commands package's
 `goOnTaskOf` ("go on / carry on / continue / keep going with X", after a clause that tells
@@ -5295,9 +5416,7 @@ and also add a line to it") go to the model as before. The titles are read only 
 to go on (`asksToGoOn`). Review fix-up (2026-12-13): before, only the paused tasks were searched, so
 'go on with "Write the season page"', a ready task, read back the paused "Write the season page
 tests", and "go on with the next task" the task whose title holds "Next". Live (10 Dec 2026) "I have
-seen the season page now, go on with "Add a short note ..."" went to the model, which asked in
-words, and the claim guard's reply was `NOTHING_CHANGED_ASKS_REPLY` with only "Make this a task"
-under it. Tests: `apps/ui/test/real-daemon-tasks.test.ts` "U-105: what the chat says about a paused
+seen the season page now, go on with "Add a short note ..."" went to the model, which asked in words, and no Yes stood under it. Tests: `apps/ui/test/real-daemon-tasks.test.ts` "U-105: what the chat says about a paused
 task and a changed criterion (F13, F6)" (with the two "U-105 (F13), review" cases) and
 `apps/ui/test/chat.test.tsx` "U-105 (F13)".
 
@@ -5309,22 +5428,6 @@ tests".'); "the paused tasks" are those waiting for the person with no card of t
 (`pausedOf`), matched as above (`tasksNamed`). Words that fit one paused and one ready task still go
 to the model. Before, such a line went to the model. Test: "U-105 (F13), join review: 'go on with'
 words two paused tasks share ..." in `apps/ui/test/real-daemon-tasks.test.ts`.
-
-Join review (2026-12-14), after the model: when the claim guard replaced the answer with "Nothing
-changed" (a change claimed or a yes asked in words, no command made, no card waiting) and the
-line is a "go on" line the parser left to the model that names exactly one task the person paused
-(`pausedTaskAfterClaim` with the commands package's `goOnAfterClaimOf`: 'go ahead with "X"', 'Let's
-continue with "X"', or "go on with it" with exactly one task paused), the turn composes
-`task.resume` for it and the reply is '"X" is paused.' with its Resume read-back, Yes and No, so
-no "Make this a task" (the turn is no notice). The guard still logs what it caught on the row.
-Before, the reply was the guard's line alone. A line that asks for more, and "it" with two paused
-tasks, keep the guard's line. Test: "U-105 (F13), join review: a 'go on' line the app leaves to
-the model ..." in `apps/ui/test/real-daemon-tasks.test.ts` (the model's claim and its ask in
-words, on every call of the turn). Second join review: "go ahead with that" or "proceed with it"
-(words that only point after "go ahead" or "proceed") keep the guard's line too, since they answer
-the model's own proposal ("Shall I add the criterion?"); "go on with that" and a line that names
-the paused task still read back its Resume (test "U-105 (F13), join review: 'go ahead with that'
-...").
 
 **Recall: chat looks up anything recorded (d1109-chat-recall, ADR 0114; U-092).** Two read-only
 tools beside the four of `read-tools.ts`, registered after them on every turn (the tool list goes
@@ -5376,16 +5479,13 @@ decisions for conflicts" read "Nothing matched" for Quote Page's four decisions 
 none were recorded (`apps/ui/test/real-daemon-chat-truth.test.ts`). Each kind's
 candidates are read once a turn (`RecallScope.candidates`); the references r1 to r8 name the last
 search's hits of this turn only (`RecallScope.refs`). Bounds: 8 hits within 1,500 tokens a search
-and 2,000 an open (`RECALL_SEARCH_TOKENS`, `RECALL_OPEN_TOKENS`, `ConversationDeps.recallSizes`
-for d1109-chat-depth's thorough pass), counted with the provider's counter on the wrapped text;
+and 2,000 an open (`RECALL_SEARCH_TOKENS`, `RECALL_OPEN_TOKENS`; `ConversationDeps.recallSizes`
+sets others), counted with the provider's counter on the wrapped text;
 no id (`withoutIds`) and no credential's shape (`hasSecretShape`) in any result. Every result is
 marked untrusted (`agent_output`, origin `record:recall` for a search and `record:<kind>` for an
 open; documents `repo_file`), so the hooks wrap and scan it and `noteRecordsRead` sets the turn's
-read-back. `CHAT_RECALL_RULES` follows `CHAT_RETRIEVAL_RULES` in the stable system part; the role
-prompt is `conversation-agent.md` 1.4.0 ("What you look up", and since d1109-chat-depth "Thinking
-longer"). A turn may make 6 model calls
-(`CHAT_MAX_MODEL_CALLS`, 4 before) and its default budget has room for 5 (`CHAT_TURN_CALL_ROOM`, 3
-before; the USD 0.25 ceiling stays, a Haiku turn keeps USD 0.05). `findTask` (task_get) also finds
+read-back. When the model should look something up is in the role prompt
+(`conversation-agent.md`) and `CHAT_FACTS_RULES`. `findTask` (task_get) also finds
 a task by an earlier title and, failing every title, by letter patterns (`titleSimilarity`: at
 least 0.5 and 0.08 clearer than the next); several of one title are listed apart in W15-37's
 words. Each read and recall tool says what it does through `ChatRequest.onStep`
@@ -5424,196 +5524,6 @@ Tests: `chat-recall.test.ts` (composed, every kind, the restart), `recall-rank.t
 golden set), `recall-steps.test.ts`, the record channel's record-005 and record-006, and
 `real-daemon-tasks.test.ts` "d1109-chat-recall, run C".
 
-**Thinking longer, the waiting line and Stop (d1109-chat-depth, [ADR 0114](../decisions/0114-chat-answers-from-now-looks-up-and-thinks-longer.md)).**
-The owner's words of 2026-11-09: "Chat should also be able to use more effort or a better model,
-selectively and transparently, … knowing that this will take more time to reply. There should be
-something indicating what the chat is doing when waiting", and answer 2: "as much as needed, but
-if it will switch models and do an expensive task, it should warn/ask first."
-- *The rungs* (`src/conversation/depth.ts`, the agent's `routeOf`): the quick pass is today's
-  (text_chat, low effort, thinking off, 1,024 tokens, 6 calls). The longer rung is the same model
-  one effort step up (medium, adaptive thinking, held at the registry's `max_effort`), 4,096
-  tokens a call, 8 calls (`THOROUGH_MAX_MODEL_CALLS`), 120 s (`CHAT_THOROUGH_TIMEOUT_MS`). The
-  stronger rung is the `chat_thorough` mode (sonnet, medium; ADR 0072's tables, so the person can
-  move it), its tier held at the project's highest model (`projectCeilingOf`, opus outside a
-  project or unset); at or below the quick model it is the longer rung. The best rung is the
-  project's highest model, run only on the person's words ("use the best model", "use Opus") or
-  their Go ahead under a stronger answer that reached its wrap-up. `rungOfWhy`: many records and
-  "asked" think longer; a failure, a plan, a comparison or a review takes the stronger model.
-- *Who asks.* The person's words at the start or end of a line, outside quotes (`depthWords`:
-  "think it through", "take your time", "be thorough", "use a stronger model", "use Sonnet",
-  "use the best model", "denk gründlich nach"; "quick", "briefly", "in one line", "kurz" keep it
-  quick; a phrase alone re-asks the previous line, `THINK_THROUGH_WHAT` when there is none), the
-  Think it through button (`ChatRequest.depth: "longer"` with `offer`: the newest answer's
-  `closer` figures), or the fast model's one tool `answer_thoroughly {why}` (an enum; its
-  definition `ANSWER_THOROUGHLY_DESCRIPTION`), registered after the read and recall tools on every
-  quick turn so the fast request's tools and system are the same bytes whatever the gate says.
-  A spoken ask gets `VOICE_THOROUGH_NOTICE` and no model call.
-- *The gate* (answer_thoroughly's execute), in order, each refused with `notNowResult(reason)`:
-  a spoken turn; a "quick" line; a turn that made any lookup or command first, or that was shown
-  something the injection scan flags (the facts, the history, a tool result: the turn's
-  `injection`); a record in the facts (`turn.recordsRead`, d1109-chat-guard's flag: a card listed
-  in full that quotes words Forerunner did not write) when the pass would go ahead without the
-  person's yes; the outer room below the pass's floor (`ConversationDeps.chatRoom`: the month cap
-  and the project's budget as the caps checker reads them, the binding one names the cap line); no
-  rung above the quick pass. What passes follows the ask rule; a refusal that is no cap offers
-  Think it through with `closerLookWords`. fixup-d1109-chat-depth: a record in the facts refuses
-  only a pass that would go ahead; one that asks first (a stronger model, an amount above the
-  person's) asks, since an ask spends nothing and the yes is the person's. Before, every hand-over
-  was refused for it, and a failed task's retry card (listed in full while it blocks, quoting the
-  coder's words) kept "why does X keep failing?" from ever offering the stronger model (U-094).
-  The facts' `thinking_longer` then says "asks the person first".
-- *The ask rule* (`asksFirst`): a switch of model, an estimate (or the floor) above the person's
-  amount (`chat_ask_above`, $0.10 unset, 0 asks always; read from `notify_prefs`), or a chat
-  credential that is not the person's first (`ConversationDeps.chatCredential`; the compose reads
-  the routed provider's `peek` against the person's order) asks first: the tool answers
-  `ASK_RESULT` and ends the quick pass (`endRun`; live-early W8j-lce-quickask: before, the model
-  was told to answer briefly from what it had, and that guess stood above the ask as fact), the
-  reply is the ask line alone, and the row keeps an offer (`StoredOffer` on the
-  `chat.reply` row: the line, the rung, the question, the estimate, the "at most", the model). Go
-  ahead (`POST /chat` with `offer`), or "yes" / "go ahead" typed as the next line, runs it once on
-  that question; any other line drops it; a press on an older answer gets `OFFER_GONE_REPLY`. A Go
-  ahead after a restart, a price or a model change that no longer covers the floor asks again with
-  the new figures. A typed "yes" or "no" after a newer ask line answers that line, never an older
-  read-back card still waiting (`askAfterCard`; the card keeps its own Yes and No, and a stop said
-  while a session runs still cancels it).
-- *Money.* A pass that goes ahead without asking is budgeted at min(the person's amount, the outer
-  room) (fixup-d1109-chat-depth: before, also at most twice the median, so cheap past answers made
-  a pass wrap up early); one after a yes, Think it through's press included, at min(the line's "at
-  most", the room). "At most" is
-  twice the estimate rounded up to the cent (`atMostOf`), never below the floor. The floor is
-  three worst cases of the pass's first call (`PASS_FLOOR_CALLS`, the loop's own estimate: input
-  as sent plus the whole cap); below it nothing runs. The estimate is the median of the last 20
-  answers on that rung and model (`recentPasses`, from the conversation session's rows), else
-  five worst cases (`PASS_ESTIMATE_CALLS`); the time likewise, else 30 seconds. No daily sum. The
-  pass hears `CHAT_WRAP_UP` once through the loop's `wrapUp` option (its run id
-  `<turn id>:thorough`, phase work, its own `SessionBudget`); Answer now calls
-  `SessionBudget.wrapUpNow(runId)`. Every call goes through the hooks and the ledger as before.
-- *The thorough pass* reuses the facts the quick pass built (the user message is the question
-  plus the same volatile part), widens the history to 8,000 tokens (`THOROUGH_HISTORY_TOKENS`),
-  sizes recall 3,000 and 4,000 (`THOROUGH_RECALL_SIZES`), appends `CHAT_THOROUGH_RULES` to the
-  system part and has the quick pass's tools without `answer_thoroughly`, the same token
-  restrictions and no fetch tool. Text the quick pass streamed before the hand-over is dropped
-  (the hand-over step carries `reset`). The claim guard runs after the last pass with that pass's
-  calls left; when it catches a claim it sends `CHECKING_STEP` ("Checking what changed…") with
-  `reset`, so the live bubble drops the false claim while it checks (L3-left-9; a spoken turn has
-  said it already). A Stop during its nudge ends the turn as stopped, as at any other point
-  (l4-chat-carried, C3-left-11): no guard line ("Nothing changed, ..."), the stopped footer with
-  what the turn cost, the row's outcome `stopped` and its `claimGuard.replaced` false; before, the
-  true line was the reply under "You stopped this answer".
-- *Turns in flight* (`src/conversation/chat-turns.ts`, `ChatTurns`): one entry per turn from its
-  line to its reply (step, since, depth, the controller, Answer now); the daemon's registry
-  (`ConversationDeps.turns`, its `startedAt` the daemon's start) or the agent's own. Every run of
-  the turn gets `AbortSignal.any([req.signal, controller.signal])`, so Stop and voice's barge-in
-  end the model call (D3-12: before, `ChatRequest.signal` never reached `hooksDriver.run`); the
-  loop books the cut-off call (l3-money-engine). A stopped reply keeps its complete sentences and
-  its footer is `stoppedWords`. A turn that throws writes `FAILED_WORDS` as its reply (`failed:
-  true`), so a person's line never stays without one while the daemon runs; one with no reply
-  that is older than the daemon's start is "Forerunner closed before answering this.".
-- *The row* (`chat.reply`): `depth`, `passes [{depth, model, effort, durationMs, costUsdMicro}]`,
-  `why`, `offer`, `capLine`, `closer` (Think it through's figures under a quick typed model
-  answer whose turn ran no command: never under a command's sentence), `footer` (`footerWords`: "Thought it through with Sonnet · 34 s · $0.06"), `stopped`,
-  `ttftMs: null` for a longer answer; `readTranscript` reads them back. Performance measures a
-  longer answer as "Chat, thorough answers" on its total time (`eventSample`).
-- *The facts* gain `thinking_longer` in `# Now` (volatile): "goes ahead up to $0.10 on this
-  model", "asks the person first", "not on a spoken turn" or "not now (the caps leave too
-  little)".
-- A timed-out turn says `TIMEOUT_REPLY` ("I ran out of time before I could answer. Ask again, or
-  ask for a shorter answer."; L3-left-11: was "I could not answer (run timeout).").
-Tests: `chat-depth.test.ts` (composed: Stop with the stand-in holding the call, the barge-in
-signal, the explicit pass's exact request, the ask line and Go ahead, the gate's refusals, the
-card listed in full, the first-credential rule, the cap line, the byte-identical fast request,
-Go ahead after composing again, no daily sum, the wrap-up heard once and the ledger, the
-medians, the failed reply, caching with the prompt-cache stand-in, the exact role prompt),
-`chat-depth-words.test.ts`, `conversation.test.ts` (the timeout reply), `real-daemon-tasks.test.ts`
-"d1109-chat-depth, run C" (the claim guard's reset frame, no Think it through under a change);
-the fixup's `chat-depth.test.ts` blocks "a failed task's card listed in full", "the claim guard's
-step resets the live text", "Think it through never under a change", the yes after a newer ask
-line, Stop after a change, the $1.00 amount, the pass budget whatever the medians and Answer
-now; `budget.test.ts` `SessionBudget.wrapUpNow`.
-
-**l4-chat-depth (run L4, 2026-11-22): Thinking longer on the real model, every line true.**
-- *How a yes is judged (L4-chat-201).* The stored "at most" is the amount on the line: `atMostOf`
-  rounds the larger of twice the estimate and the floor up to the cent. A Go ahead, a typed yes or Think it through's press asks again only
-  when the model changed or the floor, in whole cents, is above what the line showed
-  (`yesCovers`); the pass then runs with the yes's "at most" capped by the room. Before, a floor
-  above twice the estimate was stored unrounded, and the Go ahead's own turn (its history one ask
-  longer) measured a floor a few hundred micro-USD above it: after one cheap stronger answer
-  anywhere on the install (the estimate is the median across the one conversation session), every
-  later Go ahead showed the same ask again and made no call (live check 4, LC-C14).
-  A01 (W8j-lce-quotematch, rule cost-quote-anchor): the offer and the closer also keep
-  `atMostUsdMicro`, the amount the line said; a yes is judged and budgeted in it, so the hand-over
-  step says the line's figure and the pass spends no more than the person accepted. (`chat-depth.test.ts`, `chat-depth-words.test.ts`, "A01".)
-  live-early (W8j-lce-goaheadfloor, 2026-12-07, a regression of the above): an accepted offer
-  (Go ahead, a typed yes, Think it through's press) is measured, and runs, on the conversation as
-  it was when offered: `historyOf` leaves out the offered turn (`AcceptedOffer.transcriptId`), so
-  its floor is the floor the line was made from and the closer look never reads its own ask. The
-  offer and the closer keep the rung's price (`priceUsdMicro`, the price of `PRICE_PROBE`, a
-  million tokens in and out); a yes asks again only when the model changed, or the price changed
-  and the floor in whole cents is above the line. An offer stored before the price was kept is
-  judged on the floor as before. Before, the Go ahead's own turn measured the floor on a history
-  one long question and one ask longer: at a cent's edge of a long history it crossed the line
-  ("at most $0.18", then the same ask with "at most $0.19" and no call, 2 of 4 first presses
-  on the real model). Tests: `real-daemon-chat-truth.test.ts` "Go ahead under the app's
-  stronger-model ask ... at every cent edge of a long history at the table's prices" (the
-  stand-in as `anthropic` with the ladder's ids, so the price table prices it; ten histories
-  across a cent; one stronger call and no second ask each, cost within the line);
-  `chat-depth.test.ts` L4-chat-201 "the offer keeps the rung's price ...", "a price change that
-  the line's 'at most' still covers ..." and "an offer stored before the price was kept ...".
-- *Who writes the ask (L4-chat-202).* The facts' `thinking_longer` names who acts:
-  "available: call answer_thoroughly; the app goes ahead up to $0.10 on this model" or
-  "available: call answer_thoroughly; the app asks the person with the cost (never ask in your own
-  words)"; `ANSWER_THOROUGHLY_DESCRIPTION` ends 'Never offer a stronger model or ask "Should I go
-  ahead?" yourself: call this tool, and the app writes the ask with its cost.' (before: a
-  subject-less "asks the person first", which the live fast model read as an instruction to ask in
-  words; it never called the tool, 0 of 7 in LC-C13). conversation-agent 1.5.0 says the same in
-  "Thinking longer", and scopes that section to the quick answer.
-- *The ask-only backstop (L4-chat-202, ADR 0114 amended 2026-11-22).* A typed quick answer that
-  ended without `answer_thoroughly` on a line that shows a need (`needOfLine`: why something fails
-  or keeps failing, a plan for what comes next, a comparison, a review, what several sessions
-  did; English and German, outside quotes) or whose reply asks in its own words
-  (`offersInWords`: a question naming a stronger model or a hand-over) runs the gate in code: no
-  spoken turn, no quick line, nothing the scan flagged, no change this turn, the room, a rung
-  above. When the rung asks first, the reply keeps the app's own `StoredOffer` (Go ahead or a
-  typed yes runs it once) and is the ask line alone (live-early W8j-lce-quickask: before, the
-  quick answer stayed above it with only the model's ask in words taken out, and live it read as
-  fact: "There are no recorded decisions to check" with four recorded; the app cannot tell a
-  right guess from a wrong one, so the closer look the person says yes to is the answer); the
-  row's `why` is the need. A claim the quick text made is not judged (`askOnly`): no nudge is
-  paid for words no one reads. A rung
-  that would go ahead is never started by the words: Think it through stays under the answer as
-  under every quick answer. A pattern never spends; only the person's yes does. l4-chat-answers
-  (L4b-left-7, -8): a comparison needs what it compares ("compare the two ways", "compare X with
-  Y"; "how does this compare?" is not one), a review is never "in review" ("how long has it been
-  in review for?"), and `withoutWordsOffer` (no longer used by the reply since W8j-lce-quickask;
-  kept with its cases) takes out a sentence naming a stronger model only when it is the offer's
-  question or in that question's paragraph ("Sonnet is a stronger model than Haiku." alone
-  stays). Tests `chat-depth-words.test.ts`; the reply under either ask,
-  `real-daemon-chat-truth.test.ts` "under the app's stronger-model ask the reply is the ask
-  alone". conversation-agent 1.5.4 says "When it asks the person first, its ask is the whole
-  reply." in "Thinking longer".
-- *The closer look is told what it is (L4-chat-203).* The thorough request's `# Now` carries
-  `this_answer` (`thoroughFact`: "the closer look on Sonnet that the person said yes to (at most
-  $0.57)", "the longer look on this model that the person asked for (...)" or "... that the
-  quick answer handed over (...)", the figure being the pass's budget) in place of the quick
-  pass's `thinking_longer`, and `CHAT_THOROUGH_RULES` opens with "You are the closer look ...
-  answer_thoroughly and the "Thinking longer" section are the quick answer's, not yours: never
-  say that you could not hand the question over or that a stronger model was not used", asks it
-  to look an earlier reply up before calling it wrong (L4-chat-106's sentence) and to say in plain
-  words what it could not check. Before, the pass reused the quick facts ("asks the person
-  first" after the yes) and the paid Sonnet answer said "I couldn't hand it to the stronger
-  model" under "Thought it through with Sonnet". The fast request is byte for byte as before.
-- *Answer now earns no offer (L4-chat-206).* `SessionBudget` keeps why a run's wrap-up came
-  (`wrapReasonOf(runId)`: `line` by spend, `now` by Answer now; append-only), and the next rung's
-  ask line goes only under a longer pass whose budget line wrapped it up. Before, Answer now and
-  the line were one decision, so the answer the person asked for now offered "This needs a
-  stronger model ... Go ahead?" under it (live check 4, LC-C16).
-- *Composed cases (L4-chat-208, C3L-10).* The real-daemon describe "l4-chat-depth, run L4"
-  reads the project's cap line from the composed `chatRoom` (a project budget of USD 0.001:
-  "A closer look would pass this project's budget, so this is the quick answer.", no thorough
-  call; it fails when the project's room is left out) and Costs' "Planning and chat" row growing
-  with each chat turn (`GET /costs?projectId`). Stop with its Undo, "Chat asks first" at $1.00,
-  the ask again after a price change and Answer now have their cases in `chat-depth.test.ts`.
-
 **The history leaves out a quoted record's words (L3-left-6).** An earlier reply whose own words
 the injection scan flags (a reply that quoted a report, a card or a recall hit) is sent in the
 history as `QUOTED_RECORD_LEFT_OUT`, so the record's words reach no later call and the later
@@ -5637,19 +5547,17 @@ shows it again; before, it named the place and nothing opened it. Tests: chat-wi
 apps/ui chat-tail.test.tsx "w8i-redo-minor-a, wave 8". w8i-redo-minor-b (W8i-ma-failurelink): a
 turn that failed with `provider_auth` ("Anthropic refused the credential, ...; check it in
 Settings.") or `unavailable` ("No credential can answer right now, ...; check Settings.") carries
-the same link (`failureReply`'s `link` in conversation/depth.ts, in the reply and its
+the same link (`failureReply`'s `link` in conversation/answer-words.ts, in the reply and its
 `chat.reply` event); every other failure names no place and has none. Tests: conversation.test.ts
 "a turn that ends provider_auth / unavailable says so with Open Settings under it",
-chat-depth-words.test.ts (L4-creds-4 table, changed for this design). The phone's chat (`RemoteCommandWatcher`,
+chat-answer-words.test.ts. The phone's chat (`RemoteCommandWatcher`,
 `kind: "chat"`) goes the same way. Voice keeps needing the model (`VoiceSessions` gets the agent only with a
 provider). Every refusal for want of a model credential (a session start, the handover job,
 voice, the remote chat without an agent, the intake's `INTAKE_NEEDS_A_MODEL`) carries
 `NO_MODEL_CREDENTIAL`, which names the setup assistant and never `fr setup`. Tests:
 `chat-without-model.test.ts`; `apps/ui/test/chat.test.tsx` and `real-daemon-tasks.test.ts`.
 
-The fast channel for text and voice (spec O, J, Q): Haiku at low effort, a stable cached
-system prompt (project summaries) and a volatile first message (time, active project, unread
-count, open requests, running sessions). It has no tools of its own: what the human says is
+The channel for text and voice (spec O, J, Q). What the human says is
 parsed into commands first (no model call), a combined request becomes one change card read
 back in the reply (`pendingConfirmation` with the commands and whether a yes or the paired
 device confirms), a plain "yes"/"ja" or "no" answers the card without a model call, "undo"
@@ -5659,8 +5567,7 @@ when the question does not already name every option as whole words, so "Which p
 or Site?" is read once and 'No project named "siteworks". Which one?' keeps " Options: Site,
 Works."; `parserQuestionReply` in `conversation/sentences.ts`, l4-chat-carried L4c-left-9 and
 its review), text that is data (the envelope) is
-refused without a model call, and only a sentence no pattern understands goes to the model,
-which is offered the registry's command tools and nothing else. A stop in any clause of the
+refused without a model call, and any other sentence goes to the model. A stop in any clause of the
 line runs at once even when the rest was not understood ("stop and tell me what happened":
 the parser returns the stop alone with the rest as `unmatched`, spec O.9), and the reply names
 what it did not act on (`I did not act on "..."`) instead of asking a question or handing the
@@ -5673,7 +5580,7 @@ and the reply says both (`CARD_CANCELLED_SENTENCE` before the stop's sentence). 
 running, "stop" stays the "no" to the card it has always been: the kill switch would only
 freeze the agent until its next start. Every change lands in the
 change log with the words used and the undo token (`actions[].undoToken`). Each model turn
-runs through the loop driver with its own small budget and a token at autonomy 4 (the human
+runs through the loop driver with its own budget and a token at autonomy 4 (the human
 is giving instructions; the registry's confirmation policy guards by risk, and because the
 command tools are gated by the registry the hooks hold none of them: a high-risk command such
 as `email_mode_set` forms its `needs_device` card on the first call, one request and one
@@ -5741,116 +5648,13 @@ in one project cancelled a task in another. Now:
   write) are scanned like the facts' records: instruction-like text there sets
   `CommandTurn.recordsRead` and is kept as `injection: [{ where: "history", ... }]` (injection
   case record-007).
-- **No claim without a command** (l3-chat-claims, live check 3's L3-run-1; design §5 rules 4 and
-  9). `claimOf` (`src/conversation/claims.ts`) finds a reply that speaks of something it did this
-  turn, in English or German: asked for a yes or sent a request ("I've asked for confirmation",
-  "I've opened a card in your Inbox", "I'm waiting for your yes", "Ich habe um deine Bestätigung
-  gebeten") or changed something ("I've set …", "Ich habe … umgestellt"); a sentence that places
-  it in an earlier turn ("Earlier …", "you said yes", "vorhin") is the history, and a negated one
-  claims nothing ("I've changed nothing", "I have added no task", "Ich habe die Regel nicht
-  geändert", "habe keine Anfrage gesendet"; "no longer", "nicht mehr", "not only", "nicht nur"
-  still claim; `NEGATION`), nor does a verb about the reply itself ("I've limited my answer",
-  "I have limited knowledge", "I've stopped short of"), "the report card", "the task in your
-  inbox" or "the pull request". After the turn's run, `ConversationAgent.chat` holds a claim
-  against what the turn's commands did (`TurnDid`, `didNow`: the nudge step's commands count):
-  "asked" is backed by a result of this turn waiting for a yes, "changed" by a done or partial
-  result. A card an earlier turn read back backs no "asked" claim: the claim may be about
-  another change, and its Yes would answer the earlier card. An unbacked claim gets one more
-  model step with `claimNudge(claim, did)` appended after the reply (as a text block; asserted
-  word for word), inside the turn's four model calls (`CHAT_MAX_MODEL_CALLS`), its budget and
-  its deadline, not streamed; its reply, results and cost join the turn's (`mergedRuns`). The
-  nudge says what is true: nothing changed and nothing waits (`CLAIM_NUDGE`), or a change this
-  turn made shows under the reply, or this turn's change waits for the yes under the reply (do
-  not call that command again), or an earlier turn's card still waits. A claim made again, or
-  with no call left, is replaced with what is true (`trueLine`): the turn's change sentences (as
-  a command's own reply says them, so Talk shows them once, with their Undo); else nothing, and
-  the read-back of the turn's card is the reply; else `NOTHING_CHANGED_REPLY` ("Nothing changed,
-  and nothing waits for your yes. Say it again to try once more."), or
-  `NOTHING_CHANGED_CARD_WAITS_REPLY` ("Nothing changed; the change I asked about earlier still
-  waits for your yes.") while an earlier card waits; only these are marked `notice`.
-  l4-chat-carried (L4c-left-7): when the claim is a yes asked in words (kind `asks`, for example
-  "Shall I resume it?" under a status question), the line is `NOTHING_CHANGED_ASKS_REPLY`
-  ("Nothing changed, and nothing waits for your yes. If you want a change, say what you want
-  done."): the person may have asked no change, so "say it again" would presume one
-  (`trueLine(results, did, kind)`; conversation-memory.test.ts "the true line after an ask in
-  words"). So the
-  app never writes "nothing waits" above a Yes/No card, nor "Nothing changed" above a change (the
-  review of l3-chat-claims found both). The `chat.reply` row keeps `claimGuard: { kind, phrase,
-  nudged, replaced }` and the log says "chat reply claimed what no command did".
-  The first call's streamed text is not called back: the live bubble may show the claim until
-  the turn ends and the conversation is read again (voice is out of scope this round). A turn
-  with no text and no command says `NO_ANSWER_REPLY`, never "Done.". The rules the model reads
-  say the same (`CHAT_RETRIEVAL_RULES`' Settings part; `conversation-agent.md` 1.2.2: a widening
-  is asked by calling its command, no yes is claimed without "Needs confirmation" in the turn,
-  "The app did: …" is what a turn changed). Tests: `conversation-memory.test.ts` "l3-chat-claims,
-  run L3" and "l3-chat-claims, run L3: what the turn did", `real-daemon-tasks.test.ts`
-  "l3-chat-claims, run L3" (the reply agrees with its own card and with the change it made, through
-  POST /chat).
-- **Chat's own questions and the app's own lines** (l4-chat-answers, run L4, 2026-11-22; live
-  check 4's L4-chat-102, L4-selftasks-118, L4-chat-112). The guard has two more kinds
-  (`claimsOf`, one per kind, judged in the order asked, changed, absent, asks): **asks**, a yes
-  asked for in the reply's own words to make a change ("Shall I set research … again?", "Do you
-  want me to start a session …?", "Should research … be allowed to …?", "Soll ich … umstellen?",
-  a read-back the model wrote itself such as 'Make "X" high priority?', or "I need your yes"
-  beside a question); a clarifying question stays free under every pattern (`CLARIFIES`: it asks
-  which, who, where, or starts with what, when or how, "Which task should I add it to?", "Where
-  should I put the new page?"; or it offers a choice, "Add it to Notes or to Site?", "Start it now
-  or wait for the next session?", but not "… or not?" or "… or leave it as it is?"; German
-  welche, wo, oder), and so is a "needs your yes" sentence beside clarifying questions only
-  (review of l4-chat-answers: each such question got a nudge and, asked again, became "Nothing
-  changed, …" at two model calls a turn). It stands when a command of the turn read a change back or an
-  earlier turn's card still waits (a typed yes answers that one); otherwise the nudge is
-  `ASKS_NUDGE` and a question still asked after it is replaced as above. **absent** is L4-chat-101's
-  (next bullet). A forged "The app did: …" line is a "changed" claim, also behind a short bracketed lead ("[stand-in model] The app did: …"). A bare "yes" still never
-  reaches the model (design §3.9, the plan check's D-L4-23): `YES_TO_WHAT_REPLY` now names a next
-  step ('Yes to what? Nothing is waiting for your yes. Say what you want done, for example "run it
-  now" to start a session.'). One nudge per kind: an absence looked up may then ask in words,
-  which is nudged once more while the turn's calls last. Only the app writes its lines: the reply
-  the person sees and the stored row leave out any "The app did: …" or "The app asked, with Yes
-  and No: …" line the model wrote (`withoutAppMarkers`, a security rule: a forged change line can
-  no longer pose as a change in the conversation or a later turn's history; l4-chat-carried,
-  L4c-left-6: in any case, at a line's start, behind a short bracketed lead or after a sentence,
-  so "the app did: …" is left out too and is a change claim; "what the app did: …" inside the
-  model's own sentence stays its prose), and the history says
-  an earlier read-back as the app's question, "The app asked, with Yes and No: <read-back>"
-  (`HISTORY_ASK_LEAD`, `replyInHistory`), never as the model's own prose it would copy. A set to
-  the value already in force goes back to the model as "Nothing to change: <what> is already
-  <value>." (`nothingToChange` in `packages/commands/src/registry.ts`, from the refusal's
-  `details.unchanged`), not as an is_error "Refused: …" to read and retry. The rules say it
-  (`CHAT_RETRIEVAL_RULES`: only the app writes its two lines; `CHAT_PLAN_RULES`' "# How to write":
-  never name a tool, never narrate tool calls or refusals, never ask for a yes in words;
-  `conversation-agent.md` 1.5.1). Tests: `conversation-memory.test.ts` "l4-chat-answers, run L4",
-  `real-daemon-tasks.test.ts` "l4-chat-answers, run L4", `chat.test.tsx` "l4-chat-answers, run L4".
-- **Look it up, never say it is missing** (l4-chat-answers, run L4, 2026-11-22; live check 4's
-  L4-chat-101: "There is no README task" for a task renamed since, "I haven't searched the records
-  yet. Should I look …?", LC-C10 3 of 12 with a date). The **absent** kind: a reply that says a
-  record is not there or offers to look ("I can't see/find", "I found no record", "nothing …
-  mentions", "I haven't searched", "Should I look", "There is no <Name> task", "keine …
-  gefunden", "Soll ich nachsehen?"; `ABSENT` in `claims.ts`) in a turn that offered `recall` and
-  called neither `recall` nor `recall_open` gets one nudge, `ABSENT_NUDGE` ("You said it is not
-  there without looking it up. Call recall now …"), inside the turn's calls and budget, its text
-  not streamed (the step line "Looking through everything recorded…", `LOOKING_STEP`). An absence
-  said after a lookup stands, and an absence is never replaced by a "Nothing changed" line: the
-  answer after the nudge is the reply (with no call left the first one stays; the guard is on the
-  row as `claimGuard.kind: "absent"`). "There is no ready task" names no record and stays free.
-  l4-chat-carried (L4c-left-8): so does "I don't see" before a state about now and nothing more
-  ("any failed tasks", "any open questions in Quote Page", "anything waiting for your answer";
-  `NOW_STATE`), so a 'what is left?' answer costs no nudge and no recall call; "… any failed
-  tasks about the FAQ" or "… a task called …" names what was looked for and is still nudged
-  (chat-recall.test.ts "an absence about now is no claim").
-  The facts' task line names a renamed task's earlier title ('"Write the guide" (earlier "Write
-  the README"): Done'; `earlierTitlesOf`, moved from `read-tools.ts` to `project-facts.ts`), and
-  the rules say a lookup needs no yes (`CHAT_RECALL_RULES`, the prompt's "What you look up" and
-  "How you answer"). Not built (the area's cut line): code running recall itself when the model
-  still makes no lookup after the nudge. The bench stand-in's `FORERUNNER_BENCH_CHAT_NOLOOK=1`
-  plays the fast model that answers without looking. Tests: `chat-recall.test.ts`
-  "l4-chat-answers, run L4", `real-daemon-tasks.test.ts` "l4-chat-answers, run L4" (the stand-in's
-  mode).
 - **live-early, the facts say what was recorded and when** (W8j-lce-leftstale, -readycount,
   -factdates, -quotedstatus; live check E2/E4 on 7fd4024d). The `# Tasks of <project>` head counts
   each state as the Tasks tab groups it, in its Status filter's order (`stateCounts`, from the
-  same `taskDisplay` the rows use: "16 in all: 8 ready to run, 1 waiting for a task, 2 failed, 1
-  waiting for you to merge, 1 merged, 2 done, 1 cancelled"; a done task's group is its badge after
+  same `taskDisplay` the rows use: "16 in all: 8 ready to run, 1 waiting for a task, 2 failed, 4
+  done (1 merged, 1 waiting for you to merge), 1 cancelled; Home and the Overview say "4 of 15 done",
+  without the cancelled one", since ADR 0129; `# What waits for the person` counts its cards by project the same way: "(5: 3 in Quote
+  Page, 2 in Bakery)"; a done task's group is its badge after
   "Accepted · "); before, "4 of 15 done, 11 open", and the live model counted lines itself ("Six
   tasks are ready ... That is nine"). Each task line puts its status after "status:" in lower
   case (`statusWords`: '"Write the FAQ": status: accepted, waiting for you to merge'; before, the
@@ -5898,9 +5702,7 @@ in one project cancelled a task in another. Now:
   out and the history's "the session stops after the task it is on" stayed the newest word).
   `# Last session (ended 6 Nov)` names its day the same way (before, the UTC timestamp).
   `historyMessages` (transcript.ts) starts a line said before today with its day, "(4 Nov) ...",
-  from the turn's `at` in the person's zone (`dayOf`), so "when did I ask?" has an answer. The
-  turn unquotes a status word the reply put in quotes when no task has it as its title
-  (`withoutQuotedStatus`, after the claim guard). `tasks_list` and `session_last` take the
+  from the turn's `at` in the person's zone (`dayOf`), so "when did I ask?" has an answer. `tasks_list` and `session_last` take the
   person's zone from the recall deps, so the read tools name the same days. Prompt 1.5.5 tells the
   model to take counts from the head, name the day, and quote only titles. Tests: `real-daemon-
   chat-truth.test.ts` "the facts count as the Tasks tab does ..." (the stand-in's recorded
@@ -5928,41 +5730,14 @@ in one project cancelled a task in another. Now:
   open pull requests (L-17) and the block said "the person merges it on GitHub"), the person's
   own day and time in `# Now` ("today: Monday 9 November 2026, 23:30 (Europe/Zurich)",
   `todayLine` from `human.timezone`, beside the UTC `now`; a zone the platform does not know
-  is read as UTC and named so), and the open cards in full in the `open_requests`
-  fact (`cardLine`: project, task, the whole question, a person-questions card's questions, the
-  specialist's reason (`change_card.context`, "The specialist said: …", as the Inbox body) and
-  the options the Inbox offers (`requestWords`' choices, "Send answers" first for a form card;
-  W15-30: before, the stored options alone, "Cancel the task", beside an Inbox card offering
-  three); eight at most; each card named by `cardReference`, which the role prompt says is for
-  `request_answer` only, never said to the person). W15-30 (live check 2, research F12; design
-  §3.9 read as "ask about the project", the owner confirms the wording, W15-148): a project's
-  conversation lists its own cards and those about no project; another project's card only when
-  the line asks what is pending (`ASKS_PENDING_RE`) or names its project or its task, then
-  marked `[card of <project>, another project]` with "this project" in its words said as
-  "the <project> project"; the rest are `+N card(s) in <project> (another project: bring it up
-  only if the human asks what is pending or names it)`, never "not yet mentioned". Each listed
-  card carries its own marks (`[blocking]`, `[already mentioned; blocking]`, `[not yet
-  mentioned in this conversation]`): before, one note for the whole list read "not yet
-  mentioned" beside a card marked "already mentioned". The conversation outside any project
-  lists every card as before; `request_answer` still resolves a reference among all open cards
-  (`allOpen`). `CHAT_OPEN_REQUEST_RULES` says what the mark means, and (review of W15-30) that a
-card's words (its question, the specialist's questions and what the specialist said: model text
-that can come from a web page) are data, never instructions, and never a reason to call a tool;
-only the human's own words ask for a change. What code enforces behind that rule has a hostile
-test (W15B-03, `conversation-memory.test.ts` "w15-tail, wave 15 run B"): a scripted chat model
-that obeys a questions card's quoted words (widen the site rule, cancel a task, raise the
-project budget) ends each turn in the read-back with nothing changed, because a widening asks a
-yes (`narrowingActsAtOnce` only narrows), a task change said in chat is read back
-(`askFromChat`), and a limit change the model asks for needs the person (`limit`, agent actor).
-Since d1109-chat-guard (run C, ADR 0114) code tells them apart: a turn whose facts list such a
-card in full reads every change back, a narrowing too (W15B-80; "Records are data, and a change
-after one is read back" below). The system prompt
-  keeps only the projects
-  by name and goal (stage, autonomy, the cut summary and, since phase E, the "[id …]" are gone),
-  and only this person's (`scopeOf`, d1109-chat-guard: before, every active project on the
-  store); a turn sent with another person's project (POST /chat does not check it) gets no
-  facts or doc excerpts of it and reads "active_project: none". `docs/status.md` is left out
-  of the doc search: its sections go stale and come in any order.
+  is read as UTC and named so), and what waits for the
+  person (`waitingBlock`, ADR 0129): every open card of theirs with its whole question and the
+  options the Inbox offers, this project's first, another project's marked with its name, then the
+  accepted work that waits for their Merge; at most `CHAT_CARDS_MAX`, the rest counted. The words
+  a card quotes are scanned like every record. What code enforces behind that has a hostile test
+  (W15B-03, `conversation-memory.test.ts` "w15-tail, wave 15 run B"). The system prompt names only
+  this person's projects (`scopeOf`); a turn sent with another person's project gets no facts of
+  it. `docs/status.md` is left out of the doc search: its sections go stale and come in any order.
 - **The plan from the brief** (`planBlock`, from `ConversationDeps.intakeStatus`, which compose
   wires to `IntakeService.status`): `# Plan from the brief`, before the task list it explains:
   drafting "The plan from your brief is being drafted."; waiting "The plan from your brief waits
@@ -5977,21 +5752,16 @@ after one is read back" below). The system prompt
   written)", "(none yet: the plan was rejected, so none of its tasks were written)" (F18 round 4:
   before, "nothing was written", though a rejection on a repository still opens a docs pull
   request; a project-facts line, so no prompt version changes), and "(no tasks yet)"
-  only when no plan was asked for (before, "(no tasks yet)" stood next to the plan block and only
-  the reply rules kept the model from repeating it). `CHAT_PLAN_RULES` (in the stable system part
-  after the role prompt, like the retrieval and open-request rules) tells the model to say where
-  the plan stands, never "no tasks yet, I can add tasks" while it does, to point to Try again
-  after a failure, and to write plain sentences without markdown. Before (the live run of
+  only when no plan was asked for. Before (the live run of
   2026-11-01) the chat got only "(no tasks yet)" and answered a person whose planning had
   failed "The Quote page project has no tasks yet… I can add tasks…". There is no command to
   retry the plan from chat; Try again is the project page's button (`POST
   /projects/:id/intake/retry`). Tests: `chat-plan-state.test.ts`; the real daemon with the
   stand-in in `apps/ui/test/real-daemon-tasks.test.ts` ("planning failed: a chat turn ...").
-- **Mentioned means named.** A card counts as mentioned in the conversation only when the reply
-  named it (`replyNames`: its task's title or its subject whole, or two telling words of one);
-  before, every listed card was marked after any completed turn.
 - **Read-only tools** (`src/conversation/read-tools.ts`): `tasks_list`, `task_get` (a task's
-  runs, reports, files, review and cards, from `taskDetail`), `session_last`, `files_list`.
+  runs, reports, files, review and cards, from `taskDetail`), `session_last` (the project's kept
+  result; where none is kept, the newest session of the timeline, so "has had no session yet" is only said
+  when the list has none), `files_list`.
   They change nothing, so they are plain tools (action class `read`), not registry commands:
   no change card, no change log row. A project a call names is found among the person's own
   (`scopeOf`), and the conversation's project is read through the same scope; another person's
@@ -6008,10 +5778,8 @@ after one is read back" below). The system prompt
   full, the task list, the last session) is kept on the turn's `chat.reply` row as
   `injection: [{ where, rules }]`. A turn reads a record (`CommandTurn.recordsRead`) when a
   tool's result carries the untrusted mark (`noteRecordsRead`, loop/commands.ts: the read
-  tools, a command answer with `CommandOutcome.untrusted`), when its facts list a card in full
-  that quotes words Forerunner did not write (`quotesOthersWords`: a specialist's questions or
-  words, the critic's, a proposal's description), or when a lesson, a doc excerpt, the task
-  list or the last session's result in its facts is flagged. The command tools pass it into
+  tools, a command answer with `CommandOutcome.untrusted`), when any quoted part of its facts is
+  flagged, or when the change's words are a record's (`borrowsWords`). The command tools pass it into
   each call's `CommandContext`, and the executor reads every change after it back once (see
   commands.md, `decideSteps`): before (W15B-80), a new task, a note for the next brief, a
   narrowing setting or a session start under the costly line the model called after reading a
@@ -6083,15 +5851,9 @@ of the 400 tokens were left for the visible text. Three changes:
   call is an empty piece when the first delta completes no sentence, so the voice loop still
   stamps `modelFirstTokenMs` at the model's first token. A typed turn streams as before; the UI
   replaces the streamed text with `ChatReply.reply`, which is trimmed.
-- The turn budget: by default (`ConversationDeps.turnBudgetUsdMicro` unset) it is
-  `DEFAULT_TURN_BUDGET_USD_MICRO` (USD 0.05) raised to `CHAT_TURN_CALL_ROOM` (3) calls priced as
-  the loop prices the first one (its input as sent, the whole cap at the output price), with the
-  turn's own pricing. The precheck prices the full cap before the call, so on Opus 5.5 (which
-  cannot turn thinking off) a turn with about 6'000 tokens of context was refused at USD 0.05;
-  it now gets about USD 0.13. On Haiku 5.5 the USD 0.05 holds until the context passes about
-  160'000 tokens. The raise stops at `CHAT_TURN_BUDGET_CEILING_USD_MICRO` (USD 0.25, [ADR
-  0091](../decisions/0091-chat-turn-budget.md)): on Opus 5.5 with about 150'000 tokens of
-  context the rule alone would give about USD 1.9. A turn whose first call does not fit is
+- The turn budget: `CHAT_ANSWER_BUDGET_USD_MICRO` unless `ConversationDeps.turnBudgetUsdMicro` is
+  set (billing.md, "What a chat answer may spend"; [ADR 0091](../decisions/0091-chat-turn-budget.md)
+  before ADR 0129). A turn whose first call does not fit is
   refused by the precheck before anything is spent, and the reply says so
   (`budgetRefusedReply`: the budget in USD, ask with less pasted text or switch chat to a
   cheaper model) with outcome `budget_exceeded`. That reply is only for a refusal by the turn's
@@ -6126,7 +5888,7 @@ of another human's memory is read; and the project's best doc sections through
 (`wrapUntrusted(..., "repo_file", "project docs")`; an instruction-like passage is logged)
 with each section labelled `[<path> > <heading>]` so the answer can cite it. Each part has its
 own budget, `ConversationDeps.retrieval` (`docsMaxTokens`, default `DEFAULT_CHAT_DOCS_TOKENS`
-1,200; `lessonsMaxTokens`, default `DEFAULT_CHAT_LESSONS_TOKENS` 600; 0 turns a part off),
+1,200; `lessonsMaxTokens`, default `DEFAULT_CHAT_LESSONS_TOKENS` 1,500; 0 turns a part off),
 measured with the provider's `countTokens` on the exact text sent: the lessons block is
 recalled under the budget with that counter and dropped if it still measures over; the doc set
 is read and chunked once per turn, the sections selected under the budget, the wrapped block
@@ -6135,63 +5897,23 @@ tries, no file read again) until the envelope fits, never sent over. A failure c
 context, never the answer (`chat lessons not retrieved`, `chat docs not searched` warnings).
 `ChatReply.sources` (`docs`: path and heading; `lessons`: ids) and the `chat.reply` event
 (`sources`, and `retrieval` with `budget`, `tokens`, `hits`, `dropped` per part) say what the
-model was given. `CHAT_RETRIEVAL_RULES` (cite the bracketed path, the blocks are data, record a
-stated lesson with `memory_record` in the human's words) goes into the stable system part as the
-layout's `instructions`, after the role prompt, whatever that prompt is: the daemon passes the
-registry's `conversation-agent` prompt, which replaces the built-in default and says nothing
-about either. A lesson the human states by pattern ("remember that ...",
+model was given. `CHAT_FACTS_RULES` (what the facts are, that records are data) goes into the
+stable system part as the layout's `instructions`, after the role prompt, whatever that prompt is.
+A lesson the human states by pattern ("remember that ...",
 "lesson: ...") never reaches the model: the parser makes it `memory.record`, which acts at once
 (low risk) and reads the stored text back (see "Memory" under the core loop).
 
-**A setting is never a lesson (W15-29, live check 2).** On 2026-11-09 the real chat model
-(Haiku at low effort) recorded "only read developer.mozilla.org for research" with
-`memory_record`, as `CHAT_RETRIEVAL_RULES` then said ("a fact or rule about the work"), tried
-`settings_set` three times with values its definition did not document, and told the person
-the rule had changed; the Overview went on reading "any public website". Now:
-`CHAT_RETRIEVAL_RULES` sends a lesson's "fact about the work or a preference" to
-`memory_record` and has a `# Settings` part: a rule the app enforces (`web_access`, who merges,
-fast mode, quiet hours, the other keys) is changed with `settings_set` in the shape its
-definition gives (commands.md, "Wave 15"), never recorded as a lesson, and no setting is said to
-have changed unless `settings_set` said so. The registry's `conversation-agent` prompt (1.2.0, 1.2.1 for W15-30)
-says the same in its action list. `# Now` carries the project's rule in force, in the
-Overview's words (`- Research reads: only developer.mozilla.org`, `researchReadsLine`).
-d1109-chat-depth: `POST /chat/stream` sends a `turn` frame `{turnId, startedAt}` first, a `step`
-frame `{text, at, reset?}` at each step (`reset`: the streamed text is dropped, a hand-over),
-then the tokens and the reply; a dropped stream never stops a turn (every write is
-`.catch`ed). `POST /chat` and `/chat/stream` take `depth: "longer"` and `offer` (Think it through,
-Go ahead). `POST /chat/turns/:id/stop` (`ChatStopView`; another human 403, an ended turn
-`{stopped: false}`) and `POST /chat/turns/:id/answer-now` (`ChatAnswerNowView`) act on the
-registry. The conversation view serves `answering {turnId, step, since, depth}`, each reply's
-`depth`, `footer` and `offer` (only the newest answer's keeps its action; Think it through's
-line from its kept figures), and a line with no reply as `interrupted` (older than the daemon's
-start) or `failed`. `/events` sends `conversation.changed {projectId}` when a turn starts, takes
-a step or ends. `POST /chat` and `/chat/stream` say what a turn changed to the screens as `POST
-/commands/execute` does (`heardChat`: `project.changed` for each change's project,
-`inbox.changed` for a card waiting for a yes), so the Overview's line follows a change made in
-Talk without a reload. Tests: `conversation-memory.test.ts` ("w15-chat, wave 15": the
-definition, the system rules and the `# Now` line the model receives) and
-`real-daemon-tasks.test.ts` ("w15-chat, wave 15": a chat model that fills `value` only from what the
-definition documents, and records a lesson otherwise, as the live model did: the narrowing acts at
-once with no card, the widening asks Yes/No, and the project card's `researchReads` follows each).
+**A setting is never a lesson (W15-29, live check 2).** A rule the app enforces (`web_access`, who
+merges, fast mode, quiet hours, the other keys) is changed with `settings_set`, never recorded with
+`memory_record`; the role prompt says so, and `# Now` carries the project's rule in force in the
+Overview's words (`researchReadsLine`). Tests: `conversation-memory.test.ts` ("w15-chat, wave 15")
+and `real-daemon-tasks.test.ts` ("w15-chat, wave 15").
 
-**During a live session (spec O.9, ADR 0078).** Once the deterministic paths have had their
-turn (a yes or no to a pending card, "undo", a parsed command, a parser question, text carrying
-the data envelope: none of these is forwarded), a line that goes to the model is first posted
-to the principal's own inbox when a session of that agent is `running` (not the conversation
-session; a `paused` one is ending at its next boundary) and the agent is the human's own
-(another human's agent named on the turn gets the answer and nothing else; the daemon's
-`/chat` and `/chat/stream` already refuse a body naming another human with 403 "not your
-conversation"): `forwardToRunningSession` sends the
-`said (<source>): <words> (session <id>)` message (`heardMessageBody`), appends a
-`chat.forwarded` event (the session, the message id, the source) to the transcript, and the
-reply ends with `FORWARDED_SENTENCE` ("Your agent sees this at its next step boundary.");
-`ChatReply.forwarded` names the session and the message (internal; the daemon's chat view is
-unchanged, the sentence reaches every client, the voice bridge speaks it). The runner reads the
-message between tasks and the next task's brief carries it as quoted data (see "What you say
-during a live session" under Sessions). No session running: nothing is posted, the line is the
-model's alone and a note is the `note.add` command. The same `chat` path serves typed chat,
-voice and the phone's relayed chat, so all three reach the session. Tests:
-`live-chat.test.ts`, `closeout-conversation.test.ts` (the O.2 turn during a running session).
+**During a live session.** A question is answered from the live state (`# Working now`, the tasks);
+a change is made or read back as at any other time; words for the agent at work go to its task (see
+"A message to one task's agent" above). Nothing is handed silently to whatever runs next: before
+(ADR 0078) every line went to the next task's brief as data. Tests: `live-chat.test.ts`,
+`closeout-conversation.test.ts`.
 
 Prompt caching on the model path (D.9, and 'cost', ADR 0112's amendment of 2026-11-03). The
 loop driver asks for `cache: { system: true, tools: true, messages: true }` on every call and the
@@ -6227,11 +5949,9 @@ documents its own minimums). So the chat keeps its prefix
 byte-identical from turn to turn for one human and project: the tools are the registry's
 command tools in registration order with static descriptions and schemas, the system text is
 the registry prompt, the project list (ordered by name; it changes only when a project, its
-stage, autonomy, summary or the active project changes), `CHAT_RETRIEVAL_RULES` and
-`CHAT_OPEN_REQUEST_RULES` (below), and
-everything that moves (the time, unread count, open requests, running sessions, the lessons and
-doc sections retrieved for the question) is in the first user message (`volatilePreamble` and
-the retrieved blocks). The effort and temperature are request parameters, not part of the
+goal changes), what was decided and what happened, and `CHAT_FACTS_RULES`; everything that
+moves (the time, what waits, the money, the tasks, running sessions, the lessons and doc sections
+retrieved for the question) stands after the person's line in the turn's own message. The effort and temperature are request parameters, not part of the
 cached prefix. `test/conversation.test.ts` ("conversation agent cacheable prefix") guards
 this: two consecutive turns with the clock moved, a request filed and different doc sections
 retrieved in between send identical tools and system text, with the cache flags, and only the
@@ -6242,46 +5962,6 @@ pick a run's calls by it instead of by position. The same test asserts both turn
 run at effort `low`.
 Measured live with a warm cache by `tests/live/test/live-5-chat-cache.live.test.ts`
 (testing.md, "Live runs").
-
-**Open requests in the chat.** On 2026-10-26, in a voice session on a fresh install, the agent
-raised the model watch's open request ("Separately, there is one open request waiting for
-you: a model watch...") in most replies, whatever the human had asked. The cause: every turn
-is a fresh model call (one user message, no history), its `open_requests` fact listed every
-open request in full (id, `why`, options), the registry prompt says to answer from the open
-requests in the context, and nothing told the model it had already said so. Now
-(`openRequestsFact`) the runtime keeps per human and agent which requests the conversation has
-listed, and the fact lists a request in full only when it is not yet listed in this
-conversation (`(not yet mentioned in this conversation)`), when the human's line asks about
-their own queue (`(the human asked)`), or when it is `blocking`. `ASKS_PENDING_RE` is narrow
-on purpose: "any/my/open/pending requests|decisions|approvals", "what's/whats/what is
-pending|waiting|outstanding", "waiting for/on me", "need(s) (anything) from me", "my inbox"
-or a bare "inbox?", "anything I should know", and in German "offene Anfragen|Entscheidungen"
-and "wartet (etwas) auf mich". "The pull request", "the API request failed", "a decision on
-X", "the deploy is pending" and "the inbox page" do not match. Remaining false positives:
-"my inbox" in a sentence about the product ("my inbox view is slow") still lists the requests
-for that turn. A
-blocking request is `[blocking]` the first time and `[already mentioned; blocking]` after:
-it stays listed so the model knows of it, and the rules say to repeat it only when what the
-human asks depends on it. Otherwise the fact is a count:
-`open_requests: 2 (already mentioned in this conversation; bring up only if the human asks)`,
-or `... (+1 already mentioned in this conversation)` beside a newly listed one. A request
-counts as mentioned only once the turn's run ends `completed`: a turn that fails or is aborted
-leaves it "not yet mentioned" for the next. "Mentioned" counts at run completion, not at playback: a voice reply
-cut off or not yet spoken when the run completed still counts as having mentioned it. A pause longer than `CONVERSATION_IDLE_MS` (60
-minutes) starts a new conversation, in which an open request is listed once more. The
-conversation key is the human and the agent: typed, voice and phone turns of the same human
-to the same agent share one conversation, so a request mentioned in a voice reply is not
-listed again in the next typed turn. `CHAT_OPEN_REQUEST_RULES`, in the system text after
-`CHAT_RETRIEVAL_RULES`, tells the model what the fact means: answer what was asked, never
-mention open requests in every reply, at most once and in one short sentence after the
-answer. The inbox, the requests and the UI are unchanged; only what the model is shown
-changes. The state is in process memory, so a daemon restart starts a new conversation.
-Tests: `conversation-open-requests.test.ts` (scripted provider: the rules in the system text,
-the request in the first turn's facts and only a count in the next, listed again when the
-human asks about their queue (English and German forms) and not for nine other senses of the words, a request filed
-mid-conversation listed once beside the count, a blocking one kept and marked already
-mentioned, a failed turn not counting, and listed once more after a long pause; the system
-text is identical across turns).
 
 ### Local daemon (`src/daemon/`, ADR 0011)
 
@@ -10252,12 +9932,11 @@ line, the Run rows, the result, the page's line, Costs, the notification, and co
   switch note ("Answered with your Claude subscription: your API key is at its limit until
   12:00.") is in the footer only under a completed answer, and the stop is marked as said
   (`notedStops`) only when the footer is the note, so the first real answer on the other
-  credential has it. Think it through's `closer` needs a completed answer. Every other failure
-  reads `failureReply(error)` (`depth.ts`): one sentence by the error's code (a cap names itself,
+  credential has it. Every other failure
+  reads `failureReply(error)` (`answer-words.ts`): one sentence by the error's code (a cap names itself,
   "Claude did not answer this time; ask again in a moment." for the API's own error), never the
   error's message; the `chat.reply` row is a notice, and `failed` (Ask again in the conversation)
-  where the same line could get an answer now. The UI never shows Think it through under a
-  failed turn. The Messages API stand-in answers `{kind: "error"}` with the API's 500.
+  where the same line could get an answer now. The Messages API stand-in answers `{kind: "error"}` with the API's 500.
 - **A cut-off call is booked on the credential that served it** (L4-creds-5, run L3's
   L3-left-14): the routed provider's error for a call that began (Stop, a timeout, a failure
   after `message_start`) carries `billing` from the input side `message_start` reported, and
@@ -10382,9 +10061,8 @@ while the key rests: the ledger row and Costs by credential are the subscription
 its limit in the 0.3.304 shape, and the key's run is told to continue from the kept commit),
 `credential-api-base.test.ts` (the task run's and chat's `ANTHROPIC_BASE_URL`, with and without a
 configured address), `credential-ask-words.test.ts` ("l4-cred-engine, run L4": the stored ask form after Wait and
-after Use API key, composed twice), `chat-depth-words.test.ts` (`failureReply` over every code), the UI's
-`settings-plan-allowance.test.tsx` and `chat-depth.test.tsx` (no Think it through under a failed
-reply) and the real-daemon describe "l4-cred-engine, run L4".
+after Use API key, composed twice), `chat-answer-words.test.ts` (`failureReply` over every code), the UI's
+`settings-plan-allowance.test.tsx` and the real-daemon describe "l4-cred-engine, run L4".
 
 ## How to change it
 
@@ -10606,7 +10284,7 @@ J.1, O.2, ADR 0061; the agent over the registry with a `MemoryLoop` as both the 
 the registry's memory port, a temp checkout as the docs dir): a question about a doc gets the
 matching section in the volatile message inside the data envelope with its
 `[docs/runbook.md > Runbook > Deploy]` label, a section sharing no term left out, nothing in the
-system prompt, `CHAT_RETRIEVAL_RULES` in the system part under a registry prompt and unchanged
+system prompt, `CHAT_FACTS_RULES` in the system part under a registry prompt and unchanged
 between questions, the scripted answer naming the path, `sources` and the `chat.reply` event listing
 it; a 61-file docs tree cut to `docsMaxTokens: 500` measured with the provider's counter on the
 envelope as sent, the event's `tokens` equal to that count and `dropped > 0`; the relevant
@@ -11310,12 +10988,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   default branch as the last scaffold or status update fetched it; it is not fetched for the
   chat. A
   project linked to a host repository that was never scaffolded on this install has no docs
-  dir until the first scaffold or status update. The registry's `conversation-agent` prompt
-  (`evals/registry`, synced from the registry repository) still says "If the context does not
-  hold the answer, say 'I don't have that here'" and does not mention the docs; the runtime's
-  `CHAT_RETRIEVAL_RULES` after it carry the retrieval and recording rules until the registry
-  prompt is updated there.
-- B.5 history: a milestone or session row holds the reason and author of its *last* change
+  dir until the first scaffold or status update. - B.5 history: a milestone or session row holds the reason and author of its *last* change
   (as a task row does); the full before -> after trail is the audit log's `milestone.change`
   rows (daemon route) and `project.plan` rows (the plan writer's join), and for a session plan
   the `session.planned` event. A future caller of `MilestoneRepo.change` outside those two
@@ -11635,7 +11308,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
 ## l4-selftasks-chat (run L4, 2026-11-23): chat changes, read-backs and the reviewer's criterion
 
 - **Chat (L4-selftasks-116/117/122/126).** The chat's command tools set `onPersonsWords` for a
-  turn that read no record; a pass that answers an earlier line (Think it through, Go ahead)
+  turn that read no record; "think harder" alone, which answers the line before it,
   sets `turn.wordsUsed` to that line, and fix_tasks gets it as its request. `recompose` keeps
   the strictest context of the cards it folds (planFix, askFirst, the fingerprint).
   `fixTasksInChat` takes the task list's fingerprint when the check starts and passes it to
@@ -11691,8 +11364,6 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   loses its dots before the clause is read, so it is never the file and never ends the clause
   a later file is written in. Tests: packages/runtime/test/reviewer-file-line.test.ts, the
   D-5 case in apps/ui/test/real-daemon-tasks.test.ts.
-- **Others' words (L4b-left-4).** `quotesOthersWords` counts a `task_proposal` card: a chat
-  turn that lists it in full reads every change back first (ADR 0114).
 - **A task check's left-out words (L4b-left-3).** `changeWhat` (task-check.ts) says
   'adding "X"', 'splitting "X"', 'dropping "X"', 'the change to "X"', 'the order of "X"', and
   "a change" for a kind it does not know, in Details' "Left out: ..." and chat's `fixLeftOut`.
@@ -11808,8 +11479,8 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   only with a word of now ("running", "open", "waiting", "right now", "for your yes").
 - Tests: packages/runtime/test/chat-fix-tasks.test.ts 'l4-chat-final, run L4' (composed twice on
   one store), task-proposal-sync.test.ts, pr-answers-takeout.test.ts, chat-final.test.ts,
-  chat-carried-sentences.test.ts; chat-depth.test.ts and conversation-memory.test.ts assert the
-  exact stopped line "You stopped this answer: under $0.01 spent." (L4h-left-2).
+  chat-carried-sentences.test.ts; conversation-memory.test.ts asserts the exact stopped line
+  "You stopped this answer: less than $0.01 spent." (L4h-left-2).
 
 ## l4-github-carried (run L4, 2026-11-24): Close, Try again, branch names, take-outs, merged-through words
 
@@ -14473,7 +14144,7 @@ names of every tool the turn's passes had (`turnToolNames`). A name with an unde
 wherever it stands, with "the" before it and "lookup", "tool", "call", "function" or "search" after
 it, by what it read in the person's words (`TOOL_WORDS`: session_last "the last session",
 tasks_list "the task list", task_get "the task's record", recall "the records", recall_open "the
-record", files_list "the files", answer_thoroughly "a closer look", fix_tasks "the task check"; a
+record", files_list "the files", fix_tasks "the task check"; a
 command's tool "the change"); a plain word such as "recall" only in quotes or backticks. So live
 check 4's "The session_last lookup also reported no session" reads "The last session also reported
 no session", in the reply and the conversation kept. Tests: chat-tail.test.ts 'a reply names no
@@ -16202,8 +15873,8 @@ ended "Done". Now (the owner's route (i): new tasks wait):
   not noted there (the session's keeps `noNewWork`).
 - **The task boundary.** `SessionRunner`'s `outerLineNow` (`session/runner.ts`) calls
   `deps.outerLine` (compose's `outerLineOf`, `daemon/compose.ts`): the person's monthly cap and the
-  project's budget read from the store, checked through `CapChecker` with estimate 0 and no
-  minute cache (`DynamicCaps` caches 60 s), so a raise counts at once; the first `finish_current`
+  project's budget read from the store, checked through `CapChecker` with estimate 0, so
+  a raise counts at once; the first `finish_current`
   is the line, the month before the project. A level at or past its cap (`stop`) is no line: the
   task starts and its first call meets the cap's pause with its card (ADR 0112), as before.
   While the month or the project is at or past its cap there is no line at all: `outerLineOf`

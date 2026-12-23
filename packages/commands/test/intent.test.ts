@@ -5,7 +5,6 @@ import {
   type CommandRegistry,
   defaultRegistry,
   fixTasksAskOf,
-  goOnAfterClaimOf,
   goOnTaskOf,
   type IntentContext,
   IntentParser,
@@ -1028,50 +1027,6 @@ describe("U-105 (F13): goOnTaskOf reads the task a line goes on with", () => {
     expect(goOnTaskOf(`go on with ${title}, thank you`, [title])).toBe(title);
     // Words after the comma that ask for more are still the model's.
     expect(goOnTaskOf(`go on with "${title}", and add a line`)).toBeNull();
-  });
-
-  it("join review: after the claim guard, 'go ahead with', 'Let's continue with' and 'go on with it' are read; a line that asks for more is not", () => {
-    const title = "Add a short note on the season page to README.md";
-    // goOnTaskOf leaves these to the model.
-    for (const line of [
-      `go ahead with "${title}"`,
-      `Let's continue with "${title}"`,
-      "go on with it",
-    ])
-      expect(goOnTaskOf(line, [title]), line).toBeNull();
-    expect(goOnAfterClaimOf(`go ahead with "${title}"`, [title])).toBe(title);
-    expect(goOnAfterClaimOf(`Let's continue with "${title}"`, [title])).toBe(title);
-    expect(goOnAfterClaimOf(`I have seen it, let's go on with "${title}" now`, [title])).toBe(
-      title,
-    );
-    for (const line of [
-      "go on with it",
-      "carry on with that one",
-      "continue with the task, thanks",
-      "let's go on with that",
-    ])
-      expect(goOnAfterClaimOf(line, [title]), line).toBe("");
-    for (const line of [
-      "go ahead and add a line about the club days to it",
-      `shall I go ahead with "${title}"?`,
-      "go on with the next task",
-      "what did you change?",
-    ])
-      expect(goOnAfterClaimOf(line, [title]), line).toBeNull();
-  });
-
-  it("join review: words that only point after 'go ahead' or 'proceed' answer the model's proposal, not a paused task; the title after them still counts", () => {
-    const title = "Add a short note on the season page to README.md";
-    for (const line of [
-      "go ahead with that",
-      "go ahead with the task, thanks",
-      "Let's go ahead with it",
-      "proceed with it",
-      "ok, proceed with that one",
-    ])
-      expect(goOnAfterClaimOf(line, [title]), line).toBeNull();
-    expect(goOnAfterClaimOf(`go ahead with "${title}"`, [title])).toBe(title);
-    expect(goOnAfterClaimOf(`proceed with "${title}"`, [title])).toBe(title);
   });
 
   it("review: words that point at a task without naming it are no name", () => {

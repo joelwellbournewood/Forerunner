@@ -96,6 +96,8 @@ export interface ChatTaskFixInput {
   timezone: string;
   /** The waiting line ("Checking the tasks of Quote page…"). */
   onStep?(line: string): void;
+  /** The person's Stop: it ends the check's call, and nothing is changed after it. */
+  signal?: AbortSignal;
 }
 
 export interface ChatTaskFixResult {
@@ -188,6 +190,7 @@ export async function fixTasksInChat(input: ChatTaskFixInput): Promise<ChatTaskF
       notes,
       roomUsdMicro,
       request: fixRequestOf(input.request),
+      ...(input.signal ? { signal: input.signal } : {}),
     });
     if (run.status === "not_made") {
       if (run.reason === "no_provider") return needsClaude();
@@ -203,6 +206,7 @@ export async function fixTasksInChat(input: ChatTaskFixInput): Promise<ChatTaskF
     }
     const cost = run.costUsdMicro;
     costUsd = await checkCostUsd(store, run);
+    if (input.signal?.aborted) return nothing("", { costUsdMicro: cost });
     if (run.status === "failed")
       return nothing(fixFailedReply(fresh.name), { costUsdMicro: cost, footer: footerOf(cost) });
     if (!run.reply.ok)

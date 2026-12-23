@@ -199,13 +199,18 @@ export function mergeCards(parts: readonly ChangeCard[]): ChangeCard {
  * every part's question was said one after another, each with its own question mark.
  */
 export function oneQuestion(questions: readonly string[]): string {
-  const parts = questions.map((q) => q.trim().replace(/[?.]+$/, "")).filter(Boolean);
-  if (parts.length <= 1) return parts[0] ? `${parts[0]}?` : "";
+  // What a question says after its mark ('Cancel "A"? 1 task waits on it.') follows the one mark.
+  const asked = questions
+    .map((q) => /^(.*?)(?:\?\s+(.+))?$/s.exec(q.trim()))
+    .filter((m): m is RegExpExecArray => !!m?.[1]);
+  const parts = asked.map((m) => (m[1] as string).replace(/[?.]+$/, ""));
+  const after = asked.flatMap((m) => m[2] ?? []).map((t) => ` ${t}`);
+  if (parts.length <= 1) return parts[0] ? `${parts[0]}?${after.join("")}` : "";
   const lower = (q: string) => (/^[A-Z][a-z]/.test(q) ? `${q[0]?.toLowerCase()}${q.slice(1)}` : q);
   const [first, ...rest] = parts as [string, ...string[]];
   const tail = rest.map(lower);
   const last = tail.pop() as string;
-  return `${[first, ...tail].join(", ")}${tail.length ? "," : ""} and ${last}?`;
+  return `${[first, ...tail].join(", ")}${tail.length ? "," : ""} and ${last}?${after.join("")}`;
 }
 
 export interface RenderOptions {

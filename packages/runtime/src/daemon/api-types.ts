@@ -1467,16 +1467,6 @@ export const ChatRequestBody = z.object({
    */
   projectTab: z.boolean().optional(),
   /**
-   * d1109-chat-depth: Think it through ("longer"): the person asks this answer to think longer on
-   * the same model, outside their words (with `offer`, the answer whose figures it takes).
-   */
-  depth: z.enum(["longer"]).optional(),
-  /**
-   * d1109-chat-depth: the answer whose offer the person takes (Go ahead, Think it through): its
-   * turn id. It runs once on that answer's question; any other line drops the offer.
-   */
-  offer: z.string().optional(),
-  /**
    * C5-left-3 (d1109-cred-screens, CE-9): the person's "Use API key" under a hold reply: this
    * one question may go to the next credential at the stop (no grant, no card, never a job).
    */
@@ -1488,6 +1478,16 @@ export const ChatRequestBody = z.object({
    * the same words.
    */
   heldTurn: z.string().optional(),
+  /**
+   * ADR 0129: the id of the change this answers, when the line is the press of Yes or No under its
+   * question. The press answers that change or none; a typed yes answers the question right above.
+   */
+  card: z.string().optional(),
+  /**
+   * The question on the screen when the person wrote the line (its change's id), null for none: a
+   * typed yes answers that one alone, and with another waiting that one is asked first.
+   */
+  shown: z.string().nullable().optional(),
 });
 export type ChatRequestBody = z.infer<typeof ChatRequestBody>;
 
@@ -1502,27 +1502,14 @@ export const ChatOneOffView = z.object({ label: z.string(), explain: z.string() 
 export const ChatLinkView = z.object({ label: z.string(), to: z.string() });
 export type ChatLinkView = z.infer<typeof ChatLinkView>;
 
-/**
- * What the app offers under a chat answer (d1109-chat-depth): an ask line with Go ahead, a closer
- * look with Think it through (and its consequence line), or a cap line with nothing to press.
- * `line` is null for Think it through alone under a quick answer.
- */
-export const ChatOfferView = z.object({
-  line: z.string().nullable(),
-  action: z.enum(["go_ahead", "think"]).nullable(),
-  /** Think it through's consequence line ("Thinks longer on this model: about 20 seconds, …"). */
-  explain: z.string().nullable().optional(),
-});
-export type ChatOfferView = z.infer<typeof ChatOfferView>;
-
 /** `POST /chat/stream`'s first frame (d1109-chat-depth): the turn's id, for Stop, and when it began. */
 export const ChatTurnFrame = z.object({ turnId: z.string(), startedAt: z.string() });
 export type ChatTurnFrame = z.infer<typeof ChatTurnFrame>;
 
 /**
  * `POST /chat/stream`'s step frame (d1109-chat-depth): what chat is doing now, in code-written
- * words (at most 80 characters, no id); `reset`: the text streamed so far is dropped (a hand-over
- * to a longer pass, the claim guard's true line).
+ * words (at most 80 characters, no id); `reset`: the text streamed so far is dropped (no turn
+ * sends it since ADR 0129: an answer that was shown is never taken back).
  */
 export const ChatStepFrame = z.object({
   text: z.string(),
@@ -1535,7 +1522,7 @@ export type ChatStepFrame = z.infer<typeof ChatStepFrame>;
 export const ChatStopView = z.object({ stopped: z.boolean() });
 export type ChatStopView = z.infer<typeof ChatStopView>;
 
-/** `POST /chat/turns/:id/answer-now` (d1109-chat-depth): false on a quick turn or one that ended. */
+/** `POST /chat/turns/:id/answer-now` (d1109-chat-depth): false when the turn had ended. */
 export const ChatAnswerNowView = z.object({ done: z.boolean() });
 export type ChatAnswerNowView = z.infer<typeof ChatAnswerNowView>;
 
@@ -1579,6 +1566,20 @@ export const RecordSourceView = z.object({
 });
 export type RecordSourceView = z.infer<typeof RecordSourceView>;
 
+/** One change of a turn: a plain sentence, and `changeId` for its Undo while `canUndo`. */
+export const ConversationActionView = z.object({
+  kind: z.string(),
+  sentence: z.string(),
+  changeId: z.string().nullable(),
+  canUndo: z.boolean(),
+  /**
+   * The session a start began (phase E: the chat's start waits for its run, as the Start dialog
+   * does), which the turn links; null for any other change. Optional for a daemon from before.
+   */
+  sessionId: z.string().nullable().optional(),
+});
+export type ConversationActionView = z.infer<typeof ConversationActionView>;
+
 /**
  * One turn of a conversation as the Chat tab and Talk show it (design §3.9): what the person
  * said and the reply, with the changes it made (each with whether its Undo still works) and
@@ -1597,20 +1598,7 @@ export const ConversationTurnView = z.object({
       /** The reply, without a read-back (that is `readback`). */
       text: z.string(),
       /** The changes it made, each a plain sentence; `changeId` for Undo while `canUndo`. */
-      actions: z.array(
-        z.object({
-          kind: z.string(),
-          sentence: z.string(),
-          changeId: z.string().nullable(),
-          canUndo: z.boolean(),
-          /**
-           * The session a start began (phase E: the chat's start waits for its run, as the
-           * Start dialog does), which the turn links; null for any other change. Optional for
-           * a daemon from before.
-           */
-          sessionId: z.string().nullable().optional(),
-        }),
-      ),
+      actions: z.array(ConversationActionView),
       question: z.object({ text: z.string(), options: z.array(z.string()) }).nullable(),
       /** A reply about the app (no Claude key, a refusal), not an answer. */
       notice: z.boolean(),
@@ -1625,12 +1613,8 @@ export const ConversationTurnView = z.object({
       card: z.enum(["waiting", "yes", "no", "expired"]).nullable().optional(),
       /** The records the reply rests on (d1109-chat-recall), at most three; absent for none. */
       sources: z.array(RecordSourceView).optional(),
-      /** d1109-chat-depth: "quick", "longer", "stronger" or "best". Optional for an older daemon. */
-      depth: z.string().optional(),
-      /** The muted line under a longer answer, or "You stopped this answer: $0.02 spent.". */
+      /** The muted line under the answer: "14 s · $0.03", or "You stopped this answer: $0.02 spent.". */
       footer: z.string().nullable().optional(),
-      /** What the app offers under the answer (the newest answer's only has an action). */
-      offer: ChatOfferView.nullable().optional(),
       /**
        * C5-left-3: under the newest hold reply, "Use API key" with 'Answers this question on your
        * API key: about $0.02.'; null otherwise. Absent from an older daemon.
@@ -1644,6 +1628,8 @@ export const ConversationTurnView = z.object({
   interrupted: z.boolean().optional(),
   /** d1109-chat-depth: the answer to this line failed while Forerunner ran. */
   failed: z.boolean().optional(),
+  /** With no reply: what it had changed before it was cut off (ADR 0129), as `reply.actions`. */
+  did: z.array(ConversationActionView).optional(),
 });
 export type ConversationTurnView = z.infer<typeof ConversationTurnView>;
 
@@ -1657,16 +1643,49 @@ export const ConversationView = z.object({
   turns: z.array(ConversationTurnView),
   waiting: ChatPendingView.nullable(),
   /**
+   * ADR 0129: what an agent did with the person's messages to it, each after the turn that was
+   * the newest then (`afterTurn` null: before the first one shown): it read one (`read`), it
+   * answered (`answer`, its own words, shown as text and never as formatting or links), or its
+   * task ended first (`missed`). Absent from an older daemon.
+   */
+  agentLines: z
+    .array(
+      z.object({
+        id: z.string(),
+        at: z.string(),
+        afterTurn: z.string().nullable(),
+        kind: z.enum(["read", "answer", "missed"]),
+        taskId: z.string(),
+        title: z.string(),
+        text: z.string(),
+      }),
+    )
+    .optional(),
+  /**
+   * ADR 0129: the sessions the person started from this conversation that have ended, each with
+   * its result, placed as `agentLines` are. Absent from an older daemon.
+   */
+  sessionLines: z
+    .array(
+      z.object({
+        id: z.string(),
+        at: z.string(),
+        afterTurn: z.string().nullable(),
+        sessionId: z.string(),
+        text: z.string(),
+      }),
+    )
+    .optional(),
+  /**
    * d1109-chat-depth: the turn being answered now, so a reload or the other surface shows the same
-   * waiting line and Stop: its id, what it does now (null before its first step), since when, and
-   * how deep it goes. Optional for an older daemon.
+   * waiting line and Stop: its id, what it does now (null before its first step) and since when.
+   * Optional for an older daemon.
    */
   answering: z
     .object({
       turnId: z.string(),
       step: z.string().nullable(),
       since: z.string(),
-      depth: z.string(),
     })
     .nullable()
     .optional(),
@@ -1685,12 +1704,8 @@ export const ChatReplyView = z.object({
   activeProjectId: z.string().nullable(),
   /** The records the reply rests on (d1109-chat-recall), at most three; absent for none. */
   sources: z.array(RecordSourceView).optional(),
-  /** d1109-chat-depth: how deep the answer went. Optional for an older daemon. */
-  depth: z.string().optional(),
-  /** The muted line under a longer answer, or the stopped line. */
+  /** The muted line under the answer: its time and cost, or the stopped line. */
   footer: z.string().nullable().optional(),
-  /** What the app offers under the answer. */
-  offer: ChatOfferView.nullable().optional(),
   /** C5-left-3: the hold reply's one-off press; null otherwise. Absent from an older daemon. */
   oneOff: ChatOneOffView.nullable().optional(),
   /** w8f-chat-tail (appended): where the reply points in the app; null for none. */
@@ -3598,6 +3613,8 @@ export const ChangeLogView = z.object({
    * list, in a session or from chat): the row names the agent, never the person.
    */
   byAgent: z.boolean().optional(),
+  /** With `byAgent`: it did so on the person's own line, in Chat, by voice or by email. */
+  askedByYou: z.boolean().optional(),
   /**
    * l4-selftasks-carried (L4f-left-4): the agent's own fixes and a change the person named, read
    * back on one card and made at their yes: the row names both ("J and Alice"). Absent from an

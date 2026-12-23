@@ -157,31 +157,31 @@ describe("conversation agent close-out (spec O.2, O.6, O.8)", () => {
     expect(res.reply).toBe("One session is running on Game.");
     expect(w.provider.calls).toHaveLength(1);
     const call = w.provider.calls[0]?.request;
-    // The fast model at low effort: the ladder's text_chat rung for this provider.
+    // The fast model at medium effort: the ladder's text_chat rung for this provider.
     expect(call?.model).toBe(modelIdFor(MODE_DEFAULTS.text_chat.tier, "fake"));
     expect(call?.model).toBe("fake-haiku");
     expect(call?.effort).toBe(MODE_DEFAULTS.text_chat.effort);
-    expect(call?.effort).toBe("low");
+    expect(call?.effort).toBe("medium");
     // The cached layout: the stable projects by name and goal in the system prompt (no
     // timestamps, so the prefix is cacheable), the volatile facts in the turn itself, with
     // what the project stands at now (design §3.9: "Next" is computed, not a cut of a summary).
     expect(call?.system ?? "").toContain("# Projects");
-    expect(call?.system ?? "").toContain("Game (active): Ship the game");
+    expect(call?.system ?? "").toContain("- Game (this conversation's): Ship the game");
     expect(call?.system ?? "").not.toMatch(/\d{4}-\d{2}-\d{2}T/);
     const turn = String(call?.messages.at(-1)?.content);
     expect(turn).toContain('Next: "polish menu"');
     expect(turn).toContain("# Working now");
     expect(turn).toContain("# Now");
-    expect(turn).toContain("- active_project: Game");
-    expect(turn).toContain("- unread_messages: 1");
+    expect(turn).toContain("- project: Game");
+    expect(turn).toContain("- unread Updates: 1");
     // The card in full, with its project (design §3.9).
     expect(turn).toContain(
-      `- open_requests: ${request.id.slice(0, 8)}: [Game] Pick a database. Options: postgres / sqlite.`,
+      `# What waits for the person (1)\n- ${request.id.slice(0, 8)}: [Game] Pick a database. Options: postgres / sqlite.`,
     );
-    expect(turn).toContain("- running_sessions: 1");
     // The line first, then the facts of now (the leftovers of wave 7: the line is the cached
-    // start the next turn replays).
+    // start the next turn replays), then the line once more, to answer (ADR 0129).
     expect(turn.startsWith(text)).toBe(true);
+    expect(turn.endsWith(text)).toBe(true);
     // The same logs as the principal: the transcript is a session of Alice's, with the cost.
     const sessions = await w.store.session.list(
       { agent_id: w.alice, trigger: "manual", summary: "conversation" } as never,
@@ -291,23 +291,14 @@ describe("conversation agent close-out (spec O.2, O.6, O.8)", () => {
       ),
     ]);
     const draftsNow = () => w.store.task.list({ project_id: w.game, status: "draft" } as never);
-    const asked = await w.chat(question);
-    // fixup-w8-together (L4i-left-4; ADR 0119, the L4h-left-1 rule): the hand-over's words are the
-    // model's ("Compare the three renderers" is not in the person's question), so it is read back
-    // first, saying it is a draft, and nothing is added before the yes. Before the rule the draft
-    // was added at once.
-    expect(asked.actions).toEqual([]);
-    expect(asked.pendingConfirmation?.readback).toBe(
-      // w8-l4-leftovers-chat (W8b-left-11): the read-back names the outcome the model wrote.
-      'Add "Compare the three renderers" to Game as a draft (no session picks it up)? It is to: "A short comparison with a recommendation".',
-    );
-    expect(await draftsNow()).toHaveLength(0);
-    const res = await w.chat("yes");
+    // D10 (ADR 0129): a new task is added at once, with Undo; what the model wrote is quoted.
+    const res = await w.chat(question);
+    expect(res.pendingConfirmation).toBeNull();
     expect(res.actions[0]?.kind).toBe("task.create");
     expect(res.actions[0]?.undoToken).toBeTruthy();
     // It says so: the reply names the hand-over, after the registry confirmed the draft task.
     expect(res.actions[0]?.summary).toBe(
-      'Added "Compare the three renderers" to Game as a draft (no session picks it up).',
+      'Added "Compare the three renderers" to Game as a draft (no session picks it up). It is to: "A short comparison with a recommendation".',
     );
     expect(res.reply).toContain("as a draft (no session picks it up)");
     const drafts = await draftsNow();
@@ -372,7 +363,7 @@ describe("conversation agent close-out (spec O.2, O.6, O.8)", () => {
     w.provider.pushReplies(textReply("Your agent recommends renderer B."));
     await w.chat("any news on the renderer?");
     expect(String(w.provider.calls.at(-1)?.request.messages.at(-1)?.content)).toContain(
-      `- unread_messages: ${unread.length}`,
+      `- unread Updates: ${unread.length}`,
     );
     await w.store.close();
   });

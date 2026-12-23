@@ -15,7 +15,7 @@ const task = (w: Awaited<ReturnType<typeof world>>, title: string, over = {}) =>
     acceptance_criteria: [],
     risk_tier: 0,
     status: "ready",
-    priority: 50,
+    priority: 5,
     reason: "",
     ...over,
   });
@@ -196,7 +196,8 @@ describe("l4-chat-depth, run L4: a closed project takes no new work, a yes after
     const asked = await w.executor.execute({
       name: "task.dependencies",
       params: { task: faq.id, add: [readme.id] },
-      ctx: w.ctx({ source: "chat", activeProjectId: w.game.id }),
+      // The line was a question, so the change waits for a yes.
+      ctx: w.ctx({ source: "chat", activeProjectId: w.game.id, recordsRead: true }),
     });
     expect(asked.status).toBe("pending");
     const pendingId = asked.status === "pending" ? asked.pendingId : "";
@@ -219,7 +220,7 @@ describe("l4-chat-depth, run L4: a closed project takes no new work, a yes after
     const asked = await w.executor.execute({
       name: "task.dependencies",
       params: { task: faq.id, add: [readme.id] },
-      ctx: w.ctx({ source: "chat", activeProjectId: w.game.id }),
+      ctx: w.ctx({ source: "chat", activeProjectId: w.game.id, recordsRead: true }),
     });
     const pendingId = asked.status === "pending" ? asked.pendingId : "";
     await closeGameIntoPharma(w);

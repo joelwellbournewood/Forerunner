@@ -85,6 +85,8 @@ export interface LiveProvider {
 export interface LiveProviderOptions {
   env?: NodeJS.ProcessEnv;
   clock?: Clock;
+  /** What the spend is dated by, when `clock` plays another day (the chat exam's); default it. */
+  spendClock?: Clock;
   /** The run id; default `FORERUNNER_LIVE_RUN`, else the clock's ISO time. */
   run?: string;
   /** The ledger file; default `tests/live/spend.json`. */
@@ -251,7 +253,7 @@ export function liveProvider(opts: LiveProviderOptions = {}): LiveProvider {
     ledger,
     run,
     config: opts.config ?? budgetConfigFromEnv(env),
-    clock,
+    clock: opts.spendClock ?? clock,
     ...(opts.pricing ? { pricing: opts.pricing } : {}),
     ...(opts.onWarn ? { onWarn: opts.onWarn } : {}),
   });
@@ -480,7 +482,11 @@ export async function composeLive(opts: LiveHarnessOptions = {}): Promise<LiveHa
       if (run.provider !== SDK_RUN_PROVIDER || run.outcome === "running" || settled.has(run.id))
         continue;
       settled.add(run.id);
-      const row = subscriptionSpendRow(run, live.run, clock.nowIso().slice(0, 10));
+      const row = subscriptionSpendRow(
+        run,
+        live.run,
+        (opts.spendClock ?? clock).nowIso().slice(0, 10),
+      );
       live.ledger.append(row);
       await live.audit.recordSubscriptionRun(run, row);
       rows.push(row);

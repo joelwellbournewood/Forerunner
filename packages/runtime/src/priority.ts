@@ -38,6 +38,19 @@ export const PRIORITY_VALUES: Readonly<Record<TaskPriority, number>> = {
   high: 10,
 };
 
+/**
+ * "Do this first": a task the person moved to the front is stored above every other open task and
+ * above High, so it reads as High and no later High passes it (ADR 0129).
+ */
+export function movedToFront(stored: number): boolean {
+  return stored > PRIORITY_VALUES.high;
+}
+
+/** The number that puts a task before these. */
+export function frontPriority(others: readonly number[]): number {
+  return Math.max(PRIORITY_VALUES.high, ...others) + 1;
+}
+
 /** The level a stored number reads as: 0 to 3 low, 4 to 6 medium, 7 and up high. */
 export function priorityLevel(stored: number): TaskPriority {
   if (stored >= 7) return "high";

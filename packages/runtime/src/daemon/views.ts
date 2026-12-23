@@ -1089,9 +1089,12 @@ function lineOf(type: string, p: Record<string, unknown>): string {
     // w8g-github-work (W8f-left-1): its own line, built from the task's title.
     case "github.waits":
       return s("line") || "A task waits for GitHub to answer.";
+    case "task.answered":
+      return `The agent on "${s("title")}" answered you: "${s("text")}"`;
     // L4-github-110: the notes are given now, in the session that uses them (before: "Gave 1 note
     // for the next session to ..." at the start of the very session that ran the task).
     case "task.notes":
+      if (p.live === true) return `The agent on "${s("title")}" read your message.`;
       return `Gave ${count("count", "note")} to "${s("title")}".`;
     case "inbox.message":
       // A name, never an id (U-074): the runner adds `fromName`; older rows say "another agent".
@@ -1114,6 +1117,11 @@ function lineOf(type: string, p: Record<string, unknown>): string {
       return `You: ${s("text")}`;
     case "chat.reply":
       return `Agent: ${s("text")}`;
+    // What a line in Chat changed, before its reply (ADR 0129): the change's own sentence.
+    case "chat.did":
+      return (Array.isArray(p.actionDetails) ? (p.actionDetails as { summary?: string }[]) : [])
+        .map((a) => a.summary ?? "")
+        .join(" ");
     case "chat.confirmed":
       return `Confirmed "${s("words")}": ${Array.isArray(p.commands) ? (p.commands as string[]).join(", ") : ""} (${s("status")}).`;
     case "chat.cancelled":
@@ -2441,9 +2449,14 @@ export function eventSample(e: EventRow): PerfSample | null {
     if (p.source === "voice") return null;
     const ttft = num(p.ttftMs);
     const total = num(p.durationMs);
-    // d1109-chat-depth: a longer answer is measured on its total time against the thorough mode's
-    // target ("Chat, thorough answers"), never as a slow first token of the quick chat.
-    if (p.depth === "longer" || p.depth === "stronger" || p.depth === "best") {
+    // An answer the person asked to think harder about is measured on its total time ("Chat,
+    // thorough answers"), never as a slow first token; rows before ADR 0129 say it as a depth.
+    if (
+      p.mode === "chat_thorough" ||
+      p.depth === "longer" ||
+      p.depth === "stronger" ||
+      p.depth === "best"
+    ) {
       if (total === null) return null;
       return {
         runId: e.id,

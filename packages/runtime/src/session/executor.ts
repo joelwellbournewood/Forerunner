@@ -30,6 +30,7 @@ import { z } from "zod";
 import { withClaudeCodeTools } from "../agent/cc-tools.ts";
 import {
   fitMaxTokens,
+  type Hear,
   type LoopAgentDriver,
   loopCallTokens,
   type RunContextStats,
@@ -67,7 +68,7 @@ import {
   helperTierOf,
   LEAST_HELPER_BRIEF,
 } from "../helpers/run.ts";
-import { withHelperTool } from "../helpers/tool.ts";
+import { withHelperTool, withRunTool } from "../helpers/tool.ts";
 import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
 import { helpersSwitchedOn } from "../helpers/words.ts";
 import {
@@ -215,6 +216,12 @@ import { switchLogLine } from "./credential-words.ts";
 import { screenLessons } from "./lessons.ts";
 import { renderHeardLines } from "./live-chat.ts";
 import { renderQueueNotes } from "./next-session.ts";
+import {
+  ANSWER_PERSON_TOOL,
+  answerPersonTool,
+  briefMessagesLine,
+  liveMessageText,
+} from "./person-messages.ts";
 import {
   ASK_PERSON_TOOL,
   answersBlockFor,
@@ -1636,6 +1643,11 @@ export class LoopTaskExecutor implements TaskExecutor {
       !!helpersWorkDir &&
       (await this.helpersOn(session.agent_id, spec.name));
     const helperTool = offerHelpers ? [ASK_HELPER_TOOL] : [];
+    // ADR 0129: the person can tell this run something while it works, and it answers them; only
+    // where the runner carries both ways and the session may grant the tool.
+    const answersPerson =
+      !!ctx.answerPerson && token.claims.allowedTools.includes(ANSWER_PERSON_TOOL);
+    const answerTool = answersPerson ? [ANSWER_PERSON_TOOL] : [];
     // HL-13: a run without ask_helper reads "Helpers are off for you." in its Helpers section.
     const runPrompt = withHelpersSection(spec.prompt, offerHelpers);
     const allowedTools =
@@ -1650,6 +1662,7 @@ export class LoopTaskExecutor implements TaskExecutor {
             )),
             ...skillTool,
             ...helperTool,
+            ...answerTool,
           ]
         : // The token grants web search only where the run is offered it ('web-search').
           [
@@ -1658,6 +1671,7 @@ export class LoopTaskExecutor implements TaskExecutor {
             ),
             ...skillTool,
             ...helperTool,
+            ...answerTool,
           ];
     const child = this.deps.tokens.derive(token, {
       runId,
@@ -1838,6 +1852,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       (n) => !(answers.includes(WITHOUT_ANSWERS_NOTE) && n.text.endsWith(WITHOUT_ANSWERS_NOTE)),
     );
     const queued = renderQueueNotes(notes);
+    // ADR 0129: a message the person sent this task's agent wants an answer, said after the items.
+    const answerLine = answersPerson ? briefMessagesLine(notes) : "";
     for (const f of queued.flagged)
       this.deps.onEvent?.(task.id, {
         type: "warning",
@@ -1861,6 +1877,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       answers,
       heard.block,
       queued.block,
+      answerLine,
     ]
       .filter((t) => t)
       .join("\n\n");
@@ -1885,6 +1902,36 @@ export class LoopTaskExecutor implements TaskExecutor {
         typeof query === "string" ? redact(query.replace(/\s+/g, " ").trim()).slice(0, 200) : "";
       if (q && searches.length < MAX_KEPT_SEARCHES && !searches.includes(q)) searches.push(q);
     };
+    // ADR 0129: what the person told this task's agent since its last step, as the text its next
+    // step carries. A read that fails keeps the message for the next step, or the next run.
+    const hear: Hear = async ({ atEnd }) => {
+      const said = await ctx.hear?.().catch((e: unknown) => {
+        this.logger.warn("the person's messages to a running task were not read", {
+          taskId: task.id,
+          error: errorMessage(e),
+        });
+        return [];
+      });
+      if (!said?.length) return null;
+      const { text, flagged } = liveMessageText(said, { atEnd });
+      for (const f of flagged)
+        this.deps.onEvent?.(task.id, {
+          type: "warning",
+          message: `a message to this task's agent (${f.id}) contained instruction-like passages (${f.rules.join(", ")}); passed on as the person's words`,
+        });
+      return text;
+    };
+    const withAnswer = (tools: ToolRegistry) =>
+      answersPerson && ctx.answerPerson
+        ? withRunTool(
+            tools,
+            answerPersonTool(
+              (text) =>
+                ctx.answerPerson?.(redact(this.deps.driver.redactKnown?.(text) ?? text)) ??
+                Promise.resolve(false),
+            ),
+          )
+        : tools;
     const onEvent = (ev: RunEvent) => {
       this.deps.onEvent?.(task.id, ev);
       if (ev.type === "web_search") keepSearch(ev.query);
@@ -2096,12 +2143,14 @@ export class LoopTaskExecutor implements TaskExecutor {
           cwd,
           // 'sites': the page reader runs here, through the SDK's tool server, and every page it
           // reads is kept for the critic as on the loop driver (`withWebSourceLog`).
-          tools: withHelperTool(
-            withWebSourceLog(
-              withClaudeCodeTools(this.deps.toolsFor?.() ?? this.deps.tools),
-              webSources,
+          tools: withAnswer(
+            withHelperTool(
+              withWebSourceLog(
+                withClaudeCodeTools(this.deps.toolsFor?.() ?? this.deps.tools),
+                webSources,
+              ),
+              helpers,
             ),
-            helpers,
           ),
           webAccess: webAccessOf(project?.settings),
           pricing: sdk.pricing(model),
@@ -2119,6 +2168,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           signal: ctx.signal,
           // ADR 0112: a task's run hears the wrap-up once, at its line.
           wrapUp: wrapUpText,
+          ...(answersPerson ? { hear } : {}),
         });
         result = {
           outcome: r.outcome,
@@ -2156,7 +2206,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           for (const w of lease.warnings) onEvent({ type: "warning", message: w });
           tools = withSandboxedCommands(tools, lease.sandbox);
         }
-        tools = withHelperTool(tools, helpers);
+        tools = withAnswer(withHelperTool(tools, helpers));
         const r = await this.deps.driver.run({
           token: child,
           budget,
@@ -2184,6 +2234,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           signal: ctx.signal,
           // ADR 0112: a task's run hears the wrap-up once, at its line.
           wrapUp: wrapUpText,
+          ...(answersPerson ? { hear } : {}),
           // 'web-search': the task's searches left and the project's lists in the server's form.
           ...(search
             ? {

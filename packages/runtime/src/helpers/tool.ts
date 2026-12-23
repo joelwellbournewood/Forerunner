@@ -36,12 +36,16 @@ export function askHelperTool(helpers: HelperRuns): ToolSpec {
 
 /** The run's registry with its own `ask_helper` (bound to its helpers); every other tool kept. */
 export function withHelperTool(base: ToolRegistry, helpers: HelperRuns | null): ToolRegistry {
-  if (!helpers) return base;
+  return helpers ? withRunTool(base, askHelperTool(helpers)) : base;
+}
+
+/** The run's registry with a tool bound to this run in place of any of its name. */
+export function withRunTool(base: ToolRegistry, tool: ToolSpec): ToolRegistry {
   const out = new ToolRegistry();
   for (const name of base.names()) {
     const t = base.get(name);
-    if (t && name !== ASK_HELPER_TOOL) out.register(t);
+    if (t && name !== tool.name) out.register(t);
   }
-  out.register(askHelperTool(helpers));
+  out.register(tool);
   return out;
 }

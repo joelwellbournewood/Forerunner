@@ -472,7 +472,7 @@ describe("performanceView over seeded Run rows and turns", () => {
       maxEffort: null,
     });
     expect(modeOf(v, "critic_t23")).toMatchObject({ baseEffort: "high", effort: "xhigh" });
-    expect(modeOf(v, "text_chat")).toMatchObject({ baseEffort: "low", effort: "medium" });
+    expect(modeOf(v, "text_chat")).toMatchObject({ baseEffort: "medium", effort: "high" });
     expect(modeOf(v, "voice_chat")).toMatchObject({ baseEffort: "low", effort: "medium" });
     expect(modeOf(v, "planning")).toMatchObject({ baseEffort: "high", effort: "xhigh" });
     expect(modeOf(v, "researcher")).toMatchObject({ baseEffort: "high", effort: "xhigh" });
@@ -513,15 +513,15 @@ describe("performanceView over seeded Run rows and turns", () => {
     for (const mode of OFFSET_MODES) expect(modeOf(v, mode).offsetApplied).toBe(true);
     // The registry caps, as the consumers hold the shifted effort (capEffort): the shipped
     // coder and researcher at high (so a risky coder task adds nothing at +1), the
-    // conversation agent at medium, the project manager and the critic at max.
+    // conversation agent at high (ADR 0129), the project manager and the critic at max.
     const caps = effortCapsOf(loadRegistry(REGISTRY));
     expect(caps).toEqual({
       coder: "high",
       researcher: "high",
-      text_chat: "medium",
+      text_chat: "high",
       // d1109-chat-depth: a longer chat answer is held at the conversation agent's cap too.
-      chat_thorough: "medium",
-      voice_chat: "medium",
+      chat_thorough: "high",
+      voice_chat: "high",
       planning: "max",
       critic_t1: "max",
       critic_t23: "max",
@@ -539,7 +539,7 @@ describe("performanceView over seeded Run rows and turns", () => {
       riskEffort: null,
       riskTierFrom: null,
     });
-    expect(modeOf(capped, "text_chat")).toMatchObject({ effort: "medium", maxEffort: "medium" });
+    expect(modeOf(capped, "text_chat")).toMatchObject({ effort: "high", maxEffort: "high" });
     expect(modeOf(capped, "planning")).toMatchObject({ effort: "xhigh", maxEffort: "max" });
     expect(modeOf(capped, "routing").maxEffort).toBeNull();
     // A lower cap holds the effort the slider raised.
@@ -610,11 +610,11 @@ describe("performanceView over seeded Run rows and turns", () => {
       effortSource: "agent",
       effort: "medium",
     });
-    // The conversation agent's cap (medium) holds the shifted override (high).
+    // The conversation agent's cap is high (ADR 0129), so the shifted override stands.
     expect(modeOf(v, "text_chat")).toMatchObject({
       baseEffort: "medium",
       effortSource: "agent",
-      effort: "medium",
+      effort: "high",
     });
     // A coder override of low: +1 is medium; a risky task still runs at high (effortForTask),
     // +1 xhigh, held at the coder's max_effort high.

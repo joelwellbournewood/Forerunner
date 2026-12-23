@@ -8,6 +8,7 @@ import { StartSessionDialog } from "../pages/project/StartSessionDialog.tsx";
 import { useSetupGate } from "../pages/SetupPage.tsx";
 import { switchActiveProject, useClient, useUiState, useUiStore } from "../store/context.tsx";
 import { activeProject, type ThemePreference } from "../store/store.ts";
+import { ArrivedNotices } from "./ArrivedNotices.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
 import { ConversationPanel } from "./ConversationPanel.tsx";
 import { buildCommands } from "./commands.ts";
@@ -490,25 +491,27 @@ export function Shell() {
           askStopAll={stopAsking}
           onAskStopAllDone={() => setStopAsking(false)}
         />
-        <main className="flex-1 overflow-auto p-3 md:p-4">
-          {connection.status === "disconnected" ? (
-            <div
-              role="alert"
-              data-testid="not-connected"
-              className="mb-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+        {/* Above the page and not in it, so a page as high as the window keeps its message field
+            on the screen. */}
+        {connection.status === "disconnected" ? (
+          <div
+            role="alert"
+            data-testid="not-connected"
+            className="mx-3 mt-3 rounded md:mx-4 border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+          >
+            Not connected. {connection.error ?? NOT_REACHABLE} The app tries again every few
+            seconds.{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => store.dispatch({ type: "reconnect" })}
+              data-testid="not-connected-retry"
             >
-              Not connected. {connection.error ?? NOT_REACHABLE} The app tries again every few
-              seconds.{" "}
-              <button
-                type="button"
-                className="underline"
-                onClick={() => store.dispatch({ type: "reconnect" })}
-                data-testid="not-connected-retry"
-              >
-                Retry now
-              </button>
-            </div>
-          ) : null}
+              Retry now
+            </button>
+          </div>
+        ) : null}
+        <main className="flex-1 overflow-auto p-3 md:p-4">
           {/* Cloud runner auto-unlock inside the window this computer set (ADR 0068). */}
           <RunnerAutoUnlock />
           {/* w8-own-devices (W8-own-1, D-W8-1): a start refused because this computer points at
@@ -548,6 +551,7 @@ export function Shell() {
           voiceRequest={conversation.request}
           chordLabel={hotkeyLabel}
         />
+        <ArrivedNotices onShowTalk={() => setConversation((c) => ({ ...c, open: true }))} />
         <NewProjectDialog open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
         {active ? (
           <StartSessionDialog

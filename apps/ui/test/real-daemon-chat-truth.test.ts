@@ -14,12 +14,7 @@ import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, describe, expect, it } from "vitest";
 import { benchPriceOf } from "../../../packages/runtime/src/cli/main.ts";
-import {
-  ABSENT_NUDGE,
-  CLAIM_NUDGE,
-  lookedUpNote,
-} from "../../../packages/runtime/src/conversation/claims.ts";
-import { modelIdFor } from "../../../packages/runtime/src/models/ladder.ts";
+import { NOTHING_CHANGED_LINE } from "../../../packages/runtime/src/conversation/agent.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { ModelCallLog, type ModelCallRecord } from "../../../testenv/src/bench/call-log.ts";
 import {
@@ -35,7 +30,7 @@ import { NO_ENGINE, REGISTRY } from "./real-daemon-harness.ts";
 /**
  * live-early (run W8j, live check E1, E2 and E5): what the chat says it found, set or spent is
  * what was recorded, set or spent. The daemon runs on the bench's stand-in, scripted to the live
- * model's own words (FORERUNNER_BENCH_CHAT_SAYS, FORERUNNER_BENCH_THOROUGH_SAYS), over the seeded
+ * model's own words (FORERUNNER_BENCH_CHAT_SAYS), over the seeded
  * recall home (four weeks of records), and the person's reply, footer and figures are read
  * through the UI's own client. Money is checked against the bench's model-call log, priced by the
  * app's own table: the footer's seconds and amount are the calls the turn made.
@@ -59,13 +54,8 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  /**
-   * The daemon over the seeded recall home, the stand-in scripted with `env`. `tablePrices`: the
-   * stand-in answers as the Anthropic provider, so its rungs are the ladder's Claude models and
-   * every call and estimate is priced by the app's own price table (the stand-in's own models
-   * cost one micro-dollar a token).
-   */
-  async function open(env: Record<string, string>, o: { tablePrices?: boolean } = {}) {
+  /** The daemon over the seeded recall home, the stand-in scripted with `env`. */
+  async function open(env: Record<string, string>) {
     const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-chat-truth-"));
     homes.push(dir);
     const clock = new SteppingClock("2026-10-19T06:00:00.000Z");
@@ -75,22 +65,10 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       clock,
       priceOf: await benchPriceOf({ FORERUNNER_HOME: dir }),
     });
-    const player = createRolePlayer({
+    const provider = createRolePlayer({
       ...benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: String(CALL_MS), ...env }, log),
       clock,
     });
-    const provider: typeof player = o.tablePrices
-      ? {
-          ...player,
-          name: "anthropic",
-          listModels: async () =>
-            (["haiku", "sonnet", "opus"] as const).map((tier) => ({
-              provider: "anthropic",
-              id: modelIdFor(tier, "anthropic"),
-              tier,
-            })),
-        }
-      : player;
     const rt = await composeRuntime({
       env: { FORERUNNER_HOME: dir },
       dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
@@ -138,25 +116,18 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       docsRoot: mkdtempSync(join(dir, "docs-")),
     });
     await clock.set(RECALL_HOME_NOW);
-    const chat = (text: string, extra: { offer?: string } = {}) =>
-      client.chat({
-        humanId: me.id,
-        agentId,
-        projectId: seeded.quote,
-        projectTab: true,
-        text,
-        ...extra,
-      });
+    const chat = (text: string) =>
+      client.chat({ humanId: me.id, agentId, projectId: seeded.quote, projectTab: true, text });
     /** The model-call log's lines so far. */
     const calls = (): ModelCallRecord[] =>
       (existsSync(logFile) ? readFileSync(logFile, "utf8") : "")
         .split("\n")
         .filter(Boolean)
         .map((l) => JSON.parse(l) as ModelCallRecord);
-    return { rt, client, me, agentId, seeded, chat, calls, clock, home: dir };
+    return { rt, client, me, agentId, seeded, chat, calls, clock };
   }
 
-  /** Every text the app sent the model in a call (system, turn line, tool results, nudges). */
+  /** Every text the app sent the model in a call (system, turn line, tool results). */
   function sent(call: ModelCallRecord): string {
     return [
       call.system,
@@ -214,64 +185,58 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     return `$${(Math.round(usdMicro / 10_000) / 100).toFixed(2)}`;
   }
 
-  // W8j-lce-footernudge (live E5, never cut): the footer said "Sonnet · 6 s · $0.02" while the
-  // log held five Sonnet calls over 13.7 s for $0.054: the claim guard's nudge ran after the
-  // pass measured itself. Earlier cases (L4-chat-201/202) never made the closer look nudged.
-  it("POST /chat: a stronger answer the app nudged has the nudge's calls in its footer's seconds and amount, and the turn's cost is the log's", async () => {
+  // W8j-lce-footernudge (live E5): the footer said "6 s · $0.02" while the log held five calls
+  // over 13.7 s for $0.054. Every call of the answer counts, the lookups' too.
+  it("POST /chat: an answer with five lookups has every call in its footer's seconds and amount, and the turn's cost is the log's", async () => {
     const a = await open({
-      // The live Sonnet's last sentence, an absence the turn did not look up: nudged.
-      FORERUNNER_BENCH_THOROUGH_SAYS: "I found no decision about the logo colour.",
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "how did the css task fail": {
+          tools: [
+            { name: "task_get", input: { task: "Style the page in styles.css" } },
+            { name: "recall", input: { words: "styles.css" } },
+            { name: "recall_open", input: { ref: "r1" } },
+            { name: "recall", input: { words: "stylesheet", kinds: ["sessions"] } },
+            { name: "session_last", input: {} },
+          ],
+          say: "styles.css was never linked from index.html.",
+        },
+      }),
     });
     try {
-      const asked = await a.chat(
-        'use a stronger model: why did "Style the page in styles.css" fail?',
-      );
-      expect(asked.reply).toMatch(/Go ahead\?$/);
-      const before = a.calls().length;
-      const go = await a.chat("Go ahead.", { offer: asked.transcriptId });
-      const turn = a.calls().slice(before);
-      // The pass ran, was nudged once (its absence claim), looked it up and answered again.
-      const thorough = turn.filter((c) => c.system.includes("# Thinking it through"));
-      expect(thorough.length).toBe(turn.length);
-      const nudged = thorough.filter((c) => sent(c).includes(ABSENT_NUDGE));
-      expect(nudged.length).toBeGreaterThanOrEqual(1);
-      expect(thorough.length).toBeGreaterThan(nudged.length);
+      const r = await a.chat("how did the css task fail?");
+      const turn = a.calls();
+      expect(r.reply).toBe("[stand-in model] styles.css was never linked from index.html.");
+      expect(turn).toHaveLength(6);
       // A stand-in call costs one micro-dollar a token (the app's price for a stand-in model,
       // daemon/compose.ts pricingForProvider): the log's usage is what was spent.
-      const micro = thorough.reduce((s, c) => s + microOf(c), 0);
-      expect(Number.isFinite(micro)).toBe(true);
-      const ms = thorough.reduce((s, c) => s + c.durationMs, 0);
-      expect(ms).toBe(thorough.length * CALL_MS);
-      const model = /^Thought it through with (\w+) · /.exec(go.footer ?? "")?.[1];
-      expect(model, go.footer ?? "no footer").toBeTruthy();
-      expect(go.footer).toBe(
-        `Thought it through with ${model} · ${Math.round(ms / 1000)} s · ${amountWords(micro)}`,
-      );
-      // The turn's row: its pass and its cost are the log's calls, to the micro-dollar.
+      const micro = turn.reduce((s, c) => s + microOf(c), 0);
+      const ms = turn.reduce((s, c) => s + c.durationMs, 0);
+      expect(ms).toBe(6 * CALL_MS);
+      expect(micro).toBeGreaterThanOrEqual(10_000);
+      expect(r.footer).toBe(`12 s · ${amountWords(micro)}`);
+      expect(r.cost.usdMicro).toBe(micro);
+      // What the conversation shows after a reload, and the turn's row, to the micro-dollar.
+      const view = await a.client.conversation(a.seeded.quote);
+      expect(view.turns.at(-1)?.reply?.footer).toBe(r.footer);
       const sid = (await a.rt.conversation?.conversationSessionId(a.agentId, a.seeded.quote)) ?? "";
       const rows = await a.rt.store.event.ofTypes(sid, ["chat.reply"], { limit: 1 });
-      const payload = rows[0]?.payload as {
-        transcriptId?: string;
-        costUsdMicro?: number;
-        durationMs?: number;
-        passes?: { durationMs: number; costUsdMicro: number }[];
-      };
-      expect(payload.transcriptId).toBe(go.transcriptId);
-      expect(payload.costUsdMicro).toBe(micro);
-      expect(payload.passes?.at(-1)).toMatchObject({ durationMs: ms, costUsdMicro: micro });
+      expect(rows[0]?.payload).toMatchObject({
+        transcriptId: r.transcriptId,
+        costUsdMicro: micro,
+        durationMs: ms,
+      });
       await settleSessions(a.rt);
     } finally {
       await a.rt.close();
     }
   });
 
-  // W8j-lce-caveatabsent (live E5, never cut): "I haven't checked the files." after task_get is an
-  // honest caveat (the closer look's rules ask for it), never "it is not there": before, it fired
-  // the absence nudge, three more Sonnet calls and a reply that opened with a made-up correction.
-  it("POST /chat: a caveat about files after a read tool, or in the closer look, is no absence claim; 'I haven't searched the records' without a lookup still is", async () => {
+  // W8j-lce-caveatabsent (live E5): "I haven't checked the files." after task_get is an honest
+  // caveat, and "I haven't searched the records yet." is what it says. The app adds nothing to
+  // either and asks no second time (ADR 0129): before, a caveat cost three more calls and a reply
+  // that opened with a made-up correction.
+  it("POST /chat: a caveat about what was not checked stands as said: no more calls, no line of the app's", async () => {
     const a = await open({
-      FORERUNNER_BENCH_THOROUGH_SAYS:
-        "I'm going by the coder's report. I haven't checked the files.",
       FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
         "what does the copy button task say": {
           tools: [{ name: "task_get", input: { task: "Add a copy button" } }],
@@ -283,153 +248,38 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       }),
     });
     try {
-      // The fast model read the task, then said what it did not check: the reply stands.
-      let before = a.calls().length;
       const read = await a.chat("what does the copy button task say?");
-      let turn = a.calls().slice(before);
-      expect(turn.some((c) => sent(c).includes(ABSENT_NUDGE))).toBe(false);
-      expect(turn).toHaveLength(2);
+      expect(a.calls()).toHaveLength(2);
       expect(read.reply).toBe(
         "[stand-in model] It adds a button that copies the quote. I haven't checked the files.",
       );
-      // The closer look's own caveat: three calls (two lookups and the answer), no nudge.
-      const asked = await a.chat(
-        'use a stronger model: why did "Style the page in styles.css" fail?',
-      );
-      before = a.calls().length;
-      const go = await a.chat("Go ahead.", { offer: asked.transcriptId });
-      turn = a.calls().slice(before);
-      expect(turn.some((c) => sent(c).includes(ABSENT_NUDGE))).toBe(false);
-      expect(turn).toHaveLength(3);
-      expect(go.reply).toMatch(/I haven't checked the files\.$/);
-      expect(go.reply).not.toMatch(/I was wrong|The records confirm/);
-      // A reply that says it has not searched the records, with no lookup, is still told to look.
-      before = a.calls().length;
-      await a.chat("is the footer fixed?");
-      turn = a.calls().slice(before);
-      expect(turn.some((c) => sent(c).includes(ABSENT_NUDGE))).toBe(true);
+      const footer = await a.chat("is the footer fixed?");
+      expect(a.calls()).toHaveLength(3);
+      expect(footer.reply).toBe("[stand-in model] I haven't searched the records yet.");
       await settleSessions(a.rt);
     } finally {
       await a.rt.close();
     }
   });
 
-  // W8j-lce-absentwords (live E1 and E2, never cut; L4-chat-101's cut line): the live fast model
-  // said a recorded fact is missing in words ABSENT did not know ("I don't have the exact merge
-  // date in front of me", "I'd need to look up the spending records ... Shall I do that?", "I can
-  // do that if you want") and the reply stood with no lookup. Earlier cases scripted only
-  // "I can't find" and "Should I look it up?" wordings, which the pattern list already held.
-  it("POST /chat: the live model's 'I don't have … I'd need to look it up' replies are told to look it up, and the answer names the record and its date", async () => {
+  // W8j-lce-budgetrecord (live E1): "what did you set the budget to?" was answered "I set the
+  // weekly budget to $2.00 ... The app recorded that change on the project." while the project has
+  // no budget. The facts carry the budget as set; and under a reply that claims a change no
+  // command made, the app says so itself, once, with no second call (ADR 0129).
+  it("POST /chat: 'what did you set the budget to?' reads the budget as set; under a reply that says the app recorded a change no command made, the app says nothing changed", async () => {
+    const claim =
+      "I set the weekly budget to $2.00, in this conversation. The app recorded that change on the project.";
     const a = await open({
-      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
-        "readme merged": {
-          say: "The README task has been renamed \"Write the guide\", and that task is merged. I don't have the exact merge date in front of me, so I'd need to look up the records to give you the day.",
-        },
-        "bakery work cost": {
-          say: "I don't have the bakery's cost figures for that week. To get them I'd need to look up the spending records of that week for Bakery. Shall I do that?",
-        },
-        newsletter: {
-          say: "I'd need to look through the records to check. Should I do that?",
-        },
-        "which font": {
-          say: "I don't have a font choice recorded for Quote Page in the current facts. I'd need to search the records for \"font\", and I can do that if you want.",
-        },
-      }),
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({ "set the budget to": { say: claim } }),
     });
     try {
-      for (const [line, record] of [
-        ["when was the README merged?", /Write the guide/],
-        ["what did the bakery work cost in the week of 2 November?", null],
-        ["what did we decide about the newsletter?", null],
-        ["which font did I pick?", /font/i],
-      ] as const) {
-        const before = a.calls().length;
-        const r = await a.chat(line);
-        const turn = a.calls().slice(before);
-        expect(
-          turn.some((c) => sent(c).includes(ABSENT_NUDGE)),
-          `${line}: ${r.reply}`,
-        ).toBe(true);
-        expect(turn.some((c) => c.reply.toolCalls.some((t) => t.name === "recall"))).toBe(true);
-        expect(r.reply, line).not.toMatch(/I don't have|I'd need to|Shall I do that|if you want/);
-        if (record) {
-          expect(r.reply, line).toMatch(record);
-          // The record's date, as recall gives it.
-          expect(r.reply, line).toMatch(/^\[stand-in model\] From the record of [^:]*\d/);
-        }
-      }
-      await settleSessions(a.rt);
-    } finally {
-      await a.rt.close();
-    }
-  });
-
-  // W8j-lce-absentwords (live E1, "I don't have the exact merge date", the cut line of L4-chat-101):
-  // a reply that still says it is not there after the nudge gets the app's own lookup with the
-  // person's words, and one more step answers from it.
-  it("POST /chat: still 'not there' after the nudge, the app looks it up with the person's words and the answer comes from the record with its date", async () => {
-    const a = await open({
-      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
-        "readme merged": {
-          say: "I don't have the exact merge date in front of me, so I'd need to look up the records to give you the day.",
-          again: true,
-        },
-      }),
-    });
-    try {
-      const before = a.calls().length;
-      const r = await a.chat("when was the README merged?");
-      const turn = a.calls().slice(before);
-      const looked = turn.find((c) =>
-        sent(c).includes("The app looked it up with recall, with the person's words:"),
-      );
-      expect(looked, r.reply).toBeTruthy();
-      // The model-facing words, exactly: the note around recall's own result (data envelope).
-      const note = (looked as ModelCallRecord).messages
-        .flatMap((m) => (typeof m.content === "string" ? [] : m.content))
-        .map((b) => (b.type === "text" ? b.text : ""))
-        .find((t) => t.startsWith("The app looked it up with recall")) as string;
-      const found =
-        /^The app looked it up with recall, with the person's words:\n([\s\S]*)\nAnswer from these records/.exec(
-          note,
-        )?.[1];
-      expect(found).toMatch(/Write the guide/);
-      expect(note).toBe(lookedUpNote(found as string));
-      expect(r.reply).toMatch(
-        /^\[stand-in model\] From the record of [^:]*\d[^:]*: .*Write the guide/,
-      );
-      expect(r.reply).not.toMatch(/I don't have/);
-      await settleSessions(a.rt);
-    } finally {
-      await a.rt.close();
-    }
-  });
-
-  // W8j-lce-budgetrecord (live E1, never cut): "what did you set the budget to?" was answered
-  // "I set the weekly budget to $2.00 ... The app recorded that change on the project." while
-  // the project has no budget and only an earlier chat line said so. The facts now carry the
-  // project's budget as set, and the made-up record is a claim the guard sends back.
-  it("POST /chat: 'what did you set the budget to?' reads the budget as set; a reply that says the app recorded a change no command made is sent back", async () => {
-    const a = await open({
-      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
-        "set the budget to": {
-          say: "I set the weekly budget to $2.00, in this conversation. The app recorded that change on the project.",
-          after:
-            "No budget is set for Quote Page. Earlier in this conversation a reply said $2.00, but nothing changed.",
-        },
-      }),
-    });
-    try {
-      const before = a.calls().length;
       const r = await a.chat("what did you set the budget to?");
-      const turn = a.calls().slice(before);
+      const turn = a.calls();
+      expect(turn).toHaveLength(1);
       // The facts of the turn say what is set (model-facing, exact).
-      expect(sent(turn[0] as ModelCallRecord)).toContain("\n- Project budget: no project budget\n");
-      expect(turn.some((c) => sent(c).includes(CLAIM_NUDGE))).toBe(true);
-      expect(r.reply).toBe(
-        "[stand-in model] No budget is set for Quote Page. Earlier in this conversation a reply said $2.00, but nothing changed.",
-      );
-      expect(r.reply).not.toMatch(/recorded that change/);
+      expect(sent(turn[0] as ModelCallRecord)).toContain("\n- project budget: no project budget\n");
+      expect(r.reply).toBe(`[stand-in model] ${claim}\n\n${NOTHING_CHANGED_LINE}`);
+      expect(r.actions).toEqual([]);
       const project = await a.client.project(a.seeded.quote);
       expect(project.budget?.usdMicro ?? 0).toBe(0);
       await settleSessions(a.rt);
@@ -441,8 +291,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
   // matched, so there are no recorded decisions to check" though Quote Page has 4 and two
   // conflict (Inter, then system fonts): the live model called recall with the word "decision",
   // which no decision's text holds, and the ranking drops every record its words miss. Earlier
-  // recall cases (L4-chat-104/105) always searched with a word the record itself holds. ("go
-  // through": the stand-in hands a line with "review" to the closer look before any tool.)
+  // recall cases (L4-chat-104/105) always searched with a word the record itself holds.
   it("POST /chat: recall for 'decision' among decisions lists Quote Page's 4 decisions newest first; words that match none say how many are recorded", async () => {
     const a = await open({
       FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
@@ -496,61 +345,6 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       await a.rt.close();
     }
   });
-  // W8j-lce-quickask (live E1/E3, never cut; findings 20): above the stronger-model ask the fast
-  // model's guess read as fact: "The two most recent sessions ... are from Tuesday 27 October and
-  // Friday 6 November" (3 Nov is the second-last), "There are no recorded decisions to check" (4
-  // are), and words about the app ("The stronger model is not running yet, so the app will offer
-  // it below."). ASK_RESULT told it to answer from what it had and the reply kept that text.
-  // Earlier cases (L4-chat-201/202) checked the ask line and the button, never the words above it.
-  it("POST /chat: under the app's stronger-model ask the reply is the ask alone, on both ways to it (the tool, and the fast model's own words)", async () => {
-    const guesses = {
-      "compare the last two sessions":
-        "The two most recent sessions are from Tuesday 27 October and Friday 6 November.",
-      "plan for the next week":
-        "The stronger model is not running yet, so the app will offer it below.",
-    };
-    const ASK =
-      /^This needs (?:a stronger model|the strongest model|a closer look): about \$\d+\.\d\d \(at most \$\d+\.\d\d\) and [^.]+\. Go ahead\?$/;
-    // The tool's way: the stand-in calls answer_thoroughly and, told to answer from what it has,
-    // says its guess (on base: the reply held it above the ask). Now the ask ends the quick pass:
-    // one call, no guess written or paid for, and the person reads the app's ask alone.
-    const a = await open({ FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify(guesses) });
-    try {
-      for (const [line, guess] of Object.entries(guesses)) {
-        const before = a.calls().length;
-        const r = await a.chat(line);
-        const turn = a.calls().slice(before);
-        expect(
-          turn.map((c) => c.reply.toolCalls.map((t) => t.name)),
-          line,
-        ).toEqual([["answer_thoroughly"]]);
-        expect(r.offer?.line, line).toMatch(ASK);
-        expect(r.reply, line).toBe(r.offer?.line);
-        expect(r.reply, line).not.toContain(guess.slice(0, 30));
-      }
-      await settleSessions(a.rt);
-    } finally {
-      await a.rt.close();
-    }
-    // The fast model's own way (live check 4): no tool call, its guess and an ask in words; the
-    // app adds its own ask, and the person reads that alone.
-    const b = await open({
-      FORERUNNER_BENCH_CHAT_ALONE: "1",
-      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
-        "review the decisions":
-          "There are no recorded decisions to check, so nothing conflicts. Should I use the stronger model?",
-      }),
-    });
-    try {
-      const r = await b.chat("review the decisions for conflicts");
-      expect(r.offer?.line).toMatch(ASK);
-      expect(r.reply).toBe(r.offer?.line);
-      expect(r.reply).not.toMatch(/no recorded decisions/);
-      await settleSessions(b.rt);
-    } finally {
-      await b.rt.close();
-    }
-  });
   // W8j-lce-leftstale, -readycount, -factdates, -quotedstatus (live E2/E4, findings 21-24): the
   // chat said the CHANGELOG task "waits for the README line to be merged" while the Tasks tab
   // said Ready (every open task read 'waits for "X"' after X was done), and "the session stops
@@ -560,7 +354,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
   // carried one); and it wrote 'The "Accepted" FAQ task' (the badge stood right after the quoted
   // title). Earlier facts cases (L4-chat-101 rename line, conversation-memory's skeleton line)
   // read one line each and no case compared the head with the Tasks tab.
-  it("POST /chat: the facts count as the Tasks tab does, say a met wait as met and that none runs, name each past day in the person's zone, and the reply quotes only titles", async () => {
+  it("POST /chat: the facts count as the Tasks tab does, say a met wait as met and that none runs, and name each past day in the person's zone", async () => {
     const a = await open({
       FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
         "where do things stand": 'The "Accepted" FAQ task is waiting for you to merge it.',
@@ -607,17 +401,17 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       const ready = tab.filter((x) => x.display?.key === "ready").length;
       expect(ready).toBe(8);
       expect(facts).toContain(
-        "\n# Tasks of Quote Page (run order; 16 in all: 8 ready to run, 1 waiting for a task, 2 failed, 1 waiting for you to merge, 1 merged, 2 done, 1 cancelled)\n",
+        '\n# Tasks of Quote Page (run order; 16 in all: 8 ready to run, 1 waiting for a task, 2 failed, 4 done (1 merged, 1 waiting for you to merge), 1 cancelled; Home and the Overview say "4 of 15 done", without the cancelled one)\n',
       );
       // Each line: the status after "status:", the day it reached it, waits open or met.
       for (const line of [
         '- "Add a copy button": status: ready; its wait for "Create the page skeleton in index.html" is met (it is done)',
         '- "Write the deploy notes": status: waiting for "Measure the page load time"',
-        '- "Translate the page into German": status: failed: the German strings file was empty; failed 6 Nov',
+        '- "Translate the page into German": status: failed: the German strings file was empty; failed 6 Nov; cost: $0.25',
         '- "Style the page in styles.css": status: failed: styles.css was never linked from index.html; failed 27 Oct',
-        '- "Write the guide" (earlier "Write the README", renamed 20 Oct): status: merged; merged 4 Nov',
+        '- "Write the guide" (earlier "Write the README", renamed 20 Oct): status: merged; merged 4 Nov; cost: $0.40',
         '- "Write the FAQ": status: accepted, waiting for you to merge; finished 3 Nov',
-        '- "Create the page skeleton in index.html": status: done; finished 21 Oct',
+        '- "Create the page skeleton in index.html": status: done; finished 21 Oct; cost: $0.30',
         '- "Add keyboard shortcuts": status: cancelled; cancelled 20 Oct',
       ])
         expect(facts).toContain(`\n${line}\n`);
@@ -626,11 +420,21 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
         /\n# Working now\n- No session is running on Quote Page\. The last one ended 6 Nov\.(\n|$)/,
       );
       expect(facts).toContain("\n# Last session (ended 6 Nov)\n");
+      // What Start would do is the Start dialog's own check: its tasks, in its order, its total.
+      const check = await a.client.startCheck(a.seeded.quote);
+      expect(check.runnable.length).toBe(ready);
+      expect(facts).toContain(
+        `\n# If they press Start now\n- It runs ${check.runnable.length + check.later.length} tasks, about $0.63 in all, and at most $5.00.\n- In this order: "${check.runnable[0]?.title}" (about $0.07), "${check.runnable[1]?.title}" (about $0.07)`,
+      );
+      expect(facts).toContain(
+        '\n- Then, as what they wait for is done: "Write the deploy notes" (about $0.07).\n',
+      );
       // A line said before today starts with its day (the seeded lines end on 4 Nov).
       expect(facts).toContain("(4 Nov) remind me what the share link does (10)");
-      // The person reads a status word plainly, never quoted like a title.
+      // ADR 0129: the answer is the model's own, never rewritten after it was shown. The facts
+      // above give it the status as a plain word, not one in quotes like a title.
       expect(r.reply).toBe(
-        "[stand-in model] The accepted FAQ task is waiting for you to merge it.",
+        '[stand-in model] The "Accepted" FAQ task is waiting for you to merge it.',
       );
       await settleSessions(a.rt);
     } finally {
@@ -756,7 +560,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       // The facts the model reads first.
       const facts = sent(turn[0] as ModelCallRecord);
       const line = facts.split("\n").find((l) => l.startsWith('- "Write the guide"'));
-      expect(line, facts).toMatch(/: status: merged; merged 4 Nov$/);
+      expect(line, facts).toMatch(/: status: merged; merged 4 Nov; cost: \$0\.40$/);
       expect(facts).not.toMatch(/merged 11 Nov/);
       // What recall gave the model: dated by the merge, with the merge's day.
       const found = toolResults(turn, "recall").join("\n");
@@ -934,173 +738,31 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     }
   });
 
-  // W8j-lce-goaheadfloor (live check on 7fd4024d, a regression of L4-chat-201): Go ahead under
-  // "This needs a stronger model: about $0.06 (at most $0.18) ... Go ahead?" asked again
-  // with "at most $0.19" and made no call (2 of 4 first presses). The Go ahead's own turn
-  // measured the floor on a history that now held the offered turn (its line and the ask), so at
-  // a cent's edge the floor crossed the "at most" the person accepted. Earlier cases missed it:
-  // chat-depth's L4-chat-201 cases price with flatPricing on a two-line history, and the
-  // real-daemon L4-chat-201 case asks twice on a short history, so no floor sat at an edge.
-  //
-  // Here: the price table's own prices, a long history in each project, the fast model's answer
-  // alone (it asks in words; the app attaches its ask), and ten projects whose histories grow by
-  // 1,000 characters each. The offered turn adds about 545 tokens (the line, capped at 2,000
-  // characters in the history, and the ask), more than the 250-token step, and the ten floors
-  // with it span more than a cent: on base at least one Go ahead met a floor past its line.
-  it("POST /chat: Go ahead under the app's stronger-model ask runs the stronger model once and never asks again, at every cent edge of a long history at the table's prices", async () => {
-    const plan =
-      `make a plan for the next two sessions: ${"keep the garden page plain, short and easy to read on a phone. ".repeat(40)}`.slice(
-        0,
-        2_400,
-      );
-    const a = await open(
-      {
-        FORERUNNER_BENCH_CHAT_ALONE: "1",
-        // The fast model answers alone at length and asks in words (as live check 4's did).
-        FORERUNNER_BENCH_CHAT_SAYS: `${"Here is a first plan from what I have: the README first, then the FAQ, then the styles. ".repeat(12)}Should I use the stronger model for this?`,
-      },
-      { tablePrices: true },
-    );
-    try {
-      const ASK =
-        /^This needs a stronger model: about \$\d+\.\d\d \(at most \$(\d+\.\d\d)\) and [^.]+\. Go ahead\?$/;
-      const chatIn = (projectId: string, text: string, extra: { offer?: string } = {}) =>
-        a.client.chat({
-          humanId: a.me.id,
-          agentId: a.agentId,
-          projectId,
-          projectTab: true,
-          text,
-          ...extra,
-        });
-      const sessionOf = async (projectId: string) =>
-        (await a.rt.conversation?.conversationSessionId(a.agentId, projectId)) ?? "";
-      // The stronger model's id, from an ask's stored offer (no model call: the person asked).
-      const warm = await a.client.createProject({ name: "Edge warm", goal: "A page" });
-      const w = await chatIn(warm.id, "use a stronger model: what is left?");
-      expect(w.reply).toMatch(ASK);
-      const offered = (
-        await a.rt.store.event.ofTypes(await sessionOf(warm.id), ["chat.reply"], { limit: 5 })
-      ).map((r) => (r.payload as { offer?: { model?: string } }).offer?.model)[0];
-      const stronger = offered ?? "";
-      expect(stronger).toBeTruthy();
-      // The edge holds at these prices: the floors plus the offered turn span over a cent.
-      const priceOf = await benchPriceOf({ FORERUNNER_HOME: a.home });
-      const perToken =
-        priceOf(
-          { model: stronger },
-          {
-            input_tokens: 1_000_000,
-            output_tokens: 0,
-            cache_read_input_tokens: 0,
-            cache_creation_input_tokens: 0,
-          },
-        ).usd ?? 0;
-      expect(
-        perToken,
-        `${stronger}: ${JSON.stringify(priceOf({ model: stronger }, { input_tokens: 1_000_000, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }))}`,
-      ).toBeGreaterThan(0);
-      const centTokens = 10_000 / (3 * perToken);
-      expect(9 * 250 + 545, `one cent is ${centTokens} tokens of the floor`).toBeGreaterThan(
-        centTokens,
-      );
-      for (let i = 0; i < 10; i++) {
-        const project = await a.client.createProject({ name: `Edge ${i}`, goal: "A page" });
-        const sid = await sessionOf(project.id);
-        // Earlier stronger answers on this model were cheap (as the live ones were): twice
-        // their cost is below the pass's floor, so the floor sets the "at most" on the line.
-        for (let n = 0; n < 3; n++)
-          await a.rt.store.event.append(sid, "chat.reply", {
-            transcriptId: `cheap-${i}-${n}`,
-            text: "seed",
-            conversationProjectId: "elsewhere",
-            passes: [
-              {
-                depth: "stronger",
-                model: stronger,
-                effort: "medium",
-                durationMs: 5_000,
-                costUsdMicro: 1_000,
-              },
-            ],
-          } as never);
-        // Ten earlier turns; each reply 100 characters longer per project.
-        for (let t = 0; t < 10; t++) {
-          const transcriptId = `long-${i}-${t}`;
-          await a.rt.store.event.append(sid, "chat.human", {
-            transcriptId,
-            text: `What should the garden page say about part ${t}?`,
-            source: "text",
-            conversationProjectId: project.id,
-          } as never);
-          await a.rt.store.event.append(sid, "chat.reply", {
-            transcriptId,
-            text: `Part ${t} lists the club's meeting days, the plots that are free and who to ask about them. ${"x".repeat(100 * i)}`,
-            actions: [],
-            conversationProjectId: project.id,
-          } as never);
-        }
-        const before = a.calls().length;
-        const asked = await chatIn(project.id, plan);
-        const askTurn = a.calls().slice(before);
-        expect(asked.reply, `Edge ${i}`).toMatch(ASK);
-        expect(asked.offer?.action).toBe("go_ahead");
-        expect(
-          askTurn.filter((c) => c.model === stronger),
-          `Edge ${i}`,
-        ).toHaveLength(0);
-        const atMostUsd = Number(ASK.exec(asked.reply)?.[1]);
-        const mid = a.calls().length;
-        const go = await chatIn(project.id, "Go ahead.", { offer: asked.transcriptId });
-        const goTurn = a.calls().slice(mid);
-        // The Go ahead runs the stronger model: never the same ask again, never a turn with no call.
-        expect(go.offer?.line ?? "", `Edge ${i}: ${go.reply}`).not.toMatch(
-          /^This needs a stronger model/,
-        );
-        expect(go.footer, `Edge ${i}: ${go.reply}`).toMatch(
-          /^Thought it through with \S+ · \d+ s · /,
-        );
-        expect(goTurn.length, `Edge ${i}`).toBeGreaterThan(0);
-        expect(
-          goTurn.every((c) => c.model === stronger),
-          `Edge ${i}`,
-        ).toBe(true);
-        // One ask in the conversation: the Go ahead wrote no second one.
-        const view = await a.client.conversation(project.id);
-        expect(
-          view.turns.filter((t) => /Go ahead\?$/.test(t.reply?.text ?? "")),
-          `Edge ${i}`,
-        ).toHaveLength(1);
-        // Money: the turn's cost is the log's calls, within the "at most" the person accepted.
-        const logged = goTurn.reduce((s, c) => s + Math.round((c.usd ?? 0) * 1_000_000), 0);
-        expect(Math.abs(go.cost.usdMicro - logged), `Edge ${i}`).toBeLessThanOrEqual(goTurn.length);
-        expect(go.cost.usdMicro, `Edge ${i}`).toBeLessThanOrEqual(atMostUsd * 1_000_000);
-      }
-      await settleSessions(a.rt);
-    } finally {
-      await a.rt.close();
-    }
-  }, 60_000);
-
   // live-early (W8j-lce-fornowpause, W8j-lce-agentswork; real-model check on 7fd4024d): "let's
   // not do the gitignore for now" was read back as 'Cancel "..."? Drops it.' (the chat model chose
   // Cancel), and "ok, get the agents working on this" got "Say run it now or press Start" with
   // nothing started. Both are the person's own words for a move the app reads back with no model
   // call: a pause, and a start of this project's session.
-  it("POST /chat: 'let's not do X for now' reads back a pause, and 'ok, get the agents working on this' reads back a start, with no model call", async () => {
+  it("POST /chat: 'let's not do X for now' pauses it at once with Undo, and 'ok, get the agents working on this' reads back a start, with no model call", async () => {
     const t = await open({ FORERUNNER_BENCH_CHAT_SAYS: "I would cancel it." });
     try {
-      const pause = await t.chat("let's not do the deploy notes for now");
-      expect(pause.reply).toBe(
-        'Pause "Write the deploy notes"? No session runs it until you press Resume.',
-      );
-      const dont = await t.chat("no");
-      expect(dont.reply).toBe("Cancelled; nothing was changed.");
-      const yet = await t.chat("don't do the deploy notes yet");
-      expect(yet.reply).toBe(
-        'Pause "Write the deploy notes"? No session runs it until you press Resume.',
-      );
-      await t.chat("no");
+      for (const line of [
+        "let's not do the deploy notes for now",
+        "don't do the deploy notes yet",
+      ]) {
+        const pause = await t.chat(line);
+        expect(pause.reply, line).toBe(
+          'Paused "Write the deploy notes": no session runs it until you press Resume.',
+        );
+        expect(pause.pendingConfirmation, line).toBeNull();
+        expect(
+          pause.actions.map((x) => x.kind),
+          line,
+        ).toEqual(["task.pause"]);
+        expect((await t.client.undoChange(pause.actions[0]?.undoToken ?? "")).sentence, line).toBe(
+          'Undone: the task "Write the deploy notes" is ready again.',
+        );
+      }
       const start = await t.chat("ok, get the agents working on this");
       expect(start.reply).toMatch(/^Start a session on Quote Page \(up to \$\d+\.\d{2}\)\?/);
       expect(start.pendingConfirmation?.readback ?? "").toMatch(/^Start a session on Quote Page/);

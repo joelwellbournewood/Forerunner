@@ -31,7 +31,7 @@ export interface ChatStreamHandlers {
   onTurn?: (turn: { turnId: string; startedAt: string }) => void;
   /**
    * d1109-chat-depth: what chat is doing now ("Reading the last session…"); `reset`: the text
-   * streamed so far is dropped (a hand-over to a longer answer, the claim guard's true line).
+   * streamed so far is dropped (an older daemon; none does since ADR 0129).
    */
   onStep?: (step: { text: string; at: string; reset: boolean }) => void;
   signal?: AbortSignal;

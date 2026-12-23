@@ -38,6 +38,7 @@ import type {
   StartOutcome,
   StartRequest,
 } from "../session/triggers.ts";
+import { isYes } from "../wiring/state-ports.ts";
 import type {
   CommandCallLike,
   CommandResultView,
@@ -183,6 +184,7 @@ export class CommandLoop implements ConversationCommands {
             timezone: human?.timezone || "UTC",
             deviceId: stored.deviceId,
             sessionId: stored.sessionId,
+            ...(stored.yesHere ? { yesHere: true } : {}),
             // d1109-selftasks-chat: the agent's own fix keeps its rule across the restart.
             ...(stored.planFix
               ? {
@@ -225,6 +227,7 @@ export class CommandLoop implements ConversationCommands {
       wordsUsed: turn.wordsUsed,
       timezone: human?.timezone || "UTC",
       deviceId: turn.deviceId ?? null,
+      ...(turn.yesDeviceId ? { yesHere: true } : {}),
       sessionId: turn.sessionId,
       // d1109-chat-guard: read when each call's context is built, so a record read earlier in
       // the turn makes the executor read this change back.
@@ -530,10 +533,15 @@ export class CommandLoop implements ConversationCommands {
     turn: CommandTurn,
   ): Promise<CommandResultView> {
     const pending = this.executor.getPending(pendingId);
-    const r = await this.executor.confirmByText(pendingId, text, {
-      kind: "human",
-      id: turn.humanId,
-    });
+    const by = { kind: "human" as const, id: turn.humanId };
+    const r =
+      turn.yesDeviceId && pending?.decision === "needs_device" && isYes(text)
+        ? await this.executor.confirmFromDevice(
+            pendingId,
+            { deviceId: turn.yesDeviceId, biometric: false },
+            by,
+          )
+        : await this.executor.confirmByText(pendingId, text, by);
     return viewOf(r, commandsOf(pending?.card));
   }
 

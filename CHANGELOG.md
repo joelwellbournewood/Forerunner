@@ -86,6 +86,14 @@ Problems and their status, released or not, are tracked in
   window still keeps Forerunner in the tray, and the first time it says so. The Windows
   installer stops a running Forerunner, older versions included, before it replaces files
   (U-018, ADR 0094).
+- **Chat** answers from what the screens show, everything you decided and the project's history, and no
+  longer takes an answer back. Small changes happen at once with **Undo**, important ones after your
+  yes. Tell a task's agent something and its answer comes back into Chat. While it works Chat says
+  what it is doing and for how long, with **Stop** and **Answer now**; you can type on or go
+  elsewhere, and a notice says when the answer is there. "Do this first" puts a task before all
+  others, also in a session that runs. When work you started in Chat has ended, Chat says so. What
+  you typed is kept, also half a line. "Think harder" takes the stronger model;
+  the questions about cost before a longer answer are gone (U-120, ADR 0129).
 - Everything is in **US dollars**, the currency Claude is charged in: every limit, cost and card, with
   no exchange rate. Limits you had set in francs are converted once, and one Inbox card names each
   as it was and as it is. Amounts read to the nearest cent, so what you add up matches what

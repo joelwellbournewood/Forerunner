@@ -15,11 +15,13 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { LoopAgentDriver } from "../src/agent/loop.ts";
 import {
-  CHAT_RETRIEVAL_RULES,
+  CHAT_ANSWER_BUDGET_USD_MICRO,
+  CHAT_FACTS_RULES,
   ConversationAgent,
   type ConversationDeps,
+  DEFAULT_CHAT_LESSONS_TOKENS,
 } from "../src/conversation/agent.ts";
-import { ANSWER_THOROUGHLY_TOOL, TIMEOUT_REPLY } from "../src/conversation/depth.ts";
+import { TIMEOUT_REPLY } from "../src/conversation/answer-words.ts";
 import { READ_TOOL_NAMES } from "../src/conversation/read-tools.ts";
 import { FIX_TASKS_TOOL } from "../src/conversation/task-fix-tool.ts";
 import { EnforcementHooks } from "../src/enforcement/hooks.ts";
@@ -202,10 +204,10 @@ describe("conversation agent over the command registry", () => {
     expect(res.pendingConfirmation).toBeNull();
     expect(res.question).toBeNull();
     const call = w.provider.calls[0]?.request;
-    expect(call?.system ?? "").toContain("Game (active)");
+    expect(call?.system ?? "").toContain("- Game");
     expect(call?.system ?? "").toContain("PharmaWatch");
     expect(call?.system ?? "").not.toMatch(/\d{4}-\d{2}-\d{2}T/);
-    expect(String(call?.messages[0]?.content)).toContain("active_project");
+    expect(String(call?.messages[0]?.content)).toContain("- project: Game\n");
     const names = (call?.tools ?? []).map((t) => t.name);
     expect(names).toContain("budget_set");
     expect(names).toContain("project_switch");
@@ -218,8 +220,6 @@ describe("conversation agent over the command registry", () => {
             .map((c) => c.replace(/\./g, "_"))
             .includes(n) ||
           (READ_TOOL_NAMES as readonly string[]).includes(n) ||
-          // d1109-chat-depth: the fast model's one way to ask for a longer answer, gated in code.
-          n === ANSWER_THOROUGHLY_TOOL ||
           // d1109-selftasks-chat: the agent's own check of the task list, decided in code.
           n === FIX_TASKS_TOOL,
       ),
@@ -232,7 +232,7 @@ describe("conversation agent over the command registry", () => {
     expect(reply?.payload).toMatchObject({
       ttftMs: 0,
       model: "fake-haiku",
-      effort: "low",
+      effort: "medium",
       source: "text",
     });
     expect(typeof (reply?.payload as { durationMs?: unknown } | undefined)?.durationMs).toBe(
@@ -246,27 +246,25 @@ describe("conversation agent over the command registry", () => {
   it("a chat turn runs at the principal's text_chat settings (spec D.4): table defaults, then model_config", async () => {
     const w = await setup([textReply("first", { ttftMs: 0 }), textReply("second", { ttftMs: 0 })]);
     await w.chat("what's next on the game?");
-    // 1024 (it was 400 until the real-audio run of 2026-10-26, where thinking took most of
-    // it): a spoken or typed answer of a few sentences is far below; thinking is asked off at
-    // low effort so the cap is the reply's.
-    expect(w.provider.calls[0]?.request).toMatchObject({
-      max_tokens: 1024,
-      effort: "low",
-      thinking: "off",
-    });
+    // Above low effort the model thinks as the effort says (spec D: effort sets thinking depth).
+    expect(w.provider.calls[0]?.request).toMatchObject({ max_tokens: 4096, effort: "medium" });
+    expect(w.provider.calls[0]?.request).not.toHaveProperty("thinking");
     expect(w.provider.calls[0]?.request).not.toHaveProperty("temperature");
     const row = await w.store.agent.mustGet(w.alice);
     await w.store.agent.update(w.alice, row.version, {
       model_config: {
-        modes: { text_chat: { max_tokens: 900, effort: "medium", temperature: 0.5 } },
+        modes: { text_chat: { max_tokens: 900, effort: "low", temperature: 0.5 } },
       },
     });
     await w.chat("and after that?");
     // The fake declares no temperature: the override is kept but never sent.
-    expect(w.provider.calls[1]?.request).toMatchObject({ max_tokens: 900, effort: "medium" });
+    // At low effort thinking is asked off, so the cap is the reply's (ADR 0129).
+    expect(w.provider.calls[1]?.request).toMatchObject({
+      max_tokens: 900,
+      effort: "low",
+      thinking: "off",
+    });
     expect(w.provider.calls[1]?.request).not.toHaveProperty("temperature");
-    // Above low effort the model thinks as the effort says (spec D: effort sets thinking depth).
-    expect(w.provider.calls[1]?.request).not.toHaveProperty("thinking");
     await w.store.close();
   });
 
@@ -278,11 +276,11 @@ describe("conversation agent over the command registry", () => {
     });
     const row = await w.store.agent.mustGet(w.alice);
     await w.store.agent.update(w.alice, row.version, {
-      model_config: { modes: { text_chat: { effort: "medium" } } },
+      model_config: { modes: { text_chat: { effort: "high" } } },
     });
-    // Typed: the override (medium) one step up by the quality position.
+    // Typed: the override (high) one step up by the quality position.
     await w.chat("what's next on the game?");
-    expect(w.provider.calls[0]?.request.effort).toBe("high");
+    expect(w.provider.calls[0]?.request.effort).toBe("xhigh");
     // Spoken: the voice mode's table default (low) one step up; the chat override is for typed turns.
     await w.chat("what's next on the game?", { source: "voice" });
     expect(w.provider.calls[1]?.request.effort).toBe("medium");
@@ -297,7 +295,7 @@ describe("conversation agent over the command registry", () => {
     });
     const r2 = await capped.store.agent.mustGet(capped.alice);
     await capped.store.agent.update(capped.alice, r2.version, {
-      model_config: { modes: { text_chat: { effort: "medium" } } },
+      model_config: { modes: { text_chat: { effort: "high" } } },
     });
     await capped.chat("what's next on the game?");
     expect(capped.provider.calls[0]?.request.effort).toBe("medium");
@@ -423,7 +421,7 @@ describe("conversation agent over the command registry", () => {
     const open = await w.store.humanRequest.open({ humanId: w.human });
     expect(open.some((q) => q.id === r1.pendingConfirmation?.id)).toBe(true);
     const r2 = await w.chat("no");
-    expect(r2.reply).toContain("Cancelled");
+    expect(r2.reply).toBe("All right, nothing was changed.");
     expect(r2.actions).toEqual([]);
     expect(await w.store.changeLog.list()).toHaveLength(0);
     expect((await w.store.humanRequest.mustGet(r1.pendingConfirmation?.id ?? "")).status).toBe(
@@ -656,10 +654,9 @@ describe("conversation agent over the command registry", () => {
     const r = await agent.chat({ humanId: human, agentId: alice, text: "switch to pharmawatch" });
     expect(r.reply).toBe("I can only answer questions here.");
     expect(r.actions).toEqual([]);
-    // No command tool: only the read-only tools, which change nothing (design §3.9), and
-    // d1109-chat-depth's answer_thoroughly (a longer answer, gated in code; it changes nothing).
+    // No command tool: only the read-only tools, which change nothing (design §3.9).
     expect((provider.calls[0]?.request.tools ?? []).map((t) => t.name).sort()).toEqual(
-      [ANSWER_THOROUGHLY_TOOL, ...READ_TOOL_NAMES].sort(),
+      [...READ_TOOL_NAMES].sort(),
     );
     await store.close();
   });
@@ -736,9 +733,9 @@ describe("chat context: project docs search and the principal's lessons", () => 
     await w.store.close();
   });
 
-  it("the rules to cite the doc path and to record a stated lesson reach the model under the registry's prompt too", async () => {
+  it("the rules on what the facts are and that records are data reach the model under the registry's prompt too", async () => {
     // Review w2-chat-memory finding 2: the daemon passes the registry's conversation-agent
-    // prompt, which replaces the built-in default; the retrieval rules are the runtime's own.
+    // prompt, which replaces the built-in default; these rules are the runtime's own.
     const registryPrompt = "# Conversation agent\n\nYou speak for a person's principal agent.";
     const w = await setup([textReply("See docs/runbook.md."), textReply("Flip the switch.")], {
       docs: { "docs/runbook.md": RUNBOOK },
@@ -747,9 +744,7 @@ describe("chat context: project docs search and the principal's lessons", () => 
     await w.chat("how do we deploy the game?");
     const system = String(w.provider.calls[0]?.request.system ?? "");
     expect(system.startsWith(registryPrompt)).toBe(true);
-    expect(system).toContain(CHAT_RETRIEVAL_RULES);
-    expect(CHAT_RETRIEVAL_RULES).toMatch(/cite/i);
-    expect(CHAT_RETRIEVAL_RULES).toContain("memory_record");
+    expect(system).toContain(CHAT_FACTS_RULES);
     // Stable: the same rules for another question (the cached prefix does not move).
     await w.chat("how do we roll back?");
     expect(String(w.provider.calls[1]?.request.system ?? "")).toBe(system);
@@ -798,9 +793,9 @@ describe("chat context: project docs search and the principal's lessons", () => 
     expect(first).not.toContain("PharmaWatch readers");
     expect(res.sources?.lessons).toHaveLength(1);
     const retrieval = await retrievalOf(w.log);
-    expect(retrieval?.lessons?.budget).toBe(600);
+    expect(retrieval?.lessons?.budget).toBe(DEFAULT_CHAT_LESSONS_TOKENS);
     expect(retrieval?.lessons?.tokens).toBeGreaterThan(0);
-    expect(retrieval?.lessons?.tokens).toBeLessThanOrEqual(600);
+    expect(retrieval?.lessons?.tokens).toBeLessThanOrEqual(DEFAULT_CHAT_LESSONS_TOKENS);
     await w.store.close();
   });
 
@@ -972,8 +967,8 @@ describe("conversation agent cacheable prefix", () => {
     expect(b.origin).toMatchObject({ label: "conversation", runId: second.transcriptId });
     expect(typeof a.origin?.sessionId).toBe("string");
     expect(b.origin?.sessionId).toBe(a.origin?.sessionId);
-    // D.9: chat turns run at effort low (the text_chat mode's default).
-    expect([a.effort, b.effort]).toEqual(["low", "low"]);
+    // ADR 0129: chat turns run at effort medium (the text_chat mode's default).
+    expect([a.effort, b.effort]).toEqual(["medium", "medium"]);
     // Cache flags reach the provider request on both turns; the conversation is cached too
     // ('cost', L-15), so a turn's tool steps read what the step before sent.
     expect(a.cache).toEqual({ system: true, tools: true, messages: true });
@@ -992,7 +987,7 @@ describe("conversation agent cacheable prefix", () => {
     const userB = w.firstUser(1);
     expect(userA).toContain("how do we deploy the game?");
     expect(userB).toContain("where do the game saves live?");
-    expect(userA).toContain("open_requests: 0");
+    expect(userA).toContain("# What waits for the person\nNothing.");
     expect(userB).toContain("Pick a database");
     expect(userB).toContain("Saves live in SQLite");
     expect(userA).not.toBe(userB);
@@ -1131,22 +1126,12 @@ describe("a reply cut off at max_tokens", () => {
     expect(res.reply).toBe("The menu is next.");
     const reply = (await w.log()).find((e) => e.type === "chat.reply");
     expect(reply?.payload).toMatchObject({ outcome: "completed" });
-    // The budget is five calls priced as the loop priced the first one (input as sent, the
-    // whole 1024 cap; three before d1109-chat-recall's lookups), above USD 0.05 and held at the
-    // USD 0.25 ceiling.
-    const first = w.provider.calls[0]?.request;
-    const input = w.provider.countTokens(
-      (first?.system ?? "") + JSON.stringify(first?.messages) + JSON.stringify(first?.tools),
-    );
-    const budget = (reply?.payload as { turnBudgetUsdMicro?: number } | undefined)
-      ?.turnBudgetUsdMicro;
-    expect(budget).toBe(Math.min(250_000, 5 * OPUS_PRICING.estimate(input, 1024)));
-    expect(budget).toBeGreaterThan(50_000);
-    expect(budget).toBeLessThanOrEqual(250_000);
+    // One amount for every answer (ADR 0129): it is a stop against a runaway, not an estimate.
+    expect(reply?.payload).toMatchObject({ turnBudgetUsdMicro: CHAT_ANSWER_BUDGET_USD_MICRO });
     await w.store.close();
   });
 
-  it("a huge context on an expensive model is refused at the USD 0.25 ceiling, before any call, saying what to do", async () => {
+  it("a huge context on an expensive model is refused at the USD 0.50 ceiling, before any call, saying what to do", async () => {
     const w = await setup([textReply("never sent", { ttftMs: 0 })], {
       agentDeps: { modelId: "fake-opus", pricing: OPUS_PRICING },
     });
@@ -1154,14 +1139,14 @@ describe("a reply cut off at max_tokens", () => {
     const context = "The renderer flickers when the menu opens over the map. ".repeat(10_500);
     const res = await w.chat(`${context}\nWhat should I look at first?`);
     expect(w.provider.calls).toHaveLength(0);
-    // The person reads the amount in dollars (U-074): the ceiling of 250,000 micro-dollars.
-    expect(res.reply).toMatch(/\$0\.25 a chat turn may spend/);
+    // The person reads the amount in dollars (U-074): the ceiling of 500,000 micro-dollars.
+    expect(res.reply).toMatch(/\$0\.50 a chat turn may spend/);
     expect(res.reply).not.toMatch(/USD/);
     expect(res.reply).toMatch(/shorter|cheaper model/);
     const reply = (await w.log()).find((e) => e.type === "chat.reply");
     expect(reply?.payload).toMatchObject({
       outcome: "budget_exceeded",
-      turnBudgetUsdMicro: 250_000,
+      turnBudgetUsdMicro: CHAT_ANSWER_BUDGET_USD_MICRO,
     });
     await w.store.close();
   });
@@ -1372,7 +1357,7 @@ describe("chat turns read their history from the prompt cache (the leftovers of 
     expect(bills[second]?.cache_read_input_tokens).toBeGreaterThan(systemAndTools);
     // The person's line is still what the turn says, with the facts of now beside it.
     expect(w.firstUser(second)).toContain("and after that?");
-    expect(w.firstUser(second)).toContain("active_project");
+    expect(w.firstUser(second)).toContain("- project: Game\n");
     await w.store.close();
   });
 });
@@ -1442,11 +1427,11 @@ describe("l3-money-engine, run L3: a chat call its timeout cuts off", () => {
         () => undefined,
       ),
     ]);
-    for (let i = 0; i < 60 && !done; i++) {
+    for (let i = 0; i < 200 && !done; i++) {
       for (let j = 0; j < 8; j++) await new Promise<void>((r) => setImmediate(r));
       if (!done) await w.h.clock.advance(1_000);
     }
-    if (!done) throw new Error("the chat turn had not answered after 60 s of simulated time");
+    if (!done) throw new Error("the chat turn had not answered after 200 s of simulated time");
     return tracked;
   };
 

@@ -1718,8 +1718,11 @@ describe("w8f-feed-nc, wave 8: Bob's chat dates her merge by when it merged (W8e
           `r1 [status line, ${mergedDay}, Bob's site, strong] ${adaTitle}: ${record} (ada's Forerunner)`,
         ),
       );
-      // ...and of the stand-in's reply, which answers from it: the merge's day and time.
-      expect(answer.reply).toBe(`[stand-in model] From the record: ${record}`);
+      // ...and of the stand-in's reply, which says what it does and then answers from it: the
+      // merge's day and time.
+      expect(answer.reply).toBe(
+        `Looking it up.\n\nOpening it.\n\n[stand-in model] From the record: ${record}`,
+      );
       // Never the edit's time: the record names no other day.
       const editDay = Object.fromEntries(
         new Intl.DateTimeFormat("en-GB", {

@@ -224,7 +224,7 @@ shows no Start, repository or intake; the kept project's Overview lists 'Include
 task** and, with no task, says 'Its tasks are in "Site".' with **Open it** (`TasksTab`'s
 `closed`; a removed project: "No tasks: this project was removed."); its Chat tab
 (`ChatTab`'s `closed`) keeps the conversation to read (`Conversation`'s `readOnly`: no message
-box, no examples, no Make this a task, no Yes and No, Undo, question options or Go ahead; an
+box, no examples, no Make this a task, no Yes and No, Undo or question options; an
 empty one says "Nothing was said here.") under
 'This chat is kept to read; ask about its work in the Chat of "Site".' with **Open it**
 (`chat-closed`); Talk opened on its pages says the same line (`conversation-closed`, l4-chat-carried
@@ -496,44 +496,59 @@ conversation outside any project), read from the daemon (`loadConversation`: `GE
 /projects/:id/conversation` or `GET /conversation`) when a Chat tab or Talk shows one and again
 after every line, with the line in flight and its streamed reply (`live`) beside it, so the
 Chat tab and Talk always show the same lines and a reply still streaming after the tab closed
-lands in the store. Nothing is kept in the browser: a reload or a restart reads the daemon's
-turns. Before, the Chat tab kept its lines in `localStorage` (`store/chat-history.ts`, removed)
+lands in the store. The turns are the daemon's: a reload or a restart reads them from it. Only what
+the daemon does not have yet is kept in the browser (`forerunner.ui.<installId>.waiting`, written by
+the store): the half-typed line (`draft`), the lines that wait for an answer to end (`queued`) and
+those the daemon did not take (`unsent`). Before, the Chat tab kept its lines in `localStorage` (`store/chat-history.ts`, removed)
 and Talk in its own memory, so the two disagreed and a restart of the app lost Talk's.
 
-**While it answers, and under the answer (d1109-chat-depth).** `streamChat` reads the `turn` and
-`step` frames (`onTurn`, `onStep`; a step with `reset` drops the streamed text, L3-left-9), and
-the store's `live` keeps the turn's id, step, start and depth. The agent's bubble shows
-"Thinking…", then the newest step, then " · 7 s" from 3 s on (`secondsSince`); Send becomes
-**Stop** (title "Stops this answer. Changes it already made stay, each with Undo.",
-`POST /chat/turns/:id/stop`), and a longer answer also has **Answer now**. A reload, or the other
-surface, shows the same from the view's `answering` (the person's line with the waiting line and
-Stop), and `conversation.changed` re-reads a conversation the store shows. Stop is a button of its
-own (`type="button"`): Enter in the input while an answer is made neither stops it nor drops the
-line typed meanwhile (fixup-d1109-chat-depth; before, Stop was the form's submit button). The
-seconds tick from the UI clock (`useNow(systemClock)`). Under an answer:
-its footer ("Thought it through with Sonnet · 34 s · $0.06", "You stopped this answer: $0.02
-spent."), the offer line with **Go ahead** (sends "Go ahead." with `offer`) or **Think it
-through** with its consequence line (sends "Think it through." with `depth: "longer"` and
-`offer`), a cap line with nothing to press, and the From line (up to three records; a link only
-where the page shows the record: a session, a task's drawer, a file; C2-left-7). An older ask
-line, once another line follows it, reads in the past with no button (`pastOfferLine`: "Offered:
-a stronger model, about $0.15 (at most $0.30). Not taken.", or "... You went ahead." when
-the next line was its yes and its reply is not a quick one, `tookOffer`), also when the reply was
-only its ask line (the daemon then sends the line as the text); a line of another shape stays,
-and one ending "Go ahead?" that does not parse is left out (l4-chat-depth, L4-chat-212, C3L-8:
-before, the old line kept "Go ahead?" with no button, a question the person could no longer
-answer; tests: `chat-depth.test.tsx` "l4-chat-depth, run L4: an older ask line reads in the
-past"). A line with no
-reply says "Forerunner closed before answering this." or "I could not answer this." with **Ask
-again**; a reply that says its answer failed (`turn.failed`, l4-cred-engine L4-creds-4) has Ask
-again and never Think it through. A reply that is its changes' sentences joined shows them once (L3-left-10); a reply that is those sentences and then more ('Switched the active project to Beacon. This chat stays about Atlas.', or a stop's "I did not act on …") shows the changes once, on their lines with Undo, with the rest at the end of the last line (review of l4-chat-answers, 2026-11-22: the switch showed twice in one bubble; test `active-project.test.tsx` "l4-chat-answers, run L4, fixup"). Tests:
-`chat-depth.test.tsx`, `e2e/chat.spec.ts` (the waiting line and Stop). Settings, Basics: "Chat asks
-first" (`human.chat_ask_above`: "before a stronger model or an answer over $0.10", the line
-"Below that it thinks longer when it helps, on the same model.", any amount with a point or a
-comma, 0 taken; `settings-basics.test.tsx`). The change dialog reads a description with one
-period, whether or not it ends with one. Settings, Advanced, Models names the longer answers'
-mode "Alice · chat, thorough answers" (`MODE_LABELS.chat_thorough`; before, its raw key;
-`settings-models.test.tsx`).
+**While it answers, and under the answer (d1109-chat-depth, [ADR 0129](../decisions/0129-chat-answers-from-the-records-and-one-timeline.md)).**
+`streamChat` reads the `turn`, `step` and `token` frames, and the store's `live` keeps the turn's id,
+step and start. The agent's bubble says what chat is doing ("Thinking…", then the newest step), with
+" · 7 s" from three seconds on (`secondsSince`, ticking from the UI clock), above the text as it
+comes. **Stop** stands beside Send ("Stops this answer. Changes it already made stay, each with
+Undo.", `POST /chat/turns/:id/stop`), and after ten seconds **Answer now** ("Answers at once from
+what it has looked up so far."). A line typed meanwhile waits on the screen and is sent when the
+answer is there (the store's `queued`; it can be taken back until then). After **Answer now** the
+bubble says "Answering with what I found…" and the button is gone. A reload, or the other
+surface, shows the same from the view's `answering`, and `conversation.changed` re-reads a
+conversation the store shows. Stop is a button of its own (`type="button"`): Enter in the input
+neither stops an answer nor drops the line typed meanwhile.
+
+Under an answer: its footer (time from three seconds, cost from one cent), and the From line (up to
+three records; a link only where the page shows the record: a session, a task's drawer, a file;
+C2-left-7). A line with no reply says "Forerunner closed before answering this." or "I could not
+answer this." with **Ask again**. A reply that is its changes' sentences joined shows them once, each
+with Undo (L3-left-10); one that is those sentences and then more shows the changes once, with the
+rest at the end of the last line (test `active-project.test.tsx` "l4-chat-answers, run L4, fixup").
+
+**What the person told a task's agent** (`AgentLines` in `Conversation.tsx`, ADR 0129) stands under
+the line that sent it, from the view's agent lines: waiting for the agent, read, the agent's answer
+in its own words, or that the task ended before it read the message.
+
+**The end of a session started here** (`SideLines` in `Conversation.tsx`): one line after the turn
+at which it ended, with its result and **Open the session** (the view's `sessionLines`).
+
+**A line that was not sent.** When `POST /chat/stream` gets no answer at all, the line stays in the
+conversation as "Not sent. <why>" with **Send again** and **Take it back** (into the field, before what
+is typed there). It is never sent by itself. When the service answers again, the store reads the
+conversations on the screen again (`connectionHandlers.onUp`); a line the daemon has after all is then
+shown once, as the turn it is, and one the stop cut off says so. Tests: `chat-not-lost.test.tsx`.
+
+**The list follows its end** while it stands there; scrolled up, it stays where the person reads. A
+`ResizeObserver` puts it at its end once it has a height, because Talk's dialog has none when it is
+drawn (browser test `e2e/chat.spec.ts`).
+
+**A notice when the answer is there** (`shell/ArrivedNotices.tsx`, ADR 0129). `conversation.changed`
+carries `arrived` when Chat answered a typed line or an agent answered a message. A window that shows
+that conversation needs nothing (`conversation.screen` tells the store which one is on the screen);
+any other page shows one notice for each conversation, with **Show** and **Dismiss**, until one is
+pressed. The person's own Stop gives none.
+
+Tests: `chat-answering.test.tsx`, `chat-agent-messages.test.tsx`, `real-daemon-chat-truth.test.ts`,
+`e2e/chat.spec.ts`. The change dialog reads a description with one period, whether or not it ends
+with one. Settings, Advanced, Models names the mode behind "think harder" "Alice · chat, thorough
+answers" (`MODE_LABELS.chat_thorough`; `settings-models.test.tsx`).
 
 **Model text** (`components/RichText.tsx`; design §3.7, §3.9, §5 rule 6). Text a model wrote is
 rendered through `RichText`: a chat reply (the streamed one too), the session log lines that end
@@ -553,7 +568,7 @@ and a lower-case `__name__` is a dunder name. So `__tests__/a.test.js`, `app/__i
 bold part ("**2** of **3**" is two). Nothing is ever rendered as HTML (only text nodes and fixed
 elements), and text without markers comes out unchanged. No lookbehind in its pattern
 (WebKitGTK before 2.40). The chat model is also told to write plain sentences
-(`CHAT_PLAN_RULES`, runtime.md). Before (the live run of 2026-11-01) both showed raw `**…**` and
+(its role prompt, `conversation-agent.md`). Before (the live run of 2026-11-01) both showed raw `**…**` and
 "**Summary**:"; then (the review of 2026-11-02) every session line went through `RichText`, so
 step lines lost the underscores of `__tests__` and bolded the path between two globs. The
 mobile screens still show plain text. Tests: `test/rich-text.test.tsx` (a reply through the fake

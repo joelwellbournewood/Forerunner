@@ -6,10 +6,9 @@ import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 /**
  * d1109-cred-screens, run C (CS-8, C5-left-3; CE-9, the owner's 7b): while the person's first
  * choice is stopped and their policy waits, chat says so and offers 'Use API key' for that one
- * question, with what it costs; the press sends the same question once with the one-off flag, is
- * disabled while the answer comes, and a held reply offers no Think it through (before: the hold
- * reply carried no press at all, and offered Think it through, whose press got the hold reply
- * again). The daemon writes every word.
+ * question, with what it costs; the press sends the same question once with the one-off flag, and
+ * is disabled while the answer comes (before: the hold reply carried no press at all). The daemon
+ * writes every word.
  */
 const HOLD =
   "Your Claude subscription is at its limit until 15:40, so I have not answered. I can still add and change tasks.";
@@ -85,7 +84,6 @@ describe("l4-cred-engine, run L4: chat under a refused key (L4-creds-8)", () => 
     expect(await screen.findByText(refused)).toBeInTheDocument();
     expect(screen.getByText(refused).textContent?.toLowerCase()).not.toContain("start");
     expect(screen.queryByTestId("chat-one-off")).toBeNull();
-    expect(screen.queryByTestId("chat-think")).toBeNull();
   });
 });
 

@@ -401,7 +401,7 @@ describe("what you say during a live session (design §3.9)", () => {
     const card = await w.chat("give it 20 dollars tonight");
     expect(card.pendingConfirmation).not.toBeNull();
     const r = await w.chat("stop");
-    expect(r.reply).toBe("Cancelled; nothing was changed.");
+    expect(r.reply).toBe("All right, nothing was changed.");
     expect(r.actions).toEqual([]);
     expect(w.kills).toEqual([]);
     expect(w.commands.pending(w.human)).toEqual([]);

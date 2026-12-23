@@ -804,6 +804,16 @@ export const ENTITIES: Record<string, EntityDef> = {
       text("status", "Lifecycle status.", { default: "queued", enum: QUEUE_STATUSES }),
       text("consumed_by_session", "Session that picked it up.", nullableRef("session")),
       text("transcript", "Voice note transcript.", { nullable: true }),
+      text(
+        "task_id",
+        "The task whose agent it is a message to (migration 0018, ADR 0129); NULL: for the project's next session.",
+        { nullable: true },
+      ),
+      ts("read_at", "When an agent was given a message (migration 0018); NULL: not yet.", {
+        nullable: true,
+      }),
+      text("answer", "What the agent answered the person (migration 0018).", { nullable: true }),
+      ts("answered_at", "When it answered (migration 0018).", { nullable: true }),
     ],
     indexes: [{ columns: ["project_id", "status", "priority"] }],
   },

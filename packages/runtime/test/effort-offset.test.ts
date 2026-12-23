@@ -52,8 +52,8 @@ const EXPECTED: Record<
   "text_chat" | "voice_chat" | "planning" | "coder" | "critic_t1",
   Record<EffortOffset, EffortLevel>
 > = {
-  // Chat and voice start at the bottom of the scale: speed cannot go lower than low.
-  text_chat: { [-1]: "low", 0: "low", 1: "medium" },
+  text_chat: { [-1]: "low", 0: "medium", 1: "high" },
+  // Voice starts at the bottom of the scale: speed cannot go lower than low.
   voice_chat: { [-1]: "low", 0: "low", 1: "medium" },
   planning: { [-1]: "medium", 0: "high", 1: "xhigh" },
   coder: { [-1]: "low", 0: "medium", 1: "high" },
@@ -155,9 +155,9 @@ describe("the slider's arithmetic (ladder.ts)", () => {
  * The chat/voice/planning daemon runs on a table in force where `voice_chat` differs from
  * `text_chat` (an adopted `models.json` effort, ADR 0039), so a voice turn that took the chat
  * mode's default would fail. Voice at quality is held at the conversation agent's registry
- * `max_effort` (medium).
+ * `max_effort` (high).
  */
-const ADOPTED_VOICE: Record<EffortOffset, EffortLevel> = { [-1]: "low", 0: "medium", 1: "medium" };
+const ADOPTED_VOICE: Record<EffortOffset, EffortLevel> = { [-1]: "medium", 0: "high", 1: "high" };
 
 describe("chat, voice and planning read the project's slider per turn and per session", () => {
   let rt: RuntimeApp;
@@ -179,7 +179,7 @@ describe("chat, voice and planning read the project's slider per turn and per se
         version: 1,
         updated_at: "2026-10-10T00:00:00.000Z",
         ladder: {},
-        efforts: { voice_chat: "medium" },
+        efforts: { voice_chat: "high" },
         history: [],
       }),
     );
@@ -254,8 +254,8 @@ describe("chat, voice and planning read the project's slider per turn and per se
   });
 
   it("a voice turn runs at voice_chat's effort (not text_chat's) shifted by the slider, held at the agent's max_effort, from the next turn", async () => {
-    expect(rt.modelConfig().modeDefaults.voice_chat.effort).toBe("medium");
-    expect(rt.modelConfig().modeDefaults.text_chat.effort).toBe("low");
+    expect(rt.modelConfig().modeDefaults.voice_chat.effort).toBe("high");
+    expect(rt.modelConfig().modeDefaults.text_chat.effort).toBe("medium");
     const started = await api.post("/voice/sessions", { projectId, language: "en" });
     expect(started.status).toBe(201);
     const sessionId = str((await json(started)).id);

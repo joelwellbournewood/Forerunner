@@ -97,12 +97,7 @@ describe("A01 fixup1: a dollar amount typed with more than two decimals is refus
     });
   });
 
-  for (const key of [
-    "human.monthly_cap",
-    "human.chat_ask_above",
-    "project.session_cap",
-    "project.budget",
-  ]) {
+  for (const key of ["human.monthly_cap", "project.session_cap", "project.budget"]) {
     it(`Settings, ${key}: 0.015 says the sentence under the field, Apply stays off and nothing is sent`, async () => {
       const user = userEvent.setup();
       const harness = createHarness();
@@ -210,18 +205,6 @@ describe("A01 fixup1: a stored part of a cent is said to the nearest cent on Set
     await user.click(within(row).getByTestId("setting-change"));
     const dialog = await screen.findByTestId("setting-dialog");
     expect(within(dialog).getByTestId("setting-field-budget_usd")).toHaveValue("4.38");
-  });
-
-  it("chat's ask-first amount stored at $0.125 reads $0.13 on its row and in the dialog", async () => {
-    const user = userEvent.setup();
-    const harness = createHarness();
-    harness.daemon.state.settingValues.chat_ask_above = 0.125;
-    renderApp("/settings", harness);
-    const row = await settingRow("human.chat_ask_above");
-    await waitFor(() => expect(row.textContent).toContain("an answer over $0.13"));
-    await user.click(within(row).getByTestId("setting-change"));
-    const dialog = await screen.findByTestId("setting-dialog");
-    expect(within(dialog).getByTestId("setting-value")).toHaveValue("0.13");
   });
 
   it("a change card's cost impact of $4.986712 reads $4.99", () => {

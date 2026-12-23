@@ -339,7 +339,10 @@ describe("registry loader on the repository registry", () => {
     expect(reg.critic.prompt).toMatch(/Low confidence is never accept/);
     expect(reg.critic.prompt).toMatch(/accept|revise|escalate|human/);
     expect(reg.principals.get("project-manager")?.prompt).toMatch(/do not write code/i);
-    expect(reg.principals.get("conversation-agent")?.prompt).toMatch(/Read back/);
+    // ADR 0129: chat answers from the records it is given, and only a command changes anything.
+    const chat = reg.principals.get("conversation-agent")?.prompt ?? "";
+    expect(chat).toMatch(/exactly as they are written in what you were given/);
+    expect(chat).toMatch(/call the command for it in this turn/);
   });
 
   it("each specialist is asked only for what its tools and its work allow: the tester documents its test command, the reviewer's findings are its report, the writer leaves only the requested files (phase E #96, #100, #95; ADR 0109)", () => {
@@ -664,9 +667,9 @@ describe("D.4 settings in the specialist frontmatter (ADR 0072)", () => {
     expect(specialistMode("tester")).toBe("coder");
     expect(MODE_DEFAULTS.coder.maxTokens).toBe(4096);
     expect(MODE_DEFAULTS.planning.maxTokens).toBe(16_000);
-    // 400 until the real-audio run of 2026-10-26 (a spoken reply cut off by thinking).
-    expect(MODE_DEFAULTS.text_chat.maxTokens).toBe(1024);
-    expect(MODE_DEFAULTS.voice_chat.maxTokens).toBe(1024);
+    // 400, then 1024 (a spoken reply cut off by thinking), then room for a full answer (ADR 0129).
+    expect(MODE_DEFAULTS.text_chat.maxTokens).toBe(4096);
+    expect(MODE_DEFAULTS.voice_chat.maxTokens).toBe(4096);
     for (const row of Object.values(MODE_DEFAULTS)) {
       expect(row.speedMode).toBe("standard");
       expect(row.timeoutMs).toBeGreaterThan(0);

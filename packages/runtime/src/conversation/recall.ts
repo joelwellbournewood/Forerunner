@@ -33,7 +33,7 @@ import {
 } from "../daemon/task-display.ts";
 import { withoutIds, withoutNoActionGiven } from "../daemon/task-words.ts";
 import { requestViews, stillBlocked, taskView } from "../daemon/views.ts";
-import { wrapUntrusted } from "../injection/scan.ts";
+import { DATA_ENVELOPE_OPEN, wrapUntrusted } from "../injection/scan.ts";
 import { MERGED_THROUGH, mergeModeOf, throughNumberOf } from "../loop/merge-mode.ts";
 import type { MemoryPort } from "../loop/ports.ts";
 import type { StoredStatusRead } from "../loop/status-board.ts";
@@ -1359,12 +1359,13 @@ async function changeHits(
     humanName: string | null;
     agentName: string | null;
     byAgent?: boolean;
+    askedByYou?: boolean;
     byYouAndAgent?: boolean;
   }) =>
     v.byYouAndAgent
       ? `You and ${v.agentName ?? "the agent"}`
       : v.byAgent
-        ? (v.agentName ?? "The agent")
+        ? `${v.agentName ?? "The agent"}${v.askedByYou ? ", as you asked" : ""}`
         : v.humanId === c.deps.humanId
           ? "You"
           : v.humanId
@@ -2044,6 +2045,64 @@ export function recallTools(deps: RecallDeps): ToolSpec[] {
     },
   };
   return [recall, recallOpen] as ToolSpec[];
+}
+
+/** How many of the person's earlier lines a turn is given with their question. */
+const SAID_BEFORE_MAX = 5;
+
+/**
+ * What the person said in earlier conversations about this project that bears on their line now
+ * (ADR 0129), newest first, each with its days: given with the question, so "what did I say about
+ * the logo?" and "when do we publish?" need no lookup to be asked for. Only their own words, never
+ * a question of theirs and never chat's; what the turn shows as history anyway is left out.
+ */
+export async function saidBefore(
+  deps: RecallDeps,
+  shown: (line: string) => boolean,
+): Promise<string> {
+  if (!docTerms(deps.line).length) return "";
+  const today = localDate(deps.nowMs, deps.timeZone);
+  const scope = await projectsOf(deps, undefined);
+  if (typeof scope === "string") return "";
+  const ctx: KindContext = {
+    deps,
+    projects: scope.projects,
+    agents: await deps.store.agent.forOwner(deps.humanId, { limit: 100 }),
+    conversations: deps.projectId ? new Set([...scope.projects.map((p) => p.id), null]) : "all",
+    today,
+    window: { from: null, to: null },
+  };
+  const { records } = await candidates(deps, "conversation", ctx, {});
+  const own = records.filter(
+    (r) =>
+      r.who === "you" &&
+      !r.body.trim().endsWith("?") &&
+      !shown(r.body.trim()) &&
+      !r.body.includes(DATA_ENVELOPE_OPEN) &&
+      !hasSecretShape(r.body),
+  );
+  /** One entry for the same words said on several days. */
+  const days = new Map<string, string[]>();
+  for (const r of own) {
+    const words = norm(r.body);
+    days.set(words, [...(days.get(words) ?? []), r.at]);
+  }
+  const once = [...new Map(own.map((r) => [norm(r.body), r])).values()];
+  const day = (iso: string) => dateWords(iso, deps.timeZone, today);
+  const hits = rankRecords(once, deps.line, [], { projectId: deps.projectId }).filter(
+    (h) => h.strong,
+  );
+  const lines = hits.slice(0, SAID_BEFORE_MAX).map(({ record: r }) => {
+    const at = (days.get(norm(r.body)) ?? [r.at]).sort();
+    const [first, last] = [day(at[0] as string), day(at.at(-1) as string)];
+    return `- ${last}${first === last ? "" : ` (first on ${first})`}: "${cut(oneLine(r.body), 300)}"`;
+  });
+  const more = hits.slice(SAID_BEFORE_MAX).map((h) => h.record.at);
+  if (more.length)
+    lines.push(
+      `- and ${more.length} more like these, between ${day([...more].sort()[0] as string)} and ${day([...more].sort().at(-1) as string)}`,
+    );
+  return lines.join("\n");
 }
 
 /** The recall tools' names. */

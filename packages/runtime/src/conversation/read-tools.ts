@@ -5,6 +5,8 @@ import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import { z } from "zod";
 import type { ToolResult, ToolSpec } from "../agent/tools.ts";
 import { githubLimitWords } from "../github-limit-words.ts";
+import { projectTimeline, timelineSlice } from "../timeline/timeline.ts";
+import { timelineText } from "../timeline/words.ts";
 import {
   cancelledPullRequests,
   docsLines,
@@ -26,6 +28,7 @@ import {
 } from "./recall.ts";
 import { stepLine } from "./recall-steps.ts";
 import { scopeOf } from "./scope.ts";
+import { costsTool, historyTool } from "./story-tools.ts";
 
 /**
  * The chat's read-only tools (design §3.9: "It can look up more (a task's runs and report, a
@@ -356,7 +359,29 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
         project,
         here && rd ? { ...here, timezone: rd.timeZone } : here,
       );
-      return ok(last || `${project.name} has had no session yet.`, "session");
+      if (last) return ok(last, "session");
+      // What the project's page keeps of the last session is a copy, and can be missing: the
+      // sessions on record say whether there was one ("Bakery has had no session yet", after two).
+      const { entries } = await projectTimeline({
+        store: deps.store,
+        project,
+        nowMs: rd?.nowMs ?? Date.now(),
+        humanId: deps.humanId,
+      });
+      const newest = timelineSlice(entries, { kinds: ["sessions"] })
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .at(-1);
+      return ok(
+        newest
+          ? `# Last session\n${timelineText([newest], {
+              timeZone: rd?.timeZone ?? "UTC",
+              nowMs: rd?.nowMs ?? Date.now(),
+              maxTokens: 2_000,
+              countTokens: rd?.countTokens ?? ((s) => Math.ceil(s.length / 4)),
+            })}`
+          : `${project.name} has had no session yet.`,
+        "session",
+      );
     },
   };
   const filesList: ToolSpec<{ project?: string | undefined }> = {
@@ -407,12 +432,31 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
         projectId: deps.projectId,
       })
     : [];
-  return [tasksList, taskGet, sessionLast, filesList, ...recall] as ToolSpec[];
+  // ADR 0129: what happened and what it cost, whole and in order, from the timeline and Costs.
+  const story = rd
+    ? (() => {
+        const o = {
+          store: deps.store,
+          humanId: deps.humanId,
+          timeZone: rd.timeZone,
+          nowMs: rd.nowMs,
+          countTokens: rd.countTokens,
+          projectOf: (name: string | undefined) => projectOf(deps, name),
+          projects: () => scopeOf(deps.store, deps.humanId),
+          ...(rd.docsDirs ? { docsDirs: rd.docsDirs } : {}),
+          ...(rd.onStep ? { onStep: rd.onStep } : {}),
+        };
+        return [historyTool(o), costsTool(o)];
+      })()
+    : [];
+  return [tasksList, taskGet, sessionLast, filesList, ...recall, ...story] as ToolSpec[];
 }
 
 /** The read tools' names, sorted as the model receives them (recall's two among them). */
 export const READ_TOOL_NAMES = [
+  "costs",
   "files_list",
+  "history",
   // RECALL_TOOL_NAMES, written out: recall.ts and this module import each other's functions.
   "recall",
   "recall_open",

@@ -88,6 +88,7 @@ export const HELPER_TOOLS: ReadonlySet<string> = new Set([
 export const HELPER_NEVER: ReadonlySet<string> = new Set([
   ASK_HELPER_TOOL,
   "ask_person",
+  "answer_person",
   "merge_pr",
   "push_files",
   "create_or_update_file",

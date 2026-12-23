@@ -662,31 +662,48 @@ among them.
   month a fresh agent runs the seeded change …" and "each month the critic grades the eval
   sets".
 
-### Chat asks first (d1109-chat-depth, `chat_ask_above`)
+### Which changes said in Chat ask first (D10, ADR 0129)
 
-The amount above which one chat answer asks first (the owner's answer 2 of 2026-11-09: "if it will
-switch models and do an expensive task, it should warn/ask first"), global, in
-`human.notify_prefs.chat_ask_above`, $0.10 when unset (`CHAT_ASK_ABOVE_DEFAULT_USD`); 0 asks
-before every longer answer; a stronger model always asks whatever the amount. Medium risk with
-`narrowingActsAtOnce`: a lower amount (or 0) acts at once with its Undo, a higher one is read
-back. A negative amount is refused in one sentence ("The amount is in US dollars, 0 or more: 0 makes
-chat ask before every longer answer."), at most $100, and at most two decimals (A01 part b,
-W8j-lce-budgetround: $0.015 is refused with `TWO_DECIMALS` and nothing is kept; tests:
-`commands.test.ts` "A01: $0.015 and 0.008 are refused ...", the real-daemon case "$0.015 is
-refused on a task, ..." and the fake daemon's branch). Its words: `chatAskAboveWords`, the
-amount alone ("$0.10", "$0.00"), after its label ("Set the amount above which chat asks
-first from $0.10 to $0.05. Undo."; fixup-d1109-chat-depth: before, "asks first above 
-$0.10", so the sentence said "asks first" twice). What 0 means is the spec's `effect`, after both
-amounts: "... from $0.10 to $0.00: chat asks before every longer answer. Undo."
-(l4-chat-depth, L4-chat-211: before, the meaning sat inside the value, so the change back read
-"from $0.00, so chat asks before every longer answer to $0.10"; tests: `commands.test.ts`
-"l4-chat-depth, run L4: chat_ask_above keeps its value and its meaning apart", the real-daemon
-case in "l4-chat-depth, run L4" and `settings-basics.test.tsx`; the fake daemon's
-`SETTING_RISK` now names the key, so its branch runs). It is appended last to
-`SETTING_SPECS` (run C's order: start_by_itself, chat_ask_above, credential_policy), so
-`settings_set`'s definition gains its line last. `model-settings.ts` names the `chat_thorough`
-mode "chat's thorough answers". Tests: `commands.test.ts` and `w15-chat.test.ts` ("d1109-chat-depth,
-run C").
+A small change that Undo puts back is made at once; an important one is read back with Yes and No.
+The rule is the command's, for `source` chat and voice only (`CommandSpec.askFromChat`, or
+`askFromChatWhen(params, ctx)` when it depends on what is asked; read by `needsConfirmation` in
+`executor.ts`). In the app itself the button is the yes.
+
+- **At once, with Undo**: `task.create`, `task.update`, `task.pause`, `task.resume`,
+  `task.dependencies`, `task.reopen` of a failed or cancelled task, `note.add`; and, typed in the
+  chat, a limit that is lowered or a project's first budget (`budget.set`'s `smallFromChatWhen`,
+  which stands above the command's medium risk; the voice still reads it back, it mishears figures).
+- **Asked first**: `task.transition` to cancelled or done, `task.reopen` of a done task, `task.update`
+  that raises the task's budget, takes its budget away or lowers its review level, `task.split`,
+  `session.start`, a higher limit, `project.join`, `repo.take_over`, an Inbox card answered in words
+  (`request.answer`), and everything a high risk already asked for.
+- **Asked first whatever the size**: any change when the person's line asks something, or when a
+  record in front of the model reads like an instruction (`ctx.recordsRead`), and "fix the tasks" at
+  Advisor and Assisted (`planFix`).
+
+What the model worded itself is quoted in the done sentence (`modelsWordsClause` for a new task,
+`noteGoes` for a note: 'The note "…" goes into its next brief.'), since nothing asked about it
+before. An answer to an Inbox card names its question in Chat and on Changes when the card's Done line
+only says the answer back ('Answered "Which logo?" with "The blue one".', `request.ts`). Tests: `packages/commands/test/try-again-words.test.ts` ("which changes said in chat ask
+first (D10)"), `executor.test.ts`, `chat-final.test.ts`; `packages/runtime/test/chat-walk.test.ts` ("a limit that is
+lowered is a small change").
+
+### "Do this first" (ADR 0129)
+
+`task.update` with `first: true` puts a task before every other open task of its project, also of a
+session that runs: its priority becomes one more than the highest there is, above High, and the
+sentence says what that means ('Moved "Fix the footer" to the front. It runs first at your next
+Start.'). Undo gives it its level back. Before, Chat could only set High, and with other High tasks the
+task stayed where it was while Chat said it came first. Test: `packages/commands/test/task-first.test.ts`.
+
+### A message to one task's agent (ADR 0129)
+
+`note.add` with `task`, or `task.update` with only a note, stores the person's words for that task
+(`queue_item.task_id`, migration 0018). The sentence says what will happen (`messageSentence`): 'Sent
+to the agent on "X": "…"' while it runs, 'Kept for the agent on "X": …' otherwise. Undo takes it
+back until an agent has read it. Words the chat's model wrote are kept as the agent's
+(`ctx.source`), so the runner passes them on as Chat's, which orders nothing. Tests:
+`packages/commands/test/message-to-agent.test.ts`; how the agent gets it is in runtime.md.
 
 ### Wave 15 (w15-words): on, off and $0.00
 
@@ -862,8 +879,7 @@ run C").
   read-back in chat asks `previewWork` (read-only). No move's ask or sentence promises a session
   any more ("A session will pick it up" is gone). Their four definitions say "it joins the
   running session if it fits, else waits for the person's next Start".
-- **`start_by_itself`** (`SETTING_SPECS`, appended last; `chat_ask_above` and `credential_policy`
-  of later areas go after it): per project, a boolean, label "when work is ready", risk medium
+- **`start_by_itself`** (`SETTING_SPECS`; `credential_policy` of a later area goes after it): per project, a boolean, label "when work is ready", risk medium
   (turning it on asks a yes; `narrows` is `to !== true`, `narrowingActsAtOnce`), `personOnly` (an
   agent actor is refused: "Only you can change when work is ready for X."), display "Start a
   session by itself" / "Wait for my Start", effect `startByItselfEffect(on, project)` ("sessions

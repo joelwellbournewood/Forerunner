@@ -312,6 +312,15 @@ without raising the task's version, since it follows what is on this computer's 
 of the task. No fill: work done before 0017 has no record of what each run changed, so it offers
 nothing. Tests: `packages/state/test/task-folder-work.test.ts`.
 
+## 0018 queue-item-message (2026-12-22, W3, [ADR 0129](../decisions/0129-chat-answers-from-the-records-and-one-timeline.md))
+Adds four columns to `queue_item`, all nullable: `task_id` (the task whose agent the note is a
+message to; NULL, a note for the project's next session), `read_at` (the first time an agent was
+given it), `answer` and `answered_at` (what the agent told the person). No fill: a note kept before
+0018 names its task only in its words and is matched by them, as before. `messagesFor`,
+`messagesIn`, `markRead` and `setAnswer` (`QueueRepo`) read and write them; `markRead` and
+`setAnswer` do not raise the version, so the runner that later uses the note up is not refused.
+Tests: `packages/state/test/queue-item-message.test.ts`.
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

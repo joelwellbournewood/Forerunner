@@ -380,6 +380,11 @@ export function personLine(type: string, p: Payload): string | null {
         ? `Waiting for Docker: ${namedList(titles.map((t) => quoted(t, 50)))} ${titles.length === 1 ? "needs" : "need"} a full review.`
         : "Waiting for Docker: a full review needs it.";
     }
+    // ADR 0129: the person's message to a task's agent, read while it worked, and its answer.
+    case "task.notes":
+      return p.live === true ? `The agent on ${taskName(p)} read your message.` : null;
+    case "task.answered":
+      return `The agent on ${taskName(p)} answered you: "${cutAtWord(plainLine(s("text")), 300)}"`;
     case "task.moved_while_running":
       return p.byPerson === false
         ? `Another agent moved ${taskName(p)} while it ran; the session goes on.`

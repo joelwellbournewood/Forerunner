@@ -2,7 +2,7 @@ import { openStore } from "@forerunner/state";
 import { FakeProvider, textReply } from "@forerunner/testenv";
 import { describe, expect, it } from "vitest";
 import { LoopAgentDriver } from "../src/agent/loop.ts";
-import { CHAT_PLAN_RULES, ConversationAgent } from "../src/conversation/agent.ts";
+import { ConversationAgent } from "../src/conversation/agent.ts";
 import { planBlock } from "../src/conversation/project-facts.ts";
 import type { IntakeState } from "../src/session/intake.ts";
 import { flatPricing, harness } from "./helpers.ts";
@@ -153,8 +153,6 @@ describe("the chat is told the plan's state on every turn (design §3.9)", () =>
     expect(w.sent.indexOf("# Plan from the brief")).toBeLessThan(
       w.sent.indexOf("# Tasks of Quote page"),
     );
-    // The reply rules say what to do with it: no "no tasks yet, I can add tasks".
-    expect(w.system).toContain(CHAT_PLAN_RULES);
     // The empty task list says why it is empty, in the plan's terms, not "(no tasks yet)" (the
     // live run's reply echoed exactly that).
     expect(w.sent).toContain(
@@ -187,11 +185,5 @@ describe("the chat is told the plan's state on every turn (design §3.9)", () =>
     expect(w.sent).not.toContain("# Plan from the brief");
     // With no plan asked for, an empty project still reads as before.
     expect((await world("none")).sent).toContain("# Tasks of Quote page\n(no tasks yet)");
-  });
-
-  it("the reply rules tell the model to use the plan's state and to write plain sentences", () => {
-    expect(CHAT_PLAN_RULES).toMatch(/never say the project has no tasks/i);
-    expect(CHAT_PLAN_RULES).toMatch(/Try again/);
-    expect(CHAT_PLAN_RULES).toMatch(/plain sentences/i);
   });
 });
