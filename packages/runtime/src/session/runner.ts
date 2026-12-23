@@ -49,7 +49,12 @@ import {
   withoutNoActionGiven,
 } from "../daemon/task-words.ts";
 import type { AutonomyLevel } from "../enforcement/autonomy.ts";
-import { type OuterLine, SessionBudget, tidyRoomUsdMicro } from "../enforcement/budget.ts";
+import {
+  type OuterLine,
+  ownBudgetNeedUsdMicro,
+  SessionBudget,
+  tidyRoomUsdMicro,
+} from "../enforcement/budget.ts";
 import type { KillSwitch } from "../enforcement/killswitch.ts";
 import type { SignedToken, TokenIssuer } from "../enforcement/token.ts";
 import {
@@ -5320,10 +5325,8 @@ export class SessionRunner {
                         needsUsdMicro: await this.needsAtTaskBudget(
                           waiting,
                           runItem,
-                          Math.max(
-                            pause.estimateLeftUncappedUsdMicro,
-                            tidyRoomUsdMicro(budget.stepWorstUsdMicro(result.runId ?? "")),
-                          ),
+                          pause.estimateLeftUncappedUsdMicro,
+                          { stepUsdMicro: budget.stepWorstUsdMicro(result.runId ?? "") },
                         ),
                       }
                     : {}),
@@ -6760,26 +6763,32 @@ export class SessionRunner {
 
   /**
    * d1116-budget-all (BA-5): what a task paused at its own budget needs beyond what is left of it,
-   * so one Continue lets it finish and be reviewed: its estimate left (`workUsdMicro`, uncapped;
-   * it holds the review part) plus one critic call's worst case, less what is left. For a review
-   * that waits, `review` gives the review part and the refused call's estimate: the review part
-   * plus the larger of that call and one call's worst case, less what is left. Never below 0.
+   * so one Continue lets it finish and be reviewed: `ownBudgetNeedUsdMicro` of its estimate left
+   * (`workUsdMicro`, uncapped; it holds the review part) and its steps, less what is left. For a
+   * review that waits, `of` gives the refused call's estimate: the review part plus the larger
+   * of that call and one call's worst case, less what is left. Never below 0.
    */
   private async needsAtTaskBudget(
     task: TaskRow,
     item: PlanItem,
     workUsdMicro: number,
-    review?: { refusedUsdMicro: number | null },
+    of: { stepUsdMicro: number } | { refusedUsdMicro: number | null } = { stepUsdMicro: 0 },
   ): Promise<number> {
     const fresh = (await this.deps.store.task.get(task.id).catch(() => undefined)) ?? task;
     const left = Math.max(0, fresh.budget_usd_micro - fresh.actual_cost_usd_micro);
     const worst =
       (await this.deps.critic?.reviewCallUsdMicro?.(fresh, item.specialist).catch(() => null))
         ?.worstUsdMicro ?? 0;
-    const needs = review
-      ? (this.deps.planner.reviewPartOf?.(fresh) ?? 0) +
-        Math.max(review.refusedUsdMicro ?? 0, worst)
-      : workUsdMicro + worst;
+    const part = this.deps.planner.reviewPartOf?.(fresh) ?? 0;
+    const needs =
+      "refusedUsdMicro" in of
+        ? part + Math.max(of.refusedUsdMicro ?? 0, worst)
+        : ownBudgetNeedUsdMicro({
+            leftUsdMicro: workUsdMicro,
+            stepUsdMicro: of.stepUsdMicro,
+            reviewPartUsdMicro: part,
+            reviewCallUsdMicro: worst,
+          });
     return Math.max(0, Math.round(needs - left));
   }
 

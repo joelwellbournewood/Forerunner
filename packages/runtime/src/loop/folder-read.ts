@@ -1,4 +1,13 @@
-import { closeSync, openSync, readdirSync, readSync, realpathSync, statSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import {
   basename,
   fromPosix,
@@ -10,6 +19,7 @@ import {
   relative,
   toPosix,
 } from "@forerunner/platform";
+import { REPO_SKILLS_DIR } from "../skills/repo.ts";
 
 /**
  * What a project's folder holds, read for the planning call and for Chat (ADR 0132): a bounded
@@ -48,11 +58,41 @@ const MAX_WALKED = 5_000;
 
 /** Files whose name says they hold a key or a password: listed, never opened. */
 const KEY_FILE =
-  /^(?:\.env(?!\.(?:example|sample|template)$)(?:\..+)?|\.npmrc|\.netrc|_netrc|\.pgpass|id_(?:rsa|dsa|ecdsa|ed25519)|.+\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ovpn)|credentials(?:\.\w+)?|service[-_]account.*\.json|(?:secrets?|passwords?)\.\w+)$/i;
+  /^(?:(?:.+)?\.env(?!\.(?:example|sample|template)$)(?:\..+)?|\.envrc|\.git-credentials|\.npmrc|\.pypirc|\.netrc|_netrc|\.pgpass|\.my\.cnf|\.htpasswd|\.dockercfg|kubeconfig|wp-config\.php|id_(?:rsa|dsa|ecdsa|ed25519)(?!.*\.pub$).*|.+\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ovpn|gpg|tfvars|tfstate)|.+\.tfvars\.json)$/i;
+/** Folders that hold keys, and files called only that, whatever kind they are. */
+const KEY_NAME =
+  /^(?:secrets?|passwords?|passwd|passwörter|passwort|passwoerter|kennwörter|credentials?|zugangsdaten|api[-_ ]?keys?|\.ssh|\.aws|\.azure|\.gnupg|\.kube|\.docker)$/i;
+/** Words for a key or a password anywhere in a name: "My passwords.txt", "client_secret_1.json". */
+const KEY_WORD =
+  /pass(?:word|wort|wörter|woerter|wd|phrase|code)|kennw(?:ort|örter|oerter)|credential|zugangsdaten|secret(?!ar)|geheim|(?:api|access|auth|private|client|signing|licen[cs]e)[-_ .]?(?:key|token)|service[-_ .]?account|adminsdk|(?<![a-z])tokens?(?![a-z])/i;
+/** A page or code may be about passwords ("forgot-password.tsx"); keys in its text are covered. */
+const PAGE_OR_CODE =
+  /\.(?:html?|css|scss|less|[cm]?jsx?|[cm]?tsx?|vue|svelte|php|py|rb|go|rs|java|kt|swift|c|h|cpp|cs|sh|ps1|bat|sql)$/i;
+
+/** The names of a path as they are meant: one form of "ö", no dots or spaces Windows drops. */
+const namesOf = (path: string) =>
+  toPosix(path)
+    .normalize("NFC")
+    .split("/")
+    .map((n) => (/^\.{1,2}$/.test(n) ? n : n.replace(/[. ]+$/, "")));
 
 export function isKeyFile(path: string): boolean {
-  return KEY_FILE.test(basename(fromPosix(path)));
+  const names = namesOf(path);
+  const name = names.pop() ?? "";
+  return (
+    KEY_FILE.test(name) ||
+    names.some((n) => KEY_NAME.test(n)) ||
+    KEY_NAME.test(name.replace(/(?<=.)\.\w+$/, "")) ||
+    (KEY_WORD.test(name) && !PAGE_OR_CODE.test(name))
+  );
 }
+
+/** What the planning call gets without anyone asking for it: no name that speaks of a key at all. */
+const speaksOfKeys = (path: string) =>
+  isKeyFile(path) || namesOf(path).some((n) => KEY_WORD.test(n));
+
+const notThePersons = (name: string) =>
+  NOT_THE_PERSONS.has(name.replace(/[. ]+$/, "").toLowerCase());
 
 /**
  * The files under `root`, in no order the caller may count on: plain files only (a link is not
@@ -77,7 +117,7 @@ export function walkProjectFolder(
         complete = false;
         return;
       }
-      if (NOT_THE_PERSONS.has(e.name)) continue;
+      if (notThePersons(e.name)) continue;
       if (depth === 0 && skipTop.has(e.name.toLowerCase())) continue;
       const abs = join(dir, e.name);
       if (e.isDirectory()) {
@@ -123,17 +163,39 @@ export type FolderText =
 /** The most of a file that is looked at: a page, notes, a price list; not a data dump. */
 const MAX_READ_BYTES = 1_000_000;
 
-function readStart(abs: string, bytes: number): Buffer {
-  const fd = openSync(abs, "r");
+/**
+ * The start of a plain file, or why not. The file that was opened is the one looked at: a program
+ * that works in the folder could put a link in its place between a look and the open.
+ */
+function readStart(
+  real: string,
+  abs: string,
+): { bytes: number; start: Buffer } | "link" | "key" | "not_text" {
+  // Neither on Windows, whose links are found by the look after the open.
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  let fd: number;
   try {
-    const buffer = Buffer.alloc(Math.min(bytes, MAX_READ_BYTES));
+    fd = openSync(abs, flags);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ELOOP") return "link";
+    throw e;
+  }
+  try {
+    const opened = fstatSync(fd);
+    if (!opened.isFile()) return "not_text";
+    const there = statSync(abs);
+    if (linkOnTheWay(real, abs) !== null || there.ino !== opened.ino || there.dev !== opened.dev)
+      return "link";
+    // The name the file really has: Windows opens ".env" as "ENV~1" too.
+    if (isKeyFile(relative(real, realpathSync.native(abs)))) return "key";
+    const buffer = Buffer.alloc(Math.min(opened.size, MAX_READ_BYTES));
     let at = 0;
     while (at < buffer.length) {
       const n = readSync(fd, buffer, at, buffer.length - at, at);
       if (n === 0) break;
       at += n;
     }
-    return buffer.subarray(0, at);
+    return { bytes: opened.size, start: buffer.subarray(0, at) };
   } finally {
     closeSync(fd);
   }
@@ -174,15 +236,15 @@ export function readProjectFile(
   if (!isInside(real, abs)) return no("outside");
   if (relative(real, abs) === "") return no("folder");
   const shown = toPosix(relative(real, abs));
-  if (shown.split("/").some((part) => NOT_THE_PERSONS.has(part))) return no("outside");
+  if (shown.split("/").some(notThePersons)) return no("outside");
+  // On Windows "notes.txt:x" names something else than a file of the folder's list.
+  if (process.platform === "win32" && shown.includes(":")) return no("missing");
   if (isKeyFile(shown)) return { ok: false, why: "key", path: shown };
-  let bytes: number;
   try {
     const s = statSync(abs);
     if (linkOnTheWay(real, abs) !== null) return { ok: false, why: "link", path: shown };
     if (s.isDirectory()) return { ok: false, why: "folder", path: shown };
     if (!s.isFile()) return { ok: false, why: "not_text", path: shown };
-    bytes = s.size;
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     return {
@@ -192,8 +254,12 @@ export function readProjectFile(
     };
   }
   let text: string | null;
+  let bytes: number;
   try {
-    text = asText(readStart(abs, bytes));
+    const read = readStart(real, abs);
+    if (typeof read === "string") return { ok: false, why: read, path: shown };
+    bytes = read.bytes;
+    text = asText(read.start);
   } catch {
     return { ok: false, why: "unreadable", path: shown };
   }
@@ -310,7 +376,9 @@ export function planFilesBlock(
         f.bytes <= MAX_READ_BYTES &&
         TEXT_NAME.test(f.path) &&
         !NOT_WORTH_READING.test(f.path) &&
-        !isKeyFile(f.path),
+        // The person chooses which skills the planner gets; one that is off is not read either.
+        !f.path.startsWith(`${REPO_SKILLS_DIR}/`) &&
+        !speaksOfKeys(f.path),
     )
     .sort((a, b) => planRank(a) - planRank(b) || a.bytes - b.bytes || a.path.localeCompare(b.path));
   for (const f of worth) {

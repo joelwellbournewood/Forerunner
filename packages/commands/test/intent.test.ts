@@ -307,6 +307,12 @@ describe("IntentParser: English and German phrases", () => {
       "add a task: write the opening page with a budget of $2",
       "add a task: write the opening page for at most $1.50",
       "add a task as a draft: rewrite the about page",
+      "add a task: write the opening page with a $2 budget",
+      "add a task: write the opening page, budget $2",
+      "add a task: write the opening page, no review",
+      "add a task: write the opening page without a review",
+      "add a task: write the opening page once the shop page is done",
+      "neue Aufgabe: Startseite schreiben, sobald die Preisliste fertig ist",
       "add a task: change the prices, with my sign-off",
       "neue Aufgabe: Startseite schreiben, mit voller Prüfung",
     ]) {

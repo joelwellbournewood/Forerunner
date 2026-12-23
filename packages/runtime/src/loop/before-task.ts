@@ -14,8 +14,10 @@ import { tmpdir } from "node:os";
 import {
   type CheckResultEvidence,
   compareWithBefore,
+  compareWithRuns,
   countedFiles,
   failedBeforeToo,
+  failedTests,
   filesWritten,
   reportOnlyCheck,
   wroteAny,
@@ -46,6 +48,9 @@ const MAX_PACKAGE_FILES = 80_000;
 const MAX_IGNORED_FILES = 200;
 const MAX_IGNORED_BYTES = 1024 * 1024;
 const COPY_TIMEOUT_MS = 60_000;
+/** How often a check that comes and goes runs on the project as it was before the task. */
+const MAX_RUNS_BEFORE = 8;
+const RUNS_BEFORE_MS = 60_000;
 const PACKAGES = "node_modules";
 
 const [LINK, SUBMODULE] = ["120000", "160000"];
@@ -93,6 +98,7 @@ export class BeforeTask {
    * failure is what the task is there to repair: then the check counts as it always did.
    */
   async compare(r: CheckResultEvidence, again: RunAgain): Promise<void> {
+    if (r.before || (r.comesAndGoes && steadies(this.task))) return;
     const wrote = wroteAny(r.wrote) && !reportOnlyCheck(r.name);
     if (!wrote && (r.passed || r.required === false)) return;
     if (!r.passed && isRepairOf(this.task, r)) return;
@@ -117,6 +123,40 @@ export class BeforeTask {
         error: errorMessage(e),
       });
     }
+  }
+
+  /**
+   * ADR 0132: whether what failed on one run of the task's files and passed on another also fails
+   * now and then on the project as it was before the task. It runs there until it did, at most
+   * `MAX_RUNS_BEFORE` times and about a minute. Never so for a task that is there to repair or
+   * steady the check, or when the runner named no test.
+   */
+  async failsNowAndThen(
+    failed: CheckResultEvidence,
+    again: RunAgain,
+  ): Promise<{ same: boolean; tests: string[]; runs: number; wrote?: string[] }> {
+    const tests = failedTests({ ...failed, roots: rootsOf(this.root) });
+    const no = (runs: number) => ({ same: false, tests, runs });
+    if (!tests.length || isRepairOf(this.task, failed) || steadies(this.task)) return no(0);
+    const failures: (CheckResultEvidence & { roots: string[] })[] = [];
+    const began = performance.now();
+    let runs = 0;
+    while (runs < MAX_RUNS_BEFORE && (runs < 2 || performance.now() - began < RUNS_BEFORE_MS)) {
+      const copy = await this.copy();
+      const then = copy && (await again(copy));
+      if (!then) return no(runs);
+      runs++;
+      if (then.passed) continue;
+      failures.push({ ...then, roots: rootsOf(copy.root) });
+      if (compareWithRuns({ ...failed, roots: rootsOf(this.root) }, failures))
+        return {
+          same: true,
+          tests,
+          runs,
+          ...(wroteAny(then.wrote) ? { wrote: filesWritten(then.wrote) } : {}),
+        };
+    }
+    return no(runs);
   }
 
   /** Ends the copy's sandbox and removes the copy. */
@@ -405,6 +445,20 @@ export function isRepairOf(
     const name = t.replace(/ \([^()]*\)$/, "");
     return [file, name].some((n) => n && n.length >= 8 && all.includes(n.toLowerCase()));
   });
+}
+
+const STEADY =
+  /\b(?:flak\w*|(?:un)?stead(?:y|ily|iness)|(?:un)?stable|stabil\w*|(?:un)?reliab\w*|zuverlässig\w*|intermittent\w*|sometimes|manchmal|ab und zu|hin und wieder|now and then|occasional\w*|random\w*|zufällig\w*|sporadi\w*|races?|race condition|every time|each time|always|immer|jedes mal|consistent\w*|deterministic\w*)\b/i;
+/** "The calendar test", "Kalendertest"; not "the latest" or "a contest". */
+const A_TEST = /\b(?!(?:la|grea|con|pro|fas|shor)tests?\b)\w*tests?\b/i;
+
+/** Whether the task is there to make a check pass every time, by any clause of what it asks. */
+export function steadies(
+  task: Pick<TaskRow, "title" | "outcome" | "acceptance_criteria">,
+): boolean {
+  return [task.title, task.outcome ?? "", ...(task.acceptance_criteria ?? [])]
+    .flatMap((s) => s.split(/[.;\n]/))
+    .some((c) => STEADY.test(c) && (A_TEST.test(c) || CHECKS.test(c)));
 }
 
 /** What the run before the task showed, for the check's output: the critic and the person read it. */

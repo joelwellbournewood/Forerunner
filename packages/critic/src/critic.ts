@@ -105,6 +105,7 @@ import {
   type CheckCommand,
   type CheckRunner,
   findingForFailedCheck,
+  findingForUnsteadyCheck,
   ranCheckLine,
   reviewTier0,
   runChecks,
@@ -1213,6 +1214,8 @@ export class CriticService {
 
     // A failed required check blocks accept at every tier (B.4), whatever the model said.
     for (const r of e.checkResults ?? []) {
+      const told = findingForUnsteadyCheck(r);
+      if (told) add(told);
       if (!r.passed) add(findingForFailedCheck(r));
     }
     // U-104 (F24): so does a test run that writes into the project's files, when this task's
@@ -1742,16 +1745,26 @@ export function noDocDrift(text: string): boolean {
   return /^\s*(?:none|no(?:\s+doc(?:s|umentation)?)?\s+drift|n\/a|not applicable)\b/i.test(text);
 }
 
+/** The model says what is out of date is itself older: "one sentence from before this task". */
+const OLDER_DRIFT = [
+  /\b(?:sentence|line|paragraph|section|passage|entry|note|gap|drift|mismatch|error|mistake)s? (?:that (?:is|was|are|were) )?from before (?:this|the) (?:task|change|work)\b/i,
+  /\b(?:already|was|were|been) (?:\w+ ){0,2}?(?:out of date|out-of-date|outdated|wrong|stale|incorrect) (?:even |long |already )?before (?:this|the) (?:task|change|work)\b/i,
+  /\bpre-?dat(?:es|ed|ing) (?:this|the) (?:task|change|work)\b|\bpre-?existing\b/i,
+];
+/**
+ * Words that say a doc misses or contradicts the task's own change: "still describes the page as
+ * it was before this task", "does not mention the new option", "the entry is missing".
+ */
+const NEW_DRIFT =
+  /\b(?:not|cannot|never|nor|no|none|without|miss(?:es|ing)|lacks?|lacking|omits?|omitted|fails?|needs?|should|must)\b|n't\b|\bstill (?!(?:is |are )?(?:out of date|out-of-date|outdated|wrong|stale|incorrect)\b)\w+/i;
+
 /**
  * Whether the model's `doc_drift` says that what is out of date is older than the task. Live
  * (2026-12-23): work graded 92 and "ready to merge" went back for "One sentence from before this
- * task is still out of date".
+ * task is still out of date". Any word of a gap the task itself left makes it the task's.
  */
 export function olderDrift(text: string): boolean {
-  if (/\b(?:not|n't|nor|never) (?:\w+ ){0,3}(?:before|predat|pre-?exist)/i.test(text)) return false;
-  return /\b(?:from |(?:already|was|were|been|stood|there|out of date|outdated|stale|wrong) (?:\w+ ){0,3})before (?:this|the) (?:task|change|work)\b|\bpre-?dat(?:es|ed|ing) (?:this|the) (?:task|change|work)\b|\bpre-?existing\b/i.test(
-    text,
-  );
+  return OLDER_DRIFT.some((p) => p.test(text)) && !NEW_DRIFT.test(text);
 }
 
 export type { RuleAdjustment };

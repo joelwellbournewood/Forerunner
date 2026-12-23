@@ -588,6 +588,17 @@ export function saysTaskSettings(words: string): boolean {
     /\b(?:full|light|thorough|proper)\s+(?:critic\s+)?reviews?\b|\bmy\s+sign-?\s?off\b|\b(?:volle[rnm]?|leichte[rnm]?|gründliche[rnm]?)\s+(?:prüfung|review)\b/i.test(
       words,
     ) ||
+    /\bno\s+reviews?\b|\bwithout\s+(?:a\s+|any\s+)?reviews?\b|\bohne\s+(?:prüfung|review)\b/i.test(
+      words,
+    ) ||
+    /\bbudget\s*(?:of|is|:)?\s*(?:usd\s*)?\$?\s?\d|\$\s?\d+(?:[.,]\d+)?\s+(?:budget|limit|cap)\b/i.test(
+      words,
+    ) ||
+    // "once the shop page is done", "sobald die Preisliste fertig ist": what it comes after.
+    /\b(?:once|when|after|as\s+soon\s+as)\s.{2,80}?\b(?:is|are|has\s+been|have\s+been)\s+(?:done|finished|ready|merged|complete)\b/i.test(
+      words,
+    ) ||
+    /\b(?:sobald|wenn|nachdem)\s.{2,80}?\b(?:fertig|erledigt|abgeschlossen)\b/i.test(words) ||
     /\bwith\s+a\s+budget\s+of\b|\b(?:for\s+)?(?:at\s+most|no\s+more\s+than|up\s+to)\s+\$\s?\d|\bmit\s+(?:einem\s+)?budget\s+von\b/i.test(
       words,
     ) ||

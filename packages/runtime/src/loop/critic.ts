@@ -80,7 +80,7 @@ import { runSkillsArtifact, runSkillsOf } from "../skills/record.ts";
 import type { SkillEntry } from "../skills/resolve.ts";
 import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../skills/review.ts";
 import type { RunSkillBook } from "../skills/tool.ts";
-import { BeforeTask } from "./before-task.ts";
+import { BeforeTask, type RunAgain } from "./before-task.ts";
 import { FolderWatch, type Released } from "./folder-watch.ts";
 import {
   type CriticPort,
@@ -113,7 +113,7 @@ import { linkedFolderOf } from "./project-folder.ts";
 import { MAX_PAGES_TRIED, pagesToTry, type TryItPort } from "./try-it.ts";
 import { planTries, TRY_FOLDER, type TryPlan } from "./try-plan.ts";
 import { runTries } from "./try-run.ts";
-import { runAgainIfFailed, type SteadyFor } from "./unsteady-check.ts";
+import { EVERY_TIME, steadyResult } from "./unsteady-check.ts";
 import { outcomeCriterion, reviewFloorOf, reviewTierOf, signoffReasonOf } from "./verification.ts";
 
 /**
@@ -858,6 +858,12 @@ export class CriticLoop implements CriticPort {
         checks = checks.filter((c) => !ownChecks.includes(c));
       }
     }
+    // ADR 0132: the checks an earlier review sent this work back for because they came and went.
+    const cameAndWent = new Set(
+      (await store.finding.openFor(task.id))
+        .filter((f) => f.required_action.includes(EVERY_TIME))
+        .flatMap((f) => /^Check failed: (.+)$/.exec(f.description)?.[1] ?? []),
+    );
     let output: ReviewOutput;
     // U-104: one watch of the task's folder for the review's checks (the copies are kept once).
     const watch = root ? new FolderWatch(root, this.deps.run ?? runProcess) : undefined;
@@ -911,25 +917,26 @@ export class CriticLoop implements CriticPort {
             evidence.notChecked?.push(r.notRun);
             continue;
           }
-          // ADR 0132: does it fail every time, or did old tests fail this once?
-          const result = await runAgainIfFailed(
-            r.result,
-            async () => {
-              const next = await runMarkerCheck(m, execIn(root, held), root, { node, watch });
-              return "result" in next ? next.result : null;
-            },
-            { task, changedFiles },
-          );
-          // ADR 0130 item 7: whose failure it is, from the same check on the project as it was
-          // before the task (its own test files then).
-          await before?.compare(result, async (copy) => {
+          const inCopy: RunAgain = async (copy) => {
             const then = markerChecks(copy.root).find((c) => c.name === m.name);
             if (!then) return null;
             const ran = await runMarkerCheck(then, execIn(copy.root, copy.lease), copy.root, {
               node,
             });
             return "result" in ran ? ran.result : null;
-          });
+          };
+          // ADR 0132: does it fail every time?
+          const result = await steadyResult(
+            r.result,
+            async () => {
+              const next = await runMarkerCheck(m, execIn(root, held), root, { node, watch });
+              return "result" in next ? next.result : null;
+            },
+            { ...(before ? { before } : {}), inCopy, cameAndWent: cameAndWent.has(m.name) },
+          );
+          // ADR 0130 item 7: whose failure it is, from the same check on the project as it was
+          // before the task (its own test files then).
+          await before?.compare(result, inCopy);
           evidence.checkResults = [...(evidence.checkResults ?? []), result];
         }
         if (held && (plan.commands.length || plan.servers.length)) {
@@ -964,7 +971,7 @@ export class CriticLoop implements CriticPort {
           ? new CriticService({
               ...this.serviceDeps(sessionContext?.pipeline),
               checkRunner: watch
-                ? watchedCheckRunner(inner, watch, before, runnerOn, { task, changedFiles })
+                ? watchedCheckRunner(inner, watch, before, runnerOn, cameAndWent)
                 : inner,
             })
           : criticService
@@ -1665,48 +1672,44 @@ export function watchedCheckRunner(
   watch: FolderWatch,
   before?: BeforeTask,
   runnerOn: (lease: RunSandboxLease | null) => CheckRunner = () => inner,
-  steadyFor?: SteadyFor,
+  /** The checks that have to pass three times in a row (ADR 0132). */
+  cameAndWent: ReadonlySet<string> = new Set(),
 ): CheckRunner {
-  const compareIn = async (
-    cmd: Parameters<CheckRunner["run"]>[0],
-    opts: Parameters<CheckRunner["run"]>[1],
-    r: CheckResultEvidence,
-  ) =>
-    before?.compare(r, (copy) => {
-      // A check that names a folder of its own outside the project has none in the copy.
-      if (cmd.cwd && /^([a-zA-Z]:)?[\\/]/.test(cmd.cwd)) return Promise.resolve(null);
-      return watchedCheckRunner(runnerOn(copy.lease), new FolderWatch(copy.root)).run(cmd, {
-        ...opts,
-        cwd: copy.root,
-      });
+  const once: CheckRunner["run"] = async (cmd, opts) => {
+    const held = await watch.hold({
+      subject: writerOf(cmd.name),
+      removeCreated: !reportOnlyCheck(cmd.name),
     });
+    let r: CheckResultEvidence | undefined;
+    try {
+      r = await inner.run(cmd, opts);
+      return r;
+    } finally {
+      const released = await held.release();
+      if (r) {
+        if (released.note) r.output = `${r.output}\n${released.note}`;
+        if (released.wrote) r.wrote = released.wrote;
+      }
+    }
+  };
   return {
     async run(cmd, opts) {
-      if (steadyFor) {
-        const once = watchedCheckRunner(inner, watch);
-        const r = await runAgainIfFailed(
-          await once.run(cmd, opts),
-          () => once.run(cmd, opts),
-          steadyFor,
-        );
-        await compareIn(cmd, opts, r);
-        return r;
-      }
-      const held = await watch.hold({
-        subject: writerOf(cmd.name),
-        removeCreated: !reportOnlyCheck(cmd.name),
+      const first = await once(cmd, opts);
+      if (!before) return first;
+      const inCopy: RunAgain = (copy) => {
+        // A check that names a folder of its own outside the project has none in the copy.
+        if (cmd.cwd && /^([a-zA-Z]:)?[\\/]/.test(cmd.cwd)) return Promise.resolve(null);
+        return watchedCheckRunner(runnerOn(copy.lease), new FolderWatch(copy.root)).run(cmd, {
+          ...opts,
+          cwd: copy.root,
+        });
+      };
+      const r = await steadyResult(first, () => once(cmd, opts), {
+        before,
+        inCopy,
+        cameAndWent: cameAndWent.has(cmd.name),
       });
-      let r: CheckResultEvidence | undefined;
-      try {
-        r = await inner.run(cmd, opts);
-      } finally {
-        const released = await held.release();
-        if (r) {
-          if (released.note) r.output = `${r.output}\n${released.note}`;
-          if (released.wrote) r.wrote = released.wrote;
-        }
-      }
-      await compareIn(cmd, opts, r);
+      await before.compare(r, inCopy);
       return r;
     },
   };

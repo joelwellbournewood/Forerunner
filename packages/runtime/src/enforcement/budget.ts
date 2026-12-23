@@ -71,7 +71,32 @@ export interface RunWrapUpLine {
  * the Start check's figure for a budget too small, and the least a Continue adds.
  */
 export function tidyRoomUsdMicro(stepUsdMicro: number): number {
-  return (1 + WRAP_UP_CALLS) * Math.max(0, stepUsdMicro);
+  // More than the steps themselves: at exactly their price the line is still `saveOnly`.
+  return stepUsdMicro > 0 ? (1 + WRAP_UP_CALLS) * stepUsdMicro + 1 : 0;
+}
+
+/**
+ * What a run keeps of a task's own budget for the review after it: the whole room, or nothing when
+ * that is more than half of what is left (`workRunCapOf` says why).
+ */
+export function reviewRoomKept(leftUsdMicro: number, reviewRoomUsdMicro: number): number {
+  const room = Math.max(0, Math.round(reviewRoomUsdMicro));
+  return room * 2 <= leftUsdMicro ? room : 0;
+}
+
+/**
+ * ADR 0132: what a task's own budget still has to hold for it to be finished and reviewed: its
+ * estimate left, at least a run that can be told to wrap up in time beside the room that run keeps
+ * for its review (`workRunCapOf`: the estimate's review part and one critic call's worst case).
+ */
+export function ownBudgetNeedUsdMicro(of: {
+  leftUsdMicro: number;
+  stepUsdMicro: number;
+  reviewPartUsdMicro: number;
+  reviewCallUsdMicro: number;
+}): number {
+  const least = tidyRoomUsdMicro(of.stepUsdMicro) + of.reviewPartUsdMicro;
+  return Math.max(of.leftUsdMicro, least) + of.reviewCallUsdMicro;
 }
 
 /** The wrap-up line of a run with this cap whose first call's worst case is `firstCallUsdMicro`. */

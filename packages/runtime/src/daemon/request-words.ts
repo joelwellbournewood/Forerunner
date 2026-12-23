@@ -671,9 +671,12 @@ function questionsCard(card: JsonObject, ctx: RequestWordsContext): RequestWords
       confirm: null,
       input: null,
     });
+  // ADR 0132: the start given with the plan is an answer's to use.
+  const owed = ctx.startOwed?.questions ?? [];
+  const last = owed.length === 1 && owed[0] === str(card.task_id);
   choices.push({
     label: "Cancel task",
-    explain: cancelExplain(waiting),
+    explain: `${cancelExplain(waiting)}${last ? " Starts nothing: the plan's other work runs at your next Start." : ""}`,
     tone: "danger",
     confirm: cancelConfirm(task, waiting),
     input: null,

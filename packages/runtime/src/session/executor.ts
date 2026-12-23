@@ -49,6 +49,7 @@ import { headroomHeaders, isProxyable } from "../context/headroom.ts";
 import type { ContextManager } from "../context/manager.ts";
 import {
   type RunWrapUpLine,
+  reviewRoomKept,
   searchOfferAtStart,
   WRAP_UP_CALLS,
   WRAP_UP_SHARE,
@@ -960,10 +961,8 @@ export function workRunCapOf(
   const cap = runCapOf(task, specialistLimitUsdMicro);
   if (cap.source !== "task_budget")
     return { capUsdMicro: cap.usdMicro, roomUsdMicro: 0, source: cap.source };
-  const room = Math.max(0, Math.round(reviewRoomUsdMicro));
-  if (room > 0 && room * 2 <= cap.usdMicro)
-    return { capUsdMicro: cap.usdMicro - room, roomUsdMicro: room, source: cap.source };
-  return { capUsdMicro: cap.usdMicro, roomUsdMicro: 0, source: cap.source };
+  const room = reviewRoomKept(cap.usdMicro, reviewRoomUsdMicro);
+  return { capUsdMicro: cap.usdMicro - room, roomUsdMicro: room, source: cap.source };
 }
 
 /**

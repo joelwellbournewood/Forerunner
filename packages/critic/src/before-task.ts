@@ -178,6 +178,40 @@ export function compareWithBefore(
   return { sameFailure: true };
 }
 
+/**
+ * One run that failed, against several runs of the same check on the project as it was before
+ * the task (ADR 0132): `sameFailure` when every test that failed now failed in one of them, for a
+ * reason one of them gave. A run that names no test proves nothing.
+ */
+export function compareWithRuns(now: Ran, before: readonly Ran[]): boolean {
+  const failed = before.filter((r) => !r.passed && exitCode(r.output) === exitCode(now.output));
+  const facts = failed.flatMap((r) => factsOf(r) ?? []);
+  const last = failed.at(-1);
+  if (!last || !facts.length || !factsOf(now)?.tests.length) return false;
+  const counts: Record<string, number> = {};
+  const tests: string[] = [];
+  for (const f of facts) {
+    tests.push(...more(f.tests, tests));
+    for (const [word, n] of Object.entries(f.counts)) counts[word] = (counts[word] ?? 0) + n;
+  }
+  const errors = [...new Set(facts.flatMap((f) => f.errors))];
+  return compareWithBefore(now, { ...last, roots: [], failed: { tests, errors, counts } })
+    .sameFailure;
+}
+
+/** The tests a failed run names, each once, without its folder's paths. */
+export function failedTests(r: Ran): string[] {
+  const tests = factsOf(r)?.tests ?? [];
+  // Named twice, with its file and without: once is enough, the one that says where.
+  return [
+    ...new Set(
+      tests.filter(
+        (t) => !tests.some((o) => o !== t && (o.startsWith(`${t} (`) || o.endsWith(` > ${t}`))),
+      ),
+    ),
+  ];
+}
+
 /** What `list` holds more often than `known` does, each as often as it is new. */
 function more(list: readonly string[], known: readonly string[]): string[] {
   const left = new Map<string, number>();

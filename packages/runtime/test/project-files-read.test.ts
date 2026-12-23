@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
@@ -132,11 +133,86 @@ describe("the project's folder as it is read (folder-read)", () => {
   });
 
   it("knows a key file by its name, and an example of one as a plain file", () => {
-    for (const p of [".env", ".env.local", "a/.npmrc", "id_ed25519", "server.pem", "secrets.yaml"])
+    for (const p of [
+      ".env",
+      ".env.local",
+      "a/.npmrc",
+      "id_ed25519",
+      "server.pem",
+      "secrets.yaml",
+      // The review of 2026-12-23: these went to the planning call as text.
+      "passwords",
+      "My passwords.txt",
+      "Passwörter.txt",
+      "Passwo\u0308rter.txt",
+      "Kennwort Router.md",
+      "secrets.prod.yaml",
+      "client_secret_123.json",
+      "wp-config.php",
+      "prod.env",
+      ".envrc",
+      ".git-credentials",
+      ".pypirc",
+      ".htpasswd",
+      "api_key.txt",
+      "API keys.csv",
+      "token.txt",
+      "id_ed25519_work",
+      "terraform.tfvars",
+      "shop-firebase-adminsdk.json",
+      "secrets/mail.yaml",
+      ".ssh/config",
+      // Windows opens these as ".env".
+      ".env.",
+      ".env ",
+    ])
       expect(isKeyFile(p), p).toBe(true);
-    for (const p of [".env.example", "keys.md", "index.html", "monkey.txt", "secretary.txt"])
+    for (const p of [
+      ".env.example",
+      "keys.md",
+      "index.html",
+      "monkey.txt",
+      "secretary.txt",
+      "id_ed25519.pub",
+      "forgot-password.html",
+      "tokens.css",
+      "tokenizer.md",
+      "passage.txt",
+      "the environment.md",
+    ])
       expect(isKeyFile(p), p).toBe(false);
   });
+
+  it("gives the planning call no text of a file whose name speaks of a key, a page included", () => {
+    const dir = bookshop();
+    for (const name of ["My passwords.txt", "forgot-password.html", "Zugangsdaten.txt"])
+      writeFileSync(join(dir, name), "the text of it");
+    const block = planFilesBlock(dir, { what: "The folder" }).join("\n");
+    expect(block).toContain("- My passwords.txt (");
+    expect(block).not.toContain("the text of it");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "never gives a file from outside that was put in a file's place while it was read",
+    () => {
+      const dir = bookshop();
+      const outside = join(folder("fr outside "), "outside.txt");
+      writeFileSync(outside, "OUTSIDE");
+      const swap = `const fs=require("fs");const [d,o]=process.argv.slice(1);process.stdout.write("on");const end=Date.now()+20000;while(Date.now()<end){try{fs.symlinkSync(o,d+"/l");fs.renameSync(d+"/l",d+"/a.txt");fs.writeFileSync(d+"/r","inside");fs.renameSync(d+"/r",d+"/a.txt")}catch{}}`;
+      const child = spawn(process.execPath, ["-e", swap, dir, outside], { stdio: "ignore" });
+      const seen = new Set<string>();
+      try {
+        const end = Date.now() + 3_000;
+        while (Date.now() < end) {
+          const r = readProjectFile(dir, "a.txt", { maxChars: 100 });
+          seen.add(r.ok ? r.text : r.why);
+        }
+      } finally {
+        child.kill();
+      }
+      expect([...seen]).not.toContain("OUTSIDE");
+    },
+  );
 
   it("finds the file a person means by its name, and says when two are called that", () => {
     const { files } = walkProjectFolder(bookshop(), { withMade: true });

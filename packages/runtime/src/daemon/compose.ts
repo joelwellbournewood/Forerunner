@@ -1664,9 +1664,9 @@ export interface RuntimeApp {
   close(): Promise<void>;
 }
 
-/** CE-9: the one-off "Use API key" in chat is priced as one quick answer of this size. */
 /** The longest a plan waits for the repository's copy before it reads what is there (ADR 0132). */
 const PLAN_COPY_WAIT_MS = 60_000;
+/** CE-9: the one-off "Use API key" in chat is priced as one quick answer of this size. */
 const ONE_OFF_CHAT_INPUT_TOKENS = 4_000;
 const ONE_OFF_CHAT_OUTPUT_TOKENS = 800;
 
@@ -5276,6 +5276,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         sandbox: sandbox.gate,
         // C4b-left-5: one critic call's worst case, as the runner keeps room for it.
         reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
+        reviewPartUsdMicro: (task) => estimates.estimate(task).reviewUsdMicro ?? 0,
         firstStepUsdMicro: async (task) =>
           (await nextRunProbe.firstStepAtStart(task, agent.id, 0, { ownerHumanId: human.id }))
             ?.worstUsdMicro ?? null,
@@ -6021,6 +6022,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     dropAll: async () => {
       for (const p of await store.project.list({}, { limit: 1000 })) {
         await dropKeptStart(store, p.id);
+        await dropStartOwed(store, p.id);
         statusBoard.claudeWaiting(p.id, null);
       }
     },
