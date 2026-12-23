@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
 import { ApiError, type CreateProjectBody, describeError } from "../api/client.ts";
 import { Dialog } from "../components/Dialog.tsx";
+import { folderChooser } from "../components/FolderPath.tsx";
 import { Button, ErrorBanner, Field, INPUT_CLASS } from "../components/ui.tsx";
 import { refreshProjects, switchActiveProject, useClient, useUiStore } from "../store/context.tsx";
 
@@ -72,7 +73,16 @@ export function linkOfferOf(err: unknown): LinkOffer | null {
  * Goal is optional when there is a brief: its first sentence is the goal (the dialog says so).
  * A link another project uses gets the daemon's offer instead of a second project (D1).
  */
-export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewProjectDialog({
+  open,
+  onClose,
+  choose = folderChooser(),
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The system's folder window; null in a browser, where the path is typed. */
+  choose?: (() => Promise<string | null>) | null;
+}) {
   const client = useClient();
   const store = useUiStore();
   const navigate = useNavigate();
@@ -110,6 +120,20 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
       ...(brief.trim() ? { intake: true } : {}),
       switch: true,
     };
+  };
+
+  /** Choose folder: the picked folder's path goes in the field, to read before Create project. */
+  const pickFolder = async () => {
+    if (!choose) return;
+    setError(null);
+    try {
+      const path = await choose();
+      if (!path) return;
+      setRepo(path);
+      setOffer(null);
+    } catch (err) {
+      setError(`The folder was not chosen: ${typeof err === "string" ? err : describeError(err)}`);
+    }
   };
 
   /** Open a project that exists (the offer's Open it and Add to it land there). */
@@ -280,21 +304,32 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
             name="brief"
           />
         </Field>
-        <Field
-          label="Repository link"
-          hint="Optional. A GitHub repository to import from, or a folder's full path on this computer."
-        >
-          <input
-            className={INPUT_CLASS}
-            value={repo}
-            onChange={(e) => {
-              setRepo(e.target.value);
-              setOffer(null);
-            }}
-            placeholder="https://github.com/org/repo"
-            name="repo"
-          />
-        </Field>
+        <div className="space-y-2">
+          <Field
+            label="Folder or GitHub repository"
+            hint={
+              choose
+                ? "Optional. A folder on this computer: the agent works right in it. Or the link of a GitHub repository. Left empty, Forerunner makes a new folder."
+                : "Optional. A folder's full path on this computer: the agent works right in it. Or the link of a GitHub repository. Left empty, Forerunner makes a new folder."
+            }
+          >
+            <input
+              className={INPUT_CLASS}
+              value={repo}
+              onChange={(e) => {
+                setRepo(e.target.value);
+                setOffer(null);
+              }}
+              placeholder="https://github.com/org/repo"
+              name="repo"
+            />
+          </Field>
+          {choose ? (
+            <Button disabled={busy} onClick={() => void pickFolder()} data-testid="choose-folder">
+              Choose folder…
+            </Button>
+          ) : null}
+        </div>
         {offerView}
         {error ? <ErrorBanner message={error} /> : null}
         {offer ? null : (

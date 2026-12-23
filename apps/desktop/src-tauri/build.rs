@@ -67,6 +67,7 @@ fn main() {
                 "hotkey_status",
                 "hotkey_set",
                 "open_folder",
+                "choose_folder",
             ])),
     )
     .expect("failed to run tauri-build");

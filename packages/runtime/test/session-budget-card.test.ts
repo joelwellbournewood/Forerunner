@@ -449,6 +449,40 @@ describe("a session too small for the task's steps", () => {
       expect(said).toContain("too little for a tidy stop");
       // Without the floor: "Continue ($0.04 more)", from the estimate's rest alone.
       expect(label).toBe("Continue ($0.07 more)");
+
+      // The next Start takes the task without Continue, which closes the card: an open window is
+      // told at once (before, its badge and Home kept the card until the app was started again).
+      const stream = await req("/events");
+      const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+      const counts: number[] = [];
+      let text = "";
+      const listening = (async () => {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) return;
+          text += new TextDecoder().decode(value);
+          const frames = text.split("\n\n");
+          text = frames.pop() ?? "";
+          for (const f of frames)
+            if (f.includes("event: inbox.changed"))
+              counts.push(
+                (JSON.parse(/^data: (.*)$/m.exec(f)?.[1] ?? "{}") as { needsYouCount: number })
+                  .needsYouCount,
+              );
+        }
+      })().catch(() => undefined);
+      const seen = async () =>
+        `${counts.join(",")} ${(await rt.store.task.mustGet(String(task.id))).status}`;
+      await waitFor(async () => (counts.at(-1) === 1 ? true : undefined), seen);
+      await post("/sessions", {
+        agentId: rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+        budgetUsdMicro: 3_000_000,
+      });
+      await waitFor(async () => (counts.at(-1) === 0 ? true : undefined), seen, 10_000);
+      await reader.cancel();
+      await listening;
     } finally {
       await rt.close();
     }

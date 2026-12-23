@@ -159,8 +159,13 @@ describe("what the UI calls in the shell its window runs in", () => {
       }
     }
     expect(problems).toEqual([]);
-    // The reader still finds the calls the screens make (Open folder, the hotkey in Settings).
-    expect([...seen].sort()).toEqual(["hotkey_set", "hotkey_status", "open_folder"]);
+    // The reader still finds the calls the screens make (Open folder, Choose folder, the hotkey).
+    expect([...seen].sort()).toEqual([
+      "choose_folder",
+      "hotkey_set",
+      "hotkey_status",
+      "open_folder",
+    ]);
   });
 
   it("the desktop screens reach the shell only through invoke and listen of @tauri-apps/api", () => {

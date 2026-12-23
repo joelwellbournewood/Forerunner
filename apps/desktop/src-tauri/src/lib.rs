@@ -167,7 +167,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             hotkey_shell::hotkey_status,
             hotkey_shell::hotkey_set,
-            folder::open_folder
+            folder::open_folder,
+            folder::choose_folder
         ])
         .register_uri_scheme_protocol(deeplink::SPLASH_SCHEME, splash_response)
         .setup(move |app| {
