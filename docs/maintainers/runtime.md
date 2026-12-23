@@ -3615,13 +3615,18 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   so, or it names the failing test or its file). `r.before` holds the comparison (critic.md); the check's
   output ends with what the run before the task showed. Test: `test/failed-before-task.test.ts`.
 - **A failed check runs again on the same files** (ADR 0132 item 5; `loop/unsteady-check.ts`,
-  `runAgainIfFailed`), before the comparison above, for the marker checks and for those
-  `watchedCheckRunner` runs. Every failing test in a file outside the task's `changedFiles`, by the file its
-  runner names, and no task that is there to repair or steady it: up to two more runs, and one that passes
-  is the check's result, with `unsteady.tests` and a line in its output. Else one more run, and a pass only
-  marks the failure (`comesAndGoes`). Not run again: a check that is not required, one that did not end by
-  itself or could not start (126, 127), and one that took over three minutes. Test:
-  `test/failed-before-task.test.ts` "a check that fails only now and then".
+  `steadyResult`), before the comparison above, for the marker checks and for those `watchedCheckRunner`
+  runs: up to two more runs (one, when it took over a minute). With a pass among them,
+  `BeforeTask.failsNowAndThen` runs the check in the copy until it fails the same way (`compareWithRuns`,
+  critic.md), at least twice, at most eight times or about a minute. It did: the pass is the result, with
+  `unsteady.tests`. It did not, there is no copy, the runner names no test, or the task is there to repair or
+  steady the check (`isRepairOf`, `steadies`: by the clauses of its title, outcome and criteria): the failure
+  stands with `comesAndGoes`. No pass, but other tests each time: the run that names the most is compared the
+  same way, so an old test that always fails does not hide an old one that comes and goes. A check with an
+  open finding that asks for "pass every time" runs three times and must pass each. Not run again: a check
+  that is not required, one that did not end by itself or could not start (126, 127), and one that took over
+  three minutes. Tests: `test/failed-before-task.test.ts` "a check that fails only now and then" and "which
+  run of an unsteady check counts".
 - **Other languages' tests** (C-3, ADR 0110). `markerChecks` finds Python test files (`test_*.py`,
   `*_test.py`: `python3 -m pytest -q -p no:cacheprovider`, else `python3 -m unittest discover`
   for unittest tests), `Cargo.toml` (`cargo test --offline`, `CARGO_TARGET_DIR` under
@@ -5841,8 +5846,9 @@ in one project cancelled a task in another. Now:
   runs, reports, files, review and cards, from `taskDetail`), `session_last` (the project's kept
   result; where none is kept, the newest session of the timeline, so "has had no session yet" is only said
   when the list has none), `files_list`, `file_read` (ADR 0132: one file of the project's folder by its path
-  or name, in parts, `loop/folder-read.ts`: nothing outside the folder, no link, no key file, `redact` on
-  the rest; the planning call gets the same folder's list and main texts as data, `planFilesBlock`).
+  or name, in parts, `loop/folder-read.ts`: nothing outside the folder, no link, no key file (`isKeyFile`),
+  `redact` on the rest; the planning call gets the same folder's list and main texts as data,
+  `planFilesBlock`, without any whose name speaks of a key and without `.claude/skills`).
   They change nothing, so they are plain tools (action class `read`), not registry commands:
   no change card, no change log row. A project a call names is found among the person's own
   (`scopeOf`), and the conversation's project is read through the same scope; another person's
@@ -14126,6 +14132,18 @@ Forerunner writes on GitHub (everyone reads GitHub). Tests: two-installs-chat-ta
 computer' (logins { bob: 'ada' }: the records and the answer, the brief, the plan-only block,
 after a restart; failed before with "Nothing matched."), packages/runtime/test/chat-tail.test.ts
 (exact lines).
+
+### The start a person gave with a plan that waits for answers (ADR 0132 item 2)
+
+Approve and start on a plan with nothing to run but questions keeps the start on the project
+(`summary_cache.start_owed`: `keepStartOwed`, `startOwedOf`), with the plan's tasks. Only an answer uses it:
+the questions card's answer passes `PrepareRequest.answered`, the id of the person's own task, and
+`prepareWork` starts all of that plan's work that can run once no question of it is open. `dropStartOwed`
+removes the key before anything starts and answers true to one caller only, so two last answers at one moment
+make one start. It is also gone after a session of the project started, after Stop all
+(`continuations.dropAll`), when the work joins a session that runs, and when the last open question is
+cancelled (`settleStartOwed`), which starts nothing. No other prepared work and no read-back promises it. Tests:
+`start-owed.test.ts`, `intake-owner-content.test.ts` (the daemon's routes).
 
 ### Chat's read-back of a move says what the Yes does (W8g-sm2-preview, never cut)
 

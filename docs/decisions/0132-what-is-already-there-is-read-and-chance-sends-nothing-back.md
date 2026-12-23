@@ -25,30 +25,39 @@ showed faults no test had, because each test knew what the app was meant to do:
 1. **The planning call and Chat read the project's own files.** A plan is given the folder's list (150 files at
    most) and the text of those that say what the project is (20,000 characters in all, 4,000 a file), as
    material and never as instructions. Chat has `file_read` for one file, in parts when it is long. Both read
-   from the folder the work happens in. Nothing outside it is read, no link is followed, a file whose name
-   says it holds a key or a password is never opened, and what looks like a key in another is covered.
+   from the folder the work happens in. Nothing outside it is read and no link is followed, also when a
+   program swaps one in while the file is opened. A file whose name speaks of a key or a password, in English
+   or German and anywhere in the name ("My passwords.txt"), is never opened; a page or code that is about
+   passwords (`forgot-password.html`) is opened in Chat when it is asked for, and never put in a plan by
+   itself. What looks like a key in any other file is covered. A skill that is off for planning is not read
+   as a file either.
 2. **The last answer starts the plan the person started.** Approving a plan whose card says that the work
    starts once its questions are answered is the person's start (ADR 0118), kept with the project until the
-   answers are in. It is used once, for that plan's tasks only, and is gone when the person cancels them,
-   starts a session themselves or stops the project.
+   answers are in. Only an answer uses it, once, for that plan's tasks. Cancelling a question starts nothing,
+   and the card says so; with no question left the start is gone. So it is after a session the person starts
+   themselves, after Stop all, and when the last answer's work joins a session that runs.
 3. **Continue offers what finishing takes.** At least the larger of what is left of the work and one tidy
    stop, with the review's most expensive call on top. The estimate of what is left counts the work
-   and the review apart: work that was kept makes the work cheaper, never the review. The person may still
+   and the review apart: work that was kept makes the work cheaper, never the review. At a task's own
+   budget it also counts the room that budget keeps for the review. The person may still
    type less, and the window says what that means.
 4. **The Start window is no more hopeful than the run.** A session is "too small for a first step" from
    the step's price with a fifth on top, because the run prices the step with its real words.
-5. **A check that failed in a review runs again on the very same files**, at no model's cost. Passes it then:
-   - when every test that failed is in a file this task did not change, that pass is its result. The
-     critic and the person read which tests failed first, and nothing goes back for it;
-   - when one is this task's own, or its runner does not name the file, it is a failure as before, and the
-     next try is told that it comes and goes;
+5. **A check that failed in a review runs again on the very same files**, at no model's cost, up to twice.
+   Passes it then, the project as it was before the task (the copy of ADR 0130) decides whose failure it was:
+   the check runs there until it fails, eight times or about a minute at most.
+   - When the same tests fail there now and then too, for the same reason, the pass is the result. The
+     critic reads what the failed run said, the person reads which tests it was, and nothing goes back;
+   - in any other case, and in doubt, it is a failure as before, and the next try is told that it comes and
+     goes. That check must then pass three times in a row;
    - so it is when the task is there to repair that check or to make it steady.
-   Up to two more runs in the first case, one in the others. A run longer than three minutes, one that was
-   cut off and a command that cannot start are not repeated. What still fails is then compared with the
-   project before the task (ADR 0130 item 7).
+   A check that fails every time, but not always on the same tests, is compared in the same way. A run longer
+   than three minutes, one that was cut off and a command that cannot start are not repeated. What still
+   fails is compared with the project before the task as before (ADR 0130 item 7).
 6. **What was out of date before the task is told, not held against it.** When the critic accepts the work and
-   says itself that the drift in a document is older than the task, the finding is low. The code's own check
-   (a module changed without its document) is as strict as it was.
+   says itself that the drift in a document is older than the task, the finding is low. Any word of something
+   the document misses, or still says, makes it this task's. The code's own check (a module changed without
+   its document) is as strict as it was.
 7. **A folder can be chosen.** New project has **Choose folder...** in the desktop app, beside the field, which
    is now called "Folder or GitHub repository".
 8. **An open window learns that a card is closed**, also when no person closed it: after each event of a session
@@ -59,9 +68,11 @@ showed faults no test had, because each test knew what the app was meant to do:
 ## Consequences
 
 - A plan's call is up to about 7,000 tokens longer. It asks fewer questions and knows what is there.
-- A race that this task brought into the product, and that shows only in an old test and only now and
-  then, can pass the review when the second run passes. The critic is told to hold it against the work
-  when what was changed can explain it; before, the same race passed whenever the first run happened to be
-  a good one.
-- A failing check takes its time two or three times in a review, before the copy of ADR 0130.
+- A race that this task brought into the product is found when it shows in one run of a review. Before, it
+  passed whenever the first run happened to be a good one, and it still does then.
+- A failing check takes its time two or three times in a review, and one that comes and goes up to eight
+  times more in the copy. No model is asked for it.
+- The first version of items 1, 2, 3, 5 and 6 was reviewed by an agent that had not written it. It found 14
+  faults: among them "My passwords.txt" was read, cancelling the last question started paid work, and a race
+  the task had brought into an old test was excused because the task had not changed that test's file.
 - A folder's text goes to the model provider with the plan, as every task's already did.

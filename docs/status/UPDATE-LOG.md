@@ -1889,7 +1889,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   sentence in a document; a folder had to be typed; a closed card stayed in the open window; "Add a task
   with full review: ..." was added with a light one; the setup spoke of GitHub as if every project needs it.
 - **Fix ([ADR 0132](../decisions/0132-what-is-already-there-is-read-and-chance-sends-nothing-back.md)):** all of the
-  above. Left for W7: a test file the coder puts beside a website's pages, and estimates that are still too
+  above. An independent review of the fixes found 14 faults in them, all fixed with a test: "My
+  passwords.txt" was read, cancelling the last question started paid work, and a fault of the task's own in an
+  old test could be excused. Left for W7: a test file the coder puts beside a website's pages, and estimates that are still too
   low or too high.
 - **Tests:** `packages/runtime/test/project-files-read.test.ts`, `start-owed.test.ts`,
   `failed-before-task.test.ts`, `session-budget-card.test.ts`, `continuity-budget.test.ts`, `estimates.test.ts`;

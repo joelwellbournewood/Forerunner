@@ -911,8 +911,9 @@ waits for you always says why.
 **A project in a folder of yours.** In New project press **Choose folder...**, or type the folder's
 full path under **Folder or GitHub repository** (such as `C:\Users\you\Documents\Bookshop`), and the
 agents work right in that folder: you see their changes there as they make them, and nothing goes to
-GitHub. The plan is made with what is already in the folder, so notes you keep there are read too (a file
-whose name says it holds a password or a key is never opened).
+GitHub. The plan is made with what is already in the folder, so notes you keep there are read too. A file
+whose name says it holds passwords or keys, such as `My passwords.txt`, is never opened; one whose name does not
+say it is read like any other, so keep passwords out of this folder.
 
 - What goes in the folder is the work itself, and the documents of the plan you approved (under
   `docs`; the plan's card says so). Forerunner adds nothing of its own. If you use git there
