@@ -393,6 +393,65 @@ describe("the bakery brief through the daemon: the plan card asks for the conten
     expect(startOwedOf(await rt.store.project.get(project.id))).toBeNull();
   });
 
+  // The review of ADR 0132 (2026-12-23): both left the start waiting, or used it.
+  it("the start given with the plan is an answer's: Cancel starts nothing and says so, and Stop all drops it", async () => {
+    const started: StartRequest[] = [];
+    const asked = vi.spyOn(rt.scheduler, "requestStart").mockImplementation(async (r) => {
+      started.push(r);
+      return { id: "start-1", result: "started" } as never;
+    });
+    /** A plan approved whose one open question is the person's. */
+    const approved = async (name: string) => {
+      const created = await req("/projects", {
+        method: "POST",
+        body: JSON.stringify({ name, goal: BAKERY.goal, brief: BAKERY.brief }),
+      });
+      const project = (await json(created)) as { id: string };
+      provider.queue.push(BAKERY.reply_text);
+      await req(`/projects/${project.id}/intake`, { method: "POST", body: "{}" });
+      const open = async () => {
+        const inbox = (await json(await req("/inbox"))) as { requests: Record<string, unknown>[] };
+        return inbox.requests.find((r) => r.projectId === project.id && r.status === "open");
+      };
+      const plan = await open();
+      await req(`/requests/${plan?.id}/answer`, {
+        method: "POST",
+        body: JSON.stringify({ version: plan?.version, answer: "Approve and start" }),
+      });
+      await rt.syncApprovals();
+      expect(startOwedOf(await rt.store.project.get(project.id))).not.toBeNull();
+      return { id: project.id, open };
+    };
+    try {
+      const basel = await approved("Bakery Basel");
+      const card = await basel.open();
+      const cancel = (card?.choices as { label: string; explain: string }[] | undefined)?.find(
+        (c) => c.label === "Cancel task",
+      );
+      expect(cancel?.explain).toContain(
+        "Starts nothing: the plan's other work runs at your next Start.",
+      );
+      const sent = await req(`/requests/${card?.id}/answer`, {
+        method: "POST",
+        body: JSON.stringify({ version: card?.version, answer: "Cancel task" }),
+      });
+      expect(sent.status).toBe(200);
+      await rt.syncApprovals();
+      expect((await rt.store.task.mustGet(String(card?.taskId))).status).toBe("cancelled");
+      expect(startOwedOf(await rt.store.project.get(basel.id))).toBeNull();
+
+      const chur = await approved("Bakery Chur");
+      expect(
+        (await req("/kill", { method: "POST", body: JSON.stringify({ scope: "all" }) })).status,
+      ).toBe(200);
+      expect(startOwedOf(await rt.store.project.get(chur.id))).toBeNull();
+      await req("/kill/resume", { method: "POST", body: "{}" });
+      expect(started).toEqual([]);
+    } finally {
+      asked.mockRestore();
+    }
+  });
+
   it("Change the plan: another change keeps the step; a change that drops it is the new plan, and the model is told the plan the person read (review of 2026-11-02)", async () => {
     const created = await req("/projects", {
       method: "POST",

@@ -599,10 +599,10 @@ export function saysTaskSettings(words: string): boolean {
       words,
     ) ||
     /\b(?:sobald|wenn|nachdem)\s.{2,80}?\b(?:fertig|erledigt|abgeschlossen)\b/i.test(words) ||
-    /\bwith\s+a\s+budget\s+of\b|\b(?:for\s+)?(?:at\s+most|no\s+more\s+than|up\s+to)\s+\$\s?\d|\bmit\s+(?:einem\s+)?budget\s+von\b/i.test(
+    /\bwith\s+a\s+budget\s+of\b|\b(?:for\s+)?(?:at\s+most|no\s+more\s+than|up\s+to|max(?:imum)?\.?)\s+\$\s?\d|\bmit\s+(?:einem\s+)?budget\s+von\b/i.test(
       words,
     ) ||
-    /\bas\s+a\s+draft\b|\bals\s+entwurf\b/i.test(words)
+    /\bas\s+a\s+draft\b|\bals\s+entwurf\b|\((?:draft|entwurf)\)/i.test(words)
   );
 }
 

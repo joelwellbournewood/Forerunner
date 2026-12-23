@@ -159,6 +159,8 @@ describe("the project's folder as it is read (folder-read)", () => {
       "token.txt",
       "id_ed25519_work",
       "terraform.tfvars",
+      "prod.tfvars.json",
+      "server.pem.txt",
       "shop-firebase-adminsdk.json",
       "secrets/mail.yaml",
       ".ssh/config",

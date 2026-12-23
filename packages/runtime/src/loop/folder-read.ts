@@ -58,7 +58,7 @@ const MAX_WALKED = 5_000;
 
 /** Files whose name says they hold a key or a password: listed, never opened. */
 const KEY_FILE =
-  /^(?:(?:.+)?\.env(?!\.(?:example|sample|template)$)(?:\..+)?|\.envrc|\.git-credentials|\.npmrc|\.pypirc|\.netrc|_netrc|\.pgpass|\.my\.cnf|\.htpasswd|\.dockercfg|kubeconfig|wp-config\.php|id_(?:rsa|dsa|ecdsa|ed25519)(?!.*\.pub$).*|.+\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ovpn|gpg|tfvars|tfstate)|.+\.tfvars\.json)$/i;
+  /^(?:(?:.+)?\.env(?!\.(?:example|sample|template)$)(?:\..+)?|\.envrc|\.git-credentials|\.npmrc|\.pypirc|\.netrc|_netrc|\.pgpass|\.my\.cnf|\.htpasswd|\.dockercfg|kubeconfig|wp-config\.php|id_(?:rsa|dsa|ecdsa|ed25519)(?!.*\.pub$).*|.+\.(?:key|gpg|tfstate)|.+\.(?:pem|p12|pfx|jks|keystore|kdbx|ovpn|tfvars)(?:\.\w+)?)$/i;
 /** Folders that hold keys, and files called only that, whatever kind they are. */
 const KEY_NAME =
   /^(?:secrets?|passwords?|passwd|passwörter|passwort|passwoerter|kennwörter|credentials?|zugangsdaten|api[-_ ]?keys?|\.ssh|\.aws|\.azure|\.gnupg|\.kube|\.docker)$/i;
