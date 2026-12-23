@@ -147,16 +147,19 @@ type Ran = Pick<CheckResultEvidence, "passed" | "output" | "failed"> & {
   roots?: readonly string[];
 };
 
+export interface RunsCompared {
+  sameFailure: boolean;
+  newFailures?: string[];
+  otherWay?: true;
+}
+
 /**
  * What of a failed check is new since before the task: `sameFailure` when nothing is,
  * `newFailures` the tests that fail now and did not then, `otherWay` when it failed then too but
  * the same tests now say something else, or more fails than did. Two runs that ended
  * differently, that did not end by themselves, or whose tests never started are never the same.
  */
-export function compareWithBefore(
-  now: Ran,
-  before: Ran,
-): { sameFailure: boolean; newFailures?: string[]; otherWay?: true } {
+export function compareWithBefore(now: Ran, before: Ran): RunsCompared {
   if (now.passed || before.passed) return { sameFailure: false };
   const other = { sameFailure: false, otherWay: true } as const;
   const code = exitCode(now.output);
@@ -181,22 +184,52 @@ export function compareWithBefore(
 /**
  * One run that failed, against several runs of the same check on the project as it was before
  * the task (ADR 0132): `sameFailure` when every test that failed now failed in one of them, for a
- * reason one of them gave. A run that names no test proves nothing.
+ * reason one of them gave, and no more failed than did in one of them. A run that names no test
+ * proves nothing.
  */
-export function compareWithRuns(now: Ran, before: readonly Ran[]): boolean {
-  const failed = before.filter((r) => !r.passed && exitCode(r.output) === exitCode(now.output));
-  const facts = failed.flatMap((r) => factsOf(r) ?? []);
-  const last = failed.at(-1);
-  if (!last || !facts.length || !factsOf(now)?.tests.length) return false;
-  const counts: Record<string, number> = {};
+export function compareWithRuns(now: Ran, before: readonly Ran[]): RunsCompared {
+  const failed = before.filter((r) => !r.passed);
+  const alike = failed.filter((r) => exitCode(r.output) === exitCode(now.output));
+  const facts = alike.flatMap((r) => factsOf(r) ?? []);
+  const last = alike.at(-1);
+  if (!last || !facts.length || !factsOf(now)?.tests.length)
+    return failed.length ? { sameFailure: false, otherWay: true } : { sameFailure: false };
   const tests: string[] = [];
-  for (const f of facts) {
-    tests.push(...more(f.tests, tests));
-    for (const [word, n] of Object.entries(f.counts)) counts[word] = (counts[word] ?? 0) + n;
-  }
+  for (const f of facts) tests.push(...more(f.tests, tests));
+  const counts = countsLike(now, alike);
   const errors = [...new Set(facts.flatMap((f) => f.errors))];
-  return compareWithBefore(now, { ...last, roots: [], failed: { tests, errors, counts } })
-    .sameFailure;
+  return compareWithBefore(now, { ...last, roots: [], failed: { tests, errors, counts } });
+}
+
+/**
+ * How many failures the runs before the task allow a run that names these tests: as many as the
+ * run most like it counted, with the tests named now in place of the ones it named. Never the
+ * runs added up: then a failure no name stands for would pass as one of another run.
+ */
+function countsLike(now: Ran, before: readonly Ran[]): Record<string, number> {
+  const here = failedTests(now);
+  const runs = before.map((r) => {
+    const there = failedTests(r);
+    const [fresh, gone] = [more(here, there).length, more(there, here).length];
+    const counts = Object.entries(factsOf(r)?.counts ?? {}).map(
+      // One test may count twice (vitest counts its file too).
+      ([word, n]) => [word, n - gone + fresh * Math.ceil(n / Math.max(1, there.length))] as const,
+    );
+    return { fresh, counts };
+  });
+  const least = Math.min(...runs.map((r) => r.fresh));
+  const allowed: Record<string, number> = {};
+  for (const r of runs)
+    if (r.fresh === least)
+      for (const [word, n] of r.counts) allowed[word] = Math.max(allowed[word] ?? 0, n);
+  return allowed;
+}
+
+/** What a failed run says went wrong, as one text: its tests and reasons, or all it printed. */
+export function failureSays(r: Ran): string {
+  const f = factsOf(r);
+  if (!f) return "";
+  return f.tests.length || f.errors.length ? [...f.tests, "", ...f.errors].join("\n") : f.whole;
 }
 
 /** The tests a failed run names, each once, without its folder's paths. */

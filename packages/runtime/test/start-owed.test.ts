@@ -1,13 +1,13 @@
 import { openStore, type StateStore } from "@forerunner/state";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  dropStartOwed,
+  dropStartsOwed,
   keepStartOwed,
   type PrepareDeps,
   preparedContextOf,
   prepareWork,
-  settleStartOwed,
-  startOwedOf,
+  settleStartsOwed,
+  startsOwedOf,
 } from "../src/session/prepared-work.ts";
 import type { StartRequest } from "../src/session/triggers.ts";
 import { harness } from "./helpers.ts";
@@ -41,7 +41,8 @@ async function world(over: Partial<PrepareDeps> = {}) {
   const menu = await add("Give the menu", { specialist: "person" });
   const hoursPage = await add("Hours page", { depends_on: [hours.id] });
   const menuPage = await add("Menu page", { depends_on: [menu.id] });
-  const plan = [hours, menu, hoursPage, menuPage].map((t) => t.id);
+  const allPages = await add("Link the pages", { depends_on: [hoursPage.id, menuPage.id] });
+  const plan = [hours, menu, hoursPage, menuPage, allPages].map((t) => t.id);
   const starts: StartRequest[] = [];
   const deps: PrepareDeps = {
     store,
@@ -75,7 +76,7 @@ async function world(over: Partial<PrepareDeps> = {}) {
     await store.task.transition(t.id, t.version, "cancelled", "you cancelled it", {
       agentId: "a1",
     });
-    await settleStartOwed(store, project.id);
+    await settleStartsOwed(store, project.id);
   };
   /** Work of the project prepared by anything but an answer. */
   const prepare = (by: "person" | "system" | "agent", taskIds?: string[]) =>
@@ -86,10 +87,10 @@ async function world(over: Partial<PrepareDeps> = {}) {
       reason: "a task change",
       by,
     });
-  const owed = async () => startOwedOf(await store.project.get(project.id));
+  const owed = async () => startsOwedOf(await store.project.get(project.id));
   const keep = () => keepStartOwed(store, project.id, { since: h.clock.nowIso(), tasks: plan });
   const context = async () =>
-    (await preparedContextOf(deps, { agentId: "a1", projectId: project.id })).startOwed;
+    (await preparedContextOf(deps, { agentId: "a1", projectId: project.id })).startsOwed;
   return {
     store,
     project,
@@ -107,26 +108,36 @@ async function world(over: Partial<PrepareDeps> = {}) {
     menu,
     hoursPage,
     menuPage,
+    allPages,
   };
 }
 
 describe("the start given with a plan whose work waits on answers", () => {
   it("the last answer starts it, as the person's own start, once", async () => {
     const w = await world();
+    const tidy = await w.add("Tidy the photos");
     expect(await w.keep()).toBe(true);
-    expect(await w.context()).toEqual({ questions: [w.hours.id, w.menu.id] });
+    expect(await w.context()).toEqual([[w.hours.id, w.menu.id]]);
     expect(await w.answer(w.hours, w.hoursPage)).toEqual({
       outcome: "waits_answers",
       line: "Ready: it starts once you answer the plan's other questions.",
     });
     expect(w.starts).toEqual([]);
-    expect(await w.context()).toEqual({ questions: [w.menu.id] });
+    expect(await w.context()).toEqual([[w.menu.id]]);
     expect(await w.answer(w.menu, w.menuPage)).toEqual({
       outcome: "started",
       line: "A session started.",
     });
-    expect(w.starts).toMatchObject([{ by: "person", projectId: w.project.id }]);
-    expect(await w.owed()).toBeNull();
+    // For the plan's own work, its later steps too: another ready task is not taken along.
+    expect(w.starts).toMatchObject([
+      {
+        by: "person",
+        projectId: w.project.id,
+        taskIds: expect.arrayContaining([w.hoursPage.id, w.menuPage.id, w.allPages.id]),
+      },
+    ]);
+    expect(w.starts[0]?.taskIds).not.toContain(tidy.id);
+    expect(await w.owed()).toEqual([]);
     // Whatever is prepared next only waits, as ADR 0118 says.
     expect((await w.prepare("person", [w.menuPage.id]))?.outcome).toBe("waits_start");
     expect(w.starts).toHaveLength(1);
@@ -167,26 +178,46 @@ describe("the start given with a plan whose work waits on answers", () => {
     await w.keep();
     await w.answer(w.hours, w.hoursPage);
     await w.cancel(w.menu);
-    expect(await w.owed()).toBeNull();
+    expect(await w.owed()).toEqual([]);
     expect((await w.prepare("system"))?.outcome).toBe("waits_start");
     expect(w.starts).toEqual([]);
     // One question cancelled and the other still open: its answer still brings the start.
     const other = await world();
     await other.keep();
     await other.cancel(other.menu);
-    expect(await other.owed()).not.toBeNull();
+    expect(await other.owed()).toHaveLength(1);
     expect((await other.answer(other.hours, other.hoursPage))?.outcome).toBe("started");
+  });
+
+  it("two plans that wait for answers each keep their own start", async () => {
+    const w = await world();
+    await w.keep();
+    const prices = await w.add("Give the prices", { specialist: "person" });
+    const pricePage = await w.add("Price page", { depends_on: [prices.id] });
+    await keepStartOwed(w.store, w.project.id, {
+      since: "2026-12-23T10:00:00.000Z",
+      tasks: [prices.id, pricePage.id],
+    });
+    expect(await w.context()).toEqual([[w.hours.id, w.menu.id], [prices.id]]);
+    await w.answer(w.hours, w.hoursPage);
+    expect((await w.answer(w.menu, w.menuPage))?.outcome).toBe("started");
+    // The session that starts takes only its own plan's start along.
+    await settleStartsOwed(w.store, w.project.id);
+    expect(await w.context()).toEqual([[prices.id]]);
+    expect((await w.answer(prices, pricePage))?.outcome).toBe("started");
+    expect(w.starts.map((s) => s.taskIds?.includes(pricePage.id))).toEqual([false, true]);
+    expect(await w.owed()).toEqual([]);
   });
 
   it("nothing is kept for a plan with no open question, and a session that started meanwhile was that start", async () => {
     const w = await world();
     await w.keep();
-    expect(await dropStartOwed(w.store, w.project.id)).toBe(true);
-    expect(await dropStartOwed(w.store, w.project.id)).toBe(false);
+    expect(await dropStartsOwed(w.store, w.project.id)).toBe(true);
+    expect(await dropStartsOwed(w.store, w.project.id)).toBe(false);
     expect((await w.answer(w.hours, w.hoursPage))?.outcome).toBe("waits_start");
     await w.done(w.menu.id);
     expect(await w.keep()).toBe(false);
-    expect(await w.owed()).toBeNull();
+    expect(await w.owed()).toEqual([]);
     expect(w.starts).toEqual([]);
   });
 
@@ -220,7 +251,7 @@ describe("the start given with a plan whose work waits on answers", () => {
     await w.answer(w.hours, w.hoursPage);
     expect((await w.answer(w.menu, w.menuPage))?.outcome).toBe("no_room");
     expect(admitted.at(-1)).toEqual(expect.arrayContaining([w.hoursPage.id, w.menuPage.id]));
-    expect(await w.owed()).toBeNull();
+    expect(await w.owed()).toEqual([]);
     expect(w.starts).toEqual([]);
   });
 
@@ -230,7 +261,7 @@ describe("the start given with a plan whose work waits on answers", () => {
     await stopped.answer(stopped.hours, stopped.hoursPage);
     expect((await stopped.answer(stopped.menu, stopped.menuPage))?.outcome).toBe("stopped_all");
     expect(stopped.starts).toEqual([]);
-    expect(await stopped.owed()).toBeNull();
+    expect(await stopped.owed()).toEqual([]);
 
     const refused = await world({
       startOwed: async () => {
@@ -246,6 +277,6 @@ describe("the start given with a plan whose work waits on answers", () => {
       refused: "That is more than what is left of your monthly cap ($1).",
       line: "Ready, but no session started. That is more than what is left of your monthly cap ($1).",
     });
-    expect(await refused.owed()).toBeNull();
+    expect(await refused.owed()).toEqual([]);
   });
 });

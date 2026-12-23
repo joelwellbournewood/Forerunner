@@ -195,8 +195,8 @@ export interface RequestWordsContext {
    * option that makes it ready says it runs once they are (`preparedExplain`).
    */
   waitsOn?: readonly string[];
-  /** ADR 0132: the plan's questions whose last answer starts its work (`PreparedContext`). */
-  startOwed?: PreparedContext["startOwed"];
+  /** ADR 0132: each plan's open questions whose last answer starts its work (`PreparedContext`). */
+  startsOwed?: PreparedContext["startsOwed"];
   /**
    * fixup-w8-l4-leftovers-chat (W8a-left-11, -24): what the card's project is linked to, read
    * when the card is shown (`recordPlaceOf`): a person-questions card's body says where its
@@ -672,8 +672,7 @@ function questionsCard(card: JsonObject, ctx: RequestWordsContext): RequestWords
       input: null,
     });
   // ADR 0132: the start given with the plan is an answer's to use.
-  const owed = ctx.startOwed?.questions ?? [];
-  const last = owed.length === 1 && owed[0] === str(card.task_id);
+  const last = owedQuestions(card, ctx).length === 1;
   choices.push({
     label: "Cancel task",
     explain: `${cancelExplain(waiting)}${last ? " Starts nothing: the plan's other work runs at your next Start." : ""}`,
@@ -699,13 +698,19 @@ function questionsCard(card: JsonObject, ctx: RequestWordsContext): RequestWords
   };
 }
 
+/** The open questions of the approved plan this card's question is in, whose start is owed. */
+function owedQuestions(card: JsonObject, ctx: RequestWordsContext): readonly string[] {
+  const task = str(card.task_id) ?? "";
+  return ctx.startsOwed?.find((questions) => questions.includes(task)) ?? [];
+}
+
 /**
  * ADR 0132: what answering the person's own task starts, when they approved and started the plan
  * it is in: the work, or nothing before the plan's other questions are answered too.
  */
 function owedClause(card: JsonObject, ctx: RequestWordsContext): string {
-  const open = ctx.startOwed?.questions ?? [];
-  if (!open.includes(str(card.task_id) ?? "")) return "";
+  const open = owedQuestions(card, ctx);
+  if (!open.length) return "";
   if (ctx.stopped) return "; the work runs at your next Start once you allow sessions again";
   return open.length > 1
     ? "; the work starts once the plan's other questions are answered too"

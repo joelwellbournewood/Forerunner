@@ -61,6 +61,20 @@ export interface BeforeCopy {
   lease: RunSandboxLease | null;
 }
 
+/** What several runs on the project before the task say of the failed runs of its files. */
+export interface FailedRunsBefore {
+  /** Every one of them happens there too. */
+  same: boolean;
+  /** The tests they name. */
+  tests: string[];
+  /** How often the check ran there. */
+  runs: number;
+  /** The first of them that does not. */
+  unlike?: CheckResultEvidence;
+  /** What `CheckResultEvidence.before` says of that one; absent when nothing could run there. */
+  before?: NonNullable<CheckResultEvidence["before"]>;
+}
+
 /** Runs one check again in the copy; null when the project had no such check then. */
 export type RunAgain = (copy: BeforeCopy) => Promise<CheckResultEvidence | null>;
 
@@ -98,7 +112,7 @@ export class BeforeTask {
    * failure is what the task is there to repair: then the check counts as it always did.
    */
   async compare(r: CheckResultEvidence, again: RunAgain): Promise<void> {
-    if (r.before || (r.comesAndGoes && steadies(this.task))) return;
+    if (r.before) return;
     const wrote = wroteAny(r.wrote) && !reportOnlyCheck(r.name);
     if (!wrote && (r.passed || r.required === false)) return;
     if (!r.passed && isRepairOf(this.task, r)) return;
@@ -126,37 +140,52 @@ export class BeforeTask {
   }
 
   /**
-   * ADR 0132: whether what failed on one run of the task's files and passed on another also fails
-   * now and then on the project as it was before the task. It runs there until it did, at most
-   * `MAX_RUNS_BEFORE` times and about a minute. Never so for a task that is there to repair or
-   * steady the check, or when the runner named no test.
+   * ADR 0132: whether each of these failed runs of the task's files, which did not all say the
+   * same, is one that the project as it was before the task has too, now and then. It runs there
+   * until all of them are, at most `MAX_RUNS_BEFORE` times and about a minute. Never so for a task
+   * that is there to repair or steady the check, or when a run named no test.
    */
   async failsNowAndThen(
-    failed: CheckResultEvidence,
+    failed: readonly CheckResultEvidence[],
     again: RunAgain,
-  ): Promise<{ same: boolean; tests: string[]; runs: number; wrote?: string[] }> {
-    const tests = failedTests({ ...failed, roots: rootsOf(this.root) });
-    const no = (runs: number) => ({ same: false, tests, runs });
-    if (!tests.length || isRepairOf(this.task, failed) || steadies(this.task)) return no(0);
+  ): Promise<FailedRunsBefore> {
+    const roots = rootsOf(this.root);
+    const now = failed.map((r) => ({ ...r, roots }));
+    const tests = [...new Set(now.flatMap((r) => failedTests(r)))];
+    if (now.some((r) => !failedTests(r).length || isRepairOf(this.task, r)) || steadies(this.task))
+      return { same: false, tests, runs: 0, before: { sameFailure: false } };
     const failures: (CheckResultEvidence & { roots: string[] })[] = [];
+    const wrote = new Set<string>();
     const began = performance.now();
     let runs = 0;
-    while (runs < MAX_RUNS_BEFORE && (runs < 2 || performance.now() - began < RUNS_BEFORE_MS)) {
+    let compared = now.map((r) => compareWithRuns(r, failures));
+    while (
+      runs < MAX_RUNS_BEFORE &&
+      (runs < 2 || performance.now() - began < RUNS_BEFORE_MS) &&
+      compared.some((c) => !c.sameFailure)
+    ) {
       const copy = await this.copy();
       const then = copy && (await again(copy));
-      if (!then) return no(runs);
+      if (!then) break;
       runs++;
+      if (wroteAny(then.wrote)) for (const f of filesWritten(then.wrote)) wrote.add(f);
       if (then.passed) continue;
       failures.push({ ...then, roots: rootsOf(copy.root) });
-      if (compareWithRuns({ ...failed, roots: rootsOf(this.root) }, failures))
-        return {
-          same: true,
-          tests,
-          runs,
-          ...(wroteAny(then.wrote) ? { wrote: filesWritten(then.wrote) } : {}),
-        };
+      compared = now.map((r) => compareWithRuns(r, failures));
     }
-    return no(runs);
+    if (!runs) return { same: false, tests, runs };
+    const at = compared.findIndex((c) => !c.sameFailure);
+    const unlike = failed[at];
+    return {
+      same: !unlike,
+      tests,
+      runs,
+      ...(unlike ? { unlike } : {}),
+      before: {
+        ...(compared[at] ?? { sameFailure: true }),
+        ...(wrote.size ? { wrote: [...wrote] } : {}),
+      },
+    };
   }
 
   /** Ends the copy's sandbox and removes the copy. */
@@ -422,6 +451,12 @@ const REPAIR =
   /\b(?:(?:fix|repair|mend|unbreak|debug|restore|reparier|beheb|behob|korrigier)\w*|correct (?:the|this|these|those|all)\b)/i;
 const CHECKS =
   /\b(?:tests?|specs?|suites?|builds?|lint(?:er|ing)?|type[- ]?(?:check|error)\w*|types|checks?|ci|pipeline|testsuite|\w*tests)\b/i;
+/** "Make the calendar test pass", "get the tests green again"; not "make sure the tests pass". */
+const MAKES_PASS = new RegExp(
+  "\\b(?:make|get|bring|turn|have|let)\\b(?!\\s+(?:sure|certain))[^.;,\\n]*?\\b\\w*(?:tests?|specs?|suites?|builds?|checks?|ci|pipeline)\\b[^.;,\\n]*?\\b(?:pass|green|succeed|to work|work again|working)\\b" +
+    "|(?:tests?|suite|build|pipeline)\\b[^.;,\\n]*?(?:\\bgrün|\\bzum laufen|\\bwieder)(?!\\p{L})",
+  "iu",
+);
 /** New tests beside a repair of something else: "fix the total and add a test". */
 const ADDS_TESTS =
   /\b(?:add|write|with|include|cover\w*|mit|schreib\w*|ergänz\w*)\b[^.;,]*?\b(?:tests?|specs?|checks?)\b/gi;
@@ -438,7 +473,8 @@ export function isRepairOf(
   const asks = [task.title, task.outcome ?? ""].join(". ");
   const clauses = asks.replace(ADDS_TESTS, "").split(/[.;,\n]/);
   const named = (c: string) => ` ${c.toLowerCase()} `.includes(` ${r.name.toLowerCase()} `);
-  if (clauses.some((c) => REPAIR.test(c) && (CHECKS.test(c) || named(c)))) return true;
+  if (clauses.some((c) => (REPAIR.test(c) && (CHECKS.test(c) || named(c))) || MAKES_PASS.test(c)))
+    return true;
   const all = [asks, ...(task.acceptance_criteria ?? [])].join("\n").toLowerCase();
   return (r.failed?.tests ?? []).some((t) => {
     const file = /[\w.-]+\.\w+(?=\)?$|[:\s])/.exec(t.split("/").at(-1) ?? "")?.[0];
@@ -447,22 +483,42 @@ export function isRepairOf(
   });
 }
 
-const STEADY =
-  /\b(?:flak\w*|(?:un)?stead(?:y|ily|iness)|(?:un)?stable|stabil\w*|(?:un)?reliab\w*|zuverlässig\w*|intermittent\w*|sometimes|manchmal|ab und zu|hin und wieder|now and then|occasional\w*|random\w*|zufällig\w*|sporadi\w*|races?|race condition|every time|each time|always|immer|jedes mal|consistent\w*|deterministic\w*)\b/i;
+/** Two words of a clause in either order, at most three words apart and with no "and" between. */
+const near = (a: string, b: string) => {
+  const word = (s: string) => `(?<![\\p{L}\\d])(?:${s})(?![\\p{L}\\d])`;
+  const gap = "(?:\\s+(?!(?:and|und|with|mit)\\s)[^\\s,]+){0,3}?\\s+";
+  return new RegExp(`${word(a)}${gap}${word(b)}|${word(b)}${gap}${word(a)}`, "iu");
+};
 /** "The calendar test", "Kalendertest"; not "the latest" or "a contest". */
-const A_TEST = /\b(?!(?:la|grea|con|pro|fas|shor)tests?\b)\w*tests?\b/i;
+const TEST_WORD =
+  "(?!(?:la|grea|con|pro|fas|shor)tests?(?!\\p{L}))\\p{L}*tests?|specs?|suites?|testsuite|builds?|checks?|ci|pipeline|lint(?:er|ing)?";
+const A_TEST = new RegExp(`(?<![\\p{L}\\d])(?:${TEST_WORD})(?![\\p{L}\\d])`, "iu");
+const FAILS =
+  "fail(?:s|ed|ing|ures?)?|break(?:s|ing)?|crash(?:es|ed|ing)?|red|rot|schlägt|schlagen|fehl\\p{L}*|scheitert?|scheitern";
+const PASSES =
+  "pass(?:es|ed|ing)?|succeeds?|green|runs? through|grün|besteht|bestehen|läuft|laufen|durchläuft";
+const NOW_AND_THEN =
+  "sometimes|occasional(?:ly)?|now and (?:then|again)|from time to time|once in a while|every (?:now and then|so often)|at times|(?:at )?random(?:ly)?|(?:one|once|\\d+)(?: times?| runs?)? (?:in|out of|of) \\p{L}*\\d*|every (?:second|third|other) (?:time|run)|manchmal|ab und zu|ab und an|hin und wieder|gelegentlich|von zeit zu zeit|zufällig|mal";
+const EVERY_RUN =
+  "always|(?:every|each) (?:single )?(?:time|run)|reliably|consistently|steadily|in a row|immer|jedes mal|bei jedem lauf|zuverlässig|stabil|hintereinander";
+const STEADY =
+  "(?:un)?steady|(?:un)?stable|(?:un)?reliable|deterministic|repeatable|steadily|stabili[sz]e|(?:in)?stabil|stabilisier\\p{L}*|(?:un)?zuverlässig\\p{L}*|race conditions?";
+/** Said of a test, whatever stands around it. */
+const COMES_AND_GOES =
+  /(?<!\p{L})(?:flak(?:y|es?|iness)|intermittent(?:ly)?|sporadi\p{L}*|unsteady|unreliable)(?!\p{L})/iu;
+const STEADIES = [near(FAILS, NOW_AND_THEN), near(PASSES, EVERY_RUN), near(STEADY, TEST_WORD)];
 
 /** Whether the task is there to make a check pass every time, by any clause of what it asks. */
 export function steadies(
   task: Pick<TaskRow, "title" | "outcome" | "acceptance_criteria">,
 ): boolean {
   return [task.title, task.outcome ?? "", ...(task.acceptance_criteria ?? [])]
-    .flatMap((s) => s.split(/[.;\n]/))
-    .some((c) => STEADY.test(c) && (A_TEST.test(c) || CHECKS.test(c)));
+    .flatMap((s) => s.replace(ADDS_TESTS, "").split(/[.;\n]/))
+    .some((c) => A_TEST.test(c) && (COMES_AND_GOES.test(c) || STEADIES.some((s) => s.test(c))));
 }
 
 /** What the run before the task showed, for the check's output: the critic and the person read it. */
-function beforeWords(r: CheckResultEvidence): string | null {
+export function beforeWords(r: CheckResultEvidence): string | null {
   const lines: string[] = [];
   if (failedBeforeToo(r)) lines.push("it failed the same way before this task began");
   else if (r.before?.newFailures?.length)

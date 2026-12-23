@@ -338,8 +338,8 @@ import {
 } from "../session/plan-approval.ts";
 import { answeredCardsWatermark, syncPrAnswers } from "../session/pr-answers.ts";
 import {
-  dropStartOwed,
   dropStartPending,
+  dropStartsOwed,
   type PrepareDeps,
   type PreparedContext,
   type PreparedContextDeps,
@@ -348,6 +348,7 @@ import {
   preparedContextOf,
   prepareWork,
   previewWork,
+  settleStartsOwed,
   startPendingOf,
   startsByItself,
   startsByItselfFor,
@@ -5398,8 +5399,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // never starts a second one for what is left after it.
     if (req.projectId && req.by === "hands_off")
       await dropStartPending(store, req.projectId).catch(() => undefined);
-    // ADR 0132: any session of the project is the start an approved plan still owed.
-    if (req.projectId) await dropStartOwed(store, req.projectId).catch(() => undefined);
+    // ADR 0132: work of an approved plan that no question holds any more runs in this session.
+    if (req.projectId) await settleStartsOwed(store, req.projectId).catch(() => undefined);
     return runSession(req);
   };
   // The scheduler runs a start in the background and only logs a rejection: one bound to an
@@ -6022,7 +6023,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     dropAll: async () => {
       for (const p of await store.project.list({}, { limit: 1000 })) {
         await dropKeptStart(store, p.id);
-        await dropStartOwed(store, p.id);
+        await dropStartsOwed(store, p.id);
         statusBoard.claudeWaiting(p.id, null);
       }
     },

@@ -30,7 +30,7 @@ import {
   personQuestionsAnswerFor,
 } from "../wiring/request-answers.ts";
 import { answerApplied, markAnswer } from "./answer-mark.ts";
-import { type PreparePort, settleStartOwed } from "./prepared-work.ts";
+import { type PreparePort, settleStartsOwed } from "./prepared-work.ts";
 import {
   DECISION_DOC_DIR,
   namedDecisionRecord,
@@ -1326,7 +1326,7 @@ async function applyAnswers(
           out.cancelled++;
         });
         // ADR 0132: a cancel starts nothing.
-        if (task?.project_id) await settleStartOwed(store, task.project_id);
+        if (task?.project_id) await settleStartsOwed(store, task.project_id);
         continue;
       }
       // The answers are the person's decisions whatever became of the task: the doc first. A

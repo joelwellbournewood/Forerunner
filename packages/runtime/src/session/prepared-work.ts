@@ -185,13 +185,16 @@ export async function prepareWork(
   try {
     // ADR 0132: the last answer uses the start given with the plan, for all of the plan's work
     // that can run, whatever becomes of it; the next start is the person's next press.
-    const owed = req.answered
-      ? await startOwedFor(store, await store.project.get(req.projectId), req.answered)
-      : null;
+    const { answered } = req;
+    const owed = answered
+      ? (await startsOwed(store, await store.project.get(req.projectId))).find((o) =>
+          o.tasks.includes(answered),
+        )
+      : undefined;
     const start =
       !!owed &&
       !owed.questions.length &&
-      (await dropStartOwed(store, req.projectId).catch(() => false));
+      (await dropStartsOwed(store, req.projectId, [owed]).catch(() => false));
     const runnableRows = await runnableNow(
       store,
       req.projectId,
@@ -213,13 +216,15 @@ export async function prepareWork(
     const project = await store.project.get(req.projectId);
     if (owed?.questions.length)
       return { outcome: "waits_answers", line: preparedLine("waits_answers") };
-    if (start && deps.startOwed) {
+    if (start && owed && deps.startOwed) {
       if (deps.frozen?.(req.agentId))
         return { outcome: "stopped_all", line: preparedLine("stopped_all") };
       const became = await startForPerson(store, deps.startOwed, {
         agentId: req.agentId,
         projectId: req.projectId,
         reason: "you approved the plan, and its questions are answered",
+        // The plan's own work, its later steps too: another ready task waits for its Start.
+        taskIds: owed.tasks,
       });
       if (became && typeof became === "object")
         return {
@@ -443,10 +448,10 @@ export interface PreparedContext {
    */
   waitsOn?: readonly string[];
   /**
-   * ADR 0132: the person approved and started a plan whose work waits on their answers: the
-   * plan's questions not answered yet, by task. The last answer starts the work.
+   * ADR 0132: the plans the person approved and started whose work waits on their answers: of
+   * each, its questions not answered yet, by task. The last answer starts the work.
    */
-  startOwed?: { questions: readonly string[] };
+  startsOwed?: readonly (readonly string[])[];
 }
 
 /**
@@ -521,11 +526,11 @@ export async function preparedContextOf(
   const byItself = startsByItself(project);
   const waits = !own && !!(await deps.continuationWaits?.(req.projectId).catch(() => false));
   const quiet = byItself && !!(await deps.quietNow?.().catch(() => false));
-  const owed = own || waits ? null : await startOwedFor(deps.store, project).catch(() => null);
+  const owed = own || waits ? [] : await startsOwed(deps.store, project).catch(() => []);
   return {
     running,
-    ...(owed ? { startOwed: { questions: owed.questions } } : {}),
-    ...(owed && deps.frozen?.(req.agentId) ? { stopped: true } : {}),
+    ...(owed.length ? { startsOwed: owed.map((o) => o.questions) } : {}),
+    ...(owed.length && deps.frozen?.(req.agentId) ? { stopped: true } : {}),
     ...(byItself ? { startsByItself: true } : {}),
     ...(waits ? { continuationWaits: true } : {}),
     ...(byItself && deps.frozen?.(req.agentId) ? { stopped: true } : {}),
@@ -608,46 +613,55 @@ export async function dropStartPending(
 // The start a person gave with a plan whose work waits on their answers (ADR 0132), kept on the
 // project (`summary_cache`) until the last answer.
 
-/** The key on `project.summary_cache` of a start the person gave and is still owed. */
-export const START_OWED_KEY = "start_owed";
+/** The key on `project.summary_cache` of the starts the person gave and is still owed. */
+export const STARTS_OWED_KEY = "starts_owed";
 
 export interface StartOwed {
   /** When the plan was approved (ISO). */
   since: string;
-  /** The plan's tasks: only what makes one of these ready brings the start. */
+  /** The plan's tasks: its questions, whose last answer brings the start, and its work. */
   tasks: string[];
 }
 
-/** The start owed on a project, read-only. */
-export function startOwedOf(
+/** The starts owed on a project, one for each plan that waits for answers, read-only. */
+export function startsOwedOf(
   project: Pick<ProjectRow, "summary_cache"> | null | undefined,
-): StartOwed | null {
-  const raw = (project?.summary_cache as JsonObject | undefined)?.[START_OWED_KEY];
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { since, tasks } = raw as Record<string, unknown>;
-  return typeof since === "string" && Array.isArray(tasks)
-    ? { since, tasks: tasks.filter((t): t is string => typeof t === "string") }
-    : null;
+): StartOwed[] {
+  const raw = (project?.summary_cache as JsonObject | undefined)?.[STARTS_OWED_KEY];
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((o) => {
+    if (!o || typeof o !== "object" || Array.isArray(o)) return [];
+    const { since, tasks } = o as Record<string, unknown>;
+    return typeof since === "string" && Array.isArray(tasks)
+      ? [{ since, tasks: tasks.filter((t): t is string => typeof t === "string") }]
+      : [];
+  });
 }
 
-/**
- * The start owed (for a plan with this task, when one is named), with the plan's questions still
- * open; null when none is owed.
- */
-async function startOwedFor(
+const asCache = (owed: readonly StartOwed[]) =>
+  owed.map(({ since, tasks }) => ({ since, tasks: [...tasks] }));
+
+/** The starts owed, each with its plan's questions that are still open. */
+async function startsOwed(
   store: Pick<StateStore, "task">,
   project: Pick<ProjectRow, "summary_cache"> | null | undefined,
-  taskId?: string,
-): Promise<{ tasks: string[]; questions: string[] } | null> {
-  const owed = startOwedOf(project);
-  if (!owed || (taskId && !owed.tasks.includes(taskId))) return null;
-  const rows = await Promise.all(owed.tasks.map((id) => store.task.get(id)));
-  return {
-    tasks: owed.tasks,
-    questions: rows.flatMap((t) =>
-      t && !sessionWork(t) && t.status !== "done" && t.status !== "cancelled" ? [t.id] : [],
-    ),
-  };
+): Promise<(StartOwed & { questions: string[] })[]> {
+  return Promise.all(
+    startsOwedOf(project).map(async (owed) => ({
+      ...owed,
+      questions: await openQuestions(store, owed.tasks),
+    })),
+  );
+}
+
+async function openQuestions(
+  store: Pick<StateStore, "task">,
+  tasks: readonly string[],
+): Promise<string[]> {
+  const rows = await Promise.all(tasks.map((id) => store.task.get(id)));
+  return rows.flatMap((t) =>
+    t && !sessionWork(t) && t.status !== "done" && t.status !== "cancelled" ? [t.id] : [],
+  );
 }
 
 /**
@@ -661,39 +675,45 @@ export async function keepStartOwed(
   projectId: string,
   owed: StartOwed,
 ): Promise<boolean> {
-  const left = await startOwedFor(store, {
-    summary_cache: { [START_OWED_KEY]: { ...owed } } as JsonObject,
-  });
-  if (!left?.questions.length) return false;
-  await changeCache(store, projectId, (cache) => ({ ...cache, [START_OWED_KEY]: { ...owed } }));
-  return true;
+  if (!(await openQuestions(store, owed.tasks)).length) return false;
+  return changeCache(store, projectId, (cache) => ({
+    ...cache,
+    [STARTS_OWED_KEY]: asCache([...startsOwedOf({ summary_cache: cache }), owed]),
+  }));
 }
 
 /**
- * Drop a project's owed start: a session of the project started, by whoever asked, or Stop all.
- * True for the one caller that found it there.
+ * Drop these starts owed on a project, or all of them (Stop all). True for the one caller that
+ * found one there.
  */
-export async function dropStartOwed(
+export async function dropStartsOwed(
   store: Pick<StateStore, "project">,
   projectId: string,
+  which?: readonly StartOwed[],
 ): Promise<boolean> {
+  const gone = which && new Set(which.map((o) => o.tasks.join(" ")));
   return changeCache(store, projectId, (cache) => {
-    if (!(START_OWED_KEY in cache)) return null;
-    const { [START_OWED_KEY]: _gone, ...rest } = cache;
-    return rest;
+    const there = startsOwedOf({ summary_cache: cache });
+    const left = gone ? there.filter((o) => !gone.has(o.tasks.join(" "))) : [];
+    if (left.length === there.length) return null;
+    const { [STARTS_OWED_KEY]: _all, ...rest } = cache;
+    return left.length ? { ...rest, [STARTS_OWED_KEY]: asCache(left) } : rest;
   });
 }
 
 /**
- * After the person cancelled one of the plan's questions: the start is an answer's to use, so
- * with no question left it is gone, and what can run waits for their next Start.
+ * Drop the starts of plans with no question open any more: the person cancelled the last one or
+ * closed it elsewhere, or a session starts now. A start is an answer's to use; one whose
+ * questions are still open stays, as its card says.
  */
-export async function settleStartOwed(
+export async function settleStartsOwed(
   store: Pick<StateStore, "project" | "task">,
   projectId: string,
 ): Promise<void> {
-  const owed = await startOwedFor(store, await store.project.get(projectId));
-  if (owed && !owed.questions.length) await dropStartOwed(store, projectId);
+  const over = (await startsOwed(store, await store.project.get(projectId))).filter(
+    (o) => !o.questions.length,
+  );
+  if (over.length) await dropStartsOwed(store, projectId, over);
 }
 
 /**

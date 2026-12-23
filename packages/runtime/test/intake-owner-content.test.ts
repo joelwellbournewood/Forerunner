@@ -20,7 +20,7 @@ import {
   promisedContent,
   withOwnersContent,
 } from "../src/session/intake-content.ts";
-import { startOwedOf } from "../src/session/prepared-work.ts";
+import { startsOwedOf } from "../src/session/prepared-work.ts";
 import type { StartRequest } from "../src/session/triggers.ts";
 
 /**
@@ -390,7 +390,7 @@ describe("the bakery brief through the daemon: the plan card asks for the conten
     expect(started.map((s) => [s.by, s.projectId])).toEqual([["person", project.id]]);
     asked.mockRestore();
     // Given once: nothing is owed any more.
-    expect(startOwedOf(await rt.store.project.get(project.id))).toBeNull();
+    expect(startsOwedOf(await rt.store.project.get(project.id))).toEqual([]);
   });
 
   // The review of ADR 0132 (2026-12-23): both left the start waiting, or used it.
@@ -419,7 +419,7 @@ describe("the bakery brief through the daemon: the plan card asks for the conten
         body: JSON.stringify({ version: plan?.version, answer: "Approve and start" }),
       });
       await rt.syncApprovals();
-      expect(startOwedOf(await rt.store.project.get(project.id))).not.toBeNull();
+      expect(startsOwedOf(await rt.store.project.get(project.id))).toHaveLength(1);
       return { id: project.id, open };
     };
     try {
@@ -438,13 +438,13 @@ describe("the bakery brief through the daemon: the plan card asks for the conten
       expect(sent.status).toBe(200);
       await rt.syncApprovals();
       expect((await rt.store.task.mustGet(String(card?.taskId))).status).toBe("cancelled");
-      expect(startOwedOf(await rt.store.project.get(basel.id))).toBeNull();
+      expect(startsOwedOf(await rt.store.project.get(basel.id))).toEqual([]);
 
       const chur = await approved("Bakery Chur");
       expect(
         (await req("/kill", { method: "POST", body: JSON.stringify({ scope: "all" }) })).status,
       ).toBe(200);
-      expect(startOwedOf(await rt.store.project.get(chur.id))).toBeNull();
+      expect(startsOwedOf(await rt.store.project.get(chur.id))).toEqual([]);
       await req("/kill/resume", { method: "POST", body: "{}" });
       expect(started).toEqual([]);
     } finally {
