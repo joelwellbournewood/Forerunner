@@ -170,12 +170,31 @@ export class TaskRepo extends Repository<TaskRow> {
 
   /**
    * W1 (ADR 0127): whether the task's work is in the project's folder (`folder_work`). Written
-   * while the task runs, so, as `addCost`, it bumps no version.
+   * while the task runs, so, as `addCost`, it bumps no version. `left`: the files that still hold
+   * some of a work that is out. Work that is in again was taken out by no other task.
    */
-  async setFolderWork(id: string, state: TaskRow["folder_work"]): Promise<void> {
+  async setFolderWork(
+    id: string,
+    state: TaskRow["folder_work"],
+    left: readonly string[] = [],
+  ): Promise<void> {
     await this.rows(
-      `UPDATE ${this.qt} SET "folder_work" = ?, "updated_at" = ? WHERE "id" = ? RETURNING "id"`,
-      [state, this.clock.nowIso(), id],
+      `UPDATE ${this.qt} SET "folder_work" = ?, "folder_left" = ?, "taken_out_by" = CASE WHEN ? = 1 THEN NULL ELSE "taken_out_by" END, "updated_at" = ? WHERE "id" = ? RETURNING "id"`,
+      [
+        state,
+        state === "out" && left.length ? JSON.stringify(left) : null,
+        state === "in" ? 1 : 0,
+        this.clock.nowIso(),
+        id,
+      ],
+    );
+  }
+
+  /** The task that takes this one's work out by hand; bumps no version, as above. */
+  async setTakenOutBy(id: string, byId: string | null): Promise<void> {
+    await this.rows(
+      `UPDATE ${this.qt} SET "taken_out_by" = ?, "updated_at" = ? WHERE "id" = ? RETURNING "id"`,
+      [byId, this.clock.nowIso(), id],
     );
   }
 

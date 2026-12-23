@@ -34,8 +34,9 @@ what Anthropic charged.
 2. **One set of words** (`packages/billing/src/cents.ts`; screens reach it through
    `@forerunner/runtime/session/money-words`). A figure is shown to the nearest cent, "$1,250.00".
    Above zero and under a cent it reads "less than $0.01", never "$0.00". Limits are enforced on the
-   exact micro-dollars. What is left of a budget, and what a button offers to spend, is cut to whole
-   cents first, so it is never more than there is and what the button says is what it spends. A
+   exact micro-dollars. What is left of a budget is kept and shown the same way (amended 2026-12-23: it
+   was cut to whole cents, so $0.02 spent of $0.59 left "$0.56"); under a cent nothing is left, and
+   the amount a screen says is left can always be typed (`aboveLeft`). A
    total of estimates is its tasks' figures added up as they read, on every screen (`rowsTotal`). Every other
    figure is its own, the same on the session's log, the task and Costs, and a line says so when rounding
    makes a list differ from its total (ADR 0131; the log used to share the session's total out over its

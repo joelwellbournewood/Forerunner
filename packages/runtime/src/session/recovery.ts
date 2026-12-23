@@ -26,6 +26,7 @@ import { reviewWaitsFor } from "./review-pending.ts";
 export const INTERRUPTED_STOP_REASON = "interrupted";
 
 import { INTERRUPTED_UPDATE_LEAD, OTHER_COMPUTER_NOT_SEEN_WHAT } from "./recovery-words.ts";
+import { TASK_FILES_EVENT } from "./task-files-event.ts";
 
 export { INTERRUPTED_UPDATE_LEAD };
 
@@ -157,11 +158,20 @@ export function goneComputerStatus(
 export const INTERRUPTED_TASK_REASON = "Forerunner closed while it ran";
 
 /** The session's one-line result after the recovery. */
-export function interruptedSummary(titles: readonly string[]): string {
+export function interruptedSummary(
+  titles: readonly string[],
+  begun: readonly string[] = [],
+): string {
   if (titles.length === 0) return "Interrupted: Forerunner closed while this session ran.";
-  return `Interrupted: Forerunner closed while this session ran. ${namesOf(titles)} ${
-    titles.length === 1 ? "is" : "are"
-  } ready again.`;
+  return `Interrupted: Forerunner closed while this session ran. ${readyAgainWords(titles, begun)}`;
+}
+
+/** '"X" is ready again: its work so far is kept.' (`begun`: the ones with half-done work). */
+export function readyAgainWords(titles: readonly string[], begun: readonly string[]): string {
+  const ready = `${namesOf(titles)} ${titles.length === 1 ? "is" : "are"} ready again`;
+  if (!begun.length) return `${ready}.`;
+  if (titles.length === 1) return `${ready}: its work so far is kept.`;
+  return `${ready}. The work so far on ${namesOf(begun)} is kept.`;
 }
 
 /**
@@ -280,6 +290,11 @@ export interface RecoveryDeps {
    * (the cloud runner) belongs to a run this install never had.
    */
   claimDeviceId?: string | null;
+  /**
+   * ADR 0131: keeps what the task's run had written when the app died in it, for its next run to go
+   * on from, and says which files (`PrTaskExecutor.keepCutShortWork`).
+   */
+  keepCutShortWork?: (task: TaskRow) => Promise<string[]>;
 }
 
 export interface RecoveredSession {
@@ -287,6 +302,8 @@ export interface RecoveredSession {
   tasks: TaskRow[];
   /** w8j-quit-wait: the tasks whose work its runs kept on this computer (`keptHere`). */
   kept: TaskRow[];
+  /** Of `tasks`, the ones with half-done work its next run goes on from (ADR 0131). */
+  begun: TaskRow[];
 }
 
 /** Whether a session row is the intake's planning call (ADR 0055), which has its own close. */
@@ -301,12 +318,12 @@ export function isIntakeSession(s: Pick<SessionRow, "plan">): boolean {
  * the tasks put back. Safe to call on a row that ended meanwhile (it is left as it is).
  */
 export async function endDeadSession(
-  deps: Pick<RecoveryDeps, "store" | "clock">,
+  deps: Pick<RecoveryDeps, "store" | "clock" | "keepCutShortWork">,
   row: SessionRow,
   opts: {
     stopReason: string;
     taskReason: string;
-    summary?: (titles: string[]) => string;
+    summary?: (titles: string[], begun: string[]) => string;
     /** W8-own-4: release only the claims this runtime holds (see RecoveryDeps.claimDeviceId). */
     claimDeviceId?: string | null;
     /**
@@ -390,8 +407,24 @@ export async function endDeadSession(
       if (await reviewWaitsFor(store, t).catch(() => false)) kept.push(t);
     }
   }
+  const begun: { task: TaskRow; files: string[] }[] = [];
+  for (const t of tasks) {
+    if (kept.some((k) => k.id === t.id)) continue;
+    try {
+      const files = (await deps.keepCutShortWork?.(t)) ?? [];
+      if (files.length) begun.push({ task: t, files });
+    } catch (e) {
+      logger.warn("the work of a run cut short was not kept", {
+        taskId: t.id,
+        error: errorMessage(e),
+      });
+    }
+  }
   const titles = tasks.filter((t) => !kept.some((k) => k.id === t.id)).map((t) => t.title);
-  const said = (opts.summary ?? interruptedSummary)(titles);
+  const said = (opts.summary ?? interruptedSummary)(
+    titles,
+    begun.map((b) => b.task.title),
+  );
   const summary = kept.length ? `${said} ${keptHereSentence(kept)}` : said;
   // What the session did before it died (the leftovers of wave 7): the tasks its runs worked on
   // that are done now, and what it spent (the cost ledger's rows for it, else the row's own
@@ -433,6 +466,16 @@ export async function endDeadSession(
     booked && booked.entries > 0 && booked.usd_micro !== fresh.spent_usd_micro
       ? await store.session.update(fresh.id, fresh.version, { spent_usd_micro: booked.usd_micro })
       : fresh;
+  // What each cut run had changed, as the runner says it at a run's end: the session's page lists
+  // it, and the task's next run is told of it.
+  for (const b of begun)
+    await store.event.append(
+      fresh.id,
+      TASK_FILES_EVENT,
+      { taskId: b.task.id, files: b.files } as never,
+      0,
+      opts.stopReason === INTERRUPTED_STOP_REASON ? { createdAt: endedAt } : {},
+    );
   // `paused` and `planned` may move to `stopped` directly; so may `running`.
   const ended = await store.session.setStatus(settled.id, settled.version, "stopped", {
     summary,
@@ -450,6 +493,7 @@ export async function endDeadSession(
       released: tasks.map((t) => ({ taskId: t.id, title: t.title })),
       // The end line's counts and money, as a session that ended by itself says them.
       completed: done.length,
+      ...(begun.length ? { begun: begun.length } : {}),
       spentUsdMicro,
     } as never,
     0,
@@ -464,7 +508,7 @@ export async function endDeadSession(
         error: errorMessage(e),
       }),
   );
-  return { session: ended, tasks, kept };
+  return { session: ended, tasks, kept, begun: begun.map((b) => b.task) };
 }
 
 /** What a session a dead process left did: the tasks it finished, those it put back, its spend. */
@@ -615,13 +659,23 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
     const projectIds = [...new Set(theirs.map((r) => r.session.project_id))];
     const said = [
       ...(titles.length > 0
-        ? [`${namesOf(titles)} ${titles.length === 1 ? "is" : "are"} ready again.`]
+        ? [
+            readyAgainWords(
+              titles,
+              theirs.flatMap((r) => r.begun.map((t) => t.title)),
+            ),
+          ]
         : []),
       ...(kept.length > 0 ? [keptHereSentence(kept)] : []),
     ];
-    const body = `${INTERRUPTED_UPDATE_LEAD} ${
-      said.length > 0 ? said.join(" ") : "Nothing was left half done."
-    }`;
+    const names: string[] = [];
+    for (const id of projectIds) {
+      const name = id ? (await store.project.get(id))?.name : null;
+      if (name) names.push(name);
+    }
+    const on = names.length ? `On ${names.join(" and ")}, ` : "";
+    const nothing = `${on ? "n" : "N"}othing was left half done.`;
+    const body = `${INTERRUPTED_UPDATE_LEAD} ${on}${said.length > 0 ? said.join(" ") : nothing}`;
     const sent = await store.message.send({
       from_agent_id: deps.principalId,
       to_human_id: deps.humanId,

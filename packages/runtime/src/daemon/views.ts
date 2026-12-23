@@ -49,6 +49,7 @@ import { TASK_FILES_EVENT } from "../session/peers.ts";
 import { recordPlaceOf } from "../session/person-questions.ts";
 import { type PreparedContext, undoneDependencies } from "../session/prepared-work.ts";
 import { defaultRiskTier } from "../session/project-plan.ts";
+import { promisedTaskIds } from "../session/promise.ts";
 import type { RecordPlace } from "../session/record-words.ts";
 import {
   INTERRUPTED_STOP_REASON,
@@ -359,6 +360,10 @@ export async function projectCard(
     joinedInto: joined ? { text: joined.text, projectId: joined.projectId } : null,
     startsWait,
   });
+  if (statusLine.action?.kind === "start") {
+    const cut = await cutSessionOf(store, p.id);
+    if (cut) statusLine.action = { ...statusLine.action, continues: cut };
+  }
   return {
     id: p.id,
     name: p.name,
@@ -493,7 +498,7 @@ export function tasksWentOnLine(kept: string): string {
  * to the kept project): written at the session's end, untrue once Make one project moved them.
  * U-111: nor its "… keeps its work …; your next Start reviews it …" sentence.
  * L4e-left-8 (l4-github-carried): nor its "Left 5 reviewed pull requests for you to merge." or
- * "... merge by themselves once their checks pass.": the join moved those pull requests too (they
+ * "... merge by themselves once GitHub's checks pass.": the join moved those pull requests too (they
  * wait on the kept project's Overview), and "Its tasks went on in ..." says where.
  */
 export function withoutReadyClause(text: string): string {
@@ -515,7 +520,7 @@ export function withoutReadyClause(text: string): string {
           "",
         )
         .replace(
-          /(?:^|\s)\d+ reviewed pull requests? merges? by (?:itself|themselves) once (?:its|their) checks pass\.(?=\s|$)/g,
+          /(?:^|\s)\d+ reviewed pull requests? merges? by (?:itself|themselves) once (?:its|their|GitHub's) checks pass\.(?=\s|$)/g,
           "",
         )
         .replace(/\s{2,}/g, " ")
@@ -1247,9 +1252,7 @@ export async function crashContinueOf(
   const endedAt = m.created_at;
   if (sessions.some((s) => s.id !== ended.id && s.created_at > endedAt && !isIntakeSession(s)))
     return undefined;
-  // A01 (W8j-mgsk-leftcent): what is left is the amount set less the amount booked, cut to whole
-  // cents; nothing to continue with under a cent. SK-hv-2: the one figure of the session's
-  // wait block and of its continuation (`sessionLeftOf`).
+  // SK-hv-2: the one figure of the session's wait block and of its continuation (`sessionLeftOf`).
   const left = await interruptedLeft(store, ended);
   if (!left) return undefined;
   const { budgetLeft } = left;
@@ -1284,15 +1287,30 @@ export async function interruptedLeft(
     await store.costLedger.sum({ sessionId: ended.id }).catch(() => null),
   );
   if (budgetLeft.usdMicro <= 0) return null;
-  const plan = (ended.plan ?? {}) as { promise?: { taskIds?: unknown } };
-  const promised = plan.promise?.taskIds;
+  const promised = promisedTaskIds(ended);
   const ready = runOrder(await store.task.readyTasks(ended.project_id, { limit: 200 }));
   const own = new Set([
     ...(Array.isArray(handoff.released) ? handoff.released : []),
-    ...(Array.isArray(promised) ? promised : ready.map((t) => t.id)),
+    ...(promised ?? ready.map((t) => t.id)),
   ]);
   const titles = ready.filter((t) => own.has(t.id)).map((t) => t.title);
   return titles.length ? { titles, budgetLeft } : null;
+}
+
+/**
+ * The session Continue beside a project's state goes on with: its newest one, when a crash cut it
+ * and something of it is left. Before the walk of 2026-12-23 that Continue opened a new session
+ * of the project's whole budget, while the Inbox's and the session page's went on with this one.
+ */
+async function cutSessionOf(
+  store: StateStore,
+  projectId: string,
+): Promise<{ sessionId: string; budgetLeft: Money } | null> {
+  const newest = (
+    await store.session.forProject(projectId, { orderBy: "created_at desc", limit: 20 })
+  ).find((s) => !isIntakeSession(s));
+  const left = newest?.ended_at ? await interruptedLeft(store, newest) : null;
+  return newest && left ? { sessionId: newest.id, budgetLeft: left.budgetLeft } : null;
 }
 
 /** What a request's option says on its button (`optionLabel`, `wiring/request-answers.ts`). */

@@ -43,7 +43,6 @@ import {
 } from "../../../testenv/src/provider/messages-api.ts";
 import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts";
 import { readSseStream } from "../src/api/sse.ts";
-import { floorToCents } from "../src/lib/money.ts";
 import { intakeCardOf, intakeCardTotal, personQuestionsOf } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import {
@@ -4569,9 +4568,7 @@ describe("l4-starts-sessions, run L4", () => {
       expect(offered).toMatchObject({ kind: "continue", label: "Continue", projectId });
       const interruptedId = offered?.sessionId ?? "";
       const interrupted = await second.client.session(interruptedId);
-      // A01 (W8j-mgsk-leftcent): what is left is the amount set less the amount booked, cut to whole
-      // cents (before: the USD cap less the USD spent).
-      const left = floorToCents(interrupted.budgetCap.usdMicro - interrupted.spent.usdMicro);
+      const left = interrupted.budgetCap.usdMicro - interrupted.spent.usdMicro;
       expect(offered?.budgetLeft?.usdMicro).toBe(left);
       // F102 (ADR 0131): its own page offers the same Continue (before: "Interrupted: ..." with
       // no button, and Start on the Overview was the only way on).
@@ -4630,9 +4627,7 @@ describe("l4-starts-sessions, run L4", () => {
       });
       expect(again.result, JSON.stringify(again)).toBe("started");
       expect(again.session?.budgetCap.usdMicro).toBe(
-        floorToCents(
-          interrupted.budgetCap.usdMicro - interrupted.spent.usdMicro - spentByContinuation,
-        ),
+        interrupted.budgetCap.usdMicro - interrupted.spent.usdMicro - spentByContinuation,
       );
       await ended(second.client, again.session?.id ?? "", "the second continuation");
     } finally {

@@ -54,6 +54,7 @@ import {
   closeNotOpenSentence,
   pullRequestClosedSentence,
 } from "./pull-request-close-words.ts";
+import { putBackTitle, takeOutTitle } from "./take-out-words.ts";
 
 /**
  * Where a repository project's work is, for the person (core-experience design §3.4 "Your
@@ -230,12 +231,17 @@ export interface DocsPullRequestFact {
   title: string;
 }
 
+/** The pull requests no task's merge record speaks for: Merge merges them as they are. */
+const AS_IS = ["docs", "take_out", "put_back"] as const;
+
+type OpenTakeOuts = Awaited<ReturnType<TaskTakeOut["openOf"]>>;
+
 /**
  * U-105 (F15): a pull request merged as it is with the app's Merge (Forerunner's docs, or a
  * take-out): no merge record keeps it (ADR 0111), so this does, with when it merged.
  */
 export interface MergedAsIsFact extends DocsPullRequestFact {
-  kind: "docs" | "take_out";
+  kind: "docs" | "take_out" | "put_back";
   at: string;
 }
 
@@ -426,7 +432,7 @@ function mergeOfRecord(
       return {
         state: "waiting_checks",
         canMerge: false,
-        sentence: record.sentence.trim() || `${prName(pr)} merges when its checks pass.`,
+        sentence: record.sentence.trim() || `${prName(pr)} merges once GitHub's checks pass.`,
         ...none,
       };
     default:
@@ -596,8 +602,8 @@ export class ProjectPullRequests {
       for (const x of Array.isArray(raw.merged) ? raw.merged : []) {
         const base = fact(x);
         const o = x as Partial<MergedAsIsFact>;
-        if (base && (o.kind === "docs" || o.kind === "take_out") && typeof o.at === "string")
-          merged.push({ ...base, kind: o.kind, at: o.at });
+        const kind = AS_IS.find((k) => k === o.kind);
+        if (base && kind && typeof o.at === "string") merged.push({ ...base, kind, at: o.at });
       }
       return { waiting, merged };
     } catch {
@@ -662,12 +668,13 @@ export class ProjectPullRequests {
    * and the chat say it is merged before the Overview lists again.
    */
   private keepMergedAsIs(projectId: string, row: ProjectPullRequestView): void {
-    if (row.kind !== "docs" && row.kind !== "take_out") return;
+    const kind = AS_IS.find((k) => k === row.kind);
+    if (!kind) return;
     const was = this.docsFacts(projectId);
     const at = this.deps.now?.() ?? new Date().toISOString();
     const merged = [
       ...was.merged.filter((m) => m.url !== row.url),
-      { number: row.number, url: row.url, title: row.title, kind: row.kind, at },
+      { number: row.number, url: row.url, title: row.title, kind, at },
     ].slice(-MERGED_AS_IS_KEPT);
     this.keepDocsWaiting(
       projectId,
@@ -780,8 +787,8 @@ export class ProjectPullRequests {
         });
       });
     const takingOut = takeOuts
-      ? await takeOuts.openOf(project.id).catch(() => new Map<number, MergeRecordRow>())
-      : new Map<number, MergeRecordRow>();
+      ? await takeOuts.openOf(project.id).catch((): OpenTakeOuts => new Map())
+      : (new Map() as OpenTakeOuts);
     for (const pr of [...prs].sort((a, b) => a.number - b.number)) {
       const rule = blockedBy.get(pr.base.ref) ?? null;
       const ruleSentence = rule ? rule(pr.number) : null;
@@ -791,9 +798,9 @@ export class ProjectPullRequests {
         const of = byId.get(takeOut.task_id);
         const clicked = this.docs.get(pr.htmlUrl);
         rows.push({
-          kind: "take_out",
+          kind: takeOut.back ? "put_back" : "take_out",
           taskId: takeOut.task_id,
-          title: of ? `Take out: ${of.title}` : pr.title,
+          title: of ? (takeOut.back ? putBackTitle : takeOutTitle)(of.title) : pr.title,
           number: pr.number,
           url: pr.htmlUrl,
           branch: pr.head.ref,
@@ -1228,7 +1235,7 @@ export class ProjectPullRequests {
             ? `${prName(number)} is being merged.`
             : `${prName(number)} cannot be merged here: merge it on GitHub.`),
       );
-    if (row.kind === "docs" || row.kind === "take_out") {
+    if (AS_IS.some((k) => k === row.kind)) {
       // F18 (U-107, rounds 3 and 4): Forerunner's own docs pull request that clashes with the
       // default branch (GitHub's answer waited for while it is still "unknown"), or that adds a
       // doc a started task writes, is rebuilt on the default branch first (its head is
@@ -1292,12 +1299,12 @@ export class ProjectPullRequests {
         if (out.status === "merged") {
           this.docs.delete(row.url);
           this.keepMergedAsIs(project.id, row);
-          // merged-actions: the task's row reads "Taken out in #9".
-          if (row.kind === "take_out") await this.deps.takeOuts?.merged(project.id, row.number);
+          // merged-actions: the task's row reads "Taken out in #9", or its work is back.
+          if (row.kind !== "docs") await this.deps.takeOuts?.merged(project.id, row.number);
         } else
           this.docs.set(row.url, {
             state: "left_to_you",
-            // F18 round 5: nothing merges it when its checks pass (it has no task to retry).
+            // F18 round 5: nothing merges it once GitHub's checks pass (it has no task to retry).
             // Round 6: kept until the next press, so its words stay true once the checks end.
             sentence:
               out.status === "checks_pending" ? docsChecksRunningSentence(number) : out.sentence,

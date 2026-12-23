@@ -992,7 +992,14 @@ export async function sessionTasksView(
       title: t.title,
       projectId: t.project_id,
       here: here.words,
-      now: here.key !== null && display.key === here.key ? null : display.label,
+      // Done here, and what became of it since: "now: Merged", "now: Accepted · waiting for you to
+      // merge" (the walk of 2026-12-23, point 12: plain "Done" while its work waited for a Merge).
+      now:
+        here.key !== null &&
+        display.key === here.key &&
+        (here.key !== "done" || display.label === "Done")
+          ? null
+          : display.label,
       spent,
       // fixup-w8-carried-tail (W8d-left-20's sibling, design section 5 rule 5): a task this
       // session spent nothing on shows no figure (before, "$0.00" on the row of a task that

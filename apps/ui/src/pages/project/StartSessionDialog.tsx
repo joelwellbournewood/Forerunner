@@ -1,4 +1,4 @@
-import { monthRefusalSentence } from "@forerunner/runtime/daemon/month-words";
+import { aboveLeft, monthRefusalSentence } from "@forerunner/runtime/daemon/month-words";
 import { oversizedPlanClause } from "@forerunner/runtime/daemon/oversize-words";
 import { opensAlsoSentence, opensWaitingSentence } from "@forerunner/runtime/session/github-wait";
 import { type FormEvent, useEffect, useState } from "react";
@@ -320,7 +320,7 @@ export function budgetProblem(text: string, monthLeft: MoneyLike | null): string
   // W15B-16: dollars with two decimals (design §5 rule 7), never "$0".
   if (usd <= 0) return "The budget must be more than $0.00.";
   // w8g-start-money (W8f-left-30): the daemon's own refusal, with what to do.
-  if (monthLeft && usd > monthLeft.usdMicro)
+  if (monthLeft && aboveLeft(usd, monthLeft.usdMicro))
     return monthRefusalSentence(usdWords(monthLeft.usdMicro));
   return null;
 }
@@ -329,7 +329,8 @@ export function budgetProblem(text: string, monthLeft: MoneyLike | null): string
  * w8j-start-truth (W8i-ma-prefillwait): the budget field's first hint sentence (with its space),
  * true of what the field holds: the default while it is being filled in ("Filling in the
  * project's default…"), filled in, emptied by the person (the session then runs with it) or
- * beside another figure typed. Continue's figure is filled in at once and is all it goes on with.
+ * beside another figure typed. Continue's figure is filled in at once; the person can set another
+ * (the walk of 2026-12-23: it was dropped in silence).
  */
 export function budgetHint(o: {
   continues: boolean;
@@ -340,10 +341,10 @@ export function budgetHint(o: {
   const empty = !o.budget.trim();
   if (o.continues)
     return empty
-      ? "Left empty, it goes on with what is left of that session's budget, never more. "
-      : o.touched
-        ? "It goes on with what is left of that session's budget, never more. "
-        : "What is left of that session's budget is filled in: it goes on with that, never more. ";
+      ? "Left empty, it goes on with what is left of that session's budget. "
+      : o.touched && o.filledUsd !== null
+        ? `${usdWords(o.filledUsd)} is left of that session's budget. `
+        : "What is left of that session's budget is filled in. ";
   if (!o.touched)
     return empty ? "Filling in the project's default… " : "The project's default is filled in. ";
   if (empty) return "Left empty, the session runs with the project's default. ";
@@ -416,8 +417,10 @@ export function StartSessionDialog({
   const budgetUsdMicro = typedUsd !== null && typedUsd > 0 ? typedUsd : undefined;
   const check = useAsync(
     (signal) =>
-      open ? client.startCheck(projectId, { budgetUsdMicro }, signal) : Promise.resolve(null),
-    [client, projectId, open, budgetUsdMicro, checkTick],
+      open
+        ? client.startCheck(projectId, { budgetUsdMicro, continues: continues?.sessionId }, signal)
+        : Promise.resolve(null),
+    [client, projectId, open, budgetUsdMicro, checkTick, continues?.sessionId],
   );
   const data = check.data;
   // The real default, filled in once it is known (design §3.6: "$5.00", never a hidden one).

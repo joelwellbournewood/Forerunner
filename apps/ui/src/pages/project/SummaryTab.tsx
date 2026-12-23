@@ -535,6 +535,7 @@ function SummaryCard({
           card={project}
           changed={changed}
           onOtherRows={onOtherRows}
+          onMoved={summary.reload}
         />
       ) : project?.folder ? (
         <section aria-labelledby="files-title" data-testid="your-files">
@@ -840,7 +841,7 @@ function ResearchReads({ projectId, project }: { projectId: string; project?: Pr
  * over its PRs, and no PR is listed under a check it did not get. Review (2026-11-02): every PR
  * read "Reviewed by the critic.", Forerunner's status and plan-docs PRs too.
  */
-type PrGroup = "critic" | "rebuilt" | "you" | "not-reviewed" | "docs" | "take-out";
+type PrGroup = "critic" | "rebuilt" | "you" | "not-reviewed" | "docs" | "take-out" | "put-back";
 const PR_GROUPS: { key: PrGroup; label: string }[] = [
   { key: "critic", label: "Reviewed by the critic" },
   // L4-github-124 (c): rebuilt without a closed pull request it built on; its review read work
@@ -851,10 +852,12 @@ const PR_GROUPS: { key: PrGroup; label: string }[] = [
   { key: "docs", label: "Forerunner's docs, merge them when you like" },
   // merged-actions: "Take this work out" opened these; Merge takes the work out of main.
   { key: "take-out", label: "Taking work out: merging one removes that work from main" },
+  { key: "put-back", label: "Putting work back: merging one brings that work back into main" },
 ];
 
 function groupOf(pr: ProjectPullRequestView): PrGroup {
   if (pr.kind === "take_out") return "take-out";
+  if (pr.kind === "put_back") return "put-back";
   if (pr.kind === "docs") return "docs";
   if (pr.rebuilt) return "rebuilt";
   if (pr.review === "critic") return "critic";
@@ -884,6 +887,7 @@ function RepositoryFiles({
   card,
   changed,
   onOtherRows,
+  onMoved,
   pollMs = MERGE_POLL_MS,
 }: {
   projectId: string;
@@ -893,6 +897,8 @@ function RepositoryFiles({
   card: ProjectCard;
   changed: string[];
   onOtherRows?: (rows: ProjectPullRequestView[]) => void;
+  /** A listed pull request went or its merge moved: Last result names what merged since. */
+  onMoved: () => void;
   pollMs?: number;
 }) {
   const client = useClient();
@@ -903,6 +909,15 @@ function RepositoryFiles({
   const { reload } = prs;
   // W8i-f3-doubleread: only when the version changes, not as the list opens.
   useReloadOnChange(version, reload);
+  useReloadOnChange(
+    prs.data
+      ? JSON.stringify([
+          prs.data.waiting.map((w) => [w.number, w.merge?.state]),
+          prs.data.closed?.map((x) => x.number),
+        ])
+      : "",
+    onMoved,
+  );
   // fixup-w8-github-feed (W8-feed-4): the block's read of GitHub changed: read the rows again.
   useEffect(() => {
     const on = (e: Event) => {

@@ -29,6 +29,7 @@ export function HomePage() {
   const { projects, projectsLoaded, connection } = useUiState((s) => s);
   const shell = useShell();
   const [starting, setStarting] = useState<ProjectCardView | null>(null);
+  const cut = starting?.statusLine?.action?.continues;
 
   return (
     <section aria-labelledby="home-title" className="space-y-6">
@@ -77,7 +78,12 @@ export function HomePage() {
         </ul>
       </div>
       {starting ? (
-        <StartSessionDialog open onClose={() => setStarting(null)} projectId={starting.id} />
+        <StartSessionDialog
+          open
+          onClose={() => setStarting(null)}
+          projectId={starting.id}
+          {...(cut ? { continues: { sessionId: cut.sessionId, budget: cut.budgetLeft } } : {})}
+        />
       ) : null}
     </section>
   );

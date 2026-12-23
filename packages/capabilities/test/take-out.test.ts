@@ -176,11 +176,10 @@ describe("taking merged work out by the way it was merged (merged-actions)", {
     // A pull request still open, and an unrelated commit on main named as its merge.
     const { pr, task } = await pullRequest("unrelated", [{ "u.ts": "export const u = 1;\n" }]);
     const other = await host.seedCommit(REPO, { "other.md": "other\n" }, "other work", "main");
-    expect(await takeOut(task, pr.number, other.sha, pr.head.sha)).toEqual({
-      kind: "unknown_shape",
-    });
+    const unknown = { kind: "unknown_shape", number: pr.number };
+    expect(await takeOut(task, pr.number, other.sha, pr.head.sha)).toEqual(unknown);
     // Without the pull request's commits a one-parent merge cannot be told apart either.
-    expect(await takeOut(task, pr.number, other.sha, null)).toEqual({ kind: "unknown_shape" });
+    expect(await takeOut(task, pr.number, other.sha, null)).toEqual(unknown);
     // A commit that is not on main at all.
     expect(await takeOut(task, pr.number, pr.head.sha, pr.head.sha)).toEqual({
       kind: "not_in_main",
@@ -224,7 +223,79 @@ describe("taking merged work out by the way it was merged (merged-actions)", {
       const files = await hostGit("ls-tree", "--name-only", "main");
       expect(files).toContain("menu.ts");
       expect(files).not.toContain("footer.ts");
-    } else expect(out).toEqual({ kind: "unknown_shape" });
+    } else expect(out).toEqual({ kind: "unknown_shape", number: pr.number });
     expect(await hostGit("ls-tree", "--name-only", "main")).toContain("menu.ts");
+  });
+
+  describe("lines beside each other (the walk of 2026-12-23, point 7)", () => {
+    /** A pull request merged into main, its files replaced as main has them now. */
+    async function merged(
+      name: string,
+      commits: Record<string, string>[],
+      method: "merge" | "squash" | "rebase" = "merge",
+    ) {
+      const { pr, task } = await pullRequest(name, commits);
+      const m = await gh.mergePullRequest(REPO, pr.number, { method, sha: pr.head.sha });
+      expect(m.merged).toBe(true);
+      return {
+        pr,
+        task,
+        sha: m.sha ?? "",
+        out: () => takeOut(task, pr.number, m.sha ?? "", pr.head.sha),
+      };
+    }
+    const onMain = (file: string) => hostGit("show", `main:${file}`);
+
+    it.each(["merge", "squash", "rebase"] as const)(
+      "a list three tasks each added a line to: the middle one's comes out alone, %s-merged",
+      async (method) => {
+        const list = `list-${method}.md`;
+        const first = await merged(`${method}-l1`, [{ [list]: "# List\r\n- one\r\n" }]);
+        const second = await merged(
+          `${method}-l2`,
+          [
+            { [list]: "# List\r\n- one\r\n- two\r\n" },
+            { [list]: "# List\r\n- one\r\n- two\r\n- two and a half\r\n", [`${method}.ts`]: "2\n" },
+          ],
+          method,
+        );
+        const third = await merged(`${method}-l3`, [
+          { [list]: "# List\r\n- one\r\n- two\r\n- two and a half\r\n- three\r\n" },
+        ]);
+        const branches = (await gh.listBranches(REPO)).length;
+        const main = await hostGit("rev-parse", "main");
+        // Asked first what it would do: nothing is pushed, and no clone stays.
+        const { pr, task, sha } = second;
+        const dry = await exec.takeOut({
+          ...{ task, number: pr.number, mergeSha: sha, headSha: pr.head.sha, dry: true },
+          branch: "fr/never",
+        });
+        expect(dry).toMatchObject({ kind: "fits", files: [list, `${method}.ts`] });
+        expect((await gh.listBranches(REPO)).length).toBe(branches);
+        expect(await hostGit("rev-parse", "main")).toBe(main);
+        expect(existsSync(cloneOf(task))).toBe(false);
+
+        const out = await second.out();
+        expect(out).toMatchObject({ kind: "pushed", later: [third.sha] });
+        if (out.kind !== "pushed") return;
+        await mergeTakeOut(out.branch, "Take out: two");
+        expect((await onMain(list)).split("\r\n")).toEqual(["# List", "- one", "- three"]);
+        expect(await hostGit("ls-tree", "--name-only", "main")).not.toContain(`${method}.ts`);
+        // The file is the first one's: later lines are in it, so it does not go by itself.
+        expect(await first.out()).toMatchObject({ kind: "conflict", files: [list] });
+      },
+    );
+
+    it("of the later changes only those on the same lines are said to be in the way", async () => {
+      const page = (...lines: string[]) => ({ "way.txt": `${lines.join("\n")}\n` });
+      await host.seedCommit(REPO, page("a", "b", "c", "d"), "a page", "main");
+      const work = await merged("way", [page("a", "B", "c", "d")]);
+      await merged("way-beside", [page("a", "B", "c, see c", "d")]);
+      const same = await merged("way-same", [page("a", "B and more", "c, see c", "d")]);
+      await merged("way-after", [page("a", "B and more", "c, see c", "d", "e")]);
+      expect(await work.out()).toEqual({
+        ...{ kind: "conflict", files: ["way.txt"], later: [same.sha] },
+      });
+    });
   });
 });

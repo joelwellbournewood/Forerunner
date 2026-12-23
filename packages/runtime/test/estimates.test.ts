@@ -1,6 +1,7 @@
 import { ForerunnerError, SimulatedClock } from "@forerunner/platform";
 import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { tooSmallLine } from "../src/daemon/oversize-words.ts";
 import {
   boundedPlanEstimate,
   DEFAULT_COLD_START_BUDGET_SHARE,
@@ -1217,6 +1218,38 @@ describe("d1109-oversize-start, run C: a task that resumes from kept work is pla
         [over.id, whole],
       ]),
     );
+  });
+
+  // The walk of 2026-12-23: a session of $0.05 was said to be enough, and its run stopped before
+  // its first step.
+  it("the Start check names a session budget no step fits, once, and the amount that is enough", async () => {
+    const w = await world();
+    worlds.push(w);
+    const first = await taskWithRuns(w, []);
+    const second = await taskWithRuns(w, []);
+    for (const t of [first, second])
+      await w.store.task.patch(t.id, { est_cost_usd_micro: usd(0.01), budget_usd_micro: 0 });
+    const deps = {
+      store: w.store,
+      reviewCallUsdMicro: async () => ({ worstUsdMicro: usd(0.02) }),
+      firstStepUsdMicro: async () => usd(0.06),
+    };
+    const check = await startCheck(deps, w.project, usd(0.05));
+    expect(check.tooSmall?.map((t) => [t.taskId, t.of])).toEqual([[first.id, "session"]]);
+    expect(tooSmallLine(check.tooSmall?.[0] as never)).toBe(
+      // Three steps and the review's call, with a fifth of the session kept for its end.
+      `This session's budget of $0.05 is too small to start "${first.title}" with. It needs about $0.25.`,
+    );
+    expect((await startCheck(deps, w.project, usd(0.25))).tooSmall).toEqual([]);
+    // A task's own budget counts what it spent before.
+    await w.store.task.patch(first.id, {
+      budget_usd_micro: usd(0.3),
+      actual_cost_usd_micro: usd(0.26),
+    });
+    const own = (await startCheck(deps, w.project, usd(5))).tooSmall ?? [];
+    expect(own.map(tooSmallLine)).toEqual([
+      `"${first.title}": what is left of its budget of $0.30 is too small to go on with. It needs about $0.46 in all.`,
+    ]);
   });
 });
 

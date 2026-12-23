@@ -53,6 +53,7 @@ import {
   appDirs,
   type Clock,
   currentPlatform,
+  type ErrorCode,
   errorMessage,
   ForerunnerError,
   join,
@@ -349,6 +350,7 @@ import {
   startsByItself,
   startsByItselfFor,
 } from "../session/prepared-work.ts";
+import { promisedTaskIds } from "../session/promise.ts";
 import { pushUnfinishedOf } from "../session/push-unfinished.ts";
 import { lapseClaims, recoverInterruptedSessions } from "../session/recovery.ts";
 import {
@@ -534,6 +536,7 @@ import {
   writeInstallHumanRecord,
 } from "./identity.ts";
 import { type JoinDeps, joinRefusal, togetherJoinRefusal } from "./join-preview.ts";
+import { leftToGoOnWith } from "./left-money.ts";
 import { oversizedWarning } from "./oversize-view.ts";
 import { planFiguresOf, planTaskViews } from "./plan-tasks.ts";
 import { isIntakeSession } from "./project-status.ts";
@@ -554,7 +557,12 @@ import { type ComposedSandbox, composeSandbox, installMark } from "./sandbox-wir
 import { ShellPresence } from "./shells.ts";
 import { busyHere, startBlocked as startBlockedReason } from "./start-blocked.ts";
 import { createStartGate, type GatePassed, type StartGate } from "./start-gate.ts";
-import { FOLDER_BACK_LATER_WORDS, folderPartlyBackWords } from "./take-out-words.ts";
+import {
+  byHandYes,
+  FOLDER_BACK_LATER_WORDS,
+  folderPartlyBackWords,
+  type TakeOutTask,
+} from "./take-out-words.ts";
 import { credentialWaitRow, monthStopOf } from "./task-display.ts";
 import { fileTools } from "./tools.ts";
 import { requestContexts, requestViews } from "./views.ts";
@@ -1037,7 +1045,12 @@ export interface RuntimeApp {
    * ones left out for budget and the ones waiting on another task, priced and cut as the
    * runner does, with the cap a start without a budget gets (the project's session cap).
    */
-  startCheck(projectId: string, budgetUsdMicro?: number): Promise<StartCheck>;
+  startCheck(
+    projectId: string,
+    budgetUsdMicro?: number,
+    /** A start that goes on with a session, or is for some tasks only (`StartRequest`). */
+    of?: Pick<StartRequest, "continues" | "taskIds">,
+  ): Promise<StartCheck>;
   /**
    * w8g-start-tail (W8g-sm2-holdgone): the project's accepted tasks whose work was kept here for
    * GitHub (`PR_WAITS_REASON`) but whose task folder keeps it no more (the executor's
@@ -3424,7 +3437,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         return project ? linkedFolderHold(project, { data: dirs.data }) : null;
       },
       folderSteps: writers,
-      folderWorkIs: (taskId, state) => store.task.setFolderWork(taskId, state),
+      folderWorkIs: (taskId, state, left) => store.task.setFolderWork(taskId, state, left),
       worktreeRoot: dirs.worktrees,
       token: githubTokenNow,
       identity: gitIdentity,
@@ -3448,14 +3461,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       beforeBranch: (task): Promise<void> => docsRepair.beforeTaskBranch(task),
     });
   const executor = prExecutor(true);
-  // merged-copy: a run's Local only copy the app left when it closed or crashed during the run
-  // is copied back now, before any session starts.
-  try {
-    // U-114: into each project's own Local only folder only (`localOnlyFor` above).
-    await executor.recoverLocalOnly();
-  } catch (e) {
-    logger.warn("Local only copies not recovered at the start", { error: errorMessage(e) });
-  }
   // W1 (ADR 0127): what a run the app died in left in a project's folder is kept as that task's
   // work now, before the person or another task changes the folder further.
   for (const project of await store.project.list()) {
@@ -3511,6 +3516,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     token: githubTokenNow,
     identity: gitIdentity,
   });
+  // merged-copy: a run's Local only copy the app left when it closed or crashed during the run is
+  // copied back now, before any session starts: into each project's own Local only folder only
+  // (U-114, `localOnlyFor` above, which asks `docs`).
+  await executor
+    .recoverLocalOnly()
+    .catch((e: unknown) =>
+      logger.warn("Local only copies not recovered at the start", { error: errorMessage(e) }),
+    );
   // w8-status-write (ADR 0122; the owner's status design of 2026-11-02): one pinned status issue
   // per project, this install's own comment on it. The writer is this runtime's device row (made
   // further down: `registerDevice` holds whenever the board is wired) and the token's login; it
@@ -3920,6 +3933,28 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // merged-actions: "Take this work out" on a merged task (POST /tasks/:id/take-out): a branch
   // from main that reverts its merge by the way it was merged, with a pull request that names
   // the tasks that built on it; the PR executor does the git, in a clone of its own.
+  const aboutByHand = (task: TaskRow, work: TakeOutTask): string => {
+    const { usdMicro } = estimates.estimate({
+      specialist: task.specialist ?? null,
+      risk_tier: task.risk_tier,
+      est_cost_usd_micro: 0,
+      budget_usd_micro: 0,
+      outcome: work.outcome,
+      acceptance_criteria: work.criteria,
+    });
+    return aboutUsd(usdMicro);
+  };
+  const byHandTask = (task: TaskRow, work: TakeOutTask) => ({
+    name: "task.create",
+    params: {
+      title: work.title,
+      outcome: work.outcome,
+      acceptance_criteria: work.criteria,
+      ...(task.specialist ? { specialist: task.specialist } : {}),
+      takes_out: task.id,
+      project: task.project_id,
+    },
+  });
   const takeOut = new TaskTakeOut({
     store,
     host: gitHost,
@@ -3959,20 +3994,36 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         { ...proposalTurn(task.project_id), source: "text", recordsRead: true },
         { actor: { kind: "agent", id: principal.id } },
       );
-      const r = await commands.executor.execute({
-        name: "task.create",
-        params: {
-          title: work.title,
-          outcome: work.outcome,
-          acceptance_criteria: work.criteria,
-          ...(task.specialist ? { specialist: task.specialist } : {}),
-        },
-        ctx,
-      });
+      const r = await commands.executor.execute({ ...byHandTask(task, work), ctx });
       if (r.status === "refused") logger.warn("take-out task not asked for", { reason: r.reason });
-      return r.status === "pending" ? "asked" : null;
+      if (r.status !== "pending") return null;
+      // Its Yes says that it adds a task, and about what that costs (the walk of 2026-12-23).
+      const row = await store.humanRequest.get(r.pendingId);
+      if (row?.change_card)
+        await store.humanRequest.patch(row.id, {
+          change_card: { ...row.change_card, yes: byHandYes(aboutByHand(task, work)) },
+        });
+      return "asked";
+    },
+    about: aboutByHand,
+    // The walk of 2026-12-23: the question before it offers the same task, made on the click.
+    addTask: async (task, work) => {
+      const r = await commands.execute(
+        byHandTask(task, work),
+        { ...proposalTurn(task.project_id), wordsUsed: `Take out: ${task.title}` },
+        { confirmation: { kind: "tap", by: { kind: "human", id: human.id } } },
+      );
+      if (r.status !== "done" && r.status !== "partial")
+        throw new ForerunnerError(
+          (r.code ?? "validation") as ErrorCode,
+          r.reason ?? "the task was not added",
+        );
+      return { sentence: r.sentence ?? "" };
     },
   });
+  merge.onMerged(({ task, record }) =>
+    takeOut.doneByHand(task, { number: record.pr_number, url: record.pr_url }),
+  );
   // merged-copy: the copy follows every merge (a session's, a retry's, Merge in the app, one
   // the watcher saw on GitHub).
   merge.onMerged(({ task }) => refreshProjectCopy(task.project_id));
@@ -5169,9 +5220,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const startCheckNow = async (
     projectId: string,
     budgetUsdMicro?: number,
-    opts: { skillsWaitMs?: number } = {},
+    opts: { skillsWaitMs?: number } & Pick<StartRequest, "continues" | "taskIds"> = {},
   ) => {
     const project = await store.project.mustGet(projectId);
+    const earlier = opts.continues ? await store.session.get(opts.continues) : undefined;
+    const taskIds = opts.taskIds ?? promisedTaskIds(earlier);
     // w8i-tests-carried (W8h-st5-ba7): every start check (the dialog, POST /sessions, chat, the
     // phone, the bar) prices with the learned state a restart would fold.
     await refreshEstimates();
@@ -5179,7 +5232,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await skillsReadForPrice(project.id, opts.skillsWaitMs ?? LIST_WAIT_MS);
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
     await forgetGoneKeptWork(project.id);
-    const cap = budgetUsdMicro ?? sessionCapNow(project.settings);
+    const cap =
+      budgetUsdMicro ??
+      (earlier && (await leftToGoOnWith(store, earlier)).usdMicro) ??
+      sessionCapNow(project.settings);
     return startCheck(
       {
         store,
@@ -5188,6 +5244,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         sandbox: sandbox.gate,
         // C4b-left-5: one critic call's worst case, as the runner keeps room for it.
         reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
+        firstStepUsdMicro: async (task) =>
+          (await nextRunProbe.firstStepAtStart(task, agent.id, 0, { ownerHumanId: human.id }))
+            ?.worstUsdMicro ?? null,
         // W8h-od3-estimate: a kept review is priced at its review part only where its work is.
         reviewWorktreeHere: (task) => executor.reviewWorktreeHere(task),
         // fixup-w8g-start-tail (review blocking 1): a waiting pull request is promised only on
@@ -5215,6 +5274,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       project.id,
       cap,
+      undefined,
+      taskIds ? new Set(taskIds) : null,
     );
   };
   /**
@@ -5234,6 +5295,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           projectId: req.projectId,
           ...(budget ? { budgetUsdMicro: budget } : {}),
           ...(req.continues ? { continues: req.continues } : {}),
+          ...(req.taskIds ? { taskIds: req.taskIds } : {}),
         },
         opts,
       );
@@ -5331,6 +5393,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // S-1: who asked is on the session's event and plan (the Sessions list words it).
         ...(startByOf(req) ? { by: startByOf(req) } : {}),
         ...(req.continues ? { continues: req.continues } : {}),
+        ...(req.taskIds ? { taskIds: req.taskIds } : {}),
         budgetCapUsdMicro: budgetUsdMicro,
         // The approved plan's id from the inbox answer (`syncPlanApprovals`); never a bare true.
         ...(req.planApproved ? { planApproved: req.planApproved } : {}),
@@ -6566,8 +6629,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // sk-carried-nc (W8j-rvpw-floorpaths): with the amount set, the one amount-first check.
     // U-112 (W8j-stf-startgate): a start pressed never waits for GitHub's first skills read; the
     // session reads them once its row is written, and says so while GitHub answers.
-    startCheck: (projectId, budgetUsdMicro) =>
-      startCheckNow(projectId, budgetUsdMicro, { skillsWaitMs: 0 }),
+    startCheck: (projectId, budgetUsdMicro, of) =>
+      startCheckNow(projectId, budgetUsdMicro, { ...of, skillsWaitMs: 0 }),
     sessionCapOf: (project) => sessionCapNow(project.settings),
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
@@ -8043,6 +8106,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // W8e-left-26: only this install's rows end as interrupted.
         deviceId: claimHolder.deviceId,
         isLive: (sessionId) => kill.activeCount({ sessionId }) > 0,
+        keepCutShortWork: (task) => executor.keepCutShortWork(task),
       }).catch((e: unknown) => {
         logger.warn("interrupted sessions not ended", { error: errorMessage(e) });
       });
@@ -8250,7 +8314,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     runner,
     // The cap is the one `runSession` gives a start without a budget; the pricing is the
     // composed planner's (`StaticPlanner(500_000, estimates)`).
-    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+    startCheck: (projectId, budgetUsdMicro, of) => startCheckNow(projectId, budgetUsdMicro, of),
     forgetGoneKeptWork: (projectId) => forgetGoneKeptWork(projectId),
     get startGate() {
       return startGateNow();

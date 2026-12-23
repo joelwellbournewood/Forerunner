@@ -2361,7 +2361,7 @@ describe("the UI client against the real daemon: a task that stops waits on one 
     expect(card?.choices?.map((c) => [c.label, c.explain, c.tone])).toEqual([
       [
         "Continue ($0.13 more)",
-        "Adds $0.13 to its budget and starts a session that goes on from where it stopped.",
+        "Adds $0.13 to its budget and goes on with the session it paused in, on what that had left.",
         "primary",
       ],
       ["Cancel task", "Drops it.", "danger"],
@@ -6561,7 +6561,8 @@ describe("d1109-selftasks-run, run C", () => {
         title: "Quote page: the agent suggests 2 changes to the tasks",
         // fixup-l4-selftasks-chat (L4-selftasks-129): why it asks first is said in the body; the
         // list holds the changes only.
-        body: `The coder's report on "Create the page in index.html" says: "'Style the page' is two jobs, the layout and the colours". ${ASKS_LINE} Nothing changes until you say yes.`,
+        // The walk of 2026-12-23, point 9: each change's own reason, not a line of a report.
+        body: `The agent's reasons: "[stand-in model] The report of 'Create the page in index.html' says it is two jobs"; "[stand-in model] Nothing checks that the links work". ${ASKS_LINE} Nothing changes until you say yes.`,
         details: [SPLIT_LINE, ADD_LINE],
         options: ["Make these changes", "Keep the tasks"],
         choices: [
@@ -7220,13 +7221,29 @@ describe("l4-selftasks-check, run L4", () => {
       );
       // fixup-l4-selftasks-chat (L4-selftasks-129): why it asks first is in the body.
       expect(card?.why).toBe(
-        'The agent\'s check noted: "Please confirm the phone number on contact.html". Asks you first: "Write the FAQ" is a task you added or changed yourself. Nothing changes until you say yes.',
+        `The agent's reason: "[stand-in model] The report says when 'Write the FAQ' is done". The agent's check also noted, apart from this: "Please confirm the phone number on contact.html". Asks you first: "Write the FAQ" is a task you added or changed yourself. Nothing changes until you say yes.`,
       );
       expect(card?.steps).toHaveLength(1);
       expect(card?.steps[0]).toBe(
         'Change "Write the FAQ": what done looks like to "The FAQ links to contact.html" and the criteria to "faq.html exists; the FAQ links to contact.html".',
       );
       expect(JSON.stringify(card)).not.toMatch(/line of the coder's report/i);
+
+      // The walk of 2026-12-23, point 9: the session went on and did that very task before the
+      // answer. It says so, and the answer is no decision about the project.
+      const faq = async () =>
+        (await a.client.tasks(project.id)).find((t) => t.title === "Write the FAQ");
+      expect((await faq())?.status).toBe("done");
+      const before = await a.client.changes({ projectId: project.id });
+      const answered = await a.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: card?.options[0],
+      });
+      expect(answered.outcome).toBe(
+        'Too late: "Write the FAQ" is done already, so nothing changed. Redo it to have it changed.',
+      );
+      expect(await a.client.changes({ projectId: project.id })).toHaveLength(before.length);
+      expect(await a.client.decisions(project.id)).toEqual([]);
     } finally {
       await a.rt.close();
     }
@@ -7286,7 +7303,7 @@ describe("l4-selftasks-check, run L4", () => {
           (r.changeCard as { key?: unknown } | null)?.key === "task_proposal",
       );
       expect(card?.why).toBe(
-        `The coder's report on "Add a word-count CLI in wc.js" says: "nothing checks the README's usage section, for the writer-marketing". Asks you first: no task of Word count is for the writer yet. Nothing changes until you say yes.`,
+        `The agent's reason: "[stand-in model] Nothing checks the README's usage section". Asks you first: no task of Word count is for the writer yet. Nothing changes until you say yes.`,
       );
       // fixup-l4-selftasks-chat (L4-selftasks-129): the reason is no line of the change list.
       expect(JSON.stringify(card?.steps)).not.toContain("Asks you first");

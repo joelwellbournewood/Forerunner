@@ -79,6 +79,23 @@ export class MergeRecordRepo extends Repository<MergeRecordRow> {
             method: null,
             merged_at: null,
             attempts: 0,
+            // The redo's pull request holds only what the redo changed: the work merged before it
+            // is this task's too, and goes with it (the walk of 2026-12-23), unless it is out.
+            earlier_merges:
+              current.take_out_state === "merged"
+                ? null
+                : [
+                    ...(current.earlier_merges ?? []),
+                    {
+                      number: current.pr_number,
+                      url: current.pr_url,
+                      mergeSha: current.merge_sha,
+                      headSha: current.reviewed_head_sha || null,
+                      through: current.last_outcome === "merged_through",
+                    },
+                  ],
+            put_back_pr_number: null,
+            put_back_pr_url: null,
             ...(takeOutOpen
               ? {}
               : { take_out_pr_number: null, take_out_pr_url: null, take_out_state: null }),

@@ -161,6 +161,7 @@ async function takeOutWorld(opts: { pr?: unknown; git?: unknown; open?: unknown 
         base: { ref: "main", sha: "b".repeat(40) },
       } as unknown as PullRequestInfo;
     },
+    listPullRequests: async () => [],
     createPullRequest: async () => {
       if (opts.open) throw opts.open;
       return { number: 9, htmlUrl: "https://github.com/o/shop/pull/9" } as PullRequestInfo;

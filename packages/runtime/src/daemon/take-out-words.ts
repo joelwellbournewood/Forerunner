@@ -29,8 +29,21 @@ export function redoWhileTakingOutSentence(title: string, number: number): strin
   return `${quoted(title)} is being taken out in #${number}: merge or close #${number} first, then redo it.`;
 }
 
+/** The same while the pull request that puts it back waits. */
+export function redoWhilePuttingBackSentence(title: string, number: number): string {
+  return `${quoted(title)} is being put back in #${number}: merge or close #${number} first, then redo it.`;
+}
+
 /** A done task whose work the person took out of the project's folder (W1, ADR 0127). */
 export const TAKEN_OUT_LABEL = "Taken out of the folder";
+/** The same where later work kept some of it in (`folder_left`). */
+export const PARTLY_TAKEN_OUT_LABEL = "Partly taken out of the folder";
+export const partlyTakenOutDetail = (left: readonly string[]): string =>
+  `${namesList(left)} still ${left.length === 1 ? "holds" : "hold"} some of it: later work changed the same lines.`;
+/** While a task takes a work out by hand (`task.taken_out_by`). */
+export const byHandLabel = (label: string): string => `${label} (a task takes it out)`;
+export const byHandDetail = (task: string): string =>
+  `The task ${quoted(task)} takes its work out by hand.`;
 
 /** What a take-out (or a put-back) did in the project's folder on this computer (W1, ADR 0127). */
 export interface FolderMove {
@@ -180,6 +193,53 @@ export function takeOutOpenedSentence(
   return `Opened #${number} to take ${quoted(title)} out: merge it to remove the work${check} or close it to keep the work.`;
 }
 
+/** The same for "Put it back" on GitHub. */
+export function putBackOpenedSentence(title: string, number: number): string {
+  return `Opened #${number} to put ${quoted(title)} back: merge it to have the work again, or close it to leave the work out.`;
+}
+
+/** Put it back where later work changed the same lines: nothing changed. */
+export function putBackConflictSentence(
+  title: string,
+  files: readonly string[],
+  later: readonly string[],
+): string {
+  const by = later.length ? namesList(later.map(quoted)) : "Later work";
+  return `${quoted(title)} cannot simply be put back: ${by.charAt(0).toLowerCase()}${by.slice(1)} changed the same lines in ${namesList(files)} after it. Redo it to have an agent do it again.`;
+}
+
+/** "Put back: X", as the pull request that brings a work back is titled. */
+export const putBackTitle = (title: string): string =>
+  `Put back: ${title.replace(/\s+/g, " ").trim()}`;
+
+/** What Take this work out would do, said before the person's yes (`TaskTakeOut.look`). */
+export function lookWholeSentence(files: number, folder: boolean): string {
+  const from = files ? ` of ${fileCount(files)}` : "";
+  return folder
+    ? `Its changes come out${from} at once. What was done since stays, and you can put it back.`
+    : `Its changes come out${from} by a pull request that you merge. What was done since stays, and you can put it back.`;
+}
+
+/** Where some of it stays in the folder. */
+export function lookPartlySentence(files: number, kept: readonly KeptFile[]): string {
+  return `Its changes come out of ${fileCount(files)} at once, not all of it.${keptWords(kept, () => "")}`;
+}
+
+/** Where it does not come out by itself. */
+export function lookByHandSentence(files: readonly string[], later: readonly string[]): string {
+  const by = later.length ? namesList(later.map(quoted)) : "Later work";
+  return `It does not come out by itself: ${by.charAt(0).toLowerCase()}${by.slice(1)} changed the same lines in ${namesList(files)} after it.`;
+}
+
+/** What an agent's task for it is, with about what it costs ("about $0.40"). */
+export function byHandOffer(about: string | null): string {
+  return `An agent can take it out by hand, as a task of its own${about ? ` for ${about}` : ""}. It keeps what came later.`;
+}
+
+/** The Inbox's Yes to that task. */
+export const byHandYes = (about: string | null): string =>
+  `Adds the task${about ? `, ${about}` : ""}. An agent does it once a session runs.`;
+
 /** What the task does that takes a work out by hand, when git cannot (ADR 0130 item 6, F111). */
 export interface TakeOutTask {
   title: string;
@@ -191,19 +251,25 @@ export interface TakeOutTask {
 export const takeOutTitle = (title: string): string =>
   `Take out: ${title.replace(/\s+/g, " ").trim()}`;
 
-/** The task an agent gets when a plain undo of `title`'s work (#`number`) does not fit any more. */
+/**
+ * The task an agent gets when a plain undo of `title`'s work (#`number`, null in a folder) does not
+ * fit any more; `did`: what that work was, as its own task said it.
+ */
 export function takeOutTask(
   title: string,
-  number: number,
+  number: number | null,
   files: readonly string[],
   later: readonly string[],
+  did = "",
 ): TakeOutTask {
   const after = later.length ? `what ${andList(later.map(quoted))} changed there` : "later changes";
+  const which = number ? ` (#${number})` : "";
+  const was = did.replace(/\s+/g, " ").trim();
   return {
     title: takeOutTitle(title),
-    outcome: `Nothing of ${quoted(title)} (#${number}) is left in ${andList(files)}. A plain undo does not fit, because the same lines changed after it: take its changes out by hand.`,
+    outcome: `Nothing of ${quoted(title)}${which} is left in ${andList(files)}. A plain undo does not fit, because the same lines changed after it: take its changes out by hand.${was ? ` What it was to do: ${was}` : ""}`,
     criteria: [
-      `What #${number} added or changed in ${andList(files)} is gone.`,
+      `What ${number ? `#${number}` : quoted(title)} added or changed in ${andList(files)} is gone.`,
       `Kept as it is, and it works: ${after}.`,
     ],
   };

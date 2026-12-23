@@ -58,7 +58,13 @@ import {
   underNeverPushed,
 } from "./local-only.ts";
 import { pushFailedWords, pushFailure } from "./push-words.ts";
-import { setAsideRef, setAsideWipRef, wipRef } from "./task-refs.ts";
+import {
+  runningFromBaseRef,
+  runningRef,
+  setAsideRef,
+  setAsideWipRef,
+  wipRef,
+} from "./task-refs.ts";
 import type { GitHost, MergeMethod, PullRequestInfo, RepoRef } from "./types.ts";
 // A worktree a step works in now: a rebuild never touches one that a run, a resolved conflict,
 // another rebuild or the merge step is using (`inWorktree` waits for it, `tryWorktree` skips).
@@ -209,7 +215,12 @@ export interface PrTaskExecutorDeps {
    * what its row and its drawer offer): a run left some, the person took it out or put it back, a
    * cancel set it aside.
    */
-  folderWorkIs?: (taskId: string, state: FolderWorkState | null) => Promise<void>;
+  folderWorkIs?: (
+    taskId: string,
+    state: FolderWorkState | null,
+    /** Of a work that is out: the files that still hold some of it. */
+    left: readonly string[],
+  ) => Promise<void>;
   worktreeRoot: string;
   /** The person's token, or a function that reads it for each task (U-082). */
   token?: GitTokenSource;
@@ -1201,6 +1212,8 @@ export class PrTaskExecutor implements TaskExecutor {
   private readonly logger = log("pr-executor");
   /** The sentence a task's run left about Local only (the person's changes kept), by task. */
   private readonly localOnlyWords = new Map<string, string>();
+  /** The files `settleFolder` found of runs the app died in, by task, until they are asked for. */
+  private readonly cutShortInFolder = new Map<string, string[]>();
   /**
    * TM-4: the tasks whose rebuild was last held by changes nobody committed in their folder:
    * the warning is logged once per such state, not at every poll.
@@ -1237,7 +1250,7 @@ export class PrTaskExecutor implements TaskExecutor {
     // A rebuild of this task's branch (a dependency merged, closed or redone) waits for the run.
     return inWorktree(dir, async () => {
       // W8f-left-1: whether the run was paid for; GitHub's no-answer before it is a wait.
-      const ran = { paid: false };
+      const ran: { paid: boolean; ended?: () => Promise<void> } = { paid: false };
       try {
         const result = await this.executeIn(ctx, target, dir, ran);
         // merged-copy: the person changed a Local only file during the run; the task's result
@@ -1253,6 +1266,12 @@ export class PrTaskExecutor implements TaskExecutor {
         return githubWaitResult();
       } finally {
         this.localOnlyWords.delete(task.id);
+        await ran.ended?.().catch((e: unknown) =>
+          this.logger.warn("a run's mark not removed", {
+            taskId: task.id,
+            error: errorMessage(e),
+          }),
+        );
       }
     });
   }
@@ -1939,7 +1958,7 @@ export class PrTaskExecutor implements TaskExecutor {
     ctx: ExecuteCtx,
     target: Target,
     dir: string,
-    ran: { paid: boolean },
+    ran: { paid: boolean; ended?: () => Promise<void> },
   ): Promise<TaskExecutionResult> {
     const { task } = ctx;
     // U-114 (ADR 0126 item 3): a `.git` a run's command replaced with a link or a `gitdir:` file
@@ -1975,7 +1994,7 @@ export class PrTaskExecutor implements TaskExecutor {
           error: errorMessage(e),
         }),
       );
-      if (answered?.outcome !== "resolved") await this.cleanAfterCutShortRun(git, task);
+      if (answered?.outcome !== "resolved") await this.cleanAfterCutShortRun(git, dir, task);
     } else {
       try {
         await git.clone(target.clone);
@@ -2244,6 +2263,8 @@ export class PrTaskExecutor implements TaskExecutor {
     );
     // W8f-left-1: from here on the run is paid for; GitHub's no-answer keeps its work.
     ran.paid = true;
+    await this.markRunning(git, task.id, { fromBase: dropped });
+    ran.ended = () => this.markRunning(git, task.id, null);
     const result = await inner.execute({ ...ctx, task: { ...task, branch } });
     // budget-resume: a run that stopped before its work was done keeps it as a commit on the
     // task's own branch (its next run continues from it); a failed run's leftovers are set
@@ -2945,12 +2966,14 @@ export class PrTaskExecutor implements TaskExecutor {
    * files uncommitted in the task's worktree, with no work-in-progress commit (that and the
    * leftovers set aside happen only after the inner executor returns). Before, the next run
    * carried them into its work, or git refused its checkout ("untracked working tree files
-   * would be overwritten"). Now a step left half done (a rebase, a merge) is ended and the
-   * leftovers are set aside under the failed ref, as a failed run's are, so the run starts clean
-   * and nothing is lost. A work-in-progress commit is untouched: it is committed, not leftovers.
+   * would be overwritten"). ADR 0131: the work of a run the app died in is kept as work in
+   * progress (`keepCutShort`). Anything else left there (a check's output) is set aside under the
+   * failed ref, as a failed run's leftovers are, after a step left half done (a rebase, a merge)
+   * is ended. A work-in-progress commit is untouched: it is committed, not leftovers.
    */
-  private async cleanAfterCutShortRun(git: GitOps, task: TaskRow): Promise<void> {
+  private async cleanAfterCutShortRun(git: GitOps, dir: string, task: TaskRow): Promise<void> {
     try {
+      await this.keepCutShort(git, dir, task);
       const ended = await git.abortUnfinished();
       if (ended.length)
         this.logger.info("a cut-short run's unfinished git step was ended", {
@@ -2964,6 +2987,72 @@ export class PrTaskExecutor implements TaskExecutor {
         error: errorMessage(e),
       });
     }
+  }
+
+  /**
+   * ADR 0131: at the app's start, for a task a session that died with it was working on: what its
+   * run had written is kept as the task's work in progress, which its next run goes on from.
+   * Returns the files (of a project's folder: what `settleFolder` found there just before).
+   */
+  async keepCutShortWork(task: TaskRow): Promise<string[]> {
+    const inFolder = this.cutShortInFolder.get(task.id);
+    if (inFolder) {
+      this.cutShortInFolder.delete(task.id);
+      return inFolder;
+    }
+    const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
+    if (!existsSync(join(dir, ".git"))) return [];
+    return inWorktree(dir, async () => {
+      refuseForeignGit(dir);
+      const identity = this.deps.identity ?? WORKSPACE_IDENTITY;
+      return this.keepCutShort(new GitOps({ cwd: dir, identity }), dir, task);
+    });
+  }
+
+  /**
+   * The files a run that never ended had written (`runningRef` still marks it), committed on the
+   * task's own branch as a paused run's are. Before (the walk of 2026-12-23): they were set aside
+   * without a word, and Continue paid for the same work again. Finished work whose push was cut
+   * has its own record (`keepAhead`), and is left as it is.
+   */
+  private async keepCutShort(git: GitOps, dir: string, task: TaskRow): Promise<string[]> {
+    const start = await git.resolveRef(runningRef(task.id));
+    if (!start) return [];
+    let files: string[] = [];
+    const unfinished = await git.abortUnfinished();
+    if (
+      !unfinished.length &&
+      task.branch &&
+      (await git.currentBranch()) === task.branch &&
+      !(await this.readHeld(git, dir, task.id))
+    ) {
+      const title = task.title.replace(/\s+/g, " ").trim();
+      await git.commitAll(`${WIP_SUBJECT}${title} (stopped when Forerunner closed)`);
+      const head = await git.headSha();
+      files = head === start ? [] : await git.changedFiles(start, head);
+      if (files.length) {
+        await git.setRef(wipRef(task.id), head);
+        if (await git.hasRef(runningFromBaseRef(task.id)))
+          await git.setRef(wipFromBaseRef(task.id), head);
+        this.logger.info("the work of a run cut short is kept", {
+          taskId: task.id,
+          files: files.length,
+        });
+      }
+    }
+    await this.markRunning(git, task.id, null);
+    return files;
+  }
+
+  /** The commit a run starts from while it works; `null` once its end is dealt with. */
+  private async markRunning(
+    git: GitOps,
+    taskId: string,
+    run: { fromBase: boolean } | null,
+  ): Promise<void> {
+    const head = run ? await git.headSha() : null;
+    await git.setRef(runningFromBaseRef(taskId), run?.fromBase ? head : null);
+    await git.setRef(runningRef(taskId), head);
   }
 
   /**
@@ -3850,6 +3939,10 @@ export class PrTaskExecutor implements TaskExecutor {
      * that this merge brought in (up to `headSha`, its reviewed head) are taken out.
      */
     through?: boolean;
+    /** A redone task: its merges before this one, newest first; their work goes too. */
+    earlier?: readonly OwnMerge[];
+    /** Only look: whether it comes out by itself, with nothing pushed. */
+    dry?: boolean;
   }): Promise<TakeOutGitResult> {
     const target = await this.deps.repoFor(req.task);
     if (!target) return { kind: "no_repository" };
@@ -3872,13 +3965,11 @@ export class PrTaskExecutor implements TaskExecutor {
   private async takeOutIn(
     dir: string,
     target: Target,
-    req: {
+    req: OwnMerge & {
       task: TaskRow;
-      number: number;
-      mergeSha: string | null;
-      headSha: string | null;
       branch: string;
-      through?: boolean;
+      earlier?: readonly OwnMerge[];
+      dry?: boolean;
     },
   ): Promise<TakeOutGitResult> {
     const git = await this.gitFor(target, dir);
@@ -3888,64 +3979,100 @@ export class PrTaskExecutor implements TaskExecutor {
       await git.clone(target.clone);
     }
     const base = `origin/${target.base}`;
-    let head = req.headSha;
-    if (head && !(await git.hasRef(head))) await git.fetchRef(`refs/pull/${req.number}/head`);
-    if (head && !(await git.hasRef(head))) head = null;
-    // L4e-left-3: a merged-through record whose merge commit is not known (its change reached
-    // main through no pull request Forerunner can name) gets it from main's history now: the
-    // merge commit that brought the reviewed head in. None (a push or a fast-forward put it
-    // there) is said in its own words; before, the press answered "still reading ... Try again
-    // in a minute" for good.
-    let mergeSha = req.mergeSha;
-    if (!mergeSha) {
-      if (!req.through) return { kind: "not_in_main" };
-      if (!head) return { kind: "unknown_shape" };
-      mergeSha = await git.mergeThatBrought(head, base);
-      if (!mergeSha) return { kind: "no_merge_commit" };
+    const plans: { mergeSha: string; plan: TakeOutPlan }[] = [];
+    for (const merge of [req, ...(req.earlier ?? [])]) {
+      const found = await this.takeOutPlanOf(git, base, req.task, merge);
+      if ("kind" in found)
+        return found.kind === "unknown_shape" ? { ...found, number: merge.number } : found;
+      plans.push(found);
     }
-    if (!(await git.hasRef(mergeSha)) || !(await git.isAncestor(mergeSha, base)))
-      return { kind: "not_in_main" };
-    const plan = req.through
-      ? await throughPlan(git, mergeSha, head)
-      : await takeOutPlan(git, mergeSha, head);
-    if (!plan) return { kind: "unknown_shape" };
-    // R-takeoutdep (leftovers7-merge): a merge commit whose merged side carries work of a task
-    // this one built on (a dependency merged by GitHub through it, out of dependency order) is
-    // not reverted whole with -m 1, which took the dependency's work out of main too.
-    if (
-      !req.through &&
-      plan.mainline &&
-      (await this.carriesDependencyWork(git, req.task, mergeSha))
-    )
-      return { kind: "unknown_shape" };
+    const [newest] = plans as [(typeof plans)[number]];
     // ADR 0130 item 6 (F111): what changed the same files after it, so the answer can name it.
     const touched = new Set<string>();
-    for (const c of plan.commits)
-      for (const f of await git.filesBetween(`${c}^1`, c)) touched.add(f);
-    const later = await git.commitsChanging(mergeSha, base, [...touched]);
+    for (const { plan } of plans)
+      for (const c of plan.commits)
+        for (const f of await git.filesBetween(`${c}^1`, c)) touched.add(f);
+    const own = new Set(plans.map((p) => p.mergeSha));
+    const later = (
+      await git.commitsChanging(plans.at(-1)?.mergeSha as string, base, [...touched])
+    ).filter((c) => !own.has(c));
     await git.createBranch(req.branch, base);
-    const reverted = await git.revert(plan.commits, plan.mainline ? { mainline: 1 } : {});
-    if (!reverted.ok) {
+    for (const { mergeSha, plan } of plans) {
+      const reverted = await git.revert(plan.commits, plan.mainline ? { mainline: 1 } : {});
+      if (reverted.ok) continue;
       await git.resetHard(base);
-      return { kind: "conflict", files: reverted.conflicts, later };
+      // Of those, only what changed the same lines: a changelog every task writes to is no reason.
+      const conflicts = reverted.conflicts;
+      const inTheWay = await git
+        .inTheWayOf(
+          mergeSha,
+          conflicts,
+          (await git.commitsChanging(mergeSha, base, conflicts)).filter((c) => !own.has(c)),
+        )
+        .catch(() => []);
+      return { kind: "conflict", files: conflicts, later: inTheWay };
+    }
+    if (req.dry) {
+      await git.resetHard(base);
+      return { kind: "fits", files: [...touched].sort(), later };
     }
     await git.push(req.branch, { force: true, defaultBranch: target.base });
+    const commits = plans.flatMap((p) => p.plan.commits);
     this.logger.info("work taken out", {
       taskId: req.task.id,
-      how: plan.how,
-      commits: plan.commits.length,
+      how: newest.plan.how,
+      commits: commits.length,
     });
     return {
       kind: "pushed",
       branch: req.branch,
       base: target.base,
       repo: target.repo,
-      how: plan.how,
-      sure: plan.sure,
-      commits: plan.commits,
-      mergeSha,
+      how: newest.plan.how,
+      sure: newest.plan.sure,
+      commits,
+      mergeSha: newest.mergeSha,
       later,
     };
+  }
+
+  /** How one merge of the task is taken back (`takeOutPlan`), or why it cannot be. */
+  private async takeOutPlanOf(
+    git: GitOps,
+    base: string,
+    task: TaskRow,
+    merge: OwnMerge,
+  ): Promise<
+    | { mergeSha: string; plan: TakeOutPlan }
+    | { kind: "unknown_shape" | "not_in_main" | "no_merge_commit" }
+  > {
+    let head = merge.headSha;
+    if (head && !(await git.hasRef(head))) await git.fetchRef(`refs/pull/${merge.number}/head`);
+    if (head && !(await git.hasRef(head))) head = null;
+    // L4e-left-3: a merged-through record whose merge commit is not known (its change reached
+    // main through no pull request Forerunner can name) gets it from main's history now: the
+    // merge commit that brought the reviewed head in. None (a push or a fast-forward put it
+    // there) is said in its own words; before, the press answered "still reading ... Try again
+    // in a minute" for good.
+    let mergeSha = merge.mergeSha;
+    if (!mergeSha) {
+      if (!merge.through) return { kind: "not_in_main" };
+      if (!head) return { kind: "unknown_shape" };
+      mergeSha = await git.mergeThatBrought(head, base);
+      if (!mergeSha) return { kind: "no_merge_commit" };
+    }
+    if (!(await git.hasRef(mergeSha)) || !(await git.isAncestor(mergeSha, base)))
+      return { kind: "not_in_main" };
+    const plan = merge.through
+      ? await throughPlan(git, mergeSha, head)
+      : await takeOutPlan(git, mergeSha, head);
+    if (!plan) return { kind: "unknown_shape" };
+    // R-takeoutdep (leftovers7-merge): a merge commit whose merged side carries work of a task
+    // this one built on (a dependency merged by GitHub through it, out of dependency order) is
+    // not reverted whole with -m 1, which took the dependency's work out of main too.
+    if (!merge.through && plan.mainline && (await this.carriesDependencyWork(git, task, mergeSha)))
+      return { kind: "unknown_shape" };
+    return { mergeSha, plan };
   }
 
   /**
@@ -4056,9 +4183,17 @@ export class PrTaskExecutor implements TaskExecutor {
     return inWorktree(dir, () => this.setAsideInWorktree(task, dir));
   }
 
+  private async noteWorkOf(work: FolderWork, taskId: string): Promise<void> {
+    await this.noteFolderWork(taskId, await work.workState(taskId), await work.stillIn(taskId));
+  }
+
   /** Never fails what it follows: the row then offers what it did before. */
-  private async noteFolderWork(taskId: string, state: FolderWorkState | null): Promise<void> {
-    await this.deps.folderWorkIs?.(taskId, state).catch((e: unknown) =>
+  private async noteFolderWork(
+    taskId: string,
+    state: FolderWorkState | null,
+    left: readonly string[] = [],
+  ): Promise<void> {
+    await this.deps.folderWorkIs?.(taskId, state, left).catch((e: unknown) =>
       this.logger.warn("whether the task's work is in the folder was not stored", {
         taskId,
         error: errorMessage(e),
@@ -4078,8 +4213,10 @@ export class PrTaskExecutor implements TaskExecutor {
     return inWorktree(dir, async () => {
       refuseForeignGit(dir);
       const work = new FolderWork({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
-      for (const id of await work.settle(this.deps.folderSteps))
-        await this.noteFolderWork(id, "in");
+      for (const cut of await work.settle(this.deps.folderSteps)) {
+        this.cutShortInFolder.set(cut.taskId, cut.files);
+        await this.noteFolderWork(cut.taskId, "in");
+      }
       return (await work.hasCommits()) ? fn(work) : null;
     });
   }
@@ -4103,7 +4240,7 @@ export class PrTaskExecutor implements TaskExecutor {
   private async setAsideInFolder(task: TaskRow, dir: string): Promise<SetAsideResult> {
     const aside = await this.inFolder(dir, async (work) => {
       const r = await work.setWorkAside({ id: task.id, title: titleOf(task) });
-      await this.noteFolderWork(task.id, await work.workState(task.id));
+      await this.noteWorkOf(work, task.id);
       return r;
     });
     if (!aside) return { files: [], kept: null };
@@ -4170,7 +4307,7 @@ export class PrTaskExecutor implements TaskExecutor {
     if (workspace) {
       const back = await this.inFolder(workspace, async (work) => {
         const r = await work.bringWorkBack({ id: task.id, title: titleOf(task) });
-        await this.noteFolderWork(task.id, await work.workState(task.id));
+        await this.noteWorkOf(work, task.id);
         return r;
       });
       if (back?.result === "stuck") return { result: "stuck" };
@@ -4223,13 +4360,15 @@ export class PrTaskExecutor implements TaskExecutor {
 
   /**
    * "Take this work out" in the project's folder (W1, ADR 0127): `FolderWork.takeOut`. `busy` is
-   * asked with the folder held, so a task that starts meanwhile waits for this to end.
+   * asked with the folder held, so a task that starts meanwhile waits for this to end. `dry`: what
+   * it would do, for the question before it.
    */
   async takeOutOfFolder(
     task: TaskRow,
     busy: () => Promise<boolean> = async () => false,
+    o: { dry?: boolean } = {},
   ): Promise<FolderWorkMoved> {
-    return this.moveFolderWork(task, busy, (work, t) => work.takeOut(t));
+    return this.moveFolderWork(task, busy, (work, t) => work.takeOut(t, o), o.dry);
   }
 
   /** "Put it back": the work `takeOutOfFolder` took out, with what was done since kept. */
@@ -4244,12 +4383,13 @@ export class PrTaskExecutor implements TaskExecutor {
     task: TaskRow,
     busy: () => Promise<boolean>,
     move: (work: FolderWork, t: { id: string; title: string }) => Promise<FolderWorkMoved>,
+    dry = false,
   ): Promise<FolderWorkMoved> {
     const dir = (await this.deps.workspaceFor?.(task)) ?? null;
     const moved = await this.inFolder(dir, async (work): Promise<FolderWorkMoved> => {
       if (await busy()) return { result: "busy" };
       const r = await move(work, { id: task.id, title: titleOf(task) });
-      if (r.result === "moved") await this.noteFolderWork(task.id, await work.workState(task.id));
+      if (r.result === "moved" && !dry) await this.noteWorkOf(work, task.id);
       return r;
     });
     return moved ?? { result: "nothing" };
@@ -4276,7 +4416,7 @@ export class PrTaskExecutor implements TaskExecutor {
     // from now on finds this task at work and is refused.
     const started = await inWorktree(dir, async () => {
       await this.prepareWorkspace(work, dir);
-      for (const id of await work.settle(steps)) await this.noteFolderWork(id, "in");
+      for (const cut of await work.settle(steps)) await this.noteFolderWork(cut.taskId, "in");
       // What a cancel set aside and its Undo could not put back then (a file was open elsewhere).
       if (await work.hasRef(setAsideRef(task.id)))
         await work.bringWorkBack({ id: task.id, title: titleOf(task) });
@@ -4295,7 +4435,7 @@ export class PrTaskExecutor implements TaskExecutor {
         changes = await inWorktree(dir, () =>
           work.endRun(started, steps, { reviewed, ...(message ? { message } : {}) }),
         );
-        await this.noteFolderWork(task.id, await work.workState(task.id));
+        await this.noteWorkOf(work, task.id);
         nested = await work.nestedRepositories();
       } catch (e) {
         // The change set is evidence for the critic; a git failure here never fails the work.
@@ -4383,7 +4523,7 @@ export class PrTaskExecutor implements TaskExecutor {
       });
     // Anything else a process left half done (a revert, a cherry-pick) is ended, and changes
     // nobody committed go out of the way, as after a run cut short.
-    await this.cleanAfterCutShortRun(git, ctx.task);
+    await this.cleanAfterCutShortRun(git, dir, ctx.task);
     const remote = await git.hasRef(`origin/${branch}`);
     const local = await git.hasRef(`refs/heads/${branch}`);
     // The person's branch: the host's, unless they resolved it here (a step just finished, or
@@ -4792,6 +4932,23 @@ export class PrTaskExecutor implements TaskExecutor {
   }
 }
 
+/** One merge of a task's work, as its record keeps it. */
+export interface OwnMerge {
+  number: number;
+  /** Null only with `through`: then it is read from the default branch's history. */
+  mergeSha: string | null;
+  headSha: string | null;
+  through?: boolean;
+}
+
+/** The commits that take a merge back, in the order reverted, and how it was merged. */
+interface TakeOutPlan {
+  how: MergeMethod;
+  commits: string[];
+  mainline: boolean;
+  sure: boolean;
+}
+
 /** What `PrTaskExecutor.takeOut` did in git (merged-actions). */
 export type TakeOutGitResult =
   | {
@@ -4819,7 +4976,9 @@ export type TakeOutGitResult =
       later?: string[];
     }
   | { kind: "conflict"; files: string[]; later?: string[] }
-  | { kind: "unknown_shape" }
+  /** Asked with `dry`: it comes out by itself; nothing was pushed. */
+  | { kind: "fits"; files: string[]; later: string[] }
+  | { kind: "unknown_shape"; number?: number }
   | { kind: "not_in_main" }
   | { kind: "no_repository" }
   /** L4e-left-3: a merged-through change that reached main with no merge commit to take back. */

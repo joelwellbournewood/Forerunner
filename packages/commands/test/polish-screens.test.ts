@@ -1,3 +1,4 @@
+import { mergeModeEffect } from "@forerunner/runtime/loop/merge-mode";
 import { describe, expect, it } from "vitest";
 import type { ExecuteResult } from "../src/index.ts";
 import { world } from "./helpers.ts";
@@ -38,6 +39,9 @@ describe("Settings' change cards (P7-10, P7-31, later #30)", () => {
     const p = pending(await w.executor.execute({ name: "settings.set", params, ctx: w.ctx() }));
     // The read-back the Settings screen shows is the same question with its meaning.
     expect(p.readback).toBe(card.ask);
+    expect(mergeModeEffect("after_review", [4, 5, 7])).toContain(
+      "once the critic accepts it, starting with #4, #5 and #7, which wait for your Merge. Merges show",
+    );
   });
 
   it("the site rule's change sentence has one colon, and its value names the sites", async () => {

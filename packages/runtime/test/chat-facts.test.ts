@@ -153,7 +153,7 @@ describe("d1109-chat-guard, run C: # Your files from the app's merge records (CG
         {
           title: "Add the script",
           url: "https://github.com/alice/app/pull/5",
-          sentence: "#5 merges when its checks pass.",
+          sentence: "#5 merges once GitHub's checks pass.",
         },
       ],
       merged: [{ title: "Write the README", url: "https://github.com/alice/app/pull/3" }],
@@ -166,7 +166,7 @@ describe("d1109-chat-guard, run C: # Your files from the app's merge records (CG
         "The repository: alice/app. Each task's work is a pull request there; it is on the default branch once it is merged.",
         "This computer's copy of the default branch: /home/robin/app",
         'Waiting for your Merge: "Style the page": #4 waits for you to merge it: press Merge on the Overview.',
-        'Merging by itself: "Add the script": #5 merges when its checks pass.',
+        `Merging by itself: "Add the script": #5 merges once GitHub's checks pass.`,
         'Merged: "Write the README" https://github.com/alice/app/pull/3',
         'Closed without merging: "Old try" https://github.com/alice/app/pull/2',
         'Pull requests of finished tasks: "First page" https://github.com/alice/app/pull/1',
@@ -187,7 +187,7 @@ describe("d1109-chat-guard, run C: # Your files from the app's merge records (CG
     const block = filesBlock(null, {
       fullName: "alice/app",
       waiting: many(12, "waits for your Merge."),
-      merging: many(13, "merges when its checks pass."),
+      merging: many(13, "merges once GitHub's checks pass."),
       merged: [],
       closed: [],
       unknown: [],

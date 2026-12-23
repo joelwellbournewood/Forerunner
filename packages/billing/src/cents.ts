@@ -3,9 +3,7 @@
  *
  * Amounts are whole micro-dollars (1 USD = 1_000_000). A figure is shown to the nearest cent,
  * "$1,250.00", and an amount above zero under a cent reads "less than $0.01". Limits are
- * enforced on the exact micro-dollars, never on a figure. An amount the app offers to spend (a
- * Continue's budget, an "at most") is made whole cents before it is shown (`floorToCents`,
- * `ceilToCents`), so what a button says is what it spends.
+ * enforced on the exact micro-dollars, never on a figure.
  *
  * This file imports nothing, so the desktop's browser build (through
  * `@forerunner/runtime/session/money-words`) uses the same helpers as the daemon.
@@ -17,21 +15,6 @@ export const MICRO_PER_CENT = 10_000;
 function assertInteger(micro: number): void {
   if (!Number.isSafeInteger(micro))
     throw new Error(`money: not an integer micro amount: ${String(micro)}`);
-}
-
-/** `micro` in the whole cents it holds, toward zero: 4_986_712 gives 4_980_000. */
-export function floorToCents(micro: number): number {
-  assertInteger(micro);
-  if (micro < 0) return -floorToCents(-micro);
-  return micro - (micro % MICRO_PER_CENT);
-}
-
-/** `micro` up to the next whole cent, away from zero: 4_980_001 gives 4_990_000. */
-export function ceilToCents(micro: number): number {
-  assertInteger(micro);
-  if (micro < 0) return -ceilToCents(-micro);
-  const cut = floorToCents(micro);
-  return cut === micro ? micro : cut + MICRO_PER_CENT;
 }
 
 /** `micro` to the nearest whole cent, half away from zero: the figure a person reads. */

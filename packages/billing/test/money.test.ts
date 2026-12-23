@@ -5,9 +5,7 @@ import {
   amountProblem,
   amountsInWords,
   assertMicro,
-  ceilToCents,
   DOLLARS_ONLY,
-  floorToCents,
   formatAmount,
   formatUsd,
   formatUsdShort,
@@ -109,18 +107,12 @@ describe("a figure as a person reads it (ADR 0128)", () => {
     expect(aboutUsd(4_000)).toBe("less than $0.01");
   });
 
-  it("an amount the app offers to spend is made whole cents first", () => {
-    expect(floorToCents(4_986_712)).toBe(4_980_000);
-    expect(floorToCents(4_980_000)).toBe(4_980_000);
-    expect(floorToCents(9_999)).toBe(0);
-    expect(floorToCents(-15_000)).toBe(-10_000);
-    expect(ceilToCents(4_980_001)).toBe(4_990_000);
-    expect(ceilToCents(4_980_000)).toBe(4_980_000);
+  it("an amount the app asks for is made whole cents, to the nearest one", () => {
     expect(roundToCents(15_000)).toBe(20_000);
     expect(roundToCents(14_999)).toBe(10_000);
     expect(isWholeCents(4_980_000)).toBe(true);
     expect(isWholeCents(15_000)).toBe(false);
-    expect(() => floorToCents(1.5)).toThrow(/integer/);
+    expect(() => roundToCents(1.5)).toThrow(/integer/);
   });
 
   it("a list whose figures read as another total than theirs is known, so the screen says why", () => {

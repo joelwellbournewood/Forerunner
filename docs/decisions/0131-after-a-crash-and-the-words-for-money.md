@@ -28,8 +28,8 @@ stopped answer cost only what it had read (F95). A limit that had been passed wa
    attached to (the app was closed hard and opened again beside it) is repaired the same way; one that
    stopped on purpose removes its `daemon.json` first and stays stopped. The restarts an update or a
    rollback asks for are counted apart, so neither uses up the other's.
-2. **Nothing is spent by itself after a crash.** The session that was cut stays "Interrupted"; its page
-   and the Inbox offer the same **Continue**, with what is left of its budget, while anything it had
+2. **Nothing is spent by itself after a crash.** The session that was cut stays "Interrupted"; its page,
+   the Inbox and the project's row on Home offer the same **Continue**, with what is left of its budget, while anything it had
    promised is ready. Pressed twice, it is one start: a session takes all that was left, so a second one in
    line would spend it again. While it waits behind another project's session the page says so, with Cancel.
 3. **Its sandboxes are ended.** Every container and network carries the name of the install that made it: a
@@ -48,6 +48,15 @@ stopped answer cost only what it had read (F95). A limit that had been passed wa
    all there is.
 7. **A stopped answer is counted with what it had written.** The provider names the output only at the end, so
    it is counted at four characters a token, as before every call.
+8. **What an agent was in the middle of is kept.** Before the paid part of a run the task is marked as
+   running. A task still marked at the next start had its run cut: its files are kept as work in progress
+   (a commit on its branch, or in the project's folder), the log and the Inbox say so, and its next run is told
+   which files were half done. Left as they are: a branch another program had moved, a push still held
+   and a git step that was cut half way.
+9. **Continue goes on with what it names.** Continue on a session takes the rest of that session's tasks
+   and of its budget, and an amount the person types counts instead. Continue on a paused task's card
+   goes on with the session it paused in: the task, the rest of what that session had promised, on what
+   it had left and the amount on the button. Other ready work waits for a Start of its own.
 
 ## Consequences
 

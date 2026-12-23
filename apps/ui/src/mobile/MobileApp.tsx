@@ -216,7 +216,7 @@ function MobileShell() {
           {unlockNotice}
         </output>
       ) : null}
-      <main className="flex-1 overflow-auto p-3 pb-20">
+      <main className="relative flex-1 overflow-auto p-3 pb-20">
         <Outlet />
       </main>
       {state.stage === "paired" ? (

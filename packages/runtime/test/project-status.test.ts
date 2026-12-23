@@ -881,7 +881,7 @@ describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart
       "Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.",
     );
     expect(line([HERE], 1)).toBe(
-      "Done: 1 task. The docs pull request waits for you on the Overview.",
+      "Done: 1 task. The docs pull request waits for you; 1 pull request opens later.",
     );
     expect(line([HERE, HERE], 2)).toBe(
       "Done: all 2 tasks. 2 docs pull requests wait for you on the Overview.",

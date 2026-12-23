@@ -12,7 +12,7 @@ import { closingReply, submitReply } from "./loop-helpers.ts";
 /**
  * budget-resume (the owner's decision of 2026-11-02, ADR 0112 amended; supersedes C-36): a task
  * the session's own budget stops pauses at the first stop with one card, like every other pause:
- * '"Long report" paused at this session's budget of $2.00' with Continue ($2.00 more),
+ * '"Long report" paused at this session's budget of $2.00' with Continue ($6.50 more),
  * which starts the next session of that amount at once, and Cancel task. Before (C-36, the
  * session lead's default): the first stop released it with no card and the second filed a card
  * with Raise session budget, Raise its budget and Cancel task. The card survives a restart
@@ -25,6 +25,12 @@ type Json = Record<string, unknown>;
  * stand-in's first call of a run spends far more.
  */
 const SESSION_BUDGET = 2_000_000;
+/**
+ * What Continue then gives: the stand-in's one call cost $5.20, more than the task's estimate, so
+ * as much again is counted on (ADR 0131, F124), and it is to fit beside the fifth a session keeps
+ * for reviews. The same $2.00 again would have stopped it once more.
+ */
+const AS_MUCH_AGAIN = 6_500_000;
 
 function provider(clock: SimulatedClock) {
   return new FakeProvider({
@@ -164,7 +170,7 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     await rt?.close();
   });
 
-  it("the first stop pauses it with one card that names this session's budget and offers Continue ($2.00 more)", async () => {
+  it("the first stop pauses it with one card that names this session's budget and offers Continue with room for as much again as it took ($6.50 more)", async () => {
     const ended = await session();
     // It ran, and the session's budget stopped it (not the task's own: $50 is far off).
     expect(
@@ -186,11 +192,11 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     );
     expect(card.choices).toEqual([
       expect.objectContaining({
-        label: "Continue ($2.00 more)",
+        label: "Continue ($6.50 more)",
         // d1109-oversize-pause (OP-0): the next Start takes it without Continue (before:
         // "Starts a session of $2.00 now; it goes on from where it stopped.").
         explain:
-          "Starts a session now with $2.00; without it, your next Start takes it in its turn.",
+          "Starts a session now with $6.50; without it, your next Start takes it in its turn.",
         tone: "primary",
       }),
       expect.objectContaining({
@@ -246,7 +252,7 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     const before = fake.calls.length;
     const answered = await req(`/requests/${String(card.id)}/answer`, {
       method: "POST",
-      body: JSON.stringify({ version: card.version, answer: "Continue ($2.00 more)" }),
+      body: JSON.stringify({ version: card.version, answer: "Continue ($6.50 more)" }),
     });
     expect(answered.status).toBe(200);
     const done = await waitFor(
@@ -265,7 +271,7 @@ describe("a task the session's budget stops pauses at the first stop with one ca
       orderBy: [{ column: "created_at", direction: "desc" }],
       limit: 1,
     });
-    expect(sessions[0]?.budget_cap_usd_micro).toBe(SESSION_BUDGET);
+    expect(sessions[0]?.budget_cap_usd_micro).toBe(AS_MUCH_AGAIN);
     expect(done.budget_usd_micro).toBe(50_000_000);
     // The run that continued it was told where the last one stopped, first.
     const brief = fake.calls
@@ -276,7 +282,7 @@ describe("a task the session's budget stops pauses at the first stop with one ca
     expect(brief).toContain("It left no note: it stopped at its budget before it could write one.");
     expect(brief).not.toContain("It failed:");
     const after = (await inbox()).requests.find((r) => r.id === card.id) as Json | undefined;
-    expect(String(after?.outcome)).toBe('Gave "Long report" $2.00 more: a session started.');
+    expect(String(after?.outcome)).toBe('Gave "Long report" $6.50 more: a session started.');
     expect(await openCards()).toEqual([]);
   }, 60_000);
 });

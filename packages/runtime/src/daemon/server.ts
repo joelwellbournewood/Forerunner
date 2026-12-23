@@ -201,6 +201,8 @@ import {
   TaskActionBody,
   type TaskEvidenceFileView,
   type TaskTakeOutAnswer,
+  TaskTakeOutBody,
+  type TaskTakeOutLook,
   type TaskTransitionView,
   type TaskView,
   TransitionTaskBody,
@@ -232,9 +234,10 @@ import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
 import { sessionLeftOf } from "./left-money.ts";
+import { mergesWaiting } from "./merges-waiting.ts";
 import { buildModelSettingsView } from "./model-settings-view.ts";
 import { overBudgetView, oversizedView } from "./oversize-view.ts";
-import { reviewMayWaitLine } from "./oversize-words.ts";
+import { reviewMayWaitLine, tooSmallLine } from "./oversize-words.ts";
 import { ownsProject, ownsSession } from "./ownership.ts";
 import { planHelperLines, planTaskViews } from "./plan-tasks.ts";
 import type { StartsWait } from "./project-status.ts";
@@ -1979,7 +1982,18 @@ export function createDaemonApp(
   // a branch from main that reverts its merge by the way its pull request was merged, pushed
   // with a pull request that names the tasks built on it; never a push to main. The answer
   // says what happened in one or two sentences.
+  // The walk of 2026-12-23: what it would do, for the question before it. Nothing changes.
+  app.get("/tasks/:id/take-out", async (c) => {
+    const task = await rt.store.task.mustGet(c.req.param("id"));
+    const project = await rt.store.project.mustGet(task.project_id);
+    if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
+      return c.json({ code: "forbidden", message: "not your project" }, 403);
+    const look: TaskTakeOutLook = await rt.takeOut.look(task.id);
+    return c.json(look);
+  });
+
   app.post("/tasks/:id/take-out", async (c) => {
+    const { byHand } = await parse(c, TaskTakeOutBody);
     const task = await rt.store.task.mustGet(c.req.param("id"));
     const project = await rt.store.project.mustGet(task.project_id);
     if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
@@ -1992,20 +2006,22 @@ export function createDaemonApp(
     // Before, it was held with no word (`finishing.holding`) at most 8 s and then cut.
     const kind = !task.pr_url && task.folder_work ? "folder" : "take_out";
     const answer: TaskTakeOutAnswer = await rt.finishing.around(kind, () =>
-      rt.takeOut.takeOut(task.id),
+      rt.takeOut.takeOut(task.id, { byHand: byHand === true }),
     );
     rt.events.emit("project", { id: task.project_id });
     if (answer.state === "conflict" && task.pr_url) rt.events.emit("inbox", {});
     return c.json(answer);
   });
 
-  // W1 (ADR 0127): "Put it back" on a task whose work was taken out of the project's folder.
+  // W1 (ADR 0127): "Put it back" on a task whose work was taken out: of the project's folder at
+  // once, on GitHub by a pull request that reverts the take-out.
   app.post("/tasks/:id/put-back", async (c) => {
     const task = await rt.store.task.mustGet(c.req.param("id"));
     const project = await rt.store.project.mustGet(task.project_id);
     if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
       return c.json({ code: "forbidden", message: "not your project" }, 403);
-    const answer: TaskTakeOutAnswer = await rt.finishing.around("folder", () =>
+    const kind = task.pr_url ? "take_out" : "folder";
+    const answer: TaskTakeOutAnswer = await rt.finishing.around(kind, () =>
       rt.takeOut.putBack(task.id),
     );
     rt.events.emit("project", { id: task.project_id });
@@ -2243,7 +2259,12 @@ export function createDaemonApp(
     // then holds.
     const checked = await rt.store.project.get(c.req.param("id")).catch(() => undefined);
     if (checked) await rt.githubFeed.fresh(checked).catch(() => undefined);
-    const r = await rt.startCheck(c.req.param("id"), budget > 0 ? budget : undefined);
+    const continues = c.req.query("continues");
+    const r = await rt.startCheck(
+      c.req.param("id"),
+      budget > 0 ? budget : undefined,
+      continues ? { continues } : undefined,
+    );
     const named = (t: { taskId: string; title: string; estimateUsdMicro: number }) => ({
       taskId: t.taskId,
       title: t.title,
@@ -2332,14 +2353,22 @@ export function createDaemonApp(
       // w8g-start-money (W8g-ghw-B3): kept work a Start opens the pull request of, at no cost.
       pullRequestsWaiting: r.pullRequestsWaiting ?? [],
       // C4b-left-5: a task whose own budget may leave too little for its review.
-      reviewMayWait: (r.reviewMayWait ?? []).map((t) => ({
-        taskId: t.taskId,
-        title: t.title,
-        line: reviewMayWaitLine(t.title, {
-          usdMicro: t.budgetUsdMicro,
-          text: formatUsd(t.budgetUsdMicro),
-        }),
-      })),
+      // The walk of 2026-12-23: first those whose budget no step fits.
+      reviewMayWait: [
+        ...(r.tooSmall ?? []).map((t) => ({
+          taskId: t.taskId,
+          title: t.title,
+          line: tooSmallLine(t),
+        })),
+        ...(r.reviewMayWait ?? []).map((t) => ({
+          taskId: t.taskId,
+          title: t.title,
+          line: reviewMayWaitLine(t.title, {
+            usdMicro: t.budgetUsdMicro,
+            text: formatUsd(t.budgetUsdMicro),
+          }),
+        })),
+      ],
       // helpers-core (HL-8): a sentence for each specialist of the tasks the session takes
       // that may use helpers here; nothing it prices or refuses changes.
       helpers: await startHelperLines(
@@ -3533,6 +3562,7 @@ export function createDaemonApp(
       messages: msgViews,
       blockingCount: requests.filter((r) => r.blocking).length,
       needsYouCount: requests.length,
+      mergesWaiting: await mergesWaiting(rt.store, (id) => rt.pullRequests.docsWaiting(id)),
     });
   });
 
@@ -4292,7 +4322,14 @@ export function createDaemonApp(
         return blocked ? { ...view, undoable: false, undoBlockedReason: blocked } : view;
       }),
     );
-    return c.json(c.req.query("undoable") === "true" ? views.filter((v) => v.undoable) : views);
+    const projectId = c.req.query("projectId");
+    return c.json(
+      views.filter(
+        (v) =>
+          (c.req.query("undoable") !== "true" || v.undoable) &&
+          (!projectId || v.projectId === projectId),
+      ),
+    );
   });
   // The Changes screen's, the settings dialog's and the email page's Undo: logged as `ui`
   // (U-061), confirmed like the change it makes (U-057: a raise comes back pending).

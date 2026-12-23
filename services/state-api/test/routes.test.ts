@@ -1269,12 +1269,11 @@ describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j
 
 /**
  * A01 (W8j-mgsk-leftcent, never cut: money; ADR 0128). After a crash with 4,986,712 micro-dollars
- * left, the desktop's Update said "the $4.99 left" (rounded up, more than there is) while the
- * phone's card said $4.98: one figure is built by the daemon's `leftMoney`, an amount a button
- * offers to spend, so cut down to whole cents, and the phone's Continue carries it as it is.
+ * left, the desktop's Update said "the $4.99 left" while the phone's card said $4.98: one figure is
+ * built by the daemon's `leftMoney`, and the phone's Continue carries it as it is.
  */
-describe("A01: the phone's Continue carries the amount left cut to whole cents (W8j-mgsk-leftcent)", () => {
-  it("4,986,712 micro-dollars left after a long history is 4,980,000 on the phone and the desktop", async () => {
+describe("A01: the phone's Continue carries the amount left (W8j-mgsk-leftcent)", () => {
+  it("4,986,712 micro-dollars left after a long history is that on the phone and the desktop", async () => {
     const h = await harness({});
     try {
       const phone = await h.pairDevice(h.seed.ada.id);
@@ -1315,12 +1314,12 @@ describe("A01: the phone's Continue carries the amount left cut to whole cents (
         projectWorks: async () => false,
       });
       expect(desktop?.explain).toBe(
-        "Opens Start with the rest of your last session and the $4.98 left of its budget.",
+        "Opens Start with the rest of your last session and the $4.99 left of its budget.",
       );
       const onPhone = (
         await json<{ messages: MessageView[] }>(await phone.get("/inbox"))
       ).messages.find((m) => m.id === crash.id);
-      expect(onPhone?.action?.budgetLeft).toEqual({ usdMicro: 4_980_000 });
+      expect(onPhone?.action?.budgetLeft).toEqual({ usdMicro: 4_986_712 });
       expect(onPhone?.action?.budgetLeft).toEqual(desktop?.budgetLeft);
     } finally {
       await h.close();

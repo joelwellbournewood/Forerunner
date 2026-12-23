@@ -386,8 +386,8 @@ and the session review's parts were each rounded on their own beside the total
    (`moneyWords`, the UI's `chfWords`), the helper's cap included. Conversions between USD and
    CHF stay half-up (they are not figures shown), and so does what a Continue on a budget card
    adds (ADR 0112: a whole amount rounded up so the run has what it needs).
-2. **What is left is the CHF set less the CHF booked, cut to whole centimes, and a Continue starts
-   with exactly that.** `leftMoney` (`daemon/left-money.ts`) builds it for the interrupted
+2. (Superseded in part by ADR 0128, amended 2026-12-23: what is left is no longer cut.) **What is left is the
+   CHF set less the CHF booked, cut to whole centimes, and a Continue starts with exactly that.** `leftMoney` (`daemon/left-money.ts`) builds it for the interrupted
    session's Update (`crashContinueOf`, on the desktop and the phone), the session page's
    Continue (`waitBlockOf`), the start check's "Left this month" (`monthLeftMoney`) and the start
    a Continue sends (`prelude`: the earlier session's cap less its booked CHF and what a session

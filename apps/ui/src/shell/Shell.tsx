@@ -511,7 +511,9 @@ export function Shell() {
             </button>
           </div>
         ) : null}
-        <main className="flex-1 overflow-auto p-3 md:p-4">
+        {/* `relative`: it holds the hidden labels (sr-only is absolute) of a long page; without it
+            they made the window itself scroll, and a link to a row took the top bar away. */}
+        <main className="relative flex-1 overflow-auto p-3 md:p-4">
           {/* Cloud runner auto-unlock inside the window this computer set (ADR 0068). */}
           <RunnerAutoUnlock />
           {/* w8-own-devices (W8-own-1, D-W8-1): a start refused because this computer points at

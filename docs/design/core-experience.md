@@ -382,8 +382,8 @@ dialogs, errors, and the status texts given to the chat model.
   'Kill switch: one session stopped'". After: "Stopped by you during "Create the page
   skeleton". It is ready again." Crash, before (red, in the Start dialog): "agent Alice already
   has an active session 01a1970f-07e2-72ce-8b72-bfeb7c9e3615". After (one Update at start):
-  "Your last session was interrupted when Forerunner closed. "Create the page skeleton" is
-  ready again. [Continue]"
+  "Your last session was interrupted when Forerunner closed. On Garden club, "Create the page
+  skeleton" is ready again. [Continue]"
 - **Budget.** Before: "Left out for budget: … (about $0.78) …; this session's work budget was
   $0.50". After: "Left for next time: "Add a share button" (about $0.43); this session's
   $0.90 was used."

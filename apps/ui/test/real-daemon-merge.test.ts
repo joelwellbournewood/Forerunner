@@ -262,10 +262,10 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
     expect(row?.merge).toMatchObject({
       state: "waiting_checks",
       canMerge: false,
-      sentence: `#${c.pr.number} merges when its checks pass.`,
+      sentence: `#${c.pr.number} merges once GitHub's checks pass.`,
     });
     expect((await client.task(c.task.id)).task.display?.label).toBe(
-      "Accepted · merges when its checks pass",
+      "Accepted · merges once GitHub's checks pass",
     );
     await checkRun(c.pr.head.sha, "completed", "success");
     await rt.merge.retryWaiting();
@@ -307,7 +307,7 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
     expect(rowOf(a.pr.number)).toEqual({
       state: "waiting_checks",
       canMerge: false,
-      sentence: `#${a.pr.number} merges when its checks pass.`,
+      sentence: `#${a.pr.number} merges once GitHub's checks pass.`,
       first: [],
     });
     expect(rowOf(b.pr.number)).toEqual({
@@ -318,7 +318,7 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
     });
     // The Tasks rows say the same, not "merging".
     const displayOf = async (id: string) => (await client.task(id)).task.display;
-    expect((await displayOf(a.task.id))?.label).toBe("Accepted · merges when its checks pass");
+    expect((await displayOf(a.task.id))?.label).toBe("Accepted · merges once GitHub's checks pass");
     expect(await displayOf(b.task.id)).toMatchObject({
       label: `Accepted · merges after #${a.pr.number}`,
       detail: `#${b.pr.number} merges after #${a.pr.number}, once #${a.pr.number}'s checks pass.`,
@@ -1017,6 +1017,45 @@ describe("the UI client against the real daemon: leftovers of wave 7, merge side
     expect((await rt.store.mergeRecord.forTask(c.task.id))?.state).toBe("merged");
     const bodies = (await client.inbox(rt.human.id)).messages.map((m) => m.body);
     expect(bodies.filter((b) => b === merged)).toHaveLength(1);
+  }, 120_000);
+
+  it("switching to automatic merging names the finished work that waits for the person's Merge, and merges it by itself; work with a failed check stays theirs", async () => {
+    const project = await youPressMerge(
+      rt,
+      await pairBeforeTheRule(rt, client, { name: "Switched", goal: "x", repos: [FULL] }),
+    );
+    const plain = await doneTask(project.id, "Add the opening hours", "hours.ts");
+    const failed = await doneTask(project.id, "Add the form", "form.ts");
+    const recordOf = (id: string) => rt.store.mergeRecord.forTask(id);
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() });
+    await rt.store.mergeRecord.patch((await recordOf(plain.task.id))?.id ?? "", {
+      reviewed_base_sha: await github.getBranchHead(REPO, "main"),
+    });
+    await checkRun(failed.pr.head.sha, "completed", "failure");
+    await rt.merge.retryWaiting();
+    await client.mergePullRequest(project.id, failed.pr.number);
+    await rt.pullRequests.idle();
+    const states = async () =>
+      Promise.all([plain, failed].map(async (x) => (await recordOf(x.task.id))?.state));
+    expect(await states()).toEqual(["left_to_you", "left_to_you"]);
+    const asked = await client.executeCommands({
+      commands: [
+        {
+          name: "settings.set",
+          params: { key: "merge_mode", value: "after_review", project: project.id },
+        },
+      ],
+      source: "ui",
+    });
+    expect(asked.readback).toContain(
+      `Forerunner merges each task's pull request once the critic accepts it, starting with #${plain.pr.number}, which waits for your Merge. Merges show`,
+    );
+    await client.confirmCommand(asked.pendingId ?? "", { answer: "yes" });
+    const row = async (id: string) => (await client.task(id)).task.display?.label;
+    expect(await row(plain.task.id)).toBe("Accepted · merging");
+    await rt.merge.retryWaiting();
+    expect(await states()).toEqual(["merged", "left_to_you"]);
+    expect(await row(plain.task.id)).toBe("Merged");
   }, 120_000);
 
   /** Merge on the click and wait until the record says merged. */

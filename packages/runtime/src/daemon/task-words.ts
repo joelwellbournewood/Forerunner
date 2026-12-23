@@ -7,6 +7,7 @@ import type {
   TaskRow,
   TaskStatus,
 } from "@forerunner/state";
+import { folderWorkNow } from "@forerunner/state/types";
 import {
   MERGE_STOPPED_BY_STOP_ALL,
   MERGED_THROUGH,
@@ -51,7 +52,13 @@ import {
 import type { TaskAction, TaskDisplay } from "./api-types.ts";
 import { cancelWorkKind, cancelWorkLine, prNumberOf } from "./cancel-words.ts";
 import { outerLimitHold } from "./held-words.ts";
-import { TAKEN_OUT_LABEL } from "./take-out-words.ts";
+import {
+  byHandDetail,
+  byHandLabel,
+  PARTLY_TAKEN_OUT_LABEL,
+  partlyTakenOutDetail,
+  TAKEN_OUT_LABEL,
+} from "./take-out-words.ts";
 
 /*
  * The words of a task's status and the person's actions on it (design §2 and §3.5,
@@ -161,7 +168,7 @@ export interface TaskDisplayContext {
   points?: ReadonlyMap<string, AcceptedPoints>;
   /**
    * The merge record of each done task's pull request (merge-in-app, ADR 0111): the row says
-   * "Merged", "Accepted · merges when its checks pass" or "Accepted · waiting for you to merge".
+   * "Merged", "Accepted · merges once GitHub's checks pass" or "Accepted · waiting for you to merge".
    * Absent where the caller does not read them, or for a task without a pull request: "Done".
    * `pr_number` names the pull requests a person-approved merge waits behind.
    */
@@ -175,6 +182,8 @@ export interface TaskDisplayContext {
           | "take_out_pr_number"
           | "take_out_pr_url"
           | "take_out_state"
+          | "put_back_pr_number"
+          | "put_back_pr_url"
           // TM-4: a merge that waits for the task folder's changes (`owedMergeWait`).
           | "rebuild_owed_for"
           | "last_outcome"
@@ -717,16 +726,28 @@ export function holdsTask(card: { change_card?: unknown }): boolean {
  * A merged task's row (merge-in-app's "Merged"), with "Take this work out" (merged-actions, the
  * owner's decision of 2026-11-02): offered while its work is in main; "Taken out in #9 (waiting
  * for you to merge)" while the pull request that takes it out waits; "Taken out in #9" once that
- * one is merged. A take-out pull request closed without merging offers it again.
+ * one is merged, with Put it back; "Being put back in #12 (waiting for you to merge)" while that
+ * waits. A take-out pull request closed without merging offers it again.
  */
 function mergedDisplay(
   merge: Partial<
     Pick<
       MergeRecordRow,
-      "take_out_pr_number" | "take_out_pr_url" | "take_out_state" | "last_outcome" | "sentence"
+      | "take_out_pr_number"
+      | "take_out_pr_url"
+      | "take_out_state"
+      | "put_back_pr_number"
+      | "put_back_pr_url"
+      | "last_outcome"
+      | "sentence"
     >
   >,
 ): TaskDisplay {
+  const back = merge.put_back_pr_number;
+  if (back)
+    return display("done", `Being put back in #${back} (waiting for you to merge)`, "neutral", {
+      takeOut: { state: "putting_back", number: back, url: merge.put_back_pr_url ?? null },
+    });
   const number = merge.take_out_pr_number ?? null;
   const url = merge.take_out_pr_url ?? null;
   if (number && merge.take_out_state === "open")
@@ -843,17 +864,54 @@ function goneDisplay(words: { label: string; detail: string } | undefined): Task
   return display("gone", words?.label ?? "", "warn", { detail: words?.detail ?? null });
 }
 
+/** Whether the task that took a work out by hand is through: merged, or its pull request closed. */
+function byHandEnded(id: string, ctx: TaskDisplayContext): boolean {
+  const state = ctx.merges?.get(id);
+  return state?.state === "merged" || state?.last_outcome === "closed";
+}
+
 export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay {
   const d = statusDisplay(task, ctx);
-  // W1 (ADR 0127): the work of a task that ended is in the project's folder, or out of it.
-  if (!ctx.inFolder || task.pr_url || !task.folder_work) return d;
   if (!["done", "failed", "cancelled"].includes(task.status)) return d;
-  const out = task.folder_work === "out";
-  const takeOut = { state: out ? "out" : "offered", number: null, url: null, where: "folder" };
+  const byHand = task.taken_out_by ? ctx.tasks.get(task.taken_out_by) : undefined;
+  const folder = !!ctx.inFolder && !task.pr_url && !!task.folder_work;
+  // An agent takes its work out by hand: nothing else is offered for it meanwhile.
+  if (
+    byHand &&
+    (folder || d.takeOut?.state === "offered") &&
+    byHand.status !== "cancelled" &&
+    (byHand.status !== "done" || (!folder && !byHandEnded(byHand.id, ctx)))
+  )
+    return {
+      ...d,
+      label: byHandLabel(d.label),
+      detail: byHandDetail(byHand.title ?? ""),
+      takeOut: {
+        state: "by_hand",
+        number: null,
+        url: null,
+        ...(folder ? { where: "folder" } : {}),
+      },
+    };
+  // W1 (ADR 0127): the work of a task that ended is in the project's folder, or out of it.
+  if (!folder) return d;
+  const work = folderWorkNow(task, byHand as Pick<TaskRow, "folder_work" | "status"> | undefined);
+  const out = work === "out";
+  const left = out && work === task.folder_work ? (task.folder_left ?? []) : [];
   return {
     ...d,
-    ...(out && task.status === "done" ? { label: TAKEN_OUT_LABEL, tone: "neutral" } : {}),
-    takeOut: takeOut as NonNullable<TaskDisplay["takeOut"]>,
+    ...(out && task.status === "done"
+      ? left.length
+        ? { label: PARTLY_TAKEN_OUT_LABEL, tone: "warn", detail: partlyTakenOutDetail(left) }
+        : { label: TAKEN_OUT_LABEL, tone: "neutral" }
+      : {}),
+    takeOut: {
+      state: out ? "out" : "offered",
+      number: null,
+      url: null,
+      where: "folder",
+      ...(left.length ? { left } : {}),
+    },
   };
 }
 
@@ -921,7 +979,7 @@ function statusDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay {
             return display("done", "Accepted · merges once you allow sessions again", "good", {
               detail,
             });
-          return display("done", "Accepted · merges when its checks pass", "good");
+          return display("done", "Accepted · merges once GitHub's checks pass", "good");
         case "merging":
           return display("done", "Accepted · merging", "good");
         case "queued": {

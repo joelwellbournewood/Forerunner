@@ -205,6 +205,8 @@ export const ProjectCard = z.object({
            * wait's Cancel ("Cancel: it does not start after that session; ...").
            */
           explain: z.string().optional(),
+          /** Continue: the session a crash cut, with what is left of its budget (ADR 0131). */
+          continues: z.object({ sessionId: z.string(), budgetLeft: Money }).optional(),
         })
         .nullable(),
     })
@@ -518,14 +520,18 @@ export const TaskDisplay = z.object({
    * request is merged and the work is out of main. Absent for any other task and from an older
    * service. W1 (ADR 0127): with `where: "folder"`, its work is in the project's folder on this
    * computer: `offered`, Take this work out takes it out at once; `out`, it is out and the row
-   * offers Put it back.
+   * offers Put it back, with `left` the files that still hold some of it (then Take this work out
+   * is offered for them too). The walk of 2026-12-23: `merged` offers Put it back as well;
+   * `putting_back`, the pull request that brings it back waits (`number`, `url`); `by_hand`, a
+   * task takes it out by hand.
    */
   takeOut: z
     .object({
-      state: z.enum(["offered", "open", "merged", "out"]),
+      state: z.enum(["offered", "open", "merged", "out", "putting_back", "by_hand"]),
       number: z.number().int().nullable(),
       url: z.string().nullable(),
       where: z.literal("folder").optional(),
+      left: z.array(z.string()).optional(),
     })
     .optional(),
   /**
@@ -1373,6 +1379,14 @@ export const InboxView = z.object({
    * cards of no project. Absent from an older service (the screens then use `blockingCount`).
    */
   needsYouCount: z.number().int().optional(),
+  /**
+   * Finished work that waits for the person's Merge, one line per project ("2 pull requests wait
+   * for you to merge."), under Needs you; it is no card, so the counts leave it out. Absent from
+   * the state service and an older daemon.
+   */
+  mergesWaiting: z
+    .array(z.object({ projectId: z.string(), projectName: z.string(), words: z.string() }))
+    .optional(),
 });
 export type InboxView = z.infer<typeof InboxView>;
 
@@ -1876,7 +1890,8 @@ export type ProjectRepositoryView = z.infer<typeof ProjectRepositoryView>;
 export const ProjectPullRequestView = z.object({
   /**
    * A done task's work, one of Forerunner's docs PRs (scaffold, plan's docs, status), or the pull
-   * request that takes a merged task's work out (`take_out`, merged-actions; `taskId` is that task).
+   * request that takes a merged task's work out (`take_out`, merged-actions; `taskId` is that task)
+   * or puts it back (`put_back`).
    * `cancelled` (L3-github-10): a cancelled task's pull request still open on GitHub, listed
    * under its own heading with Open and no Merge (`merge.canMerge` false, the sentence says to
    * close it there or reopen the task) until GitHub says it is closed; it waits for no merge.
@@ -1886,7 +1901,7 @@ export const ProjectPullRequestView = z.object({
    * request #N", with Open and no Merge (`merge.canMerge` false, the sentence says it names no
    * project); it waits for no merge and nothing is written to it.
    */
-  kind: z.enum(["task", "docs", "take_out", "cancelled", "listed", "other"]),
+  kind: z.enum(["task", "docs", "take_out", "put_back", "cancelled", "listed", "other"]),
   /**
    * w8-github-feed (W8-feed-2, D-W8-12): for `other`, the GitHub login whose Forerunner opened it
    * (the project's mark with a task mark this install does not own): information with Open on
@@ -1918,7 +1933,7 @@ export const ProjectPullRequestView = z.object({
   /**
    * What the Overview's Merge does for it (merge-in-app; absent from an older service):
    * `ready`, Merge is offered; `queued` / `merging`, the person pressed Merge (or the session
-   * merges it) and it runs now; `waiting_checks`, it merges by itself when its checks pass, or,
+   * merges it) and it runs now; `waiting_checks`, it merges by itself once GitHub's checks pass, or,
    * pressed, once those of the pull requests it merges after pass (not in flight either way);
    * `left_to_you`, it waits for the person, and the sentence says why (Merge is offered when a
    * click can merge it); `blocked`, Forerunner cannot merge it here (a rule it cannot meet,
@@ -2004,8 +2019,9 @@ export const TaskTakeOutAnswer = z.object({
    * changed the same lines, nothing was pushed, and one Inbox card says so. `refused`: nothing
    * was done, and `sentence` says why. In the project's folder: `taken_out` (Put it back undoes
    * it), `put_back`; `conflict` there: later changes touched the same lines, so the files stay.
+   * `task_added`: asked with `byHand`, the agent's task that takes it out by hand was added.
    */
-  state: z.enum(["opened", "conflict", "refused", "taken_out", "put_back"]),
+  state: z.enum(["opened", "conflict", "refused", "taken_out", "put_back", "task_added"]),
   sentence: z.string(),
   number: z.number().int().nullable(),
   url: z.string().nullable(),
@@ -2013,6 +2029,21 @@ export const TaskTakeOutAnswer = z.object({
   builtOn: z.array(z.string()),
 });
 export type TaskTakeOutAnswer = z.infer<typeof TaskTakeOutAnswer>;
+
+/** `POST /tasks/:id/take-out`: `byHand`, add the agent's task that takes it out by hand instead. */
+export const TaskTakeOutBody = z.object({ byHand: z.boolean().optional() });
+
+/** `GET /tasks/:id/take-out`: what Take this work out would do, read before the person's yes. */
+export const TaskTakeOutLook = z.object({
+  /** `partly`: only in the folder, some files stay; `by_hand`: nothing comes out by itself. */
+  result: z.enum(["whole", "partly", "by_hand", "refused"]),
+  sentence: z.string(),
+  /** The done tasks that built on it, or changed the same files after it. */
+  builtOn: z.array(z.string()),
+  /** The agent's task offered where not all of it comes out by itself, with about what it costs. */
+  byHand: z.object({ title: z.string(), sentence: z.string() }).nullable(),
+});
+export type TaskTakeOutLook = z.infer<typeof TaskTakeOutLook>;
 
 /**
  * `POST /projects/:id/pull-requests/:number/preview` (merged-actions): "Open this version" of a
@@ -2577,9 +2608,10 @@ export const StartCheckView = z.object({
        * w8f-start-money (W8e-left-94): `others`, every task that could run is held by another
        * Forerunner's work (its fresh line, or its pull request that waits for Merge).
        * w8i-redo-words (W8h-st2-polish): `kept_gone`, no task is ready and accepted work kept here
-       * for GitHub is gone: the sentence says Redo it in Tasks.
+       * for GitHub is gone: the sentence says Redo it in Tasks. `own_done`: a Continue whose
+       * session has nothing left, while other tasks are ready.
        */
-      holds: z.enum(["answer", "limit", "paused", "others", "kept_gone"]).optional(),
+      holds: z.enum(["answer", "limit", "paused", "others", "kept_gone", "own_done"]).optional(),
       /**
        * w8i-redo-minor-b (W8i-rw-blockerlength): with `kept_gone`, how many of the project's
        * tasks are drafts: the dialog keeps its Make ready hint beside the Redo sentence. Absent
@@ -2648,7 +2680,8 @@ export const StartCheckView = z.object({
    * C4b-left-5 (d1109-cred-screens, BA-12): the tasks the session takes whose own budget may
    * leave too little for their review, each with the dialog's line ('"X": its budget of $0.10
    * may leave too little for its review, which then waits for Continue.'), in run order; empty
-   * from an older daemon.
+   * from an older daemon. First, those whose budget no step fits ('"X": its budget of $0.05 is too
+   * small to start with. It needs about $0.25.').
    */
   reviewMayWait: z
     .array(z.object({ taskId: z.string(), title: z.string(), line: z.string() }))
@@ -4459,10 +4492,12 @@ export const DAEMON_ROUTES = {
     "PUT /tasks/:id (UpdateTaskBody -> TaskChangeView: Edit through the `task.update` command, logged with its Undo; refused 409 conflict with cause validation while the task runs, is being reviewed, is done or cancelled; a stale version is 409 conflict with the task's status now)",
   taskAction:
     "POST /tasks/:id/action (TaskActionBody { version, action, note? } -> TaskChangeView: a person's action on the Tasks tab, design §3.5: make_ready, pause, resume, stop (stops the run, pauses the task), try_again, go_ahead (back to ready without the answers its cards ask for), cancel, reopen (a cancelled task), redo (a done task), mark_done (a ready task whose same work another Forerunner's pull request did and is merged, display.mergedPr: closed as done with no run, no Undo; Redo brings it back); every other one logged with its Undo; a move out of waiting for answers withdraws the task's open Inbox cards; the note goes into the task's next brief; an action the task's status does not offer, or a stale version, is 409 conflict naming the status now)",
+  takeOutLook:
+    "GET /tasks/:id/take-out (TaskTakeOutLook: what Take this work out would do, with nothing changed, for the question before it: whole, partly (some files of the folder stay), by_hand (later work changed the same lines: the agent's task it offers, with about what it costs) or refused with the sentence why)",
   takeOutTask:
-    "POST /tasks/:id/take-out (TaskTakeOutAnswer: 'Take this work out' on a merged task, merged-actions: a branch from main that reverts the task's merge by the way its pull request was merged (a merge commit, a squash or a rebase, read from the merge record and the host), pushed with a pull request 'Take out: <title>' that names the done tasks that built on it; never pushes to main; opened with its number, conflict with one Inbox card, or refused with the sentence why; W1, on a task done in the project's folder: its changes leave the folder at once, keeping what was done since, taken_out or conflict)",
+    "POST /tasks/:id/take-out (TaskTakeOutBody: byHand adds the agent's task that takes it out by hand, task_added; else TaskTakeOutAnswer: 'Take this work out' on a merged task, merged-actions: a branch from main that reverts the task's merge by the way its pull request was merged (a merge commit, a squash or a rebase, read from the merge record and the host), pushed with a pull request 'Take out: <title>' that names the done tasks that built on it; never pushes to main; opened with its number, conflict with one Inbox card, or refused with the sentence why; W1, on a task done in the project's folder: its changes leave the folder at once, keeping what was done since, taken_out or conflict)",
   putBackTask:
-    "POST /tasks/:id/put-back (TaskTakeOutAnswer: 'Put it back' on a task whose work was taken out of the project's folder, W1: put_back, conflict when later changes touched the same lines, or refused with the sentence why)",
+    "POST /tasks/:id/put-back (TaskTakeOutAnswer: 'Put it back' on a task whose work was taken out: on GitHub a pull request 'Put back: <title>' that reverts the merged take-out, opened; of the project's folder at once, W1: put_back, conflict when later changes touched the same lines, or refused with the sentence why)",
   setTaskDependencies:
     "POST /tasks/:id/dependencies (SetTaskDependenciesBody { version, dependsOn, reason?, note? } -> TaskChangeView: the tasks it waits on, all of them, through the `task.dependencies` command (logged, with its Undo); an id that is no task of the project, the task itself, a cancelled task or a cycle is 409 conflict with cause validation and a message naming it, a stale version 409 conflict, nothing written; 404 for an unknown task; U-040)",
   startCheck:

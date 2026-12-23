@@ -619,6 +619,9 @@ Carries the common columns (see Invariants).
 | `take_out_state` | text | yes |  |  | Where that pull request is: open, merged or closed. |
 | `rebuild_owed_for` | text | yes |  |  | The task this one builds on whose merge, close, redo or cancel its branch has not followed yet: a rebuild that could not run (the task's folder was busy or held uncommitted changes, or a step failed), tried again at every poll; nothing merges the pull request while it is set. |
 | `merged_at` | timestamp | yes |  |  | When the pull request was merged: GitHub's merged_at where it was read, else when Forerunner recorded the merge. Null while not merged, and for a record merged before migration 15 (its day is not known). |
+| `earlier_merges` | json | yes |  |  | The task's merges before this one whose work is still in the project, oldest first: `{ number, url, mergeSha, headSha, through }` (a redone task; migration 0020). NULL for none. |
+| `put_back_pr_number` | int | yes |  |  | The open pull request that brings this task's work back after it was taken out (migration 0020). |
+| `put_back_pr_url` | text | yes |  |  | That pull request's web URL. |
 
 Indexes:
 
@@ -1003,6 +1006,8 @@ Carries the common columns (see Invariants).
 | `skills_seen` | json | yes |  |  | The skills the plan saw for the task's specialist in its project and did not name in `skills` (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan from what the planning call was shown, kept on its card as `skills_shown`; POST /projects/:id/plan from what is on as it is stored; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it after the planner was asked and joins the task's run; one in `on` stays out. |
 | `folder_work` | text | yes |  |  | Whether the task's work is in the project's folder on this computer (migration 0017, W1, ADR 0127): 'in', and Take this work out can take it out; 'out', the person took it out and can put it back; NULL for a task of a GitHub project, one that changed no file, one whose cancel set its work aside, and every task stored before 0017. Written without a new `version` (`task.setFolderWork`). |
 | `builds_on` | json | yes |  |  | The accepted tasks, beyond those in `depends_on`, whose open pull requests the task's branch started from (migration 0019, W4, ADR 0130); NULL for none, a task of a project in a folder, and every task stored before 0019. Written without a new `version` (`task.setBuildsOn`). |
+| `folder_left` | json | yes |  |  | With `folder_work` 'out': the files that still hold some of the task's work, because later work changed the same lines (migration 0020); NULL when all of it is out. Written with `folder_work` (`task.setFolderWork`). |
+| `taken_out_by` | text | yes |  |  | The task an agent does by hand to take this one's work out, where git cannot (migration 0020); NULL for none. Written without a new `version` (`task.setTakenOutBy`). |
 
 Indexes:
 

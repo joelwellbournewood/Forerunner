@@ -574,7 +574,7 @@ async function mergeChecked(
       return {
         status: "checks_pending",
         message: `${verdict.pending.length === 1 ? "a check is" : "checks are"} still running${waitMs > 0 ? ` after ${Math.round(waitMs / 1000)} s` : ""}: ${verdict.pending.join(", ")}`,
-        sentence: `${name} merges when its checks pass.`,
+        sentence: `${name} merges once GitHub's checks pass.`,
         pendingChecks: verdict.pending,
         headSha: head,
         updated,
@@ -1478,7 +1478,7 @@ export class ReviewedPrMerge implements MergePort {
             });
           } else {
             await this.deps.store.mergeRecord.move(record.id, "waiting_checks", {
-              sentence: `${prName(record.pr_number)} merges when its checks pass.`,
+              sentence: `${prName(record.pr_number)} merges once GitHub's checks pass.`,
             });
             this.logger.info("merge record resumed", {
               taskId: record.task_id,
@@ -1859,7 +1859,7 @@ export class ReviewedPrMerge implements MergePort {
       // once work may run.
       const now = await store.mergeRecord.get(record.id).catch(() => undefined);
       // W15-68: GitHub not answering is said as such, in the merge tool's words (the row and the
-      // Tasks label read it); before, it read "merges when its checks pass" whatever stopped it.
+      // Tasks label read it); before, it read "merges once GitHub's checks pass" whatever stopped it.
       const unreachable =
         e instanceof ForerunnerError && e.code === "provider_error" && e.retryable === true;
       // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is said as its limit.
@@ -1868,7 +1868,7 @@ export class ReviewedPrMerge implements MergePort {
           ? mergeLimitedSentence(record.pr_number, e, await this.zone())
           : null;
       // F19 fixup: Stop all stopped this merge (while it waited on GitHub, above all): the row
-      // says so and when it goes on, rather than "merges when its checks pass" of checks that
+      // says so and when it goes on, rather than "merges once GitHub's checks pass" of checks that
       // passed. A Quit's stop keeps those words: the next start's retry merges it.
       const stopAll =
         e instanceof ForerunnerError && e.code === "killed" && e.details.stopBy === "stop_all";
@@ -1881,7 +1881,7 @@ export class ReviewedPrMerge implements MergePort {
                 ? `GitHub did not answer about ${prName(record.pr_number)}: Forerunner tries the merge again.`
                 : stopAll
                   ? stopAllStoppedWords(record.pr_number)
-                  : `${prName(record.pr_number)} merges when its checks pass.`),
+                  : `${prName(record.pr_number)} merges once GitHub's checks pass.`),
             ...(limited
               ? { last_outcome: "rate_limited" }
               : unreachable
@@ -2583,7 +2583,7 @@ export class ReviewedPrMerge implements MergePort {
    * 1.5 s later). A pull request that no longer merges cleanly (`mergeable` false) or whose check
    * on that head failed since Forerunner's last look is refused at once in the merge step's own
    * words, with its record, row and card settled as the merge step settles them; checks still
-   * running keep the step's "merges when its checks pass". Reads only; a read that fails says
+   * running keep the step's "merges once GitHub's checks pass". Reads only; a read that fails says
    * nothing (the merge step reads again). `head`: the head the Overview's listing showed.
    */
   async headMovedNow(task: TaskRow, head: string): Promise<string | null> {

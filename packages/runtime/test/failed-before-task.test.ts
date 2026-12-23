@@ -325,8 +325,10 @@ describe("a test the task broke is never one that failed before", { timeout: 180
   it("and asks git where the project is", async () => {
     const root = await repository(
       {
-        "package.json":
-          '{ "name": "clubs", "scripts": { "test": "cd \\"$(git rev-parse --show-toplevel)\\" && node --test" } }\n',
+        "package.json": '{ "name": "clubs", "scripts": { "test": "node check.mjs" } }\n',
+        // In node, not in the shell: npm's shell on Windows knows no "$(git ...)".
+        "check.mjs":
+          'import { execFileSync, spawnSync } from "node:child_process";\nconst cwd = execFileSync("git", ["rev-parse", "--show-toplevel"]).toString().trim();\nprocess.exit(spawnSync(process.execPath, ["--test"], { cwd, stdio: "inherit" }).status ?? 1);\n',
         "a.mjs": "export const a = 1;\n",
         "a.test.mjs": testOf("a is one", "assert.equal(a, 1);", 'import { a } from "./a.mjs";'),
       },

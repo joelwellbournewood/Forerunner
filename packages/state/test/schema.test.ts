@@ -32,6 +32,7 @@ import { MIGRATION_0016 } from "../src/migrations/0016-task-skills-seen.ts";
 import { MIGRATION_0017 } from "../src/migrations/0017-task-folder-work.ts";
 import { MIGRATION_0018 } from "../src/migrations/0018-queue-item-message.ts";
 import { MIGRATION_0019 } from "../src/migrations/0019-task-builds-on.ts";
+import { MIGRATION_0020 } from "../src/migrations/0020-take-out-whole.ts";
 import {
   createTableSql,
   generateInitialMigration,
@@ -235,6 +236,7 @@ describe("migrations", () => {
     expect(MIGRATIONS[16]).toBe(MIGRATION_0017);
     expect(MIGRATIONS[17]).toBe(MIGRATION_0018);
     expect(MIGRATIONS[18]).toBe(MIGRATION_0019);
+    expect(MIGRATIONS[19]).toBe(MIGRATION_0020);
     expect(MIGRATIONS.map((m) => m.version)).toEqual(MIGRATIONS.map((_, i) => i + 1));
     // v1 is the generator's output for the v1 subset: the v2 columns, the v3 table
     // (source_candidate with its indexes) and the v3 enum value, the v4 column
@@ -245,8 +247,9 @@ describe("migrations", () => {
     // budget CHF figures (project.budget_chf_micro, task.budget_chf_micro), the v13 session cap
     // CHF figure (session.budget_cap_chf_micro), the v14 task skills (task.skills), the v16
     // skills on when they were named (task.skills_seen), the v17 folder state (task.folder_work),
-    // the v18 message to a task's agent (queue_item's last four) and the v19 work a branch started
-    // from (task.builds_on) are the only differences.
+    // the v18 message to a task's agent (queue_item's last four), the v19 work a branch started
+    // from (task.builds_on) and the v20 take-out made whole (task.folder_left, task.taken_out_by;
+    // merge_record's three go with it) are the only differences.
     const addedLater: Record<string, RegExp> = {
       milestone: /"reason"/,
       session: /"reason"/,
@@ -263,7 +266,7 @@ describe("migrations", () => {
             .split("\n")
             .filter(
               (line) =>
-                !/"context_transforms"|"headroom_used"|"headroom_saved_tokens"|"wrap_public_key"|"claimed_device"|"budget_chf_micro"|"budget_cap_chf_micro"|"skills"|"skills_seen"|"folder_work"|"builds_on"/.test(
+                !/"context_transforms"|"headroom_used"|"headroom_saved_tokens"|"wrap_public_key"|"claimed_device"|"budget_chf_micro"|"budget_cap_chf_micro"|"skills"|"skills_seen"|"folder_work"|"builds_on"|"folder_left"|"taken_out_by"/.test(
                   line,
                 ) && !later?.test(line),
             )
@@ -314,8 +317,8 @@ describe("migrations", () => {
         ["t1", at, at, 3, "p1", "Fix the menu", "in_progress", "a1", "2026-11-30T09:30:00.000Z"],
       );
       expect(await migrate(db, { clock })).toEqual({
-        applied: [11, 12, 13, 14, 15, 16, 17, 18, 19],
-        version: 19,
+        applied: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        version: 20,
       });
       const repos = createRepos(db, clock);
       const kept = await repos.task.mustGet("t1");
@@ -378,11 +381,11 @@ describe("migrations", () => {
       expect(v1Columns).not.toContain("context_transforms");
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
-        version: 19,
+        applied: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        version: 20,
       });
       expect(await appliedVersions(db)).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
       ]);
 
       const repos = createRepos(db, clock);
@@ -433,8 +436,8 @@ describe("migrations", () => {
         ),
       ).rejects.toThrow();
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
-        version: 19,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        version: 20,
       });
 
       const repos = createRepos(db, clock);
@@ -513,11 +516,11 @@ describe("migrations", () => {
       ).toBe(0);
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
-        version: 19,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        version: 20,
       });
       expect(await appliedVersions(db)).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
       ]);
 
       const repos = createRepos(db, clock);
@@ -582,11 +585,11 @@ describe("migrations", () => {
       }
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
-        version: 19,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        version: 20,
       });
       expect(await appliedVersions(db)).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
       ]);
 
       const repos = createRepos(db, clock);
@@ -664,11 +667,11 @@ describe("migrations", () => {
       ).toBe(0);
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
-        version: 19,
+        applied: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        version: 20,
       });
       expect(await appliedVersions(db)).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
       ]);
 
       const repos = createRepos(db, clock);
@@ -713,7 +716,7 @@ describe("migrations", () => {
       expect(taken).toMatchObject({ state: "merging", attempts: 1 });
       expect(await repos.mergeRecord.claim(pinned)).toBeNull();
       const waiting = await repos.mergeRecord.move(pinned.id, "waiting_checks", {
-        sentence: "#4 merges when its checks pass.",
+        sentence: "#4 merges once GitHub's checks pass.",
       });
       expect((await repos.mergeRecord.forAgent("a1", ["waiting_checks"])).map((r) => r.id)).toEqual(
         [waiting.id],
@@ -1079,11 +1082,11 @@ describe("d1109-selftasks-run, run C: the change log's 'session' source (ST-5)",
         );
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
-        version: 19,
+        applied: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        version: 20,
       });
       expect(await appliedVersions(db)).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
       ]);
 
       const repos = createRepos(db, clock);
@@ -1190,8 +1193,8 @@ describe("d1116-budget-all, run C: each task's figure counts its reviews (BA-2)"
       await task("tC", 70_000, 3);
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
-        version: 19,
+        applied: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        version: 20,
       });
       const repos = createRepos(db, clock);
       const read = async () =>

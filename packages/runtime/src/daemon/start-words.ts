@@ -115,6 +115,13 @@ export function keptGoneBlockedSentence(titles: readonly string[]): string {
   return say(`"${shortTitle(first, Math.max(1, LINE_MAX - say('""').length))}"`);
 }
 
+/** A Continue with nothing of its session's work left, while other tasks are ready. */
+export function nothingLeftToContinueSentence(ready: readonly string[]): string {
+  const more = ready.length - 1;
+  const name = `"${shortTitle(ready[0] ?? "a task", 50)}"`;
+  return `Nothing of that session is left to run. ${name}${more > 0 ? ` and ${more} more are` : " is"} ready for a new session.`;
+}
+
 /**
  * W8e-left-94: the Start dialog's blocker when every task that could run is held by another
  * Forerunner's work, in one sentence in the Overview's Next words: one task as Next says it

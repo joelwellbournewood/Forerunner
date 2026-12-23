@@ -7,6 +7,7 @@ import {
   describeError,
   type RunView,
   type TaskAction,
+  type TaskTakeOutLook,
   type TaskTransitionView,
   type TaskView,
 } from "../../api/client.ts";
@@ -689,8 +690,8 @@ export function TasksTab({
         task={takingOut}
         tasks={all}
         onClose={() => setTakingOut(null)}
-        onConfirm={async (task) => {
-          const answer = await client.takeOutTask(task.id);
+        onConfirm={async (task, opts) => {
+          const answer = await client.takeOutTask(task.id, opts);
           if (answer.state === "refused") throw new Error(answer.sentence);
           // The answer is the outcome (the pull request that waits, or the conflict): it stands
           // above the list like a moved task's sentence, with no Undo (close the pull request
@@ -834,11 +835,13 @@ export function ActionDialog({
 }
 
 /**
- * "Take this work out" (merged-actions, the owner's decision of 2026-11-02): what it does in
- * one line, the done tasks that built on it named (they may need the work), and the person's
- * yes. The daemon opens a pull request that reverts the task's merge; nothing reaches main
- * until the person merges it. In a project worked on in a folder (W1, ADR 0127) the changes
- * leave the folder at once. A refusal stays in the dialog in the daemon's words.
+ * "Take this work out" (merged-actions, the owner's decision of 2026-11-02): what pressing it
+ * really does, read from the daemon first (`takeOutLook`, the walk of 2026-12-23: the dialog said
+ * it takes the changes out, and only the answer said that later work kept them in), the done tasks
+ * that built on it, and the person's yes. On GitHub that is a pull request that reverts the task's
+ * merge; in a project worked on in a folder the changes leave it at once. Where it does not all
+ * come out by itself, an agent's task that does it by hand is offered with about what it costs. A
+ * refusal stays in the dialog in the daemon's words.
  */
 export function TakeOutDialog({
   task,
@@ -849,54 +852,101 @@ export function TakeOutDialog({
   task: TaskView | null;
   tasks: readonly TaskView[];
   onClose: () => void;
-  onConfirm: (task: TaskView) => Promise<void>;
+  onConfirm: (task: TaskView, opts: { byHand?: boolean }) => Promise<void>;
 }) {
-  const [busy, setBusy] = useState(false);
+  const client = useClient();
+  const [busy, setBusy] = useState<"take" | "task" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState<string | null>(null);
-  if ((task?.id ?? null) !== shown) {
-    setShown(task?.id ?? null);
+  // Null while it is read; "unread" when it could not be: the press then says what happened.
+  const [look, setLook] = useState<TaskTakeOutLook | "unread" | null>(null);
+  const id = task?.id ?? null;
+  useEffect(() => {
     setError(null);
-  }
+    setLook(null);
+    if (!id) return;
+    const stop = new AbortController();
+    client.takeOutLook(id, stop.signal).then(
+      (l) => !stop.signal.aborted && setLook(l),
+      () => !stop.signal.aborted && setLook("unread"),
+    );
+    return () => stop.abort();
+  }, [client, id]);
   if (!task) return null;
-  const builtOn = builtOnTitles(task, tasks);
+  const read = look === "unread" ? null : look;
+  const builtOn = read?.builtOn ?? builtOnTitles(task, tasks);
   // The daemon's words for the list ("A", "B", "C" and 1 more), so the dialog and the answer agree.
   const list = namesList(builtOn.map((t) => `"${t}"`));
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
+  const act = async (what: "take" | "task") => {
+    if (busy || !look) return;
+    setBusy(what);
     setError(null);
     try {
-      await onConfirm(task);
+      await onConfirm(task, what === "task" ? { byHand: true } : {});
     } catch (err) {
       setError(describeError(err));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+  const comesOut = read?.result !== "by_hand" && read?.result !== "refused";
+  const byHand = read?.byHand ?? null;
   return (
     <Dialog open onClose={onClose} title={`Take "${task.title}" out?`} testId="take-out-dialog">
-      <form onSubmit={submit} className="space-y-3">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void act(comesOut ? "take" : "task");
+        }}
+        className="space-y-3"
+      >
         <p className="text-sm" data-testid="take-out-explain">
-          {actionExplain("take_out", task)}
+          {read?.sentence ?? actionExplain("take_out", task)}
         </p>
-        {builtOn.length ? (
-          <p className="text-sm" data-testid="take-out-built-on">
-            {list} built on it: {builtOn.length === 1 ? "it" : "they"} may need this work.
-            {inFolder(task)
-              ? null
-              : ` The pull request names ${builtOn.length === 1 ? "it" : "them"}.`}
+        {byHand ? (
+          <p className="text-sm" data-testid="take-out-by-hand">
+            {byHand.sentence}
           </p>
         ) : null}
+        {builtOn.length && comesOut ? (
+          <p className="text-sm" data-testid="take-out-built-on">
+            {list} came later and may need this work.
+          </p>
+        ) : null}
+        {look ? null : (
+          <p className="text-xs text-neutral-500" role="status" data-testid="take-out-looking">
+            Checking what would come out…
+          </p>
+        )}
         {error ? <ErrorBanner message={error} /> : null}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose} data-testid="dismiss-take-out">
-            Not now
+            {read?.result === "refused" ? "Close" : "Not now"}
           </Button>
-          <Button variant="primary" type="submit" disabled={busy} data-testid="confirm-take-out">
-            {busy ? "Taking it out…" : "Take it out"}
-          </Button>
+          {byHand ? (
+            <Button
+              variant={comesOut ? undefined : "primary"}
+              type={comesOut ? "button" : "submit"}
+              onClick={comesOut ? () => void act("task") : undefined}
+              disabled={!!busy}
+              data-testid="confirm-by-hand"
+            >
+              {busy === "task" ? "Adding it…" : "Add the task"}
+            </Button>
+          ) : null}
+          {comesOut ? (
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={!!busy || !look}
+              data-testid="confirm-take-out"
+            >
+              {busy === "take"
+                ? "Taking it out…"
+                : read?.result === "partly"
+                  ? "Take out what can go"
+                  : "Take it out"}
+            </Button>
+          ) : null}
         </div>
       </form>
     </Dialog>

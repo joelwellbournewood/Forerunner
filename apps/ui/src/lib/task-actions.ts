@@ -76,10 +76,10 @@ export const ACTIONS: Readonly<Record<TaskActionKey, { label: string; explain: s
     label: "Take this work out",
     explain: "Opens a pull request that takes its changes out of main; you merge it.",
   },
-  // W1 (ADR 0127): on a task whose work was taken out of the project's folder.
+  // On a task whose work was taken out (of the project's folder: `actionExplain`).
   put_back: {
     label: "Put it back",
-    explain: "Brings its changes back into the folder; what was done since stays.",
+    explain: "Opens a pull request that brings its changes back; you merge it.",
   },
   // w8h-github-work-rest (W8f-left-2): offered only on a ready task whose same work another
   // Forerunner's merged pull request did (`display.mergedPr`).
@@ -167,9 +167,21 @@ export function actionsFor(
       // merged-actions: a task whose work is in main can be taken out (`display.takeOut`). While
       // its take-out pull request is open, Redo is not offered (R-pin, leftovers7-merge: the
       // redo's new pull request would drop the take-out from the list); the row says it waits.
-      if (task?.display?.takeOut?.state === "open") return [];
-      if (task?.display?.takeOut?.where === "folder") return ["redo", ...inFolder(task)];
-      return task?.display?.takeOut?.state === "offered" ? ["redo", "take_out"] : ["redo"];
+      // The same while it is put back, and while a task takes it out by hand.
+      switch (task?.display?.takeOut?.state) {
+        case "open":
+        case "putting_back":
+        case "by_hand":
+          return [];
+        case "offered":
+          return ["redo", "take_out"];
+        case "merged":
+          return ["redo", "put_back"];
+        case "out":
+          return ["redo", ...inFolder(task)];
+        default:
+          return ["redo"];
+      }
     case "cancelled":
       return ["reopen", ...inFolder(task)];
   }
@@ -179,7 +191,8 @@ export function actionsFor(
 function inFolder(task?: Partial<Pick<TaskView, "display">>): readonly TaskActionKey[] {
   const t = task?.display?.takeOut;
   if (t?.where !== "folder") return [];
-  return t.state === "offered" ? ["take_out"] : t.state === "out" ? ["put_back"] : [];
+  if (t.state === "out") return t.left?.length ? ["take_out", "put_back"] : ["put_back"];
+  return t.state === "offered" ? ["take_out"] : [];
 }
 
 /**
@@ -227,8 +240,12 @@ export function actionExplain(
   // R0-16 (U-116): a ready task past an 80% line is not paused: it waits for that limit.
   if (key === "open_settings" && task.display?.key === "cap")
     return "Opens Settings, where you raise the limit it waits for.";
-  if (key === "take_out" && task.display?.takeOut?.where === "folder")
-    return "Takes its changes out of the folder; what was done since stays, and you can put it back.";
+  if (task.display?.takeOut?.where === "folder") {
+    if (key === "take_out")
+      return "Takes its changes out of the folder; what was done since stays, and you can put it back.";
+    if (key === "put_back")
+      return "Brings its changes back into the folder; what was done since stays.";
+  }
   const ready = task.readyClause?.trim();
   if (ready && key === "make_ready") return `Ready to run: ${ready}.`;
   if (ready && key === "resume") return `It is ready again: ${ready}.`;

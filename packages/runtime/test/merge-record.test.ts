@@ -71,7 +71,7 @@ describe("the merge record and the merge step (ADR 0111)", { timeout: 180_000 },
     expect(forcedPushes(m.host, prA.head.ref)).toEqual([]);
   });
 
-  it("(a) a rule that the branch be up to date brings main in by merging (a normal push), the record moves to the new head, and the retry merges it once its checks pass", async () => {
+  it("(a) a rule that the branch be up to date brings main in by merging (a normal push), the record moves to the new head, and the retry merges it once GitHub's checks pass", async () => {
     const m = await recordWorld({ level: 2, mode: "after_review" });
     m.host.setBranchRules(FULL, "main", [
       {

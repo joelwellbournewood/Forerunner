@@ -44,6 +44,9 @@ export async function startForPerson(
     reason: string;
     /** The session's budget when the answer named one (C-36); else the project's applies. */
     budgetUsdMicro?: number;
+    /** What the session is for: one session it goes on with, or its tasks (`StartRequest`). */
+    continues?: string;
+    taskIds?: string[];
   },
 ): Promise<ResumeOutcome | RefusedStart | null> {
   if (!start || !req.projectId) return null;
@@ -64,6 +67,8 @@ export async function startForPerson(
       ...(req.budgetUsdMicro && req.budgetUsdMicro > 0
         ? { budgetUsdMicro: req.budgetUsdMicro }
         : {}),
+      ...(req.continues ? { continues: req.continues } : {}),
+      ...(req.taskIds ? { taskIds: req.taskIds } : {}),
     });
     const result = (entry as { result?: unknown } | null)?.result;
     return result === "queued" || result === "deferred" ? result : "started";

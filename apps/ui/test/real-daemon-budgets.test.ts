@@ -39,7 +39,7 @@ import {
 } from "../../../testenv/src/provider/messages-api.ts";
 import { type ScriptedReply, textReply, toolReply } from "../../../testenv/src/provider/replies.ts";
 import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts";
-import { floorToCents, formatMoney, formatUsd, parseUsd } from "../src/lib/money.ts";
+import { formatMoney, formatUsd, parseUsd } from "../src/lib/money.ts";
 import { ACTIONS, actionsFor } from "../src/lib/task-actions.ts";
 import { homeCardAction } from "../src/pages/HomePage.tsx";
 import { intakeCardOf, intakeCardTotal } from "../src/pages/InboxPage.tsx";
@@ -1029,14 +1029,13 @@ describe("l3-money-engine, run L3", () => {
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.projectId === project.id && r.status === "open",
       );
-      // "Left this month" is the cap (the default, $150.00) less what the ledger booked, cut down to
-      // whole cents (A01, W8j-mgsk-leftcent), before and after, so it falls by whole cents.
+      // "Left this month" is the cap (the default, $150.00) less what the ledger booked.
       const capUsd = me.monthlyCap.usdMicro;
       expect(capUsd).toBe(150_000_000);
       const ledgerBefore = (await rt.store.costLedger.sum({ humanId: me.id })).usd_micro;
       const monthBefore = (await client.startCheck(project.id)).monthLeft?.usdMicro ?? 0;
       expect(monthBefore).toBeGreaterThan(0);
-      expect(monthBefore).toBe(floorToCents(capUsd - ledgerBefore));
+      expect(monthBefore).toBe(capUsd - ledgerBefore);
       const costsBefore = (await client.costs({ projectId: project.id })).totals.usdMicro;
       // Approve and start: the session's first specialist call is held after its message_start.
       const started = w.holdNextCall();
@@ -1085,7 +1084,7 @@ describe("l3-money-engine, run L3", () => {
         sessionRow: runCost,
         byTask: runCost,
         costs: runCost,
-        monthFellUsd: monthBefore - floorToCents(capUsd - ledgerBefore - runCost),
+        monthFellUsd: runCost,
         sessionWords: usd,
         rowWords: usd,
       });
@@ -1809,7 +1808,9 @@ describe("w8-l4-leftovers, wave 8: a pause at the project's budget is said one w
       expect(session.summary).toContain(
         '"Write the heron page" paused at the project\'s budget of $0.07: it is ready again once you raise that budget, for your next Start.',
       );
-      expect(session.summary).toContain("Stopped at the project's budget of $0.07.");
+      expect(session.summary).toContain(
+        "Stopped at the project's budget of $0.07, $0.02 over it: a step already running was still paid.",
+      );
       expect(session.summary).not.toMatch(/Ended before|paused before/);
       const here = (await client.sessionTasks(sessionId)).tasks.find((t) => t.id === heron.id);
       expect(here?.here).toBe("Paused at the project's budget of $0.07");
@@ -3846,8 +3847,8 @@ describe("sk-carried-nc, SK: what was spent reads the amount booked, everywhere 
       project: 28_000,
       costs: [28_000, 28_000, 28_000],
       monthOnKey: 28_000,
-      // $150.00 less the $0.028 booked, cut down to whole cents (A01, W8j-mgsk-leftcent).
-      monthLeft: 149_970_000,
+      // $150.00 less the $0.028 booked.
+      monthLeft: 149_972_000,
     };
     // Read by the daemon started again, twice: nothing it reads changes what was booked.
     for (let start = 0; start < 2; start++) {
@@ -3862,13 +3863,10 @@ describe("sk-carried-nc, SK: what was spent reads the amount booked, everywhere 
   });
 });
 
-// A01 (W8j-mgsk-leftcent, W8j-lce-budgetround, never cut: money). A figure of what is left, or of
-// what may be spent, is never more than it is: it is cut down to whole cents, and a Continue starts
-// with exactly the figure its Update names. Before, after a crash with 4,986,712 micro-dollars left
-// the desktop's Update said "the $4.99 left" (rounded up) while the phone's card said $4.98, the
-// start check said 4,986,712 left this month, and a Continue started with another amount again. A
-// budget typed with more than two decimals reached the store as it was.
-describe("A01: what is left is cut to whole cents on every screen, and the Continue starts with that figure (W8j-mgsk-leftcent)", () => {
+// A01 (W8j-mgsk-leftcent, W8j-lce-budgetround, never cut: money; ADR 0128 amended 2026-12-23). What
+// is left is one exact amount, read to the nearest cent on every screen as every amount is, and a
+// Continue starts with exactly it. An amount the screen says is left can be typed.
+describe("A01: what is left is one amount on every screen, and the Continue starts with it (W8j-mgsk-leftcent)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
   const overOf = (home: string) => ({
@@ -3916,8 +3914,7 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
       (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
     );
   // $10.00 set, $5.013288 booked: 4,986,712 micro-dollars left.
-  const LEFT_EXACT = 4_986_712;
-  const LEFT = 4_980_000;
+  const LEFT = 4_986_712;
   const task = {
     title: "Welcome page in welcome.html",
     outcome: "welcome.html greets the bakery's visitors",
@@ -3925,7 +3922,7 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
     specialist: "coder",
   };
 
-  it("a session interrupted with 4,986,712 micro-dollars left: the Update says $4.98, also after another restart, and the Continue starts with $4.98", async () => {
+  it("a session interrupted with 4,986,712 micro-dollars left: the Update says $4.99, also after another restart, and the Continue starts with exactly that", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-leftcent-"));
     homes.push(home);
     const first = await composeWithRolePlayer({}, overOf(home));
@@ -3935,7 +3932,7 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
       const project = await first.client.createProject({ name: "Bakery site", goal: "Pages" });
       projectId = project.id;
       const page = await first.client.createTask(project.id, task);
-      const rows = history(10_000_000 - LEFT_EXACT, 100_000);
+      const rows = history(10_000_000 - LEFT, 100_000);
       const interrupted = await first.rt.store.session.insert({
         agent_id: first.rt.agent.id,
         project_id: project.id,
@@ -3976,7 +3973,7 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
       try {
         const action = await offered(day.client);
         expect(action?.explain, when).toBe(
-          "Opens Start with the rest of your last session and the $4.98 left of its budget.",
+          "Opens Start with the rest of your last session and the $4.99 left of its budget.",
         );
         // What the button carries is the amount the Update names.
         expect(action?.budgetLeft, when).toEqual({ usdMicro: LEFT });
@@ -3997,21 +3994,21 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
       expect(goesOn.session?.budgetCap).toEqual({
         usdMicro: LEFT,
       });
-      expect(formatUsd(goesOn.session?.budgetCap.usdMicro ?? 0)).toBe("$4.98");
+      expect(formatUsd(goesOn.session?.budgetCap.usdMicro ?? 0)).toBe("$4.99");
     } finally {
       await settleSessions(last.rt);
       await last.rt.close();
     }
   }, 120_000);
 
-  it("a session stopped to wait for Claude with 4,986,712 micro-dollars left: its page's Continue says $4.98 and carries 4,980,000", async () => {
+  it("a session stopped to wait for Claude with 4,986,712 micro-dollars left: its page's Continue says $4.99 and carries the exact amount", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-waitleft-"));
     homes.push(home);
     const at = await composeWithRolePlayer({}, overOf(home));
     try {
       const project = await at.client.createProject({ name: "Bakery site", goal: "Pages" });
       await at.client.createTask(project.id, task);
-      const rows = history(10_000_000 - LEFT_EXACT, 100_000);
+      const rows = history(10_000_000 - LEFT, 100_000);
       const waited = await at.rt.store.session.insert({
         agent_id: at.rt.agent.id,
         project_id: project.id,
@@ -4031,7 +4028,7 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
       const block = (await at.client.session(waited.id)).waitBlock;
       expect(block?.state).toBe("stopped");
       expect(block?.explain).toBe(
-        "Opens Start with the rest of this session and the $4.98 left of its budget.",
+        "Opens Start with the rest of this session and the $4.99 left of its budget.",
       );
       expect(block?.budgetLeft).toEqual({ usdMicro: LEFT });
     } finally {
@@ -4040,7 +4037,7 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
     }
   }, 60_000);
 
-  it("4,986,712 micro-dollars left of the month's cap: the start check says 4,980,000 after a restart, $4.99 is refused naming $4.98, and $4.98 starts", async () => {
+  it("4,986,712 micro-dollars left of the month's cap: the start check says so after a restart, $5.00 is refused naming $4.99, and $4.99 starts", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-monthleft-"));
     homes.push(home);
     const first = await composeWithRolePlayer({}, overOf(home));
@@ -4050,7 +4047,7 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
       projectId = project.id;
       await first.client.createTask(project.id, task);
       // The default cap, $150.00, less $145.013288 booked this month.
-      await book(first.rt, history(150_000_000 - LEFT_EXACT, 4_400_000));
+      await book(first.rt, history(150_000_000 - LEFT, 4_400_000));
     } finally {
       await first.rt.close();
     }
@@ -4064,13 +4061,13 @@ describe("A01: what is left is cut to whole cents on every screen, and the Conti
           trigger: "manual",
           budgetUsdMicro,
         });
-      expect(await refusal(start(4_990_000))).toBe(
-        "That is more than what is left of your monthly cap ($4.98). Give the session less, or raise the cap in Settings.",
+      expect(await refusal(start(5_000_000))).toBe(
+        "That is more than what is left of your monthly cap ($4.99). Give the session less, or raise the cap in Settings.",
       );
       expect(await day.client.sessions({ projectId })).toHaveLength(0);
-      const started = await start(LEFT);
+      const started = await start(4_990_000);
       expect(started.result, JSON.stringify(started)).toBe("started");
-      expect(started.session?.budgetCap.usdMicro).toBe(LEFT);
+      expect(started.session?.budgetCap.usdMicro).toBe(4_990_000);
     } finally {
       await settleSessions(day.rt);
       await day.rt.close();

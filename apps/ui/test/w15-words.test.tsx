@@ -109,7 +109,7 @@ describe("w15-words, wave 15 run B", () => {
           .getAllByTestId("option-explain")
           .map((e) => e.textContent),
       ).toEqual([
-        "Adds $0.01 to its budget and starts a session that goes on from where it stopped.",
+        "Adds $0.01 to its budget and goes on with the session it paused in, on what that had left.",
         "Drops it.",
       ]);
       expect(postedCalls(harness, "/requests/req_empty/answer")).toEqual([]);

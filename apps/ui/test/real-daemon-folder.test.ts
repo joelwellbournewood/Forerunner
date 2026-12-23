@@ -101,6 +101,25 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
         text: "Writing.",
         tools: [{ name: "write_file", input: { path: "index.html", content } }],
       });
+      if (isRun(req, "Add a menu and a list")) {
+        if (!reads) return read;
+        if (last?.name === "read_file") return write(NAV + pageIn(last.result));
+        if (past.length < 3)
+          return {
+            text: "Writing.",
+            tools: [{ name: "write_file", input: { path: "Liste.txt", content: "Seife\n" } }],
+          };
+        return { text: "Added the menu to index.html and the list.\n\nLeft to do: nothing" };
+      }
+      if (isRun(req, "Take out: Add a menu") || isRun(req, "Change the menu")) {
+        if (!reads) return read;
+        const html = pageIn(last?.result);
+        if (last?.name === "read_file")
+          return write(
+            isRun(req, "Change") ? html.replace("Menü", "Karte") : html.replace(/^<nav>.*\n/, ""),
+          );
+        return { text: "Changed index.html.\n\nLeft to do: nothing" };
+      }
       if (isRun(req, "Add a menu")) {
         if (!reads) return read;
         if (last?.name === "read_file") {
@@ -248,8 +267,119 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
       sentence: '"Add a menu" is back in the folder (1 file).',
     });
     expect(w.page()).toBe(NAV + adas + FOOTER);
+    // Both presses are on the Changes page (the walk of 2026-12-23, point 19).
+    const [back, tookOut] = await client.changes({ projectId: project.id });
+    expect([tookOut, back].map((c) => [c?.sentence, c?.humanName, c?.undoable])).toEqual([
+      [
+        'Took "Add a menu" out of the folder (1 file). Check "Add a footer": it came later and may need it.',
+        "Ada",
+        false,
+      ],
+      ['"Add a menu" is back in the folder (1 file).', "Ada", false],
+    ]);
     expect((await taskOf(client, project.id, footer.id)).display?.takeOut?.state).toBe("offered");
     expect(readdirSync(w.folder).sort()).toEqual(before);
+  }, 120_000);
+
+  it("taking out a task whose line a later one changed: the question says what stays and why, nothing is left beside the page, and once the later one is out the rest goes too", async () => {
+    const w = await world();
+    const client = await w.start();
+    const project = await client.createProject({
+      name: "Laden",
+      goal: "A page",
+      repos: [w.folder],
+    });
+    const files = readdirSync(w.folder).sort();
+    const first = await addTask(client, project.id, "Add a menu and a list");
+    await startAndWait(client, project.id);
+    const second = await addTask(client, project.id, "Change the menu");
+    await startAndWait(client, project.id);
+    const both = NAV.replace("Menü", "Karte") + PAGE;
+    expect([w.page(), readdirSync(w.folder).sort()]).toEqual([
+      both,
+      [...files, "Liste.txt"].sort(),
+    ]);
+
+    const look = await client.takeOutLook(first.id);
+    expect(look).toEqual({
+      result: "partly",
+      sentence:
+        'Its changes come out of 1 file at once, not all of it. index.html stays as it is: "Change the menu" changed the same lines later. Take that work out first.',
+      // Named in the sentence already.
+      builtOn: [],
+      byHand: {
+        title: "Take out: Add a menu and a list",
+        sentence: expect.stringMatching(
+          / for about \$\d+\.(?!00)\d\d\. It keeps what came later\.$/,
+        ),
+      },
+    });
+    // Looking changed nothing.
+    expect([w.page(), readdirSync(w.folder).sort()]).toEqual([
+      both,
+      [...files, "Liste.txt"].sort(),
+    ]);
+
+    const out = await client.takeOutTask(first.id);
+    expect(out.state).toBe("taken_out");
+    expect(readdirSync(w.folder).sort()).toEqual(files);
+    expect(w.page()).toBe(both);
+    const row = await taskOf(client, project.id, first.id);
+    expect(row.display).toMatchObject({
+      label: "Partly taken out of the folder",
+      detail: "index.html still holds some of it: later work changed the same lines.",
+      takeOut: { state: "out", left: ["index.html"] },
+    });
+    expect(actionsFor(row.display?.key as never, row)).toEqual(["redo", "take_out", "put_back"]);
+
+    // The later one out first: then the rest of this one goes.
+    expect((await client.takeOutTask(second.id)).state).toBe("taken_out");
+    expect(w.page()).toBe(NAV + PAGE);
+    expect((await client.takeOutLook(first.id)).result).toBe("whole");
+    expect((await client.takeOutTask(first.id)).state).toBe("taken_out");
+    expect(w.page()).toBe(PAGE);
+    const whole = await taskOf(client, project.id, first.id);
+    expect(whole.display?.label).toBe("Taken out of the folder");
+    expect(actionsFor(whole.display?.key as never, whole)).toEqual(["redo", "put_back"]);
+    // Put it back brings back all of it, and what followed it after.
+    expect((await client.putBackTask(first.id)).state).toBe("put_back");
+    expect([w.page(), existsSync(join(w.folder, "Liste.txt"))]).toEqual([NAV + PAGE, true]);
+    expect((await client.putBackTask(second.id)).state).toBe("put_back");
+    expect(w.page()).toBe(both);
+    expect(readdirSync(w.folder).sort()).toEqual([...files, "Liste.txt"].sort());
+  }, 120_000);
+
+  it("a task that takes another's work out of the folder by hand: the first one reads taken out once it is done, and Put it back brings its work back", async () => {
+    const w = await world();
+    const client = await w.start();
+    const project = await client.createProject({
+      name: "Laden",
+      goal: "A page",
+      repos: [w.folder],
+    });
+    const first = await addTask(client, project.id, "Add a menu");
+    await startAndWait(client, project.id);
+    await addTask(client, project.id, "Change the menu");
+    await startAndWait(client, project.id);
+    const both = NAV.replace("Menü", "Karte") + PAGE;
+    expect(w.page()).toBe(both);
+    expect((await client.takeOutLook(first.id)).result).toBe("by_hand");
+    expect((await client.takeOutTask(first.id, { byHand: true })).state).toBe("task_added");
+    expect((await taskOf(client, project.id, first.id)).display?.takeOut?.state).toBe("by_hand");
+    await startAndWait(client, project.id);
+    expect(w.page()).toBe(PAGE);
+    const row = await taskOf(client, project.id, first.id);
+    expect(row.display).toMatchObject({
+      label: "Taken out of the folder",
+      takeOut: { state: "out", where: "folder" },
+    });
+    expect(actionsFor(row.display?.key as never, row)).toEqual(["redo", "put_back"]);
+    expect(await client.putBackTask(first.id)).toMatchObject({
+      state: "put_back",
+      sentence: '"Add a menu" is back in the folder (1 file).',
+    });
+    expect(w.page()).toBe(both);
+    expect((await taskOf(client, project.id, first.id)).display?.takeOut?.state).toBe("offered");
   }, 120_000);
 
   it("Cancel on a running task takes what it wrote out of the folder, and its Undo brings it back", async () => {

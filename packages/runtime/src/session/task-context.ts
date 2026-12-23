@@ -1,5 +1,11 @@
 import { type RanEvidence, renderRan } from "@forerunner/critic";
-import type { JsonValue, RunRow, StateStore, TaskRow } from "@forerunner/state";
+import {
+  folderWorkNow,
+  type JsonValue,
+  type RunRow,
+  type StateStore,
+  type TaskRow,
+} from "@forerunner/state";
 import { DATA_ENVELOPE_CLOSE, DATA_ENVELOPE_OPEN, wrapUntrusted } from "../injection/scan.ts";
 import {
   handoffOf,
@@ -231,6 +237,28 @@ export function whereTheLastRunStopped(
   return lines;
 }
 
+/**
+ * ADR 0131: what the task's last run left when it was stopped in the middle (Forerunner closed or
+ * crashed, or the person pressed Stop), for the run that goes on from it. Such a run writes no note.
+ * Before, nothing in the brief said that the files there were the task's own, half done.
+ */
+export function whereTheRunWasCut(
+  files: readonly string[],
+  carried: CarriedWork | null = null,
+): string[] {
+  return [
+    WHERE_LAST_RUN_STOPPED,
+    ...(files.length
+      ? [
+          "The last run of this task was stopped in the middle of its work, and could leave no note. What it had written is in the folder you work in and may be half done: read these files first, keep what is right, and finish the work. Do not write it again beside it.",
+          `Files it changed: ${files.map((f) => JSON.stringify(f)).join(", ")}`,
+        ]
+      : ["The last run of this task was stopped in the middle, before it changed any file."]),
+    ...lastWordsLines(carried),
+    ...carriedLines(carried, files),
+  ];
+}
+
 /** What stopped a run on its Claude credential (CE-5): its limit, a refusal, the share. */
 export type CredentialStopReason = "limit" | "refused" | "share";
 
@@ -288,7 +316,13 @@ export function whereTheCredentialStopped(
 }
 
 /** Outcomes of a run that stopped before its work was done; the next run goes on from it. */
-const STOP_OUTCOMES = new Set(["paused", "budget_exceeded", "usage_limit", "credential_refused"]);
+const STOP_OUTCOMES = new Set([
+  "paused",
+  "budget_exceeded",
+  "usage_limit",
+  "credential_refused",
+  "killed",
+]);
 /** Pages named in the carried list (F8); more are counted. */
 const MAX_CARRIED_PAGES = 30;
 /** Pages that could not be read, named in the carried list. */
@@ -731,7 +765,7 @@ async function earlierWork(
       ? branch.has(t.id) ||
         (merge?.state === "merged" &&
           (!holds || !merge.merge_sha || (await holds(merge.merge_sha))))
-      : t.folder_work === "in";
+      : (await folderWorkOf(store, t)) === "in";
     if (!held && !t.pr_url) continue;
     const [last] = await workerRuns(store, t.id);
     if (!last?.session_id) continue;
@@ -745,6 +779,12 @@ async function earlierWork(
       .slice(0, MAX_EARLIER)
       .map((t) => `- "${t.title}": ${t.files.join(", ")}`);
   return { there: lines(there), elsewhere: lines(elsewhere) };
+}
+
+/** Whether the task's work is in the project's folder now, whoever took it out. */
+async function folderWorkOf(store: StateStore, task: TaskRow): Promise<TaskRow["folder_work"]> {
+  const by = task.taken_out_by ? await store.task.get(task.taken_out_by) : undefined;
+  return folderWorkNow(task, by);
 }
 
 /** The sections a task's brief carries after the delegation brief (empty sections left out). */
@@ -800,7 +840,7 @@ export async function taskContextBlock(
     // A task the person did has no run: its result is what they answered, never the outcome
     // the plan wrote for it (a promise of where the answers would go).
     // W1: work the person took out of the project's folder is not there to build on.
-    if (dep.folder_work === "out" && !dep.pr_url) {
+    if (!dep.pr_url && (await folderWorkOf(store, dep)) === "out") {
       deps.push(
         `- "${dep.title}": done, and then the person took its work out of the folder. Its files are not there now: do not count on them, and do not make them again unless this task needs them.`,
       );
@@ -870,6 +910,11 @@ export async function taskContextBlock(
       ),
       "",
     );
+  } else if (previous?.outcome === "killed") {
+    const files = previous.session_id
+      ? (await filesOf(store, task.id, previous.session_id)).slice(0, MAX_FILES * 2)
+      : [];
+    out.unshift(...whereTheRunWasCut(files, await carriedWorkOf(store, task.id, runs)), "");
   } else if (previous) {
     const note = runNoteOf(previous.artifacts);
     const said = note.error

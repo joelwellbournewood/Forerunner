@@ -50,7 +50,7 @@ const KEPT: Record<string, { calls: number; why: string }> = {
   },
   "packages/runtime/src/daemon/server.ts": {
     calls: 3,
-    why: "a task budget's UsdAmount pair, and what is left of a budget, already cut to whole cents (leftMoney)",
+    why: "a task budget's UsdAmount pair, and what is left of a budget, never under a cent (leftMoney)",
   },
   "packages/runtime/src/daemon/settings-view.ts": {
     calls: 2,
@@ -58,11 +58,11 @@ const KEPT: Record<string, { calls: number; why: string }> = {
   },
   "packages/runtime/src/daemon/start-gate.ts": {
     calls: 3,
-    why: "the start's budget the person set and what is left of the month's cap, whole cents",
+    why: "the start's budget the person set and what is left of the month's cap, never under a cent",
   },
   "packages/runtime/src/daemon/views.ts": {
     calls: 1,
-    why: "what is left of a budget, already cut to whole cents",
+    why: "what is left of a budget, never under a cent",
   },
   "packages/runtime/src/models/fast-mode.ts": {
     calls: 1,
@@ -78,7 +78,7 @@ const KEPT: Record<string, { calls: number; why: string }> = {
   },
   "packages/runtime/src/session/start-missed.ts": {
     calls: 3,
-    why: "what is left of the month's cap, cut to whole cents, and the formatter the caller gives (usdWords)",
+    why: "what is left of the month's cap, and the formatter the caller gives (usdWords)",
   },
   "packages/runtime/src/setup/francs-in-records.ts": {
     calls: 1,

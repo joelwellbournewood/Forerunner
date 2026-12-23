@@ -311,7 +311,25 @@ export interface TaskRow extends BaseRow {
    * (migration 0019, W4); null for none. Read both with `buildsOn`.
    */
   builds_on: string[] | null;
+  /** With `folder_work` "out": the files that still hold some of its work; null when none does. */
+  folder_left: string[] | null;
+  /** The task an agent does by hand to take this one's work out; null for none. */
+  taken_out_by: string | null;
 }
+/**
+ * Whether the task's work is in the project's folder now (`folder_work`), with the task that took
+ * it out by hand (`byHand`, the row of `taken_out_by`): once that one is done and in the folder
+ * itself, the work is out; taking that one out brings it back.
+ */
+export function folderWorkNow(
+  task: Pick<TaskRow, "folder_work">,
+  byHand: Pick<TaskRow, "folder_work" | "status"> | undefined,
+): TaskRow["folder_work"] {
+  return byHand?.status === "done" && byHand.folder_work === "in" && task.folder_work
+    ? "out"
+    : task.folder_work;
+}
+
 /**
  * What a task's branch holds or will hold of other tasks (W4, ADR 0130): the tasks it waits for
  * and the accepted ones it started from. For merges, rebuilds and take-outs; whether a task may
@@ -623,6 +641,16 @@ export interface SecretGrantRow extends BaseRow {
 }
 export type NewSecretGrant = New<SecretGrantRow, "name" | "owner_human_id">;
 
+/** One merge of a task from before it was done again (`merge_record.earlier_merges`). */
+export interface EarlierMerge {
+  number: number;
+  url: string;
+  mergeSha: string | null;
+  headSha: string | null;
+  /** Its pull request was closed and its change reached the project through another's merge. */
+  through: boolean;
+}
+
 /**
  * The merge of one task's reviewed pull request (ADR 0111): the commit the critic accepted,
  * pinned at the accept, and what became of the merge. Owned by the install's agent that made
@@ -672,6 +700,11 @@ export interface MergeRecordRow extends BaseRow {
    * never `updated_at`, which every later write moves.
    */
   merged_at: string | null;
+  /** A redone task's merges before this one whose work is still in the project, oldest first. */
+  earlier_merges: EarlierMerge[] | null;
+  /** The open pull request that brings the work back after it was taken out. */
+  put_back_pr_number: number | null;
+  put_back_pr_url: string | null;
 }
 export type NewMergeRecord = New<
   MergeRecordRow,

@@ -425,7 +425,9 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     expect(r.view.display).toMatchObject({ label: "Paused at its budget" });
     expect(
       lines(r.events).some((l) =>
-        /too little to wrap up .*: it pauses at its budget and keeps its work\./.test(l),
+        /too little for a tidy stop .*: if it runs out, it pauses at its budget and keeps its work\./.test(
+          l,
+        ),
       ),
     ).toBe(true);
     // A session whose only task paused at its budget is not sent back for changes (the leftovers
@@ -447,7 +449,7 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     expect(coderCalls("Stub page")).toHaveLength(0);
     expect(
       lines(r.events).some((l) =>
-        /^This run may spend .*less than its first step may cost .*: it pauses at its budget before that step\.$/.test(
+        /^This run may spend .*(?:less than|just under what) its first step may cost.*: it pauses at its budget before that step\.$/.test(
           l,
         ),
       ),
@@ -3273,10 +3275,17 @@ describe("l4-money-pause, run L4: an outer limit's start line is whole, with eve
     // R0-16 (U-116): the month's form with nothing kept for a review, which "Members map" said at
     // 90% of the cap before no new task started past the 80% line.
     expect(budgetLineWords(wrapUpLineOf(10_000, 6_000), 0, "month")).toBe(
-      "This run may spend $0.01, the rest of this month's cap: too little to wrap up (two steps may cost $0.01), so it pauses and keeps its work.",
+      "This run may spend $0.01, the rest of this month's cap: too little for a tidy stop (each step may cost less than $0.01); if it runs out, it pauses and keeps its work.",
+    );
+    // The walk of 2026-12-23: "may spend $0.05, less than its first step may cost ($0.05)".
+    expect(budgetLineWords(wrapUpLineOf(50_000, 51_000))).toBe(
+      "This run may spend $0.05, just under what its first step may cost: it pauses at its budget before that step.",
+    );
+    expect(budgetLineWords(wrapUpLineOf(160_000, 55_000))).toBe(
+      "This run may spend $0.16, too little for a tidy stop (each step may cost $0.06): if it runs out, it pauses at its budget and keeps its work.",
     );
     expect(budgetLineWords(wrapUpLineOf(20_000, 16_000), 10_000, "month")).toBe(
-      "This run may spend $0.02, the rest of this month's cap after $0.01 for its review: too little to wrap up (two steps may cost $0.03), so it pauses and keeps its work.",
+      "This run may spend $0.02, the rest of this month's cap after $0.01 for its review: too little for a tidy stop (each step may cost $0.02); if it runs out, it pauses and keeps its work.",
     );
     expect(budgetLineWords(wrapUpLineOf(20_000, 36_000), 10_000, "project")).toBe(
       "This run may spend $0.02, the rest of the project's budget after $0.01 for its review: less than its first step may cost ($0.04), so it pauses before that step.",

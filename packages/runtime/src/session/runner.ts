@@ -238,13 +238,14 @@ import {
   planKeyOf,
 } from "./plan-approval.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "./preparing-events.ts";
-import { cutFollowers, followersOf } from "./promise.ts";
+import { cutFollowers, followersOf, promisedTaskIds } from "./promise.ts";
 import { keptItSentence, namesOf } from "./recovery.ts";
 import {
   closeFinishedWork,
   collectEndState,
   type LastSessionOutcome,
   leftBehindSentences,
+  leftToMergeSentence,
   MERGE_WAITS,
   type NamedTask,
   sessionResultLines,
@@ -1026,6 +1027,8 @@ export interface SessionStartOptions {
    * time in the person's zone (`continuesAt`).
    */
   continues?: string;
+  /** What the session promises, in place of that (`StartRequest.taskIds`). */
+  taskIds?: string[];
   /**
    * S-10: a schedule the person set: its session goes on after a credential wait like the
    * person's own. w8h-start-tests (W8f-left-44): the monthly handover test no longer sets it (its
@@ -1560,10 +1563,16 @@ export function stepLine(step: Extract<TaskStep, { kind: "tool" }>): string {
     return `wrote ${cut(path || "a file")}${failed}`;
   if (/^(list_dir|ls|glob)$/.test(name)) return `looked at ${cut(path || "the folder")}${failed}`;
   if (/^(run_command|bash)$/.test(name)) {
-    const cmd = inputField(step.input, "command", "argv", "cmd");
+    // The command itself, not the shell it was handed to ("ran sh -c printf …").
+    const cmd = inputField(step.input, "command", "argv", "cmd").replace(
+      /^(?:\S*\/)?(?:ba|da|z)?sh\s+-l?c\s+(?:--\s+)?/,
+      "",
+    );
     return `ran ${cut(cmd || "a command")}: ${step.isError ? "failed" : "ok"}`;
   }
   if (name === "ask_person") return "asked you a question (Inbox)";
+  // What it answered is its own line ('The agent on "X" answered you: …').
+  if (name === "answer_person") return `${step.isError ? "could not answer" : "answered"} you`;
   // 'web-search': Anthropic's search on an API key, Claude Code's WebSearch on a subscription.
   if (name === "web_search" || name === "websearch") {
     const query = inputField(step.input, "query");
@@ -2092,6 +2101,8 @@ export class SessionRunner {
     } | null = null;
     /** S-10: the earlier session's promise this one goes on with, when it continues one. */
     let continuedPromise: string[] | null = null;
+    /** Ready work that was there when a Continue on a card started: it is not what was asked. */
+    const notAskedFor = new Set<string>();
     const own = new Set<string>();
     const ownEstimate = new Map<string, number>();
     const joined = new Map<string, number>();
@@ -2615,13 +2626,15 @@ export class SessionRunner {
       // S-10: a session that goes on with an earlier one (a continuation, the person's Continue)
       // promises the rest of that one's promise: its start plans only those tasks; work made
       // ready since joins by the room rule (S-7).
-      if (opts.continues) {
-        const earlier = await store.session.get(opts.continues).catch(() => undefined);
-        const promised = (earlier?.plan as { promise?: { taskIds?: unknown } } | undefined)?.promise
-          ?.taskIds;
-        if (Array.isArray(promised)) {
-          continuedPromise = promised.filter((id): id is string => typeof id === "string");
+      if (opts.continues || opts.taskIds) {
+        const earlier = opts.continues
+          ? await store.session.get(opts.continues).catch(() => undefined)
+          : undefined;
+        const promised = opts.taskIds ?? promisedTaskIds(earlier);
+        if (promised) {
+          continuedPromise = promised;
           const keep = new Set(continuedPromise);
+          if (opts.taskIds) for (const t of readyTasks) if (!keep.has(t.id)) notAskedFor.add(t.id);
           readyTasks = readyTasks.filter((t) => keep.has(t.id));
         }
       }
@@ -3254,6 +3267,7 @@ export class SessionRunner {
             (t) =>
               !notAgain.has(t.id) &&
               !queued.has(t.id) &&
+              (!notAskedFor.has(t.id) || joined.has(t.id)) &&
               (runsOf.get(t.id) ?? 0) < MAX_RUNS_PER_TASK_IN_SESSION &&
               (!onlyThese || onlyThese.has(t.id)),
           );
@@ -5481,8 +5495,8 @@ export class SessionRunner {
       const row = await store.session.get(session.id).catch(() => undefined);
       const stopping = row?.status === "paused" || personStop !== null || budget.noNewWork;
       // A01 (SK-hv-2, ADR 0008's amendment of 2026-12-09): kept with the figure its page's wait
-      // block names (`sessionLeftOf`): the amount set less what its ledger booked, cut to whole
-      // cents. Before, the amount set less the row's live counter, which misses the critic's review
+      // block names (`sessionLeftOf`): the amount set less what its ledger booked.
+      // Before, the amount set less the row's live counter, which misses the critic's review
       // the ledger booked: it went on with more than its page said was left.
       // None with nothing of its budget left: a continuation kept with $0 would go on with
       // the project's default budget, as a start without a budget does.
@@ -6316,7 +6330,11 @@ export class SessionRunner {
       // w8h-words-redo (W8g-feed2-inbox): and names what it left for another's pull request or
       // for GitHub, after what it did. R0-16 (U-116): and that no new task started past an 80%
       // line, with the way out, in the result's own words.
-      [...leftBehindSentences(outcome), ...lineSentences],
+      [
+        ...leftBehindSentences(outcome),
+        ...lineSentences,
+        ...(resultFacts.openPrs ? [leftToMergeSentence(resultFacts.openPrs)] : []),
+      ],
     );
     if (
       update &&

@@ -10,6 +10,7 @@ import {
   WHERE_LAST_RUN_STOPPED,
   whereTheCredentialStopped,
   whereTheLastRunStopped,
+  whereTheRunWasCut,
 } from "../src/session/task-context.ts";
 
 /**
@@ -107,6 +108,55 @@ describe("the next brief of a paused task starts with where the last run stopped
     expect(block).not.toContain("It failed");
     // The project still follows it.
     expect(block).toContain("## Project");
+    await store.close();
+  });
+
+  it("a run cut in the middle (Forerunner closed): the files are its own, half done, and it left no note (the walk of 2026-12-23)", async () => {
+    expect(whereTheRunWasCut([])).toEqual([
+      WHERE_LAST_RUN_STOPPED,
+      "The last run of this task was stopped in the middle, before it changed any file.",
+    ]);
+    const clock = new SimulatedClock("2026-12-23T09:00:00Z");
+    const store = await openStore({ url: "sqlite::memory:", clock });
+    const human = await store.human.insert({ name: "J", email: "j@x.test" } as never);
+    const agent = await store.agent.insert({
+      name: "Alice",
+      owner_human_id: human.id,
+      kind: "principal",
+    } as never);
+    const project = await store.project.insert({ name: "Club", goal: "A guide" } as never);
+    const task = await store.task.insert({
+      project_id: project.id,
+      title: "Write the guide",
+      outcome: "guide.md explains the club",
+      status: "ready",
+    } as never);
+    const session = await store.session.insert({
+      agent_id: agent.id,
+      project_id: project.id,
+      trigger: "manual",
+      status: "stopped",
+      runner: "pc",
+    } as never);
+    await store.run.insert({
+      session_id: session.id,
+      task_id: task.id,
+      specialist: "coder",
+      model: "fake-sonnet",
+      provider: "fake",
+      effort: "medium",
+      outcome: "killed",
+    } as never);
+    await store.event.append(session.id, TASK_FILES_EVENT, {
+      taskId: task.id,
+      files: ["guide.md"],
+    });
+    const block = await taskContextBlock(store, await store.task.mustGet(task.id));
+    expect(block.startsWith(WHERE_LAST_RUN_STOPPED)).toBe(true);
+    expect(block).toContain("could leave no note");
+    expect(block).toContain('Files it changed: "guide.md"');
+    // Before: "The previous attempt", which "failed", with no word of its files.
+    expect(block).not.toContain("## The previous attempt");
     await store.close();
   });
 });

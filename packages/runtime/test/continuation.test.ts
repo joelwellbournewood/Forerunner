@@ -721,8 +721,8 @@ describe("w8g-start-money, wave 8: a running continuation's Sessions row while i
 
 /**
  * A01 (SK-hv-2, never cut: money; ADR 0128). The continuation a credential wait keeps goes on with
- * the figure its session's page names: the amount set less the amount its ledger booked, cut to
- * whole cents. A first task done and reviewed (the critic reads at length), the second meeting the
+ * the figure its session's page names: the amount set less the amount its ledger
+ * booked. A first task done and reviewed (the critic reads at length), the second meeting the
  * subscription's limit; the session goes on after a restart. Before, the runner kept the amount set
  * less the session row's live counter, which misses the critic's review.
  */
@@ -766,7 +766,7 @@ describe("A01: the continuation a credential wait keeps has the amount its page 
     const booked = await w1.rt.store.costLedger.sum({ sessionId: id });
     // More than a cent booked (the work and its review), so $7.99 is not what is left.
     expect(booked.usd_micro).toBeGreaterThan(10_000);
-    const left = Math.floor((USD_8 - booked.usd_micro) / 10_000) * 10_000;
+    const left = USD_8 - booked.usd_micro;
     const kept = await keptContinuationOf(w1.rt.store, project.id);
     expect(kept?.kept.continues).toBe(id);
     expect(kept?.kept.budgetUsdMicro).toBe(left);

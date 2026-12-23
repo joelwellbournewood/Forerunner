@@ -48,6 +48,21 @@ describe("Inbox", () => {
     expect(screen.getByTestId("needs-you-heading")).toHaveTextContent("Needs you (2)");
   });
 
+  it("finished work that waits for a Merge is said under Needs you, with the way to it; 'Nothing needs you' only when neither is there", async () => {
+    const harness = createHarness();
+    harness.daemon.state.requests = [];
+    const first = renderApp("/inbox", harness);
+    const line = await screen.findByTestId("merges-waiting");
+    expect(line).toHaveTextContent("Atlas: 1 pull request waits for you to merge.");
+    expect(within(line).getByRole("link")).toHaveAttribute("href", "/projects/proj_atlas");
+    expect(screen.queryByTestId("no-requests")).toBeNull();
+    first.unmount();
+    harness.daemon.state.pullRequests = {};
+    renderApp("/inbox", harness);
+    expect(await screen.findByTestId("no-requests")).toHaveTextContent("Nothing needs you.");
+    expect(screen.queryByTestId("merges-waiting")).toBeNull();
+  });
+
   it("a refused API key is one card with no answer to give: its title names the key, its link opens the setup assistant (U-078)", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
@@ -1399,7 +1414,7 @@ describe("Inbox", () => {
           .getAllByTestId("option-explain")
           .map((e) => e.textContent),
       ).toEqual([
-        "Adds $0.40 to its budget and starts a session that goes on from where it stopped.",
+        "Adds $0.40 to its budget and goes on with the session it paused in, on what that had left.",
         "Drops it; its work is set aside unless a later task built on it.",
       ]);
       expect(within(card).queryByTestId("option-link")).toBeNull();
@@ -2516,9 +2531,29 @@ describe("l4-starts-sessions, run L4: the crash Update offers Continue (L4-money
     const dialog = await screen.findByTestId("start-session-dialog");
     await user.click(within(dialog).getByTestId("confirm-start-session"));
     await waitFor(() => expect(postedCalls(harness, "/sessions")).toHaveLength(1));
+    const body = postedCalls(harness, "/sessions")[0]?.body;
+    expect(body).toMatchObject({ projectId: "proj_atlas", continues: sessionId });
+    // Untouched, it goes on with exactly what is left, which the daemon knows.
+    expect(body).not.toHaveProperty("budgetUsdMicro");
+  });
+
+  it("an amount typed in Continue's Start window is sent, beside what was left of that session's budget (the walk of 2026-12-23)", async () => {
+    const user = userEvent.setup();
+    const { harness, sessionId } = setUp();
+    renderApp("/inbox", harness);
+    await user.click(await screen.findByTestId("message-continue"));
+    const dialog = await screen.findByTestId("start-session-dialog");
+    const budget = within(dialog).getByLabelText(/Session budget/);
+    await waitFor(() => expect(budget).toHaveValue("4.20"));
+    expect(dialog).toHaveTextContent("What is left of that session's budget is filled in.");
+    await user.clear(budget);
+    await user.type(budget, "1.50");
+    expect(dialog).toHaveTextContent("$4.20 is left of that session's budget.");
+    await user.click(within(dialog).getByTestId("confirm-start-session"));
+    await waitFor(() => expect(postedCalls(harness, "/sessions")).toHaveLength(1));
     expect(postedCalls(harness, "/sessions")[0]?.body).toMatchObject({
-      projectId: "proj_atlas",
       continues: sessionId,
+      budgetUsdMicro: 1_500_000,
     });
   });
 

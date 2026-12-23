@@ -9,7 +9,7 @@ import {
   INPUT_CLASS,
   statusTone,
 } from "../../components/ui.tsx";
-import { amountProblem, formatUsd, parseUsd } from "../../lib/money.ts";
+import { amountProblem, formatUsd, parseUsd, roundToCents } from "../../lib/money.ts";
 import { type MobileChangeCard, renderCard } from "../change-card.ts";
 import type { ChangeEntry } from "../change-log.ts";
 import { type IntentQuestion, IntentRefused, parseIntent } from "../intent.ts";
@@ -74,7 +74,7 @@ export function RemoteScreen() {
   }, [spoken]);
 
   // sk-carried-nc (W8j-fxpw-phoneinbox): an Update's Continue hands over a start of its project
-  // with what is left of the interrupted session's budget (in whole cents, never more): its card
+  // with what is left of the interrupted session's budget (to the nearest cent, as it reads): its card
   // is shown for the person's yes, as any start here.
   const handed = (location.state as { continueStart?: Partial<ContinueStart> } | null)
     ?.continueStart;
@@ -82,7 +82,7 @@ export function RemoteScreen() {
   useEffect(() => {
     if (!handed || typeof handed.projectId !== "string") return;
     const usdMicro = typeof handed.budgetUsdMicro === "number" ? handed.budgetUsdMicro : 0;
-    const budgetUsd = Math.floor(usdMicro / 10_000) / 100;
+    const budgetUsd = roundToCents(usdMicro) / 1_000_000;
     const params: Record<string, unknown> = {
       project: handed.projectId,
       runner: "pc",

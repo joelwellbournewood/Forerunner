@@ -348,6 +348,11 @@ export function taskCheckLeftOutLine(
   return `Left out${more}: ${one.what.replace(/[.\s]+$/, "")}: ${one.reason.replace(/[.\s]+$/, "")}.`;
 }
 
+/** The reviewed pull requests a session left for the person's Merge (its result, its Update). */
+export function leftToMergeSentence(prs: number): string {
+  return `This session left ${prs} reviewed ${plural(prs, "pull request", "pull requests")} for you to merge.`;
+}
+
 /** Merge outcomes that merge by themselves later (merge-in-app): not left for the person. */
 export const MERGE_WAITS: ReadonlySet<string> = new Set([
   "checks_pending",
@@ -883,26 +888,21 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
     // for you to merge." after a Start that only opened a kept pull request).
     name: "left to merge",
     line: 3,
-    build: (f) =>
-      f.openPrs
-        ? [
-            `This session left ${f.openPrs} reviewed ${plural(f.openPrs, "pull request", "pull requests")} for you to merge.`,
-          ]
-        : [],
+    build: (f) => (f.openPrs ? [leftToMergeSentence(f.openPrs)] : []),
   },
   {
-    // merge-in-app: what merges by itself once its checks pass is not left for the person
+    // merge-in-app: what merges by itself once GitHub's checks pass is not left for the person
     // (before: "Left 1 reviewed pull request for you to merge" for one the retry then merged).
     // W15-70: the checks that still run and a GitHub that did not answer are said apart (P7-5
-    // named both in one line, "once its checks pass or GitHub answers").
+    // named both in one line, "once GitHub's checks pass or GitHub answers").
     name: "merges by itself later",
     line: 3,
     build: (f) => [
       ...(f.checksPendingPrs
         ? [
             f.checksPendingPrs === 1
-              ? "1 reviewed pull request merges by itself once its checks pass."
-              : `${f.checksPendingPrs} reviewed pull requests merge by themselves once their checks pass.`,
+              ? "1 reviewed pull request merges by itself once GitHub's checks pass."
+              : `${f.checksPendingPrs} reviewed pull requests merge by themselves once GitHub's checks pass.`,
           ]
         : []),
       ...(f.behindPrs

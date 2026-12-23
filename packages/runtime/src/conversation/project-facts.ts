@@ -947,7 +947,11 @@ export interface RepositoryFacts {
    * U-105 (F15): pull requests merged as they are with the app's Merge (the project's docs, a
    * take-out), with when: no merge record keeps them. Absent: none known.
    */
-  mergedAsIs?: (TaskPullRequest & { number: number; kind: "docs" | "take_out"; at: string })[];
+  mergedAsIs?: (TaskPullRequest & {
+    number: number;
+    kind: "docs" | "take_out" | "put_back";
+    at: string;
+  })[];
 }
 
 /** "#4" for a pull request in a sentence. */
@@ -1089,7 +1093,7 @@ export function mergeStandOf(
     sentence:
       said ||
       (record.state === "waiting_checks"
-        ? `${name} merges when its checks pass.`
+        ? `${name} merges once GitHub's checks pass.`
         : `${name} is being merged.`),
   };
 }
@@ -1126,6 +1130,7 @@ export function docsLines(
   for (const [kind, what] of [
     ["docs", "the project's docs, no task"],
     ["take_out", "takes a task's work out of main"],
+    ["put_back", "puts a task's work back in main"],
   ] as const) {
     const these = asIs.filter((m) => m.kind === kind);
     if (these.length)

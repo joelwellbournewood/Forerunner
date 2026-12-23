@@ -16,6 +16,7 @@
  * fake daemon every sentence. Amounts come formatted by the caller (billing's `formatUsd`).
  */
 import { aboutUsd, usdWords } from "../session/money-words.ts";
+import type { StartCheckTooSmall } from "../session/start-check.ts";
 
 /** An amount as the sentences say it: micro-dollars and their text ("$4.00"). */
 export interface UsdAmount {
@@ -224,6 +225,19 @@ export function takenLine(title: string, room: UsdAmount): string {
  */
 export function reviewMayWaitLine(title: string, budget: UsdAmount): string {
   return `${quoted(title)}: its budget of ${plain(budget)} may leave too little for its review, which then waits for Continue.`;
+}
+
+/**
+ * The Start dialog's line for a budget no step fits (the walk of 2026-12-23): '"Contact page": its
+ * budget of $0.05 is too small to start with. It needs about $0.25.'
+ */
+export function tooSmallLine(t: StartCheckTooSmall): string {
+  const needs = `needs about ${usdWords(t.needsUsdMicro)}`;
+  if (t.of === "session")
+    return `This session's budget of ${usdWords(t.budgetUsdMicro)} is too small to start ${quoted(t.title)} with. It ${needs}.`;
+  return t.spentUsdMicro > 0
+    ? `${quoted(t.title)}: what is left of its budget of ${usdWords(t.budgetUsdMicro)} is too small to go on with. It ${needs} in all.`
+    : `${quoted(t.title)}: its budget of ${usdWords(t.budgetUsdMicro)} is too small to start with. It ${needs}.`;
 }
 
 /**

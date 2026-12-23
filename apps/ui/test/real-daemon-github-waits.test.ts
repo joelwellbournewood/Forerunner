@@ -784,6 +784,22 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
         "Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.",
       );
       expect(lastResult).toContain("This session left 1 reviewed pull request for you to merge.");
+      // The walk of 2026-12-23, point 12: the Inbox said "Nothing needs you" and its Update had
+      // no word of what waits; the session's page said plain "Done". All four say it now.
+      const inbox = await client.inbox((await client.me()).id);
+      expect(inbox.mergesWaiting).toEqual([
+        {
+          projectId: site.id,
+          projectName: "Team site",
+          words: "2 pull requests and the docs one wait for you to merge.",
+        },
+      ]);
+      expect(inbox.messages.map((m) => m.body)).toContainEqual(
+        expect.stringContaining("This session left 1 reviewed pull request for you to merge."),
+      );
+      expect((await client.sessionTasks(opened)).tasks.map((t) => [t.here, t.now])).toEqual([
+        ["Done", "Accepted · waiting for you to merge"],
+      ]);
       expect(lastResult).not.toMatch(/(?:^|\s)Left \d/);
       expect(calls()).toBe(0);
       expect((await client.costs({ projectId: site.id })).totals.usdMicro).toBe(spentBefore);

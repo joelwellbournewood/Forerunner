@@ -6,6 +6,10 @@
  */
 export const INTERRUPTED_UPDATE_LEAD = "Your last session was interrupted when Forerunner closed.";
 
+/** The part of that Update that says its tasks wait: `readyAgainWords`, in recovery.ts. */
+export const READY_AGAIN_PART =
+  /\b(is|are) ready again(?:: its work so far is kept)?\.(?: The work so far on .+? is kept\.)?/;
+
 /**
  * w8h-own-devices-rest: the run bar's words for another device's session whose computer was not
  * seen within the claim's TTL and has no last-seen time (`goneComputerWhat`'s fallback). The

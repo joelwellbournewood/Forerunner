@@ -332,7 +332,7 @@ async function openPullRequests(store: StateStore, tasks: readonly TaskRow[]): P
     if (!t.pr_url || t.status === "cancelled") continue;
     const record = await store.mergeRecord.forTask(t.id);
     const ofThis = record?.pr_url === t.pr_url ? record : undefined;
-    if (ofThis?.take_out_state === "open") n += 1;
+    if (ofThis?.take_out_state === "open" || ofThis?.put_back_pr_number) n += 1;
     if (ofThis?.state === "merged" || (ofThis && isClosedRecord(ofThis))) continue;
     n += 1;
   }

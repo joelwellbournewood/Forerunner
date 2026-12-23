@@ -85,8 +85,15 @@ export function proposalOutcome(card: Card): string | null {
           : plural(n, "your next Start runs it", "your next Start runs them");
       return `Changed ${n} ${plural(n, "task", "tasks")}; ${next}.${leftWords}`;
     }
-    case "not_applied":
+    case "not_applied": {
+      const late = card.too_late as { title?: unknown; done?: unknown } | undefined;
+      if (typeof late?.title === "string")
+        return late.done === true
+          ? `Too late: "${late.title}" is done already, so nothing changed. Redo it to have it changed.`
+          : `Too late: an agent has started on "${late.title}" already, so nothing changed. You can still tell that agent in Chat.`;
+      if (left.length === 1) return `Nothing changed: ${named[0]}.`;
       return `Nothing changed: none of the changes applies now.${leftWords}`;
+    }
     case "applying":
       return "Making the changes…";
     default:

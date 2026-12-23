@@ -584,7 +584,7 @@ export class EnforcementHooks {
    * (R-lateusage); the token's signature is still checked. Without it a stopped or expired token
    * throws as before, so a run learns it is stopped. Before, Quit's stop revoked a merge's token
    * while GitHub merged, this threw "capability token revoked", and the merge's record said
-   * "#N merges when its checks pass." of a pull request GitHub had merged.
+   * "#N merges once GitHub's checks pass." of a pull request GitHub had merged.
    */
   async afterToolCall(
     ctx: RunContext,

@@ -4,7 +4,7 @@ import { sessionLeftOf } from "../src/daemon/left-money.ts";
 /**
  * A01 (SK-hv-2, never cut: money; ADR 0128). What is left of a session's budget, the one figure its
  * wait block, its Continue and its credential-wait continuation name: the amount set less the
- * amount its ledger booked, cut down to whole cents, because a button offers to spend it.
+ * amount its ledger booked, exactly; screens read it to the nearest cent (ADR 0128).
  */
 describe("A01: sessionLeftOf, the amount left of a session's budget (SK-hv-2)", () => {
   const row = (cap: number, spent: number) => ({
@@ -13,14 +13,14 @@ describe("A01: sessionLeftOf, the amount left of a session's budget (SK-hv-2)", 
   });
   const sum = (usd: number, entries = 3) => ({ usd_micro: usd, entries });
 
-  it("$8.00 less the amount booked, cut to whole cents; the row's live counter, which missed the review, plays no part", () => {
+  it("$8.00 less the amount booked; the row's live counter, which missed the review, plays no part", () => {
     // 8,000,000 less 164,800 booked is 7,835,200; the row's counter read 11,800 only.
-    expect(sessionLeftOf(row(8_000_000, 11_800), sum(164_800))).toEqual({ usdMicro: 7_830_000 });
+    expect(sessionLeftOf(row(8_000_000, 11_800), sum(164_800))).toEqual({ usdMicro: 7_835_200 });
   });
 
-  it("the half-cent: $4.984712 booked of $8.00 leaves $3.015288, said $3.01, never $3.02", () => {
+  it("$4.984712 booked of $8.00 leaves $3.015288: no part of a cent is lost", () => {
     expect(sessionLeftOf(row(8_000_000, 4_984_712), sum(4_984_712))).toEqual({
-      usdMicro: 3_010_000,
+      usdMicro: 3_015_288,
     });
   });
 
@@ -35,6 +35,6 @@ describe("A01: sessionLeftOf, the amount left of a session's budget (SK-hv-2)", 
   });
 
   it("a ledger that could not be read: the row's own spend counts", () => {
-    expect(sessionLeftOf(row(8_000_000, 164_800), null)).toEqual({ usdMicro: 7_830_000 });
+    expect(sessionLeftOf(row(8_000_000, 164_800), null)).toEqual({ usdMicro: 7_835_200 });
   });
 });

@@ -31,12 +31,21 @@ export const MERGE_MODE_WORDS: Record<MergeMode, string> = {
  * What switching to the mode changes, for the change card and the change log sentence. Turning
  * automatic merging on says what it means (owner-answers.md section 1): merges show under the
  * person's own GitHub name, a comment on a merged pull request starts nothing, and on a
- * repository whose main goes online by itself every accepted task goes live.
+ * repository whose main goes online by itself every accepted task goes live. The work that
+ * waits for the person's Merge now (`waiting`, its pull requests) merges with it, said by number
+ * (the walk of 2026-12-23, point 11: nothing said what became of it, and it went on waiting).
  */
-export function mergeModeEffect(mode: MergeMode): string {
-  return mode === "after_review"
-    ? "Forerunner merges each task's pull request once the critic accepts it. Merges show under your GitHub name, a comment on a merged pull request starts nothing, and if this repository's main goes online by itself, every accepted task goes live"
-    : "each accepted task's pull request waits for you to press Merge on the Overview";
+export function mergeModeEffect(mode: MergeMode, waiting: readonly number[] = []): string {
+  if (mode !== "after_review")
+    return "each accepted task's pull request waits for you to press Merge on the Overview";
+  const names = waiting.map((n) => `#${n}`);
+  const now =
+    names.length === 1
+      ? `, starting with ${names[0]}, which waits for your Merge`
+      : names.length
+        ? `, starting with ${names.slice(0, -1).join(", ")} and ${names.at(-1)}, which wait for your Merge`
+        : "";
+  return `Forerunner merges each task's pull request once the critic accepts it${now}. Merges show under your GitHub name, a comment on a merged pull request starts nothing, and if this repository's main goes online by itself, every accepted task goes live`;
 }
 
 /**
@@ -205,6 +214,17 @@ export function plainWaitForYou(record: {
   return (
     outcome === "not_allowed" && /press Merge on the Overview\.?$/.test(record.sentence.trim())
   );
+}
+
+/** A record that waits only because the project's work waits for the person's Merge. */
+export function waitsOnMode(record: {
+  state: string;
+  approval?: string | null;
+  last_outcome?: string | null;
+  sentence: string;
+}): boolean {
+  if (record.approval === "person") return false;
+  return record.state === "queued" || (record.state === "left_to_you" && plainWaitForYou(record));
 }
 
 /**

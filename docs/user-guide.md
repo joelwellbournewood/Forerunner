@@ -795,7 +795,7 @@ on the Overview under **Waiting for you to merge**, and the task's row on the Ta
 ("Merging #2, #3 and #4 in order."), the rows say "Merging…", and a moment later "Merged #2, #3 and
 #4." and the task rows say **Merged**. A pull request that builds on others ("Merges #2 and #3
 first.") merges those first, each with a merge commit, so each is marked merged on GitHub. A
-pull request whose checks still run says "#4 merges when its checks pass." and merges by itself
+pull request whose checks still run says "#4 merges once GitHub's checks pass." and merges by itself
 once they pass, also after a restart (the Inbox's Updates then say 'Merged #4: "Add the page".'
 and a notification tells you); one that builds on it says "#5 merges after #4, once #4's
 checks pass." (its task row: "Accepted · merges after #4") and follows it. When a Merge stops
@@ -810,7 +810,7 @@ says the same words in its log when this happens. **Stop all** during those seco
 GitHub is asked again: the row says "Stop all stopped the merge of #4: it merges once you allow
 sessions again." (its task row: "Accepted · merges once you allow sessions again"), and Forerunner
 merges it within about a minute after you press **Allow sessions again**. **Quit** during those
-seconds quits at once; the row says "#4 merges when its checks pass." and Forerunner merges it
+seconds quits at once; the row says "#4 merges once GitHub's checks pass." and Forerunner merges it
 within about a minute after you start the app again. Where Forerunner cannot merge (a rule it cannot meet,
 merge commits turned off, what it builds on is not accepted yet), the row says why in one sentence
 instead of offering Merge. With **Merge automatically after review**, Forerunner merges each
@@ -1189,14 +1189,16 @@ writes that end before it closes, also when it first finished a push, so the nex
 quit, not that the session was interrupted. If Forerunner's background
 service crashes, the app starts it again by itself and says so ("Forerunner stopped unexpectedly. Starting it
 again…"). When it does not stay up after two tries, the app says "Forerunner keeps stopping" and leaves it;
-**Open Forerunner** in the tray tries again. What agents finished is kept, and no work starts by itself after
-a crash. If Forerunner crashed while a session ran, or you
+**Open Forerunner** in the tray tries again. What agents finished is kept, and so is what one was in the
+middle of: the task's next run is told which files were half done and goes on from them. No work starts by
+itself after a crash. If Forerunner crashed while a session ran, or you
 chose Quit now, the next start of Forerunner ends that session ("Interrupted:
 Forerunner closed"), puts its task back to Ready ("Forerunner closed while it ran") and posts one
-line in the Inbox ('Your last session was interrupted when Forerunner closed. "X" is ready
-again.') with **Continue** ("Opens Start with the rest of your last session and the $4.20 left
-of its budget."): it opens the Start dialog, whose Start goes on with that session and what is left
-of its budget, never more; the session's own page has the same **Continue** and names what waits. Continue is offered while one of
+line in the Inbox ('Your last session was interrupted when Forerunner closed. On Garden club, "X" is
+ready again: its work so far is kept.') with **Continue** ("Opens Start with the rest of your last session
+and the $4.20 left of its budget."): it opens the Start dialog, whose Start goes on with that session's own
+tasks and what is left of its budget, or another amount you type; the session's own page and the project's row
+on Home have the same **Continue**. Continue is offered while one of
 the tasks that session was to do is ready, no session of the project runs and none began since (once one
 did, it went on with the work, and the line keeps only Mark read); pressing it marks the line read. When a
 session of another project works, Continue waits for it: the page says 'Goes on with "X" after the session
@@ -2484,9 +2486,8 @@ app, notifications, the agent's commits and its email signature use it at once, 
 
 Every amount of money the app shows is to the nearest cent, and an amount above zero under a cent
 reads "less than $0.01", wherever it is said: the session log's review line, the task's drawer,
-chat, a notice, your phone and the email's "Cost:". What is left of a budget is cut to whole
-cents ($4.986712 left reads $4.98), so it is never more than there is. Your limits are enforced on
-the exact amounts, never on the figure shown. Continue after
+chat, a notice, your phone, the email's "Cost:" and what is left of a budget. Your limits are
+enforced on the exact amounts, never on the figure shown. Continue after
 Forerunner closed, or after a wait for Claude, starts with exactly the amount its line names, on
 your computer and on your phone. A session that goes on by itself after a wait for Claude goes on
 with the amount its page names: its budget less everything it spent, the critic's reviews

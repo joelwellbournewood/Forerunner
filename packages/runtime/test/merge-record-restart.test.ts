@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 describe("a waiting merge survives a restart (ADR 0111)", { timeout: 180_000 }, () => {
-  it("the record is on disk; at the next start a merge left in the middle is settled, and the retry merges the waiting one once its checks pass", async () => {
+  it("the record is on disk; at the next start a merge left in the middle is settled, and the retry merges the waiting one once GitHub's checks pass", async () => {
     const clock = new SimulatedClock("2026-11-02T09:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-merge-restart-"));
     roots.push(home);

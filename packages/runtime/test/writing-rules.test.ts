@@ -484,7 +484,7 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
   it("the session result's merge-later lines name the checks and a GitHub that did not answer apart (P7-5, W15-70)", () => {
     // Both MERGE_WAITS statuses merge by themselves later: "checks_pending" and "unreachable"
     // (GitHub did not answer; Forerunner tries the merge again). W15-70: each is said as what it
-    // is (P7-5 said both in one line: "once its checks pass or GitHub answers").
+    // is (P7-5 said both in one line: "once GitHub's checks pass or GitHub answers").
     // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is a third, said as its limit.
     // W4 (ADR 0130): one that waits for the work it builds on is a fourth, said as that.
     expect([...MERGE_WAITS].sort()).toEqual([
@@ -517,15 +517,17 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
       "1 reviewed pull request merges by itself once the work it builds on is merged.",
     );
     expect(lines(0, 0, 2)).not.toMatch(/checks pass|GitHub answers/);
-    expect(lines(1)).toContain("1 reviewed pull request merges by itself once its checks pass.");
+    expect(lines(1)).toContain(
+      "1 reviewed pull request merges by itself once GitHub's checks pass.",
+    );
     expect(lines(2)).toContain(
-      "2 reviewed pull requests merge by themselves once their checks pass.",
+      "2 reviewed pull requests merge by themselves once GitHub's checks pass.",
     );
     expect(lines(0, 1)).toContain(
       "1 reviewed pull request merges once GitHub answers; Forerunner tries again.",
     );
     expect(lines(1, 2)).toContain(
-      "1 reviewed pull request merges by itself once its checks pass. 2 reviewed pull requests merge once GitHub answers; Forerunner tries again.",
+      "1 reviewed pull request merges by itself once GitHub's checks pass. 2 reviewed pull requests merge once GitHub answers; Forerunner tries again.",
     );
     expect(lines(1)).not.toMatch(/GitHub answers/);
     expect(lines(0, 1)).not.toMatch(/checks pass/);
@@ -850,7 +852,7 @@ describe("polish-words, wave 13: money, budget lines, the log's lines", () => {
       saveOnly: true,
     } as never);
     expect(tiny).toBe(
-      "This run may spend less than $0.01, too little to wrap up (two steps may cost $0.02): it pauses at its budget and keeps its work.",
+      "This run may spend less than $0.01, too little for a tidy stop (each step may cost less than $0.01): if it runs out, it pauses at its budget and keeps its work.",
     );
     expect(tiny).not.toMatch(/save only|\$0\.00/);
     const result = sessionResultLines({

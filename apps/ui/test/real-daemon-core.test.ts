@@ -69,7 +69,7 @@ import { streamChat } from "../src/api/chat-stream.ts";
 import { ApiError, createClient, type DaemonClient, describeError } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
 import { parseDaemonEvent, readSseStream, subscribeSessionEvents } from "../src/api/sse.ts";
-import { floorToCents, formatUsd } from "../src/lib/money.ts";
+import { formatUsd } from "../src/lib/money.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 import { actionExplain, specialistName } from "../src/lib/task-actions.ts";
@@ -1845,6 +1845,25 @@ describe("the UI client against the real daemon", () => {
     expect(rows.find((r) => r.id === lowered.changeLogId)?.undoState).toBe("undone");
   });
 
+  it("the monthly cap changed from a project's page is for all projects on Changes, and so is its Undo (the walk of 2026-12-23)", async () => {
+    const lowered = await client.executeCommands({
+      commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 80 } }],
+      source: "ui",
+      confirm: "tap",
+      projectId,
+    });
+    const undo = await client.undoChange(lowered.changeLogId ?? "");
+    const undone = await client.confirmCommand(undo.pendingId ?? "", { answer: "device" });
+    const ids = [lowered.changeLogId, undone.changeLogId];
+    const all = (await client.changes({})).filter((r) => ids.includes(r.id));
+    expect(all.map((r) => [r.projectId, r.projectName])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+    const its = (await client.changes({ projectId })).map((r) => r.id);
+    expect(its.filter((id) => ids.includes(id))).toEqual([]);
+  });
+
   it("a task move is logged with Undo; an undo that cannot work says why (U-061)", async () => {
     const task = await client.createTask(projectId, {
       title: "Move me",
@@ -3113,8 +3132,24 @@ describe("the UI client against the real daemon: a Claude credential at its limi
       await addTask(client, project.id, "Write note A");
       const first = await runToEnd(client, project.id);
       const row = await rt.store.session.mustGet(first);
-      await addTask(client, project.id, "Write note B");
       const agentId = (await client.agents())[0]?.id ?? "";
+      // Its own work is done: another task that is ready is not that session's (ADR 0131), and
+      // the refusal says so (before: "Nothing can run: no task is ready.").
+      await addTask(client, project.id, "Write note B");
+      const nothing = await client
+        .startSession({ agentId, projectId: project.id, continues: first })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect((nothing as ApiError).message).toBe(
+        'Nothing of that session is left to run. "Write note B" is ready for a new session.',
+      );
+      // Redone, it is that session's own work again.
+      const [note] = (await client.tasks(project.id)).filter((t) => t.title === "Write note A");
+      await rt.store.task.reopen(note?.id ?? "", note?.version ?? 0, "ready", "again", {
+        humanId: rt.human.id,
+      });
       const started = await client.startSession({
         agentId,
         projectId: project.id,
@@ -3130,13 +3165,11 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         20_000,
       );
       const after = await rt.store.session.mustGet(second);
-      // A01 (W8j-mgsk-leftcent): the rest of its budget is the amount set less the amount its
-      // ledger booked, cut down to whole cents (the figure its Continue names). Before: the exact
-      // difference ($4.999752), more than the $4.99 said.
+      // A01: the rest of its budget is the amount set less the amount its ledger booked.
       const bookedFirst = (await rt.store.costLedger.sum({ sessionId: first })).usd_micro;
       const capUsd = row.budget_cap_usd_micro ?? 0;
       expect(capUsd).toBeGreaterThan(0);
-      const leftUsd = floorToCents(capUsd - bookedFirst);
+      const leftUsd = capUsd - bookedFirst;
       expect(after.budget_cap_usd_micro).toBe(leftUsd);
       expect((after.plan as { startedBy?: unknown }).startedBy).toMatchObject({
         by: "person",
@@ -6540,7 +6573,7 @@ describe("d1109-cred-screens, run C", () => {
       expect((await client.startCheck(project.id)).credential?.runOut ?? null).toBeNull();
       // Room again, but the session's budget is above what is left this month: refused in words,
       // and no yes is written for the stop (the key is not widened by a start that never ran).
-      // $0.82 less the $0.024 booked: $0.79 left this month, cut to whole cents.
+      // $0.82 less the $0.024 booked: $0.80 left this month.
       await setMonthlyCapUsd(client, 0.82, rt);
       const agentId = (await client.agents())[0]?.id ?? "";
       await expect(

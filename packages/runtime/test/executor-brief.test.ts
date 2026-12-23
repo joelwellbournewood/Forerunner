@@ -796,6 +796,20 @@ describe("l3-small, run L3: a refused step says what was refused (L3-run-7)", ()
     expect(line("cc:Read", { file_path: beside })).toBe(`read ${beside}`);
   });
 
+  // The walk of 2026-12-23, point 20: "ran sh -c printf -- …" and "used answer person".
+  it("a command is named without the shell it was handed to; an answer to the person is no tool's name", () => {
+    const line = (name: string, input: unknown, isError = false) =>
+      stepLine({ kind: "tool", name, input, isError });
+    expect(line("run_command", { argv: ["sh", "-c", "printf 'x' >> CHANGES.md"] })).toBe(
+      "ran printf 'x' >> CHANGES.md: ok",
+    );
+    expect(line("run_command", { command: "/bin/bash -lc npm test" }, true)).toBe(
+      "ran npm test: failed",
+    );
+    expect(line("run_command", { command: "sh build.sh" })).toBe("ran sh build.sh: ok");
+    expect(line("mcp__forerunner__answer_person", { text: "Yes." })).toBe("answered you");
+  });
+
   it("each kind of refusal says what it was and why, never only the tool's name", () => {
     const refused = (name: string, input: unknown, deniedCode?: string) =>
       stepLine({ kind: "tool", name, input, isError: true, denied: true, deniedCode });

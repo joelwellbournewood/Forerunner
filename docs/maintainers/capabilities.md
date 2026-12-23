@@ -1592,6 +1592,18 @@ failures of a clone, fetch or push, a GitHub 5xx included, never a 401, 403 or 4
   run's work in progress (`wipRef`); an access hold's push while GitHub does not answer waits
   (`githubWait`), the hold kept. Its access branch is unchanged.
 
+## A run a crash cut keeps its work (ADR 0131)
+
+- `PullRequestExecutor` marks the task in its folder right before the paid part of a run
+  (`markRunning`, `runningFromBaseRef(task)`) and takes the mark away when the run is over, however it
+  ended. A mark that is still there at the next start is a run that a crash cut.
+- `keepCutShortWork(task)` (called by the runtime's recovery) commits what changed as the task's work in
+  progress (`WIP_SUBJECT`, "stopped when Forerunner closed"; `wipRef`, `wipFromBaseRef`) and answers the
+  files; a folder project answers the files `settleFolder` found. `cleanAfterCutShortRun` calls it too,
+  so a later run never cleans half-done work away. It leaves the folder alone when a push is held there
+  (`readHeld`), when a git step was cut half way, or when another branch is checked out.
+- Tests: `pr-executor.test.ts` ("diesIn"), `apps/ui/test/real-daemon-crash.test.ts` (both kinds of project).
+
 ## The pulls list is a conditional read (w8f-feed-tail, 2026-12-01)
 
 - `GitHubHost.listPullRequests` reads its one page with the ETag (`conditionalGet`): a repeated read with nothing changed is GitHub's 304 (outside the rate limit), answered from the copy of the last list (W8e-left-58). Every caller gets it (the status reader, the 'On GitHub' feed, the executor's head lookups). The http stand-in answers every JSON GET with its ETag and a 304 already; the memory host has no ETag. Test: githost-issues.test.ts 'w8f-feed-tail, wave 8: the pulls list is a conditional read' (both stand-ins).
