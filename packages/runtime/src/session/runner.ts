@@ -5726,6 +5726,15 @@ export class SessionRunner {
     const leftOverRows = readyForResult.filter(
       (t) => !leftOutIds.has(t.id) && !leftToOthers.has(t.id) && !waitedForGitHub.has(t.id),
     );
+    // ADR 0132: one this session never took up (Continue names its own) may wait for Docker too.
+    const notTaken = leftOverRows.filter(
+      (t) => needsContainerSandbox(t) && !waitingForSandbox.some((w) => w.id === t.id),
+    );
+    if (notTaken.length && this.deps.sandboxGate) {
+      const now = await this.deps.sandboxGate.check().catch(() => null);
+      if (now && !now.ready)
+        waitingForSandbox.push(...notTaken.map((t) => ({ id: t.id, title: t.title })));
+    }
     const reviewKept: TaskRow[] = [];
     for (const t of leftOverRows)
       if (await reviewWaitsFor(store, t, this.reviewHere).catch(() => false)) reviewKept.push(t);

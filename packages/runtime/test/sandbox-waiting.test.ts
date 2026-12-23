@@ -60,8 +60,9 @@ describe("full-review tasks wait for the Docker sandbox (U-079)", () => {
     (await app.request(path, { headers: { authorization: `Bearer ${token}` } })).json() as Promise<
       Record<string, unknown>
     >;
-  const session = (projectId: string) =>
+  const session = (projectId: string, taskIds?: string[]) =>
     rt.runner.start({
+      ...(taskIds ? { taskIds } : {}),
       agentId: rt.agent.id,
       projectId,
       trigger: "manual",
@@ -167,6 +168,40 @@ describe("full-review tasks wait for the Docker sandbox (U-079)", () => {
     }
     expect(engine.containers.size).toBe(0);
   }, 120_000);
+
+  // The new build with the real Claude (2026-12-23, ADR 0132): Continue on a paused page ended with
+  // '"Add the list of books to the home page" is ready to continue.', and that task needs Docker.
+  it("a session for one named task calls no other that waits for Docker ready to continue", async () => {
+    engine.set({ running: false });
+    await rt.sandbox.readiness.check({ force: true });
+    const project = await rt.store.project.insert({
+      name: "One page",
+      goal: "A site",
+      autonomy_level: 2,
+    });
+    const add = (title: string, risk_tier: number) =>
+      rt.store.task.insert({
+        project_id: project.id,
+        title,
+        outcome: `${title} is done`,
+        acceptance_criteria: ["works"],
+        risk_tier,
+        status: "ready",
+        priority: 5,
+        est_cost_usd_micro: 100_000,
+        reason: "seed",
+      });
+    const books = await add("Add the list of books", 2);
+    const about = await add("Write an about page", 0);
+    const r = await session(project.id, [about.id]);
+    expect(r.summary).toContain('Waiting for Docker: "Add the list of books".');
+    expect(r.summary).not.toContain("ready to continue");
+    await rt.store.task.transition(books.id, books.version, "cancelled", "not wanted", {
+      humanId: rt.human.id,
+    });
+    engine.set({ running: true });
+    await rt.sandbox.readiness.check({ force: true });
+  }, 60_000);
 
   it("a project setting cannot put a full-review task in the process stand-in", async () => {
     engine.set({ running: false });
