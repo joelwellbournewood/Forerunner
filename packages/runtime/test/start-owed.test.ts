@@ -154,6 +154,25 @@ describe("the start given with a plan whose work waits on answers", () => {
     expect((await w.answer(w.menu, w.menuPage))?.outcome).toBe("started");
   });
 
+  it("with sessions that start by themselves, the first answer's work waits for no other answer", async () => {
+    const byThemselves: StartRequest[] = [];
+    const w = await world({
+      start: async (req) => {
+        byThemselves.push(req);
+        return { id: "s", result: "started" };
+      },
+    });
+    const p = await w.store.project.mustGet(w.project.id);
+    await w.store.project.update(p.id, p.version, { settings: { start_by_itself: true } } as never);
+    await w.keep();
+    expect((await w.answer(w.hours, w.hoursPage))?.outcome).toBe("started");
+    expect(byThemselves).toMatchObject([{ by: "hands_off" }]);
+    expect(w.starts).toEqual([]);
+    // The last one is still the person's own start.
+    expect((await w.answer(w.menu, w.menuPage))?.outcome).toBe("started");
+    expect(w.starts).toMatchObject([{ by: "person" }]);
+  });
+
   it("two last answers at one moment make one start", async () => {
     const w = await world();
     await w.keep();

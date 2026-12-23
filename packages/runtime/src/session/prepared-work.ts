@@ -214,7 +214,8 @@ export async function prepareWork(
     if (await deps.continuationWaits?.(req.projectId))
       return { outcome: "waits_continuation", line: preparedLine("waits_continuation") };
     const project = await store.project.get(req.projectId);
-    if (owed?.questions.length)
+    // With "Start a session by itself" on, what this answer made ready needs no other answer.
+    if (owed?.questions.length && !startsByItself(project))
       return { outcome: "waits_answers", line: preparedLine("waits_answers") };
     if (start && owed && deps.startOwed) {
       if (deps.frozen?.(req.agentId))

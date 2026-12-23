@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { compareWithBefore, compareWithRuns, readFailure } from "../src/before-task.ts";
+import {
+  compareWithBefore,
+  compareWithRuns,
+  failureSays,
+  readFailure,
+} from "../src/before-task.ts";
 
 /**
  * ADR 0130 item 7: two runs of the same failed check, now and on the project as it was before the
@@ -109,6 +114,11 @@ describe("the same check, before the task and now", () => {
     expect(compareWithRuns(vitest(["a"], 2, 1), [a, b])).toEqual(otherWay);
     expect(compareWithRuns(vitest(["a"], 2, 2), [b, a, b])).toEqual(otherWay);
     expect(compareWithRuns(a, [])).toEqual({ sameFailure: false });
+    // As many as before, and it named them then.
+    expect(compareWithBefore(ran("ℹ fail 1"), ran("✖ kites\nℹ fail 1"))).toEqual(otherWay);
+    // Two runs that name the same tests, one of them with a failure more.
+    expect(failureSays(vitest(["a"], 2, 1))).not.toBe(failureSays(a));
+    expect(failureSays(vitest(["a"]))).toBe(failureSays(a));
   });
 
   it("a run that did not end by itself, never started, ended another way or was cut is never the same", () => {

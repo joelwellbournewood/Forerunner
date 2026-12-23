@@ -672,7 +672,7 @@ function questionsCard(card: JsonObject, ctx: RequestWordsContext): RequestWords
       input: null,
     });
   // ADR 0132: the start given with the plan is an answer's to use.
-  const last = owedQuestions(card, ctx).length === 1;
+  const last = owedQuestions(card, ctx).length === 1 && !ctx.startsByItself;
   choices.push({
     label: "Cancel task",
     explain: `${cancelExplain(waiting)}${last ? " Starts nothing: the plan's other work runs at your next Start." : ""}`,
@@ -710,7 +710,8 @@ function owedQuestions(card: JsonObject, ctx: RequestWordsContext): readonly str
  */
 function owedClause(card: JsonObject, ctx: RequestWordsContext): string {
   const open = owedQuestions(card, ctx);
-  if (!open.length) return "";
+  // With "Start a session by itself" on, no answer waits for another one.
+  if (!open.length || (open.length > 1 && ctx.startsByItself)) return "";
   if (ctx.stopped) return "; the work runs at your next Start once you allow sessions again";
   return open.length > 1
     ? "; the work starts once the plan's other questions are answered too"

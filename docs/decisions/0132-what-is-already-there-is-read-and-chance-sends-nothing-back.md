@@ -35,7 +35,8 @@ showed faults no test had, because each test knew what the app was meant to do:
 2. **The last answer starts the plan the person started.** Approving a plan whose card says that the work
    starts once its questions are answered is the person's start (ADR 0118), kept with the project until the
    answers are in. Only an answer uses it, once, for that plan's tasks and no other work of the project; two
-   plans that wait each keep their own. Cancelling a question starts nothing, and the card says so; with no
+   plans that wait each keep their own. With "Start a session by itself" on, no answer waits for another.
+   Cancelling a question starts nothing, and the card says so; with no
    question left the start is gone. So it is after Stop all, and when the last answer's work joins a session
    that runs.
 3. **Continue offers what finishing takes.** At least the larger of what is left of the work and one tidy

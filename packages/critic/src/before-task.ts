@@ -176,6 +176,8 @@ export function compareWithBefore(now: Ran, before: Ran): RunsCompared {
   const said = new Set(b.errors);
   if (a.errors.some((e) => !said.has(e))) return other;
   if (Object.entries(a.counts).some(([word, n]) => n > (b.counts[word] ?? 0))) return other;
+  // It named the tests that failed then, and names none now.
+  if (!a.tests.length && b.tests.length) return other;
   // Neither names a test or says why: the outputs themselves are what there is to compare.
   if (!a.tests.length && !a.errors.length && a.whole !== b.whole) return other;
   return { sameFailure: true };
@@ -225,11 +227,16 @@ function countsLike(now: Ran, before: readonly Ran[]): Record<string, number> {
   return allowed;
 }
 
-/** What a failed run says went wrong, as one text: its tests and reasons, or all it printed. */
+/**
+ * What a failed run says went wrong, as one text: its tests, its reasons and how many failures it
+ * counts, or all it printed.
+ */
 export function failureSays(r: Ran): string {
   const f = factsOf(r);
   if (!f) return "";
-  return f.tests.length || f.errors.length ? [...f.tests, "", ...f.errors].join("\n") : f.whole;
+  return f.tests.length || f.errors.length
+    ? [...f.tests, "", ...f.errors, JSON.stringify(f.counts)].join("\n")
+    : f.whole;
 }
 
 /** The tests a failed run names, each once, without its folder's paths. */

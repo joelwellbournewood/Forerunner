@@ -14143,7 +14143,8 @@ Approve and start on a plan with nothing to run but questions keeps the start on
 (`summary_cache.starts_owed`: `keepStartOwed`, `startsOwedOf`), one entry for each such plan, with the plan's
 tasks. Only an answer uses it: the questions card's answer passes `PrepareRequest.answered`, the id of the
 person's own task, and `prepareWork` starts a session for that plan's tasks (`StartRequest.taskIds`, its later
-steps too, no other ready task) once no question of it is open. `dropStartsOwed` removes the entry before
+steps too, no other ready task) once no question of it is open. With "Start a session by itself" on, an earlier answer's work starts at once
+(`hands_off`). `dropStartsOwed` removes the entry before
 anything starts and answers true to one caller only, so two last answers at one moment make one start. It is
 also gone after Stop all (`continuations.dropAll`), when the work joins a session that runs, and, by
 `settleStartsOwed`, once no question of its plan is open any more: the last one was cancelled, which starts
