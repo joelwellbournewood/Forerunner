@@ -111,6 +111,7 @@ export function historyTool(deps: StoryToolDeps): ToolSpec {
           project,
           nowMs: deps.nowMs,
           humanId: deps.humanId,
+          timeZone: deps.timeZone,
           docsDirs: (await deps.docsDirs?.(project.id).catch(() => [])) ?? [],
         });
         const words = input.task?.toLowerCase().trim();

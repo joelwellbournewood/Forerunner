@@ -27,7 +27,9 @@ export function undoBadge(
   const names = c.commands ? commandNames(c.commands) : [];
   if (!c.undoable && names.length > 0 && names.every((n) => n === "undo")) return null;
   // "Put it back" and "Take this work out" on the task undo each other.
-  if (names.some((n) => n === "task.take_out" || n === "task.put_back")) return null;
+  // A stage is changed back where it was changed.
+  if (names.some((n) => ["task.take_out", "task.put_back", "milestone.change"].includes(n)))
+    return null;
   if (c.undoable) return { label: "Can be undone", tone: "good" };
   if (c.undoState === "undone") return { label: "Undone", tone: "info" };
   if (c.undoState === "expired") return { label: "Reverted", tone: "neutral" };

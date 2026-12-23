@@ -874,7 +874,7 @@ export const MilestoneView = z.object({
 });
 export type MilestoneView = z.infer<typeof MilestoneView>;
 
-/** Milestone target dates are calendar dates, the way the Plan tab's timeline reads them. */
+/** Milestone target dates are calendar dates, the way the Timeline tab reads them. */
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -3160,6 +3160,71 @@ export const ModelSettingsView = z.object({
 });
 export type ModelSettingsView = z.infer<typeof ModelSettingsView>;
 
+const TimelineLook = z.enum(["done", "bad", "waiting", "running", "plain"]);
+/**
+ * `GET /projects/:id/timeline` (ADR 0129, W3b): the project's story for the Timeline tab, as
+ * `projectTimeline` builds it from the records and as Chat and the agents read it. Work that is
+ * planned has a place in the order (`order`) and no date.
+ */
+export const ProjectTimelineView = z.object({
+  projectId: z.string(),
+  projectName: z.string(),
+  now: z.string(),
+  /** What the project cost in all, as Costs says it. */
+  spentUsdMicro: z.number().int(),
+  stages: z.array(
+    z.object({
+      /** A milestone's id; null for the work that belongs to none. */
+      id: z.string().nullable(),
+      name: z.string(),
+      /** The date the plan or the person set (YYYY-MM-DD); null when none was set. */
+      targetDate: z.string().nullable(),
+      /** The person closed it themselves, whatever its tasks say. */
+      closed: z.boolean(),
+      done: z.number().int(),
+      total: z.number().int(),
+      costUsdMicro: z.number().int(),
+    }),
+  ),
+  tasks: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      stageId: z.string().nullable(),
+      /** The Tasks tab's own word for its state. */
+      status: z.string(),
+      look: TimelineLook,
+      /** When it was worked on; `to` is null while that still goes on or waits. */
+      spans: z.array(z.object({ from: z.string(), to: z.string().nullable(), look: TimelineLook })),
+      /** 1 is next, begun or not; null for what no session takes. */
+      order: z.number().int().nullable(),
+      costUsdMicro: z.number().int(),
+    }),
+  ),
+  /** Newest first. */
+  entries: z.array(
+    z.object({
+      id: z.string(),
+      at: z.string(),
+      /** The record names the day alone: no time is shown. */
+      dayOnly: z.boolean(),
+      kind: z.enum(["work", "decisions", "questions", "changes", "sessions"]),
+      look: z.enum(["done", "bad", "waiting", "running", "decision", "plain"]),
+      text: z.string(),
+      who: z.string().nullable(),
+      taskId: z.string().nullable(),
+      /** The stage a change of the plan is about. */
+      stageId: z.string().nullable().default(null),
+      sessionId: z.string().nullable(),
+      costUsdMicro: z.number().int(),
+      link: z.string().nullable(),
+    }),
+  ),
+  /** Before this moment some entries are missing (more records than are read); null: all is here. */
+  wholeSince: z.string().nullable(),
+});
+export type ProjectTimelineView = z.infer<typeof ProjectTimelineView>;
+
 export const DecisionView = z.object({
   id: z.string(),
   projectId: z.string(),
@@ -4551,6 +4616,8 @@ export const DAEMON_ROUTES = {
     "GET /inbox?humanId= (requests with the card's words, an open plan card's planTasks: who does each task here and where it runs, U-078; messages; counts)",
   answerRequest: "POST /requests/:id/answer",
   decisions: "GET /projects/:id/decisions",
+  timeline:
+    "GET /projects/:id/timeline (ProjectTimelineView: the project's stages, its tasks with the stretches they were worked on or their place in the order, and every entry of its story, newest first; ADR 0129; 404 for an unknown project)",
   peers: "GET /projects/:id/peers (what the other agents on the project are doing)",
   markRead: "POST /messages/:id/read",
   chat: "POST /chat (JSON) | POST /chat/stream (SSE: a turn frame {turnId, startedAt}, step frames {text, at, reset?} while it answers, tokens, then a final reply event; d1109-chat-depth); 404 NO_SUCH_PROJECT for a projectId this computer does not have (fixup-w8f-own-devices-tail)",

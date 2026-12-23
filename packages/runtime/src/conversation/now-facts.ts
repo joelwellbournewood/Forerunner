@@ -270,6 +270,7 @@ export async function storyOf(
         project,
         nowMs: o.nowMs,
         humanId: o.humanId,
+        timeZone: o.timeZone,
         docsDirs: await o.docsDirs(project.id).catch(() => []),
       })
     ).entries;

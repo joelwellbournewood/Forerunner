@@ -2542,7 +2542,7 @@ in `packages/capabilities` does the same, capabilities.md); and the daemon, whic
 `GET /projects/:id/milestones` (`MilestoneView[]` with `reason`, `authorAgent`, `authorHuman`,
 `updatedAt`, `version`) and `POST /milestones/:id` (`ChangeMilestoneBody`: `version`, a
 required `reason` of at most 500 characters, and any of `name`, `successCriteria`,
-`targetDate` as a calendar date or null, `status`) for the app's Plan tab, recording the
+`targetDate` as a calendar date or null, `status`) for the app's Timeline tab, recording the
 human as author. Each change made there also leaves its history: one `milestone.change`
 audit row (`MILESTONE_AUDIT_TOOL`) written in the same transaction, `input_summary` from
 `describeMilestoneChange(before, after)` (the version step and each field that moved,
@@ -5450,7 +5450,17 @@ under their stages with their tries as spans. Planned work has an order and no d
 that nothing happened before that. On a store two people share, what the other one did stands under
 their name. `timelineSlice` takes a
 period and kinds; `timelineText` writes it day by day for a model. Chat's facts, its `history` tool
-and the Timeline tab read this one list; no model writes any of it.
+and the Timeline tab (`GET /projects/:id/timeline`, `ProjectTimelineView`: the list with the project's
+booked spend, `spentUsdMicro`) read this one list; no model writes any of it. A decision record names a
+day alone: its entry is `dayOnly`, `at` is that day's first moment in the reader's zone (`deps.timeZone`), and no
+time is said. A task's `look` is `taskDisplay`'s state, with the port's `here` and `waits` as the Tasks
+tab has them; a review's entry carries the cost of the critic's runs since the review before it; a try
+without a length (a crash) ends at its session's last `task.*` event of it (`lastSign`); a session's words
+are `planningGist`, or `sessionGist` where it finished nothing. `POST /milestones/:id` and a merged
+take-out or put-back write a change log row, so both are in the story and on the Changes page; a
+stage's change names its stage (`stageId`). `closed` is a stage the person closed; one the app closed
+because its tasks were done follows its tasks. The tasks of a cancelled
+stage come under "Other work".
 
 **A message to one task's agent (ADR 0129).** `note.add` with a task stores the person's words for
 that task alone (`queue_item.task_id`, migration 0018). The run asks for new ones between two steps

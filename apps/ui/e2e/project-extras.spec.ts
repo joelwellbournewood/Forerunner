@@ -33,19 +33,6 @@ test("summary: the next-session queue, the peers feed and the decision log", asy
   });
 });
 
-test("plan: the milestone timeline and the dependency graph render", async ({ page }) => {
-  await page.goto("/projects/proj_atlas/plan");
-  await expect(
-    page.getByTestId("milestone-timeline").locator("[data-testid=timeline-milestone]"),
-  ).toHaveCount(3);
-  await expect(page.getByTestId("milestone")).toHaveCount(4);
-  await expect(page.getByTestId("milestone-list")).toContainText("Search works");
-  const graph = page.getByTestId("dependency-graph");
-  await expect(graph.locator("[data-testid=graph-node]")).toHaveCount(3);
-  await expect(graph.locator("[data-testid=graph-edge]")).toHaveCount(1);
-  await expect(graph.locator("[data-testid=graph-edge]")).toHaveAttribute("data-to", "task_2");
-});
-
 test("data: register a dataset by path and import a folder", async ({ page, request }) => {
   await page.goto("/projects/proj_atlas/data");
   await expect(page.getByTestId("data-row")).toHaveCount(1);

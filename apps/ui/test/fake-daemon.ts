@@ -429,6 +429,7 @@ import {
   pointsCheck,
   projectTaskViews,
 } from "./fake-tasks.ts";
+import { fakeTimeline } from "./fake-timeline.ts";
 import {
   AGENTS,
   AUDIT_EXPORT,
@@ -1238,6 +1239,8 @@ export interface FakeDaemonState {
   pullRequestDocsRebuild: Record<string, "rebuilt" | "closed" | "closed_later">;
   /** F18 round 5: the view's `closed` by project (the press's background closes, above). */
   pullRequestsClosed: Record<string, { number: number; sentence: string }[]>;
+  /** The timeline by project (`GET /projects/:id/timeline`); absent, made from the fixtures. */
+  timelines?: Record<string, import("../src/api/client.ts").ProjectTimelineView>;
   /** w8-github-feed: the 'On GitHub' block by project (`GET /projects/:id/github`). */
   onGitHub?: Record<string, import("../src/api/client.ts").OnGitHubView>;
   /**
@@ -5349,6 +5352,22 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     const taskIds = new Set(state.tasks.filter((t) => t.projectId === id).map((t) => t.id));
     return c.json(state.runs.filter((r) => r.taskId && taskIds.has(r.taskId)));
+  });
+  // The Timeline tab's list (ADR 0129): the fixtures as `projectTimeline` shapes them, or the
+  // view a test gives.
+  app.get("/projects/:id/timeline", (c) => {
+    const id = c.req.param("id");
+    const project = state.projects.find((p) => p.id === id);
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
+    return c.json(
+      state.timelines?.[id] ??
+        fakeTimeline(project, {
+          tasks: taskViewsOf(id),
+          milestones: state.milestones,
+          decisions: DECISIONS,
+          requests: state.requests,
+        }),
+    );
   });
   app.get("/projects/:id/decisions", (c) => {
     const id = c.req.param("id");

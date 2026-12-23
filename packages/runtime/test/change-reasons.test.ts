@@ -101,6 +101,9 @@ describe("milestone changes carry author and reason (B.5)", () => {
     expect((await req("/projects/nope/milestones")).status).toBe(404);
   });
 
+  const changesPage = async () =>
+    (await jsonList(await req(`/changes?projectId=${projectId}`))).map((c) => c.sentence);
+
   it("POST /milestones/:id changes the row with the human's reason and bumps the version", async () => {
     await clock.advance(60_000);
     const res = await change(str(milestone.id), {
@@ -145,6 +148,10 @@ describe("milestone changes carry author and reason (B.5)", () => {
     expect(history[0]?.input_summary).toBe(
       `milestone "Docs indexed" (${str(milestone.id)}) v1 -> v2: target date 2026-11-15 -> 2026-11-01; status planned -> active`,
     );
+    // The person reads it too: on the Changes page and in the project's story.
+    expect(await changesPage()).toEqual([
+      'Said that the stage "Docs indexed" goes on; set the date of the stage "Docs indexed" to 1 November 2026.',
+    ]);
   });
 
   it("refuses a change without a reason, with a blank one, or on a stale version, and nothing moves", async () => {
@@ -211,5 +218,22 @@ describe("milestone changes carry author and reason (B.5)", () => {
     expect(last?.result_summary).toBe(
       "reason: scope agreed with the team: search is part of this milestone",
     );
+  });
+
+  it("a stage off the plan and back on it is on the Changes page; a new reason alone is not", async () => {
+    const id = str(milestone.id);
+    const to = async (body: Record<string, unknown>) => {
+      const { version } = await rt.store.milestone.mustGet(id);
+      expect((await change(id, { version, reason: "r", ...body })).status).toBe(200);
+      return changesPage();
+    };
+    const before = (await changesPage()).length;
+    expect((await to({ status: "cancelled" }))[0]).toBe(
+      'Took the stage "Docs indexed and searchable" off the plan.',
+    );
+    expect((await to({ status: "active" }))[0]).toBe(
+      'Put the stage "Docs indexed and searchable" back on the plan.',
+    );
+    expect(await to({ reason: "a typo" })).toHaveLength(before + 2);
   });
 });

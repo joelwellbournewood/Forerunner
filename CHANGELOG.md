@@ -26,6 +26,10 @@ Problems and their status, released or not, are tracked in
   new task back. An Inbox card names your projects this now applies to. A plan no longer makes up a
   spending limit for a task, and a task that goes on after a pause keeps what it had already run
   (U-121, ADR 0130).
+- **Timeline**: a project's whole story on one page. A map of its stages and tasks with what is done, what
+  goes on now, what waits for you and what comes next, and below it every try, review, decision, change and
+  cost in words. Press a task for its own story and **Ask about this**. It takes the place of the Plan tab
+  (U-123, ADR 0129).
 - **Back after a crash**: when Forerunner's background service stops by itself, the app starts it again
   and says so; the session it cut waits for your **Continue**, also on its own page, and its Docker
   sandboxes are ended (U-122, ADR 0131).

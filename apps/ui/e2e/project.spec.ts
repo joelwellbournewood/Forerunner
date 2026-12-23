@@ -66,13 +66,18 @@ test("a task's title opens its drawer with what it asks for", async ({ page }) =
   await expect(page).toHaveURL(/task=task_2/);
 });
 
-test("the plan tab shows the timeline, milestones and graph; the reviews tab is filled", async ({
+test("the timeline shows the stages and what waits for what; costs and reviews are filled", async ({
   page,
 }) => {
-  await page.goto("/projects/proj_atlas/plan");
-  await expect(page.getByTestId("milestone-list")).toContainText("Search works");
-  await expect(page.getByTestId("milestone-timeline")).toBeVisible();
-  await expect(page.getByTestId("dependency-graph")).toBeVisible();
+  await page.goto("/projects/proj_atlas");
+  await page.getByTestId("tab-timeline").click();
+  await expect(page.getByTestId("timeline-map")).toContainText("Search works");
+  const graph = page.getByTestId("dependency-graph");
+  await expect(graph).toBeHidden();
+  await page.getByText("What waits for what").click();
+  await expect(graph.getByTestId("graph-node")).toHaveCount(3);
+  await expect(graph.getByTestId("graph-edge")).toHaveAttribute("data-to", "task_2");
+  await page.getByTestId("tab-more").locator("summary").click();
   await page.getByTestId("tab-costs").click();
   await expect(page.getByTestId("cost-total")).toHaveText("$25.00");
   await expect(page.getByTestId("cost-savings")).toContainText("Savings (not spend)");

@@ -40,7 +40,7 @@ import type { StoredStatusRead } from "../loop/status-board.ts";
 import { ForerunnerOfLine, forerunnerOfLine } from "../loop/status-read.ts";
 import { usdWords } from "../session/money-words.ts";
 import { ANSWER_CARD_KEYS, isChatOnlyCard } from "../wiring/request-answers.ts";
-import { decisionPairs } from "../wiring/state-ports.ts";
+import { answerText, decisionPairs } from "../wiring/state-ports.ts";
 import { mergeStandOf, taskDaysOf } from "./project-facts.ts";
 import {
   dateOfDay,
@@ -385,6 +385,9 @@ export function cardAnswerWords(
     return items.join("; ");
   }
   if (pairs.length === 1) return pairs[0]?.chosen ?? "";
+  // A card that records no decision of the project (the agent's suggestion about its tasks) has
+  // its answer all the same.
+  if (!pairs.length) return answerText(answer) ?? "";
   return pairs.map((p) => `${p.question} ${p.chosen}`).join("; ");
 }
 

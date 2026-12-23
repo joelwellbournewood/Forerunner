@@ -348,7 +348,7 @@ soon as the service answers, each place says what is true again.
 The project's page starts with its name and its status in one sentence with its button (as on
 Home, except a start: **Start session** beside it is the page's one start button).
 **Start session** reads **Open running session** while a session works on it. The tabs
-are **Overview**, **Tasks**, **Chat** and **Files**; **More** holds **Sessions**, **Plan**,
+are **Overview**, **Tasks**, **Timeline**, **Chat** and **Files**; **More** holds **Sessions**,
 **Docs**, **Reviews**, **Costs** and **Data**. A tab keeps the Tasks tab's filters, so you find
 them as you left them; an open file or task stays on its own tab.
 
@@ -422,7 +422,22 @@ them as you left them; an open file or task stays on its own tab.
   of your files there is lost: they stay on this computer and are never uploaded, a file of yours
   with the same name as one of the repository's is renamed "notes (yours).txt", and Files says
   which. Agents no longer get them then.
-- **Plan** (under More): milestones and their dependencies.
+- **Timeline**: the whole project from its first day to its last planned step. The line on top says
+  how much is done, what it cost, what goes on now and what waits for you. The map has a row for each
+  stage; press one to see its tasks. Done work stands left of **Now**, in the days it was done (days
+  without work are left out); planned work stands right of it, in its order. It has no date, because
+  none was set: a stage shows one only when the plan or you gave it one. A diamond is a decision:
+  press it to read it. **Time** shows the whole project, the
+  last seven days or today; **Show** keeps only the decisions, the problems or the money.
+  Below the map is the story in words, newest first: each try, what the review said of it, what was
+  decided, asked, changed and merged. Press an entry to see the files it changed and the agent's report, or
+  all that a review found.
+  Press a task to see its story alone, with **Answer the question** when it waits for you, **Ask
+  about this** (opens Chat with the task named; you finish the sentence), **Open the task** and
+  **Take this work out**. Press a stage to see what it is for, and **Change this stage** for its
+  name, date, state and what done means. A stage you take off the plan stands at the bottom of the page,
+  and **Change this stage** puts it back; its tasks stay, under **Other work**. **What waits for what** draws which task
+  waits for which. Chat answers from the same story, so the two never disagree.
 - **Tasks**: every task, in the order a session runs them (a task after the tasks it waits for,
   then by priority), with its status in words, who does it, its cost and the critic's call. The
   status says what is going on: **Ready**, **Waiting for "Write the README"**, **Stuck: "X"

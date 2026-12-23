@@ -19,7 +19,7 @@ const clockOf = (iso: string, timeZone: string): string =>
 const weekday = (iso: string, timeZone: string): string =>
   new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short" }).format(new Date(iso));
 
-/** One entry in one line: its time, what happened, who, and what this step cost. */
+/** One entry in one line: its time (none for a record of a day), what happened, who, and what this step cost. */
 export function entryLine(e: TimelineEntry, timeZone: string): string {
   const tail = [
     e.who && !e.text.toLowerCase().startsWith(e.who.toLowerCase()) ? `by ${e.who}` : "",
@@ -27,7 +27,7 @@ export function entryLine(e: TimelineEntry, timeZone: string): string {
       ? `${usdWords(e.costUsdMicro)}${e.kind === "sessions" ? " in all" : ""}`
       : "",
   ].filter(Boolean);
-  return `- ${clockOf(e.at, timeZone)} ${e.text}${tail.length ? ` (${tail.join(", ")})` : ""}`;
+  return `- ${e.dayOnly ? "" : `${clockOf(e.at, timeZone)} `}${e.text}${tail.length ? ` (${tail.join(", ")})` : ""}`;
 }
 
 /**

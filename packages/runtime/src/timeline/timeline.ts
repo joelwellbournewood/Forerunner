@@ -9,19 +9,35 @@ import {
   type QueueItemRow,
   type ReviewRow,
   type RunRow,
+  type SessionRow,
   type StateStore,
 } from "@forerunner/state";
 import { messageOf } from "../conversation/agent-messages.ts";
 import { taskDaysOf } from "../conversation/project-facts.ts";
-import { cardAnswerWords } from "../conversation/recall.ts";
+import { cardAnswerWords, startOfLocalDay } from "../conversation/recall.ts";
 import { askedInWords } from "../daemon/change-rows.ts";
 import { decisionViews } from "../daemon/decision-views.ts";
-import { outcomeOfHandoff, sessionSpends } from "../daemon/session-list.ts";
-import { loadTaskDisplayContext, runKind, runOrder, taskDisplay } from "../daemon/task-display.ts";
-import { POINTS_SHOWN, withoutIds } from "../daemon/task-words.ts";
+import {
+  outcomeOfHandoff,
+  planningFactsOf,
+  planningGist,
+  sessionGist,
+  sessionRecord,
+  sessionSpends,
+} from "../daemon/session-list.ts";
+import {
+  loadTaskDisplayContext,
+  runKind,
+  runOrder,
+  type TaskDisplayHere,
+  taskDisplay,
+} from "../daemon/task-display.ts";
+import { POINTS_SHOWN, type TaskDisplayContext, withoutIds } from "../daemon/task-words.ts";
 import { isExecutorAnswer } from "../loop/answered-cards.ts";
 import { messageWords } from "../session/person-messages.ts";
-import { isChatOnlyCard } from "../wiring/request-answers.ts";
+import { isIntakeSession } from "../session/recovery.ts";
+import { isChatOnlyCard, isPendingChange } from "../wiring/request-answers.ts";
+import { cardQuestion } from "../wiring/state-ports.ts";
 
 /**
  * The project's story as one list (ADR 0129): what was planned, tried, reviewed, decided, asked,
@@ -43,6 +59,8 @@ export interface TimelineEntry {
   id: string;
   /** When it happened (ISO-8601 UTC), from the record of that moment. */
   at: string;
+  /** True when the record names the day alone: `at` is then its first moment, and no time is said. */
+  dayOnly: boolean;
   kind: TimelineKind;
   look: TimelineLook;
   /** One sentence, titles in quotes, no ids. */
@@ -50,6 +68,8 @@ export interface TimelineEntry {
   /** Who: "you", another person's name, "the coder", "the critic"; null when the record says none. */
   who: string | null;
   taskId: string | null;
+  /** The stage a change of the plan is about. */
+  stageId: string | null;
   sessionId: string | null;
   /** What this one step cost; a session's entry has the whole session's. */
   costUsdMicro: number;
@@ -73,7 +93,7 @@ export interface TimelineTask {
   status: string;
   look: Exclude<TimelineLook, "decision">;
   spans: TimelineSpan[];
-  /** Its place among the work still to start (1 is next); null for work begun or ended. */
+  /** Its place among the work the next sessions take (1 is next), begun or not; null for the rest. */
   order: number | null;
   costUsdMicro: number;
 }
@@ -81,8 +101,13 @@ export interface TimelineTask {
 export interface TimelineStage {
   id: string | null;
   name: string;
-  /** The date the person set (YYYY-MM-DD), or null: none is ever invented. */
+  /** The date the plan or the person set (YYYY-MM-DD), or null: none is ever invented here. */
   targetDate: string | null;
+  /**
+   * The person closed it themselves, whatever its tasks say. One the app closed because its tasks
+   * were done is no more than that: it is open again when one of them is.
+   */
+  closed: boolean;
   done: number;
   total: number;
   costUsdMicro: number;
@@ -113,6 +138,12 @@ export interface TimelineDeps {
   docsDirs?: readonly string[];
   /** The reader, so their own actions read "you". */
   humanId?: string | null;
+  /** The reader's time zone: a record that names a day stands on their day. UTC when not known. */
+  timeZone?: string | null;
+  /** This computer, so work another one holds reads as the Tasks tab says it. */
+  here?: TaskDisplayHere;
+  /** What else the Tasks tab knows of a task that waits: Docker, a limit past its 80% line. */
+  waits?: Pick<TaskDisplayContext, "sandboxReady" | "moneyLine">;
 }
 
 const quote = (title: string) => `"${withoutIds(title).replace(/\s+/g, " ").trim()}"`;
@@ -138,20 +169,81 @@ async function rowsFor<T>(
   return out;
 }
 
-/** How a run of a task ended, as a bar and as words; its review decides over its own outcome. */
+/**
+ * How a run of a task ended, as a bar and as words; its review decides over its own outcome. A
+ * question it asked is amber while the task still waits (`waits`), and what happened after that.
+ */
 function endOfTry(
   run: RunRow,
   review: ReviewRow | undefined,
+  waits: boolean,
 ): { look: TimelineSpan["look"]; words: string } {
   if (run.outcome === "running") return { look: "running", words: "works on" };
-  if (run.outcome === "needs_human") return { look: "waiting", words: "asked you about" };
-  if (["killed", "stopped", "paused"].includes(run.outcome))
+  if (run.outcome === "needs_human")
+    return { look: waits ? "waiting" : "plain", words: "asked you about" };
+  // A key Anthropic refused stopped the work, which waits for a new one: it did not fail.
+  if (["killed", "stopped", "paused", "credential_refused"].includes(run.outcome))
     return { look: "plain", words: run.outcome === "paused" ? "paused" : "was stopped on" };
+  // A limit the person set is no failure of the work.
+  if (["budget_exceeded", "usage_limit"].includes(run.outcome))
+    return {
+      look: "plain",
+      words: `stopped at a ${run.outcome === "usage_limit" ? "usage limit" : "budget"} on`,
+    };
   if (!["completed", "success", "done"].includes(run.outcome))
     return { look: "bad", words: "did not finish" };
   return review && ["revise", "escalate"].includes(review.verdict)
     ? { look: "bad", words: "finished a try of" }
     : { look: "done", words: "finished" };
+}
+
+/** What a task's bar says now, from the Tasks tab's own state of it. */
+function lookOf(status: string, shown: string): TimelineTask["look"] {
+  if (status === "done") return "done";
+  if (status === "failed") return "bad";
+  if (shown === "answer" || shown === "paused") return "waiting";
+  return shown === "running" || shown === "review" ? "running" : "plain";
+}
+
+/**
+ * When a try ended whose row has no length (a crash or a forced stop cut it off): the last thing
+ * its session wrote of the task, never when somebody started the app again.
+ */
+async function lastSign(
+  store: StateStore,
+  run: RunRow,
+  before: string | undefined,
+): Promise<string> {
+  const events = await store.event.list(run.session_id, 0, 5000).catch(() => []);
+  return events
+    .filter(
+      (e) =>
+        /^task\./.test(e.type) &&
+        (e.payload as { taskId?: unknown } | null)?.taskId === run.task_id &&
+        e.created_at > run.created_at &&
+        (!before || e.created_at < before),
+    )
+    .reduce((last, e) => (e.created_at > last ? e.created_at : last), run.created_at);
+}
+
+/** What a session came to, in one sentence without its full stop. */
+async function sessionWords(store: StateStore, s: SessionRow): Promise<string> {
+  if (!s.ended_at) return "A session is running";
+  if (isIntakeSession(s)) {
+    const gist = planningGist(await planningFactsOf(store, s)).replace(/[.\s]+$/, "");
+    return /^Drafted /.test(gist) ? `A session d${gist.slice(1)}` : gist;
+  }
+  const outcome = outcomeOfHandoff(s.handoff);
+  const titles = (list: readonly { title: string | null }[] | undefined) =>
+    (list ?? []).map((t) => t.title ?? "").filter(Boolean);
+  const [done, failed] = [titles(outcome?.done), titles(outcome?.failed)];
+  const did = [
+    done.length ? `did ${listOf(done)}` : "",
+    failed.length ? `${listOf(failed)} failed` : "",
+  ].filter(Boolean);
+  if (did.length) return `A session ${did.join("; ")}`;
+  const gist = withoutIds(sessionGist(await sessionRecord(store, s))).replace(/[.\s]+$/, "");
+  return gist === "Nothing finished" ? "A session ran and finished no task" : `A session: ${gist}`;
 }
 
 export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeline> {
@@ -184,7 +276,7 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
     rowsFor(taskIds, (ids) => store.review.list({ task_id: ids }, { limit: TIMELINE_BOUNDS.runs })),
     store.mergeRecord.list({ project_id: project.id }, { limit: 10_000 }),
     sessionSpends(store, sessionIds),
-    loadTaskDisplayContext(store, tasks, null),
+    loadTaskDisplayContext(store, tasks, null, deps.here).then((c) => ({ ...c, ...deps.waits })),
     decisionViews(store, project, deps.docsDirs ?? []),
   ]);
   const titleOf = new Map(tasks.map((t) => [t.id, t.title]));
@@ -212,14 +304,20 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
     spans.set(taskId, [...(spans.get(taskId) ?? []), s]);
   const add = (e: Partial<TimelineEntry> & Pick<TimelineEntry, "id" | "at" | "kind" | "text">) =>
     entries.push({
+      dayOnly: false,
       look: "plain",
       who: null,
       taskId: null,
+      stageId: null,
       sessionId: null,
       costUsdMicro: 0,
       link: null,
       ...e,
     });
+
+  // What each task's bar says now: the state the Tasks tab shows.
+  const shownOf = new Map(tasks.map((t) => [t.id, taskDisplay(t, ctx)]));
+  const looks = new Map(tasks.map((t) => [t.id, lookOf(t.status, shownOf.get(t.id)?.key ?? "")]));
 
   // The tries of each task and what the critic said of them.
   const work = runs.filter((r) => r.task_id && titleOf.has(r.task_id) && runKind(r) !== "helper");
@@ -228,9 +326,27 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
     if (r.task_id) reviewsOf.set(r.task_id, [...(reviewsOf.get(r.task_id) ?? []), r]);
   const worked = new Set<string>();
   const triesOf = new Map<string, RunRow[]>();
+  // What each review cost: the critic's runs up to it since the one before.
+  const reviewCost = new Map<string, number>();
   for (const r of [...work].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
     const id = r.task_id as string;
     spent.set(id, (spent.get(id) ?? 0) + r.cost_usd_micro);
+    if (runKind(r) === "review") {
+      const said = (reviewsOf.get(id) ?? []).find((v) => v.created_at >= r.created_at);
+      if (said) reviewCost.set(said.id, (reviewCost.get(said.id) ?? 0) + r.cost_usd_micro);
+      else if (r.outcome !== "running")
+        add({
+          id: `run:${r.id}`,
+          at: new Date(Date.parse(r.created_at) + (r.duration_ms ?? 0)).toISOString(),
+          kind: "work",
+          text: `The critic did not finish its review of ${quote(titleOf.get(id) ?? "")}`,
+          who: "the critic",
+          taskId: id,
+          sessionId: r.session_id,
+          costUsdMicro: r.cost_usd_micro,
+          link: taskLink(id),
+        });
+    }
     if (runKind(r) !== "work") continue;
     worked.add(`${r.session_id}|${id}`);
     triesOf.set(id, [...(triesOf.get(id) ?? []), r]);
@@ -242,11 +358,13 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
       const review = (reviewsOf.get(id) ?? []).find(
         (v) => v.created_at >= r.created_at && (!next || v.created_at < next),
       );
-      const end = endOfTry(r, review);
+      const end = endOfTry(r, review, !next && looks.get(id) === "waiting");
       const to =
         r.outcome === "running"
           ? null
-          : new Date(Date.parse(r.created_at) + (r.duration_ms ?? 0)).toISOString();
+          : r.duration_ms === null
+            ? await lastSign(store, r, next)
+            : new Date(Date.parse(r.created_at) + r.duration_ms).toISOString();
       span(id, { from: r.created_at, to, look: end.look });
       const nth = tries.length > 1 ? ` (try ${i + 1})` : "";
       add({
@@ -279,7 +397,14 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
         id: `review:${r.id}`,
         at: r.created_at,
         kind: "work",
-        look: r.verdict === "accept" ? "done" : r.verdict === "human" ? "waiting" : "bad",
+        look:
+          r.verdict === "accept"
+            ? "done"
+            : r.verdict !== "human"
+              ? "bad"
+              : r === list.at(-1) && looks.get(r.task_id as string) === "waiting"
+                ? "waiting"
+                : "plain",
         text:
           r.verdict === "accept"
             ? `The critic accepted ${title}${
@@ -296,6 +421,7 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
         who: "the critic",
         taskId: r.task_id,
         sessionId: r.session_id,
+        costUsdMicro: reviewCost.get(r.id) ?? 0,
         link: taskLink(r.task_id as string),
       });
     }
@@ -304,20 +430,12 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
   for (const s of sessions) {
     const at = s.started_at ?? s.created_at;
     const outcome = outcomeOfHandoff(s.handoff);
-    const named = (list: readonly { title: string | null }[] | undefined) =>
-      (list ?? []).map((t) => t.title ?? "").filter(Boolean);
-    const done = named(outcome?.done);
-    const failed = named(outcome?.failed);
-    const did = [
-      done.length ? `did ${listOf(done)}` : "",
-      failed.length ? `${listOf(failed)} failed` : "",
-    ].filter(Boolean);
     add({
       id: `session:${s.id}`,
       at,
       kind: "sessions",
       look: s.ended_at ? "plain" : "running",
-      text: `A session ${did.length ? did.join("; ") : s.ended_at ? "ran and finished no task" : "is running"}`,
+      text: await sessionWords(store, s),
       sessionId: s.id,
       costUsdMicro: spends.get(s.id)?.usdMicro ?? s.spent_usd_micro,
       link: `/sessions/${encodeURIComponent(s.id)}`,
@@ -363,12 +481,14 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
   // What was decided, and what still waits for an answer.
   const decided = new Set<string>();
   for (const d of decisions) {
-    decided.add(sameAnswer(d.question, d.chosen));
+    decided.add(d.id).add(sameAnswer(d.question, d.chosen));
     if (!d.createdAt) continue;
+    const dayOnly = d.createdAt.length === 10;
     add({
       id: `decision:${d.id}`,
-      // A decision record names a day, not a moment: its day's noon keeps it on that day.
-      at: d.createdAt.length === 10 ? `${d.createdAt}T12:00:00.000Z` : d.createdAt,
+      // A decision record names a day, not a moment: it stands first on that day, the reader's.
+      at: dayOnly ? startOfDay(d.createdAt, deps.timeZone, deps.nowMs) : d.createdAt,
+      dayOnly,
       kind: "decisions",
       look: "decision",
       text:
@@ -383,23 +503,15 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
   for (const q of notes) messageEntries(q, others, titleOf, add, taskLink);
   for (const c of changes) changeEntry(c, deps.humanId ?? null, titleOf, add, taskLink);
 
-  // The plan: stages in their order, work not begun in the order it runs.
+  // The plan: stages in their order, and what the next sessions take in the order it runs.
   const waiting = runOrder(tasks).filter((t) => ["draft", "ready"].includes(t.status));
   const orderOf = new Map(waiting.map((t, i) => [t.id, i + 1]));
-  const stageIds = new Set(milestones.map((m) => m.id));
+  // The work of a stage that was taken off the plan stays in the story, under "Other work".
+  const kept = milestones.filter((m) => m.status !== "cancelled");
+  const stageIds = new Set(kept.map((m) => m.id));
   const views: TimelineTask[] = runOrder(tasks).map((t) => {
     const own = [...(spans.get(t.id) ?? [])].sort((a, b) => a.from.localeCompare(b.from));
-    const shown = taskDisplay(t, ctx);
-    const look: TimelineTask["look"] =
-      t.status === "done"
-        ? "done"
-        : t.status === "failed"
-          ? "bad"
-          : t.status === "needs_human"
-            ? "waiting"
-            : ["claimed", "in_progress", "in_review"].includes(t.status)
-              ? "running"
-              : "plain";
+    const look = looks.get(t.id) ?? "plain";
     const last = own.at(-1);
     // A task that waits for the person waits until now, from where its work stopped.
     if (look === "waiting" && last?.to) own.push({ from: last.to, to: null, look: "waiting" });
@@ -407,29 +519,34 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
       id: t.id,
       title: t.title,
       stageId: t.milestone_id && stageIds.has(t.milestone_id) ? t.milestone_id : null,
-      status: shown.label,
+      status: shownOf.get(t.id)?.label ?? t.status,
       look,
       spans: own,
-      order: own.length ? null : (orderOf.get(t.id) ?? null),
+      order: orderOf.get(t.id) ?? null,
       costUsdMicro: spent.get(t.id) ?? 0,
     };
   });
-  const stage = (id: string | null, name: string, targetDate: string | null): TimelineStage => {
+  const stage = (
+    id: string | null,
+    name: string,
+    targetDate: string | null,
+    closed = false,
+  ): TimelineStage => {
     const of = views.filter((t) => t.stageId === id);
     const live = of.filter((t) => tasks.find((r) => r.id === t.id)?.status !== "cancelled");
     return {
       id,
       name,
       targetDate,
+      closed,
       done: live.filter((t) => t.look === "done").length,
       total: live.length,
       costUsdMicro: of.reduce((s, t) => s + t.costUsdMicro, 0),
     };
   };
-  const stages = [...milestones]
-    .filter((m) => m.status !== "cancelled")
+  const stages = kept
     .sort((a, b) => a.order_index - b.order_index)
-    .map((m) => stage(m.id, m.name, m.target_date));
+    .map((m) => stage(m.id, m.name, m.target_date, m.status === "done" && !!m.author_human));
   if (views.some((t) => t.stageId === null))
     stages.push(stage(null, stages.length ? "Other work" : "All work", null));
 
@@ -464,6 +581,18 @@ function reach(rows: readonly { created_at: string }[], bound: number): string |
 }
 
 type Add = (e: Partial<TimelineEntry> & Pick<TimelineEntry, "id" | "at" | "kind" | "text">) => void;
+
+/** The first moment of a day in the reader's zone. */
+function startOfDay(day: string, timeZone: string | null | undefined, nowMs: number): string {
+  let at = Date.parse(`${day}T00:00:00.000Z`);
+  try {
+    at = startOfLocalDay(day, timeZone?.trim() || "UTC");
+  } catch {
+    // A zone this computer does not know: the day as the record has it.
+  }
+  // Written by somebody whose day had begun already: nothing in the story lies in the future.
+  return new Date(Math.min(at, nowMs)).toISOString();
+}
 
 const sameAnswer = (question: string, chosen: string) =>
   `${question}|${chosen}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, " ");
@@ -503,8 +632,12 @@ function cardEntry(
   titleOf: ReadonlyMap<string, string>,
   add: Add,
 ): void {
-  const why = firstSentence(r.why, 200);
-  const question = /[?]$/.test(r.why.trim()) ? `${why.replace(/[?]$/, "")}?` : why;
+  // A change that waits for its yes is asked in the card's own question, not in its name.
+  const change = isPendingChange(r);
+  const ask = change ? (r.change_card as { ask?: unknown } | null)?.ask : null;
+  const asked = typeof ask === "string" && ask.trim() ? ask : r.why;
+  const why = firstSentence(asked, 200);
+  const question = /[?]$/.test(asked.trim()) || change ? `${why.replace(/[?]$/, "")}?` : why;
   const taskId = r.task_id && titleOf.has(r.task_id) ? r.task_id : null;
   const base = { taskId, sessionId: r.session_id, link: "/inbox" };
   if (r.status === "open" && !isChatOnlyCard(r))
@@ -516,11 +649,13 @@ function cardEntry(
       text: `Waits for your answer: ${question}`,
       ...base,
     });
-  // A change that waited for a yes in Chat is told by the change itself, or never happened.
-  if (r.status !== "answered" || !r.answered_at || isExecutorAnswer(r.answer)) return;
+  // A change that waited for a yes is told by the change itself, or never happened.
+  if (r.status !== "answered" || !r.answered_at || isExecutorAnswer(r.answer) || change) return;
   const answer = withoutIds(cardAnswerWords(r)).trim();
   // A decision's own row says the question and the answer already.
-  if (answer && decided.has(sameAnswer(r.why, answer))) return;
+  if (decided.has(r.id)) return;
+  if (answer && [r.why, cardQuestion(r.why)].some((q) => decided.has(sameAnswer(q, answer))))
+    return;
   add({
     id: `answer:${r.id}`,
     at: r.answered_at,
@@ -578,12 +713,23 @@ function changeEntry(
   const text = withoutIds(c.sentence)
     .replace(/\s*\bUndo\.?\s*$/, "")
     .trim()
+    // What was to come next when it was written; in the story it is long over.
+    .replace(/\s*It runs at your next Start\.?$/, "")
     .replace(/[.\s]+$/, "");
   if (!text) return;
   // A message to a task's agent is told by the message itself (`messageEntries`).
   if (messageOf(c.after)?.only) return;
-  const task = (c.before as { task_id?: unknown } | null)?.task_id;
-  const taskId = typeof task === "string" && titleOf.has(task) ? task : null;
+  // A task just added is named in what came after; a take-out names its task in the command.
+  const ids = [c.before, c.after].map((v) => (v as { task_id?: unknown } | null)?.task_id);
+  const named = c.commands.map(
+    (v) => (v as { params?: { task?: unknown } | null } | null)?.params?.task,
+  );
+  const stage = c.commands
+    .map((v) => (v as { params?: { stage?: unknown } | null } | null)?.params?.stage)
+    .find((id): id is string => typeof id === "string");
+  const taskId =
+    [...ids, ...named].find((id): id is string => typeof id === "string" && titleOf.has(id)) ??
+    null;
   add({
     id: `change:${c.id}`,
     at: c.created_at,
@@ -591,6 +737,7 @@ function changeEntry(
     text: `${text}${c.undo_state === "undone" ? " (undone since)" : ""}`,
     who: changedBy(c, humanId),
     taskId,
+    stageId: stage ?? null,
     link: taskId ? taskLink(taskId) : "/changes",
   });
 }

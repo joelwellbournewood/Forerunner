@@ -76,7 +76,7 @@ export function riskTierFor(specialist: string | null | undefined, tier: number)
 export const MAX_PLAN_MILESTONES = 20;
 export const MAX_PLAN_TASKS = 200;
 
-/** Milestone target dates are calendar dates, the way the Plan tab's timeline reads them. */
+/** Milestone target dates are calendar dates, the way the Timeline tab reads them. */
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 const PlanKey = z.string().min(1).max(80);
@@ -403,6 +403,48 @@ export function describeMilestoneChange(before: MilestoneRow, after: MilestoneRo
     ? `${text.slice(0, MAX_AUDIT_SUMMARY_CHARS - 1)}…`
     : text;
 }
+
+/** The same change as the person reads it, on the Changes page and in the story; null for none. */
+export function milestoneChangeSentence(before: MilestoneRow, after: MilestoneRow): string | null {
+  const stage = `the stage "${before.name}"`;
+  const parts: string[] = [];
+  if (after.status !== before.status)
+    parts.push(
+      after.status === "cancelled"
+        ? `took ${stage} off the plan`
+        : before.status === "cancelled"
+          ? `put ${stage} back on the plan`
+          : after.status === "done"
+            ? `closed ${stage}`
+            : before.status === "done"
+              ? `opened ${stage} again`
+              : `said that ${stage} ${after.status === "active" ? "goes on" : "has not begun"}`,
+    );
+  if (after.name !== before.name) parts.push(`renamed ${stage} to "${after.name}"`);
+  if (after.target_date !== before.target_date)
+    parts.push(
+      after.target_date
+        ? `set the date of ${stage} to ${longDay(after.target_date)}`
+        : `took the date off ${stage}`,
+    );
+  if (after.success_criteria.join("\n") !== before.success_criteria.join("\n"))
+    parts.push(`changed when ${stage} is reached`);
+  const text = parts.join("; ");
+  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}.` : null;
+}
+
+/** "20 January 2027", from a date without a time. */
+const longDay = (day: string): string => {
+  const at = new Date(`${day}T12:00:00.000Z`);
+  return Number.isNaN(at.getTime())
+    ? day
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(at);
+};
 
 interface Placed {
   task: ShapedTask;
