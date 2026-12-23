@@ -528,9 +528,10 @@ export function SetupPage() {
       {step === "Welcome" ? (
         <div className="space-y-4">
           <p className="text-sm">
-            Forerunner needs two things to work for you: access to Claude (the AI models) and access
-            to GitHub (where your projects live). This takes about five minutes. Every key is
-            checked the moment you paste it and {vaultWhere(vaultBackend)}.
+            Forerunner needs access to Claude (the AI models) to work for you. Access to GitHub is
+            only needed for projects you keep there; projects in a folder on this computer work
+            without it. This takes about five minutes. Every key is checked the moment you paste it
+            and {vaultWhere(vaultBackend)}.
           </p>
           <label className="block text-sm">
             <span className="mb-1 block font-medium">Your name</span>
@@ -712,9 +713,10 @@ export function SetupPage() {
       {step === "GitHub" ? (
         <div className="space-y-4">
           <p className="text-sm">
-            Your agent works on your code through GitHub: it reads it, makes branches and opens pull
-            requests for you to review. Give it a token that can reach only the repositories you
-            choose.
+            Only for projects you keep on GitHub: your agent works in a copy of the repository and
+            sends its finished work there. Projects in a folder on this computer do not need this,
+            and you can add it later in Settings. Give it a token that can reach only the
+            repositories you choose.
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             <li>

@@ -19,6 +19,7 @@ function long(): ProjectTimelineView {
     id: `s${s}`,
     name: s === 2 ? "Ordering, with a long name that has to break over lines" : `Stage ${s + 1}`,
     targetDate: s === 5 ? "2027-01-15" : null,
+    closed: false,
     done: s < 4 ? 10 : 0,
     total: 10,
     costUsdMicro: s < 4 ? 1_250_000 : 0,

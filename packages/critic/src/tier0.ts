@@ -10,7 +10,7 @@ import {
   withoutForcedColour,
 } from "@forerunner/platform";
 import { failedBeforeToo, readFailure } from "./before-task.ts";
-import { namedFiles } from "./check-writes.ts";
+import { countedFiles, namedFiles } from "./check-writes.ts";
 import { fingerprintOf } from "./fingerprint.ts";
 import { NOT_CAUSED_BY_TASK } from "./measured.ts";
 import { applyVerdictRules } from "./rules.ts";
@@ -118,6 +118,23 @@ export const NOT_YOUR_FAILURE =
   'if it failed before this task, say so and why under "Questions for the person:"';
 
 /**
+ * ADR 0132: what is told of a check that passed after a run that failed as it does now and then
+ * without the task's work. Low: nothing goes back for it.
+ */
+export function findingForUnsteadyCheck(r: CheckResultEvidence): ReviewFinding | null {
+  if (!r.passed || !r.unsteady) return null;
+  const told = `Check failed: ${r.name}${NOT_CAUSED_BY_TASK}`;
+  const { tests } = r.unsteady;
+  return {
+    severity: "low",
+    description: told,
+    requiredAction: `Not this task's to fix: ${countedFiles(tests, "tests")} ${tests.length === 1 ? "fails" : "fail"} now and then, before this task too. Leave ${tests.length === 1 ? "it as it is" : "them as they are"}; a task of its own can make ${tests.length === 1 ? "it" : "them"} steady`,
+    fingerprint: fingerprintOf(told),
+    where: firstLine(r.output),
+  };
+}
+
+/**
  * The finding a failed check produces at every tier (B.4: a task cannot close with failed
  * required checks). A required check is high (blocks accept); an optional one is low. It is
  * resolved only by a re-run that passes (`measured.ts`).
@@ -136,8 +153,17 @@ export function findingForFailedCheck(r: CheckResultEvidence): ReviewFinding {
     };
   }
   const description = `Check failed: ${r.name}`;
-  // ADR 0130 item 7: when the check failed before too, only what is new is asked for.
   const fresh = r.before?.newFailures;
+  // ADR 0132: it passes on some runs, so a run that passes proves nothing yet.
+  if (r.comesAndGoes)
+    return {
+      severity: required ? "high" : "low",
+      description,
+      requiredAction: `Make the check "${r.name}" pass every time: it failed, then passed on the same files${fresh?.length ? `, and before this task it did not fail on ${namedFiles(fresh)}` : ""}. Find what comes and goes (a race, a time, an order) and run it several times; ${NOT_YOUR_FAILURE}`,
+      fingerprint: fingerprintOf(description),
+      where: firstLine(r.output),
+    };
+  // ADR 0130 item 7: when the check failed before too, only what is new is asked for.
   if (fresh?.length)
     return {
       severity: required ? "high" : "low",
@@ -213,6 +239,8 @@ export async function reviewTier0(opts: Tier0Options): Promise<ReviewOutput> {
     evidence.push(
       `[${r.passed ? "pass" : "fail"}]${required ? "" : " (optional)"} ${r.name}${r.output ? `: ${firstLine(r.output)}` : ""}`,
     );
+    const told = findingForUnsteadyCheck(r);
+    if (told) findings.push(told);
     if (!r.passed) findings.push(findingForFailedCheck(r));
   }
   if (!hasCriteria) {

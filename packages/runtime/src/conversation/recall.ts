@@ -328,7 +328,7 @@ function dateWords(iso: string, timeZone: string, today: string): string {
 }
 
 /** "Tue 4 Nov 10:12". */
-function timeWords(iso: string, timeZone: string, today: string): string {
+export function timeWords(iso: string, timeZone: string, today: string): string {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return "";
   const p = partsIn(ms, timeZone);

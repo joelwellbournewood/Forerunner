@@ -3614,6 +3614,22 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   its lock file held, or when the task is there to repair the check (`isRepairOf`: its title or outcome says
   so, or it names the failing test or its file). `r.before` holds the comparison (critic.md); the check's
   output ends with what the run before the task showed. Test: `test/failed-before-task.test.ts`.
+- **A failed check runs again on the same files** (ADR 0132 item 5; `loop/unsteady-check.ts`,
+  `steadyResult`), before the comparison above, for the marker checks and for those `watchedCheckRunner`
+  runs: up to two more runs (one, when it took over a minute). With a pass among them,
+  `BeforeTask.failsNowAndThen` runs the check in the copy until each of the failed runs is one that happens
+  there (`compareWithRuns`, critic.md), at least twice, at most eight times or about a minute. They do: the pass
+  is the result, with `unsteady.tests`. One does not (`unlike`: it is the one shown, with what is new in
+  `before`, and the others are named in its output), there is no copy, a run names no test, or the task is
+  there to repair or steady the check (`isRepairOf`, `steadies`: by the clauses of its title, outcome and
+  criteria, and "always" or "sometimes" only next to pass or fail): the failure stands with `comesAndGoes`. No
+  pass, but not the same tests and reasons each time (`failureSays`): all runs are compared the same way, so an
+  old test that always fails hides neither an old one that comes and goes nor one of the task's own. A check
+  with an open finding that asks for "pass every time" runs three times and must pass each; where it cannot
+  run again, its output says so. Not run again: a check
+  that is not required, one that did not end by itself or could not start (126, 127), and one that took over
+  three minutes. Tests: `test/failed-before-task.test.ts` "a check that fails only now and then" and "which
+  run of an unsteady check counts".
 - **Other languages' tests** (C-3, ADR 0110). `markerChecks` finds Python test files (`test_*.py`,
   `*_test.py`: `python3 -m pytest -q -p no:cacheprovider`, else `python3 -m unittest discover`
   for unittest tests), `Cargo.toml` (`cargo test --offline`, `CARGO_TARGET_DIR` under
@@ -5832,7 +5848,11 @@ in one project cancelled a task in another. Now:
 - **Read-only tools** (`src/conversation/read-tools.ts`): `tasks_list`, `task_get` (a task's
   runs, reports, files, review and cards, from `taskDetail`), `session_last` (the project's kept
   result; where none is kept, the newest session of the timeline, so "has had no session yet" is only said
-  when the list has none), `files_list`.
+  when the list has none), `files_list`, `file_read` (ADR 0132: one file of the project's folder by its path
+  or name, in parts, `loop/folder-read.ts`: nothing outside the folder, no link, no key file (`isKeyFile`:
+  by the words of its name and its folders'; a word such as "key" or "PIN" only as the last one),
+  `redact` on the rest; the planning call gets the same folder's list and main texts as data,
+  `planFilesBlock`, without any whose name speaks of a key and without `.claude/skills`).
   They change nothing, so they are plain tools (action class `read`), not registry commands:
   no change card, no change log row. A project a call names is found among the person's own
   (`scopeOf`), and the conversation's project is read through the same scope; another person's
@@ -13938,6 +13958,10 @@ starts, and a computer that stops being seen sends none, so the bar, Home and th
 - `GET /events` pokes `rt.running` on each heartbeat (every 15 s; the list goes out only when it
   changed, as before), and the session stream above pokes it when where its session runs changes
   ("" here, "seen" or "gone" elsewhere), so the bar turns with the page.
+- `GET /events` compares the inbox's open cards with those the window was told after each session event and
+  at each heartbeat, and sends `inbox.changed` when one is gone or new (ADR 0132 item 8: a pause's card
+  withdrawn because a new session took its task stood in the open window for 20 minutes). Test:
+  `session-budget-card.test.ts`.
 - The run indicator (`running` in compose.ts) remembers where each listed session ran when it last
   sent the list; a session whose place changed (or that is first listed as gone) emits `project`
   for its project after `run.changed`, so the project card, the Tasks tab and the Overview read
@@ -14112,6 +14136,21 @@ Forerunner writes on GitHub (everyone reads GitHub). Tests: two-installs-chat-ta
 computer' (logins { bob: 'ada' }: the records and the answer, the brief, the plan-only block,
 after a restart; failed before with "Nothing matched."), packages/runtime/test/chat-tail.test.ts
 (exact lines).
+
+### The start a person gave with a plan that waits for answers (ADR 0132 item 2)
+
+Approve and start on a plan with nothing to run but questions keeps the start on the project
+(`summary_cache.starts_owed`: `keepStartOwed`, `startsOwedOf`), one entry for each such plan, with the plan's
+tasks. Only an answer uses it: the questions card's answer passes `PrepareRequest.answered`, the id of the
+person's own task, and `prepareWork` starts a session for that plan's tasks (`StartRequest.taskIds`, its later
+steps too, no other ready task) once no question of it is open. With "Start a session by itself" on, an earlier answer's work starts at once
+(`hands_off`). `dropStartsOwed` removes the entry before
+anything starts and answers true to one caller only, so two last answers at one moment make one start. It is
+also gone after Stop all (`continuations.dropAll`), when the work joins a session that runs, and, by
+`settleStartsOwed`, once no question of its plan is open any more: the last one was cancelled, which starts
+nothing, or a session of the project starts. A plan with a question open keeps its start through other
+sessions, as its card says. No other prepared work and no read-back promises it. Tests:
+`start-owed.test.ts`, `intake-owner-content.test.ts` (the daemon's routes).
 
 ### Chat's read-back of a move says what the Yes does (W8g-sm2-preview, never cut)
 

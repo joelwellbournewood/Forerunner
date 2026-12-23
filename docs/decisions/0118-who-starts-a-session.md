@@ -401,3 +401,8 @@ Claude credential is no stuck place, so the handover job files no docs task for 
 next Start ran and paid for that task before) and records the test as stopped at the limit, to run
 again next month; a real stuck place before the stop still files its docs task. Tests:
 handover-job.test.ts and continuation.test.ts "w8h-words-redo, wave 8".
+
+### Amended 2026-12-23 ([ADR 0132](0132-what-is-already-there-is-read-and-chance-sends-nothing-back.md), item 2)
+
+Approving a plan whose card says that the work starts once its questions are answered is the person's start:
+the last answer uses it, once. An answer without such an approval still only prepares.

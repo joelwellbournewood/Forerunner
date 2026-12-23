@@ -18,6 +18,16 @@ export function folderOpener(): ((path: string) => Promise<void>) | null {
   };
 }
 
+/**
+ * ADR 0132: the system's folder window (the desktop shell's `choose_folder` command): the full
+ * path the person picked, or null when they closed it. Null when this page is not in the desktop
+ * shell: a browser never tells a page a folder's path.
+ */
+export function folderChooser(): (() => Promise<string | null>) | null {
+  if (!inTauriShell()) return null;
+  return async () => (await invoke<string | null>("choose_folder")) ?? null;
+}
+
 /** Without trailing separators, for comparing two spellings of one folder. */
 function trimmed(path: string): string {
   return path.trim().replace(/[\\/]+$/, "");

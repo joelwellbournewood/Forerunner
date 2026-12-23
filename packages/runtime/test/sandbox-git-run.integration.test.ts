@@ -547,7 +547,9 @@ describe.skipIf(ready.detection === null)(
       // The session log says each step as it was: the commands failed, the writes into .git were
       // refused because git's own files are read-only, the work was written.
       for (const argv of commands.slice(0, 5)) {
-        const line = steps.find((l) => l.startsWith(`ran ${argv.join(" ").slice(0, 40)}`));
+        // The command itself, not the shell it was handed to (`stepLine`).
+        const said = (argv[0] === "sh" ? argv.slice(2) : argv).join(" ").slice(0, 40);
+        const line = steps.find((l) => l.startsWith(`ran ${said}`));
         expect.soft(line, `${argv.join(" ")}\n${steps.join("\n")}`).toMatch(/: failed$/);
       }
       expect

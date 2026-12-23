@@ -1,10 +1,14 @@
-import { readdir, stat } from "node:fs/promises";
 import { matchProjects, pickSameTitled, pickWord, sameTitleTags } from "@forerunner/commands";
-import { join, relative, toPosix } from "@forerunner/platform";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import { z } from "zod";
 import type { ToolResult, ToolSpec } from "../agent/tools.ts";
 import { githubLimitWords } from "../github-limit-words.ts";
+import {
+  type FolderReadRefusal,
+  findProjectFile,
+  readProjectFile,
+  walkProjectFolder,
+} from "../loop/folder-read.ts";
 import { projectTimeline, timelineSlice } from "../timeline/timeline.ts";
 import { timelineText } from "../timeline/words.ts";
 import {
@@ -24,6 +28,7 @@ import {
   type RecallDeps,
   recallTools,
   taskDetailLines,
+  timeWords,
   titleSimilarity,
 } from "./recall.ts";
 import { stepLine } from "./recall-steps.ts";
@@ -125,7 +130,7 @@ const projectParam = z
  * with its runs' reports and the critic's words, the last session's result, a file list. Each
  * is written by agents (a report can quote a web page) or holds names agents chose.
  */
-export type ReadRecordKind = "tasks" | "task" | "session" | "files";
+export type ReadRecordKind = "tasks" | "task" | "session" | "files" | "file";
 
 /**
  * A read tool's answer: always marked untrusted (source `agent_output`, origin
@@ -240,38 +245,20 @@ async function findTask(
   return `No task of ${project.name} matches "${needle}".`;
 }
 
-/** Files under the folder, newest first, at most `max`; `.git` and `node_modules` are skipped. */
-async function listFiles(root: string, max: number): Promise<{ path: string; at: string }[]> {
-  const out: { path: string; at: string; ms: number }[] = [];
-  const walk = async (dir: string, depth: number) => {
-    if (depth > 6 || out.length > 2000) return;
-    let entries: import("node:fs").Dirent[];
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      if (e.name === ".git" || e.name === "node_modules" || e.name === ".forerunner") continue;
-      const abs = join(dir, e.name);
-      if (e.isDirectory()) await walk(abs, depth + 1);
-      else if (e.isFile()) {
-        const s = await stat(abs).catch(() => null);
-        if (s)
-          out.push({
-            path: toPosix(relative(root, abs)),
-            at: s.mtime.toISOString(),
-            ms: s.mtimeMs,
-          });
-      }
-    }
-  };
-  await walk(root, 0);
-  return out
-    .sort((a, b) => b.ms - a.ms || a.path.localeCompare(b.path))
-    .slice(0, max)
-    .map(({ path, at }) => ({ path, at }));
-}
+/** Why a file is not read, in the sentence the model passes on. */
+const NOT_READ: Readonly<Record<FolderReadRefusal, (path: string) => string>> = {
+  missing: (p) => `There is no file ${p} in the project's folder.`,
+  outside: (p) => `${p} is not in the project's folder; only its own files are read here.`,
+  link: (p) => `${p} is a link to another place, so it is not opened here.`,
+  folder: (p) => `${p} is a folder; files_list names the files in it.`,
+  key: (p) => `${p} is a file that usually holds keys or passwords, so it is never opened here.`,
+  not_text: (p) =>
+    `${p} is no text file (a picture, a document or a program), so it cannot be read here.`,
+  unreadable: (p) => `${p} could not be read: another program may be using it.`,
+};
+
+/** The most of a file one call gives: about four thousand tokens. */
+export const FILE_READ_MAX_CHARS = 16_000;
 
 export function readTools(deps: ReadToolDeps): ToolSpec[] {
   // d1109-chat-recall: each read tool says what it does while the person waits (recall-steps).
@@ -408,7 +395,9 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
           [`${project.name} has no folder yet: nothing written.`, ...prs].join("\n"),
           "files",
         );
-      const files = await listFiles(folder, 100);
+      const files = walkProjectFolder(folder, { withMade: true })
+        .files.sort((a, b) => b.ms - a.ms || a.path.localeCompare(b.path))
+        .slice(0, 100);
       if (!files.length)
         return ok(
           [`The folder of ${project.name} is ${folder}. Nothing written yet.`, ...prs].join("\n"),
@@ -417,14 +406,74 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
       return ok(
         [
           `The folder of ${project.name} is ${folder}. Files, newest first:`,
-          ...files.map((f) => `- ${f.path} (${f.at})`),
+          // In the person's zone, as their own clock and their file manager say it.
+          ...files.map(
+            (f) =>
+              `- ${f.path} (${timeWords(new Date(f.ms).toISOString(), rd?.timeZone ?? "UTC", today)})`,
+          ),
           ...prs,
         ].join("\n"),
         "files",
       );
     },
   };
-  // d1109-chat-recall: recall and recall_open after the four, in a fixed place.
+  // ADR 0132: before, Chat said of every file "I can only see its name and date".
+  const fileRead: ToolSpec<{
+    path: string;
+    project?: string | undefined;
+    from?: number | undefined;
+  }> = {
+    name: "file_read",
+    description:
+      "The text of one file in a project's folder (a page, notes, a style sheet, code): its path or its name as files_list or the person gives it; a long file comes in parts, `from` is the line the next part starts at. For what a file says or what the work looks like now. Reads only.",
+    schema: z.object({
+      path: z.string().min(1).max(500).describe("The file's path in the folder, or its name."),
+      project: projectParam,
+      from: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("The first line to give (1 when left out)."),
+    }),
+    actionClass: "read",
+    risk: "low",
+    async execute(input) {
+      step("file_read", input);
+      const project = await projectOf(deps, input.project);
+      if (typeof project === "string") return err(project);
+      const folder = (await deps.folderOf?.(project.id)) ?? null;
+      if (!folder) return err(`${project.name} has no folder yet: nothing written.`);
+      const read = (path: string) =>
+        readProjectFile(folder, path, {
+          maxChars: FILE_READ_MAX_CHARS,
+          ...(input.from ? { from: input.from } : {}),
+        });
+      let got = read(input.path);
+      if (!got.ok && got.why === "missing") {
+        const meant = findProjectFile(
+          walkProjectFolder(folder, { withMade: true }).files,
+          input.path,
+        );
+        if (meant.length > 1)
+          return err(
+            `Several files are called that: ${meant
+              .slice(0, 20)
+              .map((f) => f.path)
+              .join(", ")}.`,
+            "files",
+          );
+        if (meant[0]) got = read(meant[0].path);
+      }
+      if (!got.ok) return err(NOT_READ[got.why](got.path), "files");
+      if (!got.text.trim()) return ok(`${got.path} is empty.`, "file");
+      const head = got.whole
+        ? `${got.path}, the whole file:`
+        : `${got.path}, lines ${got.from} to ${got.to} of ${got.lines}:`;
+      return ok(`${head}\n${got.text}`, "file");
+    },
+  };
+  // d1109-chat-recall: recall and recall_open after the five, in a fixed place.
   const recall = deps.recall
     ? recallTools({
         ...deps.recall,
@@ -450,12 +499,13 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
         return [historyTool(o), costsTool(o)];
       })()
     : [];
-  return [tasksList, taskGet, sessionLast, filesList, ...recall, ...story] as ToolSpec[];
+  return [tasksList, taskGet, sessionLast, filesList, fileRead, ...recall, ...story] as ToolSpec[];
 }
 
 /** The read tools' names, sorted as the model receives them (recall's two among them). */
 export const READ_TOOL_NAMES = [
   "costs",
+  "file_read",
   "files_list",
   "history",
   // RECALL_TOOL_NAMES, written out: recall.ts and this module import each other's functions.

@@ -84,6 +84,14 @@ export function continueUsdMicro(
      * Continue gives the larger of it and the same amount again; absent, as before.
      */
     needsUsdMicro?: number | null;
+    /**
+     * ADR 0132: at the session's budget or the specialist's limit, what the rest takes to end
+     * tidily, its review's call included (`SessionRunner.finishRoomUsdMicro`). Before (the
+     * installed app, 2026-12-23) "Continue ($0.08 more)" was offered twice for a run whose own
+     * line said "too little for a tidy stop (each step may cost $0.05)": three presses, and the
+     * task was still not finished.
+     */
+    finishUsdMicro?: number | null;
   } = {},
 ): number {
   const same = offersContinue(stop.source) ? Math.max(0, stop.capUsdMicro) : 0;
@@ -96,7 +104,13 @@ export function continueUsdMicro(
       : stop.source === "task_budget" && typeof needs === "number"
         ? Math.max(same, Math.max(0, Math.round(needs)))
         : Math.max(same, Math.max(0, task.est_cost_usd_micro));
-  const room = usd;
+  const finish = Math.max(0, floor.finishUsdMicro ?? 0);
+  const room =
+    stop.source === "session"
+      ? Math.max(usd, Math.ceil(finish / (1 - reserve)))
+      : stop.source === "specialist_limit"
+        ? Math.max(usd, finish)
+        : usd;
   const steps = Math.max(1, Math.ceil(room / CONTINUE_STEP_USD_MICRO));
   return steps * CONTINUE_STEP_USD_MICRO;
 }
@@ -282,6 +296,8 @@ export interface BudgetStopCardInput {
   /** OP-8, OP-6: the task's whole estimate at the pause, and what is left of it. */
   estimateUsdMicro?: number;
   estimateLeftUsdMicro?: number;
+  /** ADR 0132: what the rest takes to end tidily (`continueUsdMicro`'s floor). */
+  finishUsdMicro?: number;
   /** L3-left-2: what the paused run itself spent (its card's figure at a limit per run). */
   runSpentUsdMicro?: number;
   /**
@@ -313,6 +329,7 @@ export async function fileBudgetStopCard(
     ? continueUsdMicro(task, stop, {
         estimateLeftUsdMicro: input.estimateLeftUsdMicro,
         ...(needs !== undefined ? { needsUsdMicro: needs } : {}),
+        ...(input.finishUsdMicro !== undefined ? { finishUsdMicro: input.finishUsdMicro } : {}),
       })
     : null;
   const title = budgetStopTitle(task, stop, { reviewWaits: input.reviewWaits === true });

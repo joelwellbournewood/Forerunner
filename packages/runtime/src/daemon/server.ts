@@ -4709,11 +4709,17 @@ export function createDaemonApp(
             event: "project.changed",
             data: JSON.stringify({ id: e.projectId }),
           });
+        void onInboxMoved();
       };
-      const onInbox = async () => {
+      // The open cards this stream was last told of.
+      let toldCards: string | null = null;
+      const onInbox = async (onlyWhenMoved = false) => {
         const open = (
           await rt.store.humanRequest.open({ humanId: rt.human.id }, { limit: 500 })
         ).filter((r) => !isChatOnlyCard(r));
+        const cards = open.map((r) => r.id).join(" ");
+        if (onlyWhenMoved && cards === toldCards) return;
+        toldCards = cards;
         void stream.writeSSE({
           event: "inbox.changed",
           data: JSON.stringify({
@@ -4723,6 +4729,12 @@ export function createDaemonApp(
           }),
         });
       };
+      // ADR 0132: read again after each step of a session and on each heartbeat, and sent when a
+      // card came or went, whoever moved it. On the installed app (2026-12-23) a pause card that
+      // the next session closed by taking its task (`closeByStart`) stayed on Home, in the badge
+      // and in the Inbox of the open window until the app was started again.
+      const onInboxMoved = () => onInbox(true).catch(() => undefined);
+      const onInboxEvent = () => onInbox();
       const onProject = (p: { id: string }) =>
         void stream.writeSSE({ event: "project.changed", data: JSON.stringify(p) });
       // A renamed agent (U-025): the shells re-read `/me` and `/agents`.
@@ -4787,7 +4799,7 @@ export function createDaemonApp(
         ? rt.speechPlayers.attach()
         : () => undefined;
       rt.events.on("session", onSession);
-      rt.events.on("inbox", onInbox);
+      rt.events.on("inbox", onInboxEvent);
       rt.events.on("project", onProject);
       rt.events.on("agent", onAgent);
       rt.events.on("extension", onExtension);
@@ -4808,11 +4820,12 @@ export function createDaemonApp(
           // stops being seen changes nothing on this daemon, so a run bar, Home or Overview left
           // open kept 'the writer works on ...' after the run bar's own words had turned.
           rt.running.poke();
+          await onInboxMoved();
           return true;
         });
       } finally {
         rt.events.off("session", onSession);
-        rt.events.off("inbox", onInbox);
+        rt.events.off("inbox", onInboxEvent);
         rt.events.off("project", onProject);
         rt.events.off("agent", onAgent);
         rt.events.off("extension", onExtension);

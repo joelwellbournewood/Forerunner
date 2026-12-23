@@ -572,6 +572,53 @@ export function priorityPhrase(text: string): {
   return { text: text.slice(0, hit.index).trim(), priority };
 }
 
+/**
+ * ADR 0132: whether an "add a task" line's words set more than the work and its priority: how it
+ * is reviewed, a budget, a draft, what it comes after. This parser reads none of them, so such a
+ * line is the conversation agent's, whose task.create takes them all. On the installed app
+ * (2026-12-23) "Add a task with full review: a small Node script …" was added at the light review
+ * with the title "With full review: a small Node script …".
+ */
+export function saysTaskSettings(words: string): boolean {
+  return (
+    // "add a task with …:", "… under …:", "… after the shop page:": before the work itself.
+    /^(?:with|without|under|after|before|as|using|mit|ohne|nach|vor|als)\s[^:]{1,80}:\s/i.test(
+      words,
+    ) ||
+    /\b(?:full|light|thorough|proper)\s+(?:critic\s+)?reviews?\b|\bmy\s+sign-?\s?off\b|\b(?:volle[rnm]?|leichte[rnm]?|gründliche[rnm]?)\s+(?:prüfung|review)\b/i.test(
+      words,
+    ) ||
+    /\bno\s+reviews?\b|\bwithout\s+(?:a\s+|any\s+)?reviews?\b|\bohne\s+(?:prüfung|review)\b/i.test(
+      words,
+    ) ||
+    /\bbudget\s*(?:of|is|:)?\s*(?:usd\s*)?\$?\s?\d|\$\s?\d+(?:[.,]\d+)?\s+(?:budget|limit|cap)\b/i.test(
+      words,
+    ) ||
+    // "once the shop page is done", "sobald die Preisliste fertig ist": what it comes after.
+    /\b(?:once|when|after|as\s+soon\s+as)\s.{2,80}?\b(?:is|are|has\s+been|have\s+been)\s+(?:done|finished|ready|merged|complete)\b/i.test(
+      words,
+    ) ||
+    /\b(?:sobald|wenn|nachdem)\s.{2,80}?\b(?:fertig|erledigt|abgeschlossen)\b/i.test(words) ||
+    /\bwith\s+a\s+budget\s+of\b|\b(?:for\s+)?(?:at\s+most|no\s+more\s+than|up\s+to|max(?:imum)?\.?)\s+\$\s?\d|\bmit\s+(?:einem\s+)?budget\s+von\b/i.test(
+      words,
+    ) ||
+    // "spend no more than 2 dollars", "höchstens 2 Dollar".
+    /\b(?:no\s+more\s+than|at\s+most|up\s+to|under|within|max(?:imum)?\.?|höchstens|maximal)\s+\$?\s?\d+(?:[.,]\d+)?\s*(?:\$|dollars?|usd|cents?)(?!\w)/i.test(
+      words,
+    ) ||
+    /\breview\s+tier\s*\d\b|\btier\s*\d\s+(?:critic\s+)?review\b/i.test(words) ||
+    /\bsign\s+(?:it\s+|this\s+)?off\b/i.test(words) ||
+    /\b(?:high|medium|low)\s+risk\b|\brisk\s*[:=]?\s*(?:high|medium|low)\b|\brisiko\b/i.test(
+      words,
+    ) ||
+    // "after the shop page", "depends on the shop page": what it waits for.
+    /\bafter\s+(?:the\s+)?[^,.;:]{2,60}\s(?:page|task|step|work)\b|\bdepend(?:s|ing)\s+on\b|\babhängig\s+von\b/i.test(
+      words,
+    ) ||
+    /\bas\s+a\s+draft\b|\bals\s+entwurf\b|\((?:draft|entwurf)\)/i.test(words)
+  );
+}
+
 /** The most characters of a task title made from a sentence (`taskTitleOf`). */
 export const TASK_TITLE_MAX = 80;
 
@@ -621,6 +668,10 @@ function clean(clause: string): string {
     .trim();
 }
 
+/** "add a task: write the README", "new task: …", "neue Aufgabe: …" (U-015), with its words. */
+const ADD_TASK =
+  /^(?:(?:add|create|make)\s+(?:a\s+)?(?:new\s+)?task|new\s+task|(?:neue|erstelle\s+(?:eine\s+)?)\s*aufgabe)\s*[:,-]?\s+(.+)$/is;
+
 export class IntentParser {
   constructor(
     private readonly registry: CommandRegistry,
@@ -640,6 +691,10 @@ export class IntentParser {
       this.matchTask(clean(trimmed), ctx) ??
       this.matchStopAfterTask(clean(trimmed)) ??
       this.matchDependency(clean(trimmed));
+    // A new task with settings of its own, none of which a pattern may take for something else
+    // ("add a task: …, depends on the shop page" is no change to a task there is).
+    const added = ADD_TASK.exec(clean(trimmed));
+    if (added && saysTaskSettings(added[1] ?? "")) return this.notUnderstood(trimmed, ctx, []);
     if (whole) return this.finish([whole], ctx, []);
 
     // A lone "ok," or "alright," before the line is no clause of its own (W8j-lce-agentswork:
@@ -682,8 +737,17 @@ export class IntentParser {
     if (QUESTION_RE.test(trimmed) && matches.length === 0) {
       return { commands: [], matched: "none", unmatched: clauses };
     }
-    if (this.opts.model) return this.viaModel(trimmed, ctx);
-    const first = unmatched[0] ?? trimmed;
+    return this.notUnderstood(trimmed, ctx, unmatched);
+  }
+
+  /** No pattern reads the line: the conversation agent's, or a question where there is none. */
+  private async notUnderstood(
+    line: string,
+    ctx: IntentContext,
+    unmatched: string[],
+  ): Promise<IntentResult> {
+    if (this.opts.model) return this.viaModel(line, ctx);
+    const first = unmatched[0] ?? line;
     return {
       commands: [],
       question: {
@@ -975,11 +1039,7 @@ export class IntentParser {
         if (task) return task;
       }
     }
-    const m =
-      /^(?:(?:add|create|make)\s+(?:a\s+)?(?:new\s+)?task|new\s+task|(?:neue|erstelle\s+(?:eine\s+)?)\s*aufgabe)\s*[:,-]?\s+(.+)$/is.exec(
-        c,
-      );
-    const words = m?.[1]?.trim();
+    const words = ADD_TASK.exec(c)?.[1]?.trim();
     if (!words) return null;
     return this.addTaskOf(words, null);
   }
@@ -1015,6 +1075,7 @@ export class IntentParser {
     // "…, priority high", "… (high priority)", "…, Priorität hoch" (U-041): the level is a
     // parameter, not part of the title.
     const { text, priority } = priorityPhrase(words);
+    if (saysTaskSettings(text)) return null;
     const title = taskTitleOf(text);
     if (title.length < 3) return null;
     return {

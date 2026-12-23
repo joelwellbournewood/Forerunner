@@ -670,7 +670,8 @@ Windows runner, at 6 to 7 s per merge case, ran it past the 20 s default under l
 c8c16fb), with a 60 s limit for that much git, and none reads what another left: the listing
 case checks its own pull request under `state=open` and `state=closed` (it counted "at least 3
 closed", which the timed-out case's unfinished rebase merge made 2), and the squash case its
-merged one.
+merged one. The git-heavy describes of `packages/runtime/test/loop-docs.test.ts` have the same 60 s
+(3 to 6 s a case on Windows, past 20 s on one slow runner at daffc49).
 
 Other stand-ins: to be filled by the testenv items that build them.
 

@@ -10,11 +10,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { DEPS_BASE_REF, firstSnapshotRef } from "@forerunner/capabilities";
-import { SUBMIT_REVIEW_TOOL } from "@forerunner/critic";
+import { type CheckResultEvidence, SUBMIT_REVIEW_TOOL } from "@forerunner/critic";
 import { join, run } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
 import { verificationIn } from "../src/daemon/task-display.ts";
+import { steadies } from "../src/loop/before-task.ts";
 import { commitBeforeTask } from "../src/loop/project-checks.ts";
+import { steadyResult } from "../src/loop/unsteady-check.ts";
 import type { ModelRequest } from "../src/provider/types.ts";
 import { ProcessSandbox } from "../src/sandbox/process.ts";
 import { closingReply, doneExecutor, loopWorld, submitReply } from "./loop-helpers.ts";
@@ -96,7 +98,7 @@ async function review(root: string, changedFiles: string[], asks: Record<string,
     budgetCapUsdMicro: 1_000_000,
   });
   const findings = await w.store.finding.list({ task_id: task.id } as never);
-  const row = (await w.store.review.forTask(task.id))[0];
+  const rows = await w.store.review.forTask(task.id);
   const asked = w.provider.calls.filter((c: { request: ModelRequest }) =>
     c.request.tools?.some((t) => t.name === SUBMIT_REVIEW_TOOL),
   );
@@ -109,7 +111,9 @@ async function review(root: string, changedFiles: string[], asks: Record<string,
       action: f.required_action,
     })),
     // What the drawer's "See what was checked" reads.
-    checks: verificationIn(row?.evidence)?.checks ?? [],
+    checks: verificationIn(rows[0]?.evidence)?.checks ?? [],
+    /** Of the first review, when it sent the work back. */
+    checksAtFirst: verificationIn(rows.at(-1)?.evidence)?.checks ?? [],
     shown: JSON.stringify(asked[0]?.request.messages),
   };
   await w.close();
@@ -256,6 +260,225 @@ const testOf = (name: string, body: string, from: string) =>
  * The code review of 2026-12-23: each of these is a test that passed before the task and that the
  * task broke, and each was let through as one that "failed the same way before this task began".
  */
+/**
+ * ADR 0132, the installed app of 2026-12-23: two of the kite club's old tests disturb each other
+ * now and then, so `node --test` failed in one run of three. A script that met its brief went
+ * back three times for it and cost $1.43 instead of $0.18.
+ */
+describe("a check that fails only now and then", { timeout: 180_000 }, () => {
+  /** A test that fails on these of its runs, counted from the first, as a race may. */
+  const failsOn = (name: string, when: string) => {
+    const runs = join(mkdtempSync(join(tmpdir(), "fr now and then ")), "runs");
+    return `import test from "node:test";\nimport assert from "node:assert/strict";\nimport { appendFileSync, existsSync, readFileSync } from "node:fs";\ntest(${JSON.stringify(name)}, () => {\n  const run = existsSync(${JSON.stringify(runs)}) ? readFileSync(${JSON.stringify(runs)}, "utf8").length + 1 : 1;\n  appendFileSync(${JSON.stringify(runs)}, "x");\n  assert.ok(!(${when}), "the calendar was being written");\n});\n`;
+  };
+  const CALENDAR = "the calendar has every club day";
+  const everySecond = () => failsOn(CALENDAR, "run % 2 === 1");
+  const failed = (r: Awaited<ReturnType<typeof review>>) =>
+    r.findings.find((f) => f.description === "Check failed: node --test");
+
+  it("the same way on the project as it was before the task: the work is accepted, and the critic and the person read which test it was", async () => {
+    const root = await repository({ "kite/calendar.test.mjs": everySecond() }, SWAP);
+    const r = await review(root, SWAP_FILES);
+    expect(r, JSON.stringify(r.findings)).toMatchObject({ verdict: "accept", status: "done" });
+    expect(r.findings).toEqual([
+      {
+        severity: "low",
+        description: `Check failed: node --test${NOT_OURS}`,
+        action: `Not this task's to fix: ${CALENDAR} (kite/calendar.test.mjs) fails now and then, before this task too. Leave it as it is; a task of its own can make it steady`,
+      },
+    ]);
+    const check = r.checks.find((c) => c.name === "node --test");
+    expect(check).toMatchObject({ passed: true, unsteady: true });
+    // What the failed run said is there to judge.
+    expect(check?.output).toContain("the calendar was being written");
+    expect(r.shown).toContain("the same tests fail now and then without this task's work too");
+  });
+
+  it("on an old test, but only since the task: it goes back (the review of the first version of this)", async () => {
+    const root = await repository(
+      {
+        "kite/calendar.mjs": "export const days = () => 9;\n",
+        "kite/calendar.test.mjs": testOf(
+          CALENDAR,
+          "assert.equal(days(), 9);",
+          'import { days } from "./calendar.mjs";',
+        ),
+      },
+      {
+        ...SWAP,
+        "kite/calendar.mjs": failsOn("", "").replace(
+          /test\([\s\S]*$/,
+          (body) =>
+            `export const days = () => {\n${body.split("\n").slice(1, 3).join("\n")}\n  return run % 2 === 1 ? 8 : 9;\n};\n`,
+        ),
+      },
+    );
+    const r = await review(root, [...SWAP_FILES, "kite/calendar.mjs"]);
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("revise");
+    expect(failed(r)?.severity).toBe("high");
+    expect(failed(r)?.action).toContain("pass every time");
+    expect(r.checks[0]?.output).toContain("before this task did not fail this way");
+  });
+
+  it("beside an old test that always fails: the work is accepted, whichever of the two a run shows", async () => {
+    const root = await repository(
+      { ...KITE, "kite/calendar.test.mjs": failsOn(CALENDAR, "run % 3 === 2") },
+      SWAP,
+    );
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict, JSON.stringify(r.findings)).toBe("accept");
+    expect(r.checks[0]).toMatchObject({ passed: false, failedBefore: true });
+  });
+
+  it.each([
+    ["then passes", "run === 1 || run >= 4", {}],
+    ["beside one that always fails", "run !== 2", KITE],
+  ])(
+    "on old tests in one run and on the task's own in another, and %s: the own one is not lost",
+    async (_how, when, old) => {
+      const root = await repository(
+        { ...old, "kite/calendar.test.mjs": failsOn(CALENDAR, when) },
+        { ...SWAP, "swap/list.test.mjs": failsOn("a book is added", "run === 2") },
+      );
+      const r = await review(root, SWAP_FILES);
+      expect(r.verdict, JSON.stringify(r.findings)).toBe("revise");
+      expect(failed(r)?.severity).toBe("high");
+      expect(failed(r)?.action).toContain("a book is added (swap/list.test.mjs)");
+      expect(failed(r)?.action).not.toContain(CALENDAR);
+      // Both failures are there for the critic to read.
+      const said = r.checksAtFirst[0]?.output;
+      expect(said).toContain("other runs of the same files failed on:");
+      expect(said).toContain("new since before this task: a book is added");
+    },
+  );
+
+  it("on a test of the task's own: it goes back, asked to make it pass every time", async () => {
+    const root = await repository(
+      { "kite/season.txt": "2027\n" },
+      { ...SWAP, "swap/list.test.mjs": failsOn("a book is added", "run % 2 === 1") },
+    );
+    const r = await review(root, SWAP_FILES);
+    expect(r.verdict).toBe("revise");
+    expect(failed(r)?.severity).toBe("high");
+    expect(failed(r)?.action).toContain("pass every time");
+  });
+
+  it.each([
+    ["Make the flaky calendar test steady", "the calendar is in order"],
+    ["The calendar test", "The calendar test is reliable"],
+    ["Kalendertest", "Der Kalendertest läuft zuverlässig"],
+    ["Repair the suite", "node --test sometimes fails; it should not"],
+  ])(
+    "on the very test the task is there to make steady: it goes back (%s)",
+    async (title, outcome) => {
+      const root = await repository({ "kite/calendar.test.mjs": everySecond() }, SWAP);
+      const r = await review(root, SWAP_FILES, { title, outcome });
+      expect(r.verdict, JSON.stringify(r.findings)).toBe("revise");
+    },
+  );
+});
+
+/** The rule itself, where a run is only its answer. */
+describe("which run of an unsteady check counts (ADR 0132)", () => {
+  const runs = (...passes: boolean[]) => {
+    const list = passes.map(
+      (passed, i): CheckResultEvidence => ({
+        name: "node --test",
+        passed,
+        required: true,
+        output: `node --test -> exit ${passed ? 0 : 1} in 100 ms\nrun ${i + 1}`,
+      }),
+    );
+    const first = list.shift() as CheckResultEvidence;
+    return { first, again: async () => list.shift() ?? null, left: () => list.length };
+  };
+  const inCopy = async () => null;
+  const sameBefore = {
+    failsNowAndThen: async () => ({
+      same: true,
+      tests: ["the calendar"],
+      runs: 1,
+      before: { sameFailure: true },
+    }),
+  };
+
+  it("one that passes runs once, and one that failed is settled by the first pass after it", async () => {
+    const steady = runs(true, false);
+    expect((await steadyResult(steady.first, steady.again, { inCopy })).passed).toBe(true);
+    expect(steady.left()).toBe(1);
+    const once = runs(false, true, false);
+    const r = await steadyResult(once.first, once.again, { before: sameBefore, inCopy });
+    expect(r).toMatchObject({ passed: true, unsteady: { tests: ["the calendar"] } });
+    expect(once.left()).toBe(1);
+    const always = runs(false, false, false);
+    const f = await steadyResult(always.first, always.again, { before: sameBefore, inCopy });
+    expect(f.passed).toBe(false);
+    expect(f.comesAndGoes).toBeUndefined();
+  });
+
+  it("one that came and went in an earlier review has to pass three times in a row", async () => {
+    const lucky = runs(true, true, false);
+    const r = await steadyResult(lucky.first, lucky.again, { inCopy, cameAndWent: true });
+    expect(r).toMatchObject({ passed: false, comesAndGoes: true });
+    const steady = runs(true, true, true);
+    const s = await steadyResult(steady.first, steady.again, { inCopy, cameAndWent: true });
+    expect(s.passed).toBe(true);
+    expect(s.output).not.toContain("came and went");
+    expect(steady.left()).toBe(0);
+    // Not to be had here: the critic reads that nobody saw it pass three times.
+    const once = runs(true);
+    const o = await steadyResult(once.first, once.again, { inCopy, cameAndWent: true });
+    expect(o.passed).toBe(true);
+    expect(o.output).toContain("could not be run three times here");
+  });
+
+  it("without the project as it was, the failure stands", async () => {
+    const one = runs(false, true);
+    expect(await steadyResult(one.first, one.again, { inCopy })).toMatchObject({
+      passed: false,
+      comesAndGoes: true,
+    });
+  });
+
+  it("reads what the task is there for by the clause, not by a word anywhere", () => {
+    const task = (title: string, outcome = "", ...criteria: string[]) => ({
+      title,
+      outcome,
+      acceptance_criteria: criteria,
+    });
+    expect(steadies(task("The kite club", "", "The calendar test passes each time"))).toBe(true);
+    expect(steadies(task("Add the swap list", "The header is always visible. Tests pass"))).toBe(
+      false,
+    );
+    expect(steadies(task("Show the latest books in a stable order"))).toBe(false);
+  });
+
+  it.each([
+    "The calendar test fails from time to time",
+    "The calendar tests stop failing now and again",
+    "The calendar test fails one time in three",
+    "The calendar test passes ten times in a row",
+    "Kalendertest schlägt gelegentlich fehl",
+    "Kalendertest stabilisieren",
+    "Remove the race condition in the calendar test",
+    "The build always succeeds",
+  ])("is there to steady a check: %s", (title) => {
+    expect(steadies({ title, outcome: "", acceptance_criteria: [] })).toBe(true);
+  });
+
+  it.each([
+    "Add a random book picker with tests",
+    "The search always returns a list, with a test",
+    "npm test passes and the hours are always shown",
+    "The race results page has a test",
+    "The site always builds",
+    "All checks pass and the order is stable",
+  ])("is there for something else: %s", (title) => {
+    expect(steadies({ title, outcome: "", acceptance_criteria: [] })).toBe(false);
+    expect(steadies({ title: "A page", outcome: "", acceptance_criteria: [title] })).toBe(false);
+  });
+});
+
 describe("a test the task broke is never one that failed before", { timeout: 180_000 }, () => {
   /** The work's one file, committed on top of what `repository` made. */
   const work = async (root: string, files: Files) => {
@@ -468,6 +691,7 @@ describe("a task that is there to repair the check", { timeout: 180_000 }, () =>
       { title: "The kite club", acceptance_criteria: ["kite/season.test.mjs passes"] },
     ],
     ["in German", { title: "Kite-Tests reparieren", outcome: "Die Saison stimmt" }],
+    ["by asking that it passes", { title: "Make the season test pass", outcome: "All in order" }],
   ])("is not excused by the check having failed before: %s", async (_how, asks) => {
     const root = await repository(KITE, { "kite/days.mjs": "export const days = 9;\n" });
     const r = await review(root, ["kite/days.mjs"], asks);

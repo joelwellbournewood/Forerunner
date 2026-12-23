@@ -168,10 +168,12 @@ fixtures with both sides and compares key sets so drift fails before a screen do
 
 ### Commands from the UI
 
-The New project dialog's **Repository link** takes a GitHub repository or a folder's full path
-on this computer (the daemon reads it by `repositoryOfLink`, U-115), and its hint says both:
-"Optional. A GitHub repository to import from, or a folder's full path on this computer."
-(review of U-115; before, it named only a GitHub URL; test: `test/home.test.tsx`).
+The New project dialog's **Folder or GitHub repository** (until ADR 0132 "Repository link") takes a
+GitHub repository or a folder's full path on this computer (the daemon reads it by
+`repositoryOfLink`, U-115), and its hint says both. In the desktop app **Choose folder...**
+(`data-testid="choose-folder"`, `folderChooser()` in `components/FolderPath.tsx`, the shell's
+`choose_folder`) opens the system's folder window and puts the chosen path in the field; a browser has
+no such button (tests: `test/home.test.tsx`, `test/shell-commands.test.ts`).
 
 d1109-onerepo-link: the New project dialog (`NewProjectDialog.tsx`) reads a 409 with a link
 cause (`linkOfferOf`) as an offer in place of the create button: the daemon's sentence, then
@@ -2146,6 +2148,9 @@ missing folder is refused in words), and the opener plugin's `open_path` shows i
 system's file manager; so the webview can show a folder, never run or open a file. Granted to
 the main window only (`capabilities/folder.json`, `allow-open-folder`; declared in `build.rs`).
 Outside the desktop shell the UI shows the path with Copy path instead (`components/FolderPath.tsx`).
+**Choose folder** (`choose_folder`, ADR 0132) opens the system's own folder window and returns the
+absolute path, or null when the person closed it; it reads nothing and is granted to the same window
+(`allow-choose-folder`).
 
 **Microphone (`media.rs`; ADR 0064).** The main window is built with a permission handler:
 WebKitGTK denies a `getUserMedia` request nobody answers (verified against WebKitGTK 2.52 with

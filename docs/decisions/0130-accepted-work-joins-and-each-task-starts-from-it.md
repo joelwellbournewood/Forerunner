@@ -97,3 +97,8 @@ what did not happen.
   rebuilt without it, and say so.
 - A task in the person's own folder already starts from all earlier work (ADR 0127); nothing changes.
 - Side by side (D8) comes later and needs its own rule for where each step starts.
+
+### Amended 2026-12-23 ([ADR 0132](0132-what-is-already-there-is-read-and-chance-sends-nothing-back.md), items 5 and 6)
+
+Before a failed check is compared with the project as it was before the task, it runs again on the very same
+files; a failure of old tests that passes then is told, not held against the task.

@@ -30,6 +30,10 @@ Problems and their status, released or not, are tracked in
   goes on now, what waits for you and what comes next, and below it every try, review, decision, change and
   cost in words. Press a task for its own story and **Ask about this**. It takes the place of the Plan tab
   (U-123, ADR 0129).
+- **Choose folder...** in New project, instead of typing the folder's path (U-124, ADR 0132).
+- **What is already in your project's folder is read**: the plan is made with your notes and pages in view and
+  asks less, and Chat can open a file and say what is in it. Files that hold passwords or keys are never
+  opened (U-124, ADR 0132).
 - **Back after a crash**: when Forerunner's background service stops by itself, the app starts it again
   and says so; the session it cut waits for your **Continue**, also on its own page, and its Docker
   sandboxes are ended (U-122, ADR 0131).

@@ -4,10 +4,15 @@
 //! names on the project card. The command opens only an absolute path to an existing folder:
 //! a file, a relative path or a missing one is refused, so the webview can ask the file manager
 //! to show a folder and never to run or open a file.
+//!
+//! New project's **Choose folder** calls `invoke("choose_folder")` (ADR 0132): the system's own
+//! folder window over the main window. The page gets the path of the folder the person picked
+//! there and nothing else; closed without a choice, nothing.
 
 use std::path::{Path, PathBuf};
 
-use tauri::AppHandle;
+use tauri::{AppHandle, WebviewWindow};
+use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_opener::OpenerExt;
 
 /// The folder `open_folder` may open, or why not, in words the UI shows.
@@ -48,6 +53,42 @@ pub fn open_folder(app: AppHandle, path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// The path the page gets for what the folder window answered: a folder that exists, or nothing
+/// when the window was closed.
+fn chosen_folder(picked: Option<FilePath>) -> Result<Option<String>, String> {
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked
+        .into_path()
+        .map_err(|_| "that is not a folder on this computer".to_string())?;
+    let text = path
+        .to_str()
+        .ok_or_else(|| "that folder's name cannot be read as text".to_string())?;
+    folder_to_open(text).map(|_| Some(text.to_string()))
+}
+
+/// `invoke("choose_folder")`: the folder the person picks in the system's folder window. Async,
+/// so the wait for the person is not on the thread that draws the windows.
+#[tauri::command]
+pub async fn choose_folder(
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Result<Option<String>, String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Choose the project's folder")
+        .pick_folder(move |picked| {
+            let _ = tx.send(picked);
+        });
+    let picked = rx
+        .await
+        .map_err(|_| "the folder window did not open".to_string())?;
+    chosen_folder(picked).inspect_err(|why| log::warn!("choose folder refused: {why}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,6 +116,22 @@ mod tests {
             handed_to_file_manager_line(&dir),
             format!("handed to the file manager: {}", dir.display())
         );
+        let _ = std::fs::remove_dir_all(dir.parent().expect("parent"));
+    }
+
+    #[test]
+    fn a_chosen_folder_is_its_full_path_and_a_closed_window_is_nothing() {
+        let dir = temp("chosen").join("Meine Website");
+        std::fs::create_dir_all(&dir).expect("create");
+        let full = dir.to_str().expect("utf8").to_string();
+        assert_eq!(chosen_folder(None), Ok(None));
+        assert_eq!(
+            chosen_folder(Some(FilePath::Path(dir.clone()))),
+            Ok(Some(full))
+        );
+        let file = dir.join("index.html");
+        std::fs::write(&file, "<h1>x</h1>").expect("write");
+        assert!(chosen_folder(Some(FilePath::Path(file))).is_err());
         let _ = std::fs::remove_dir_all(dir.parent().expect("parent"));
     }
 
