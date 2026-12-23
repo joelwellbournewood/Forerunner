@@ -1375,20 +1375,17 @@ export function planEstimateUsdMicro(
   /** skills-run (SK-10): the tokens of the skill listing the task's run would be given now. */
   skillTokens?: number,
 ): number {
-  return leftToPayUsdMicro(
-    port.estimate({
-      specialist: task.specialist,
-      risk_tier: task.risk_tier,
-      est_cost_usd_micro: task.est_cost_usd_micro,
-      budget_usd_micro: task.budget_usd_micro,
-      outcome: task.outcome,
-      acceptance_criteria: task.acceptance_criteria,
-      ...(githubTokens ? { githubTokens } : {}),
-      ...(skillTokens ? { skillTokens } : {}),
-    }).usdMicro,
-    kept,
-    task,
-  );
+  const estimate = port.estimate({
+    specialist: task.specialist,
+    risk_tier: task.risk_tier,
+    est_cost_usd_micro: task.est_cost_usd_micro,
+    budget_usd_micro: task.budget_usd_micro,
+    outcome: task.outcome,
+    acceptance_criteria: task.acceptance_criteria,
+    ...(githubTokens ? { githubTokens } : {}),
+    ...(skillTokens ? { skillTokens } : {}),
+  });
+  return leftToPayUsdMicro(estimate.usdMicro, kept, task, estimate.reviewUsdMicro);
 }
 
 /**
@@ -1454,18 +1451,29 @@ export async function keptWorkFor(
  * not known: a fifth of the estimate (`ESTIMATE_PASSED_SHARE`), with `estimatePassed`. Without
  * kept work, the estimate itself. One function for the planner, the Start check, the plan card and
  * the chat (through `planEstimateUsdMicro`).
+ *
+ * `reviewUsdMicro` (ADR 0132): the part of the estimate that is its review. Kept work is work of
+ * the specialist only, so the whole review is still to come: the work left is counted against the
+ * work's part and the review added to it. Before (the installed app, 2026-12-23) a page estimated
+ * at $0.06 that had taken $0.08 so far was promised "about $0.01"; its review alone cost $0.04.
  */
 export function estimateLeftUsdMicro(
   estimateUsdMicro: number,
   kept: KeptWork | null | undefined,
+  reviewUsdMicro = 0,
 ): { usdMicro: number; estimatePassed: boolean } {
   if (!kept || !(kept.usdMicro > 0)) return { usdMicro: estimateUsdMicro, estimatePassed: false };
-  if (kept.usdMicro >= estimateUsdMicro)
-    return {
-      usdMicro: Math.max(1, Math.round(estimateUsdMicro * ESTIMATE_PASSED_SHARE)),
-      estimatePassed: true,
-    };
-  return { usdMicro: estimateUsdMicro - kept.usdMicro, estimatePassed: false };
+  const review = Math.min(Math.max(0, Math.round(reviewUsdMicro)), estimateUsdMicro);
+  const work = estimateUsdMicro - review;
+  const estimatePassed = kept.usdMicro >= estimateUsdMicro;
+  const least = Math.max(1, Math.round(work * ESTIMATE_PASSED_SHARE));
+  const workLeft =
+    kept.usdMicro >= work
+      ? least
+      : review > 0
+        ? Math.max(least, work - kept.usdMicro)
+        : work - kept.usdMicro;
+  return { usdMicro: workLeft + review, estimatePassed };
 }
 
 /**
@@ -1478,8 +1486,9 @@ export function leftToPayUsdMicro(
   estimateUsdMicro: number,
   kept: KeptWork | null | undefined,
   task: Pick<TaskRow, "budget_usd_micro" | "actual_cost_usd_micro">,
+  reviewUsdMicro?: number,
 ): number {
-  const left = estimateLeftUsdMicro(estimateUsdMicro, kept);
+  const left = estimateLeftUsdMicro(estimateUsdMicro, kept, reviewUsdMicro);
   return withinTaskBudget(
     left.estimatePassed && kept && task.budget_usd_micro > 0
       ? Math.max(left.usdMicro, kept.usdMicro)

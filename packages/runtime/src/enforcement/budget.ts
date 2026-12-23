@@ -65,6 +65,15 @@ export interface RunWrapUpLine {
   saveOnly: boolean;
 }
 
+/**
+ * ADR 0132: the least a run needs so it can work and still be told to wrap up in time: one step
+ * and the reserve kept to finish (`WRAP_UP_CALLS`). Below it a run has no warning (`saveOnly`):
+ * the Start check's figure for a budget too small, and the least a Continue adds.
+ */
+export function tidyRoomUsdMicro(stepUsdMicro: number): number {
+  return (1 + WRAP_UP_CALLS) * Math.max(0, stepUsdMicro);
+}
+
 /** The wrap-up line of a run with this cap whose first call's worst case is `firstCallUsdMicro`. */
 export function wrapUpLineOf(capUsdMicro: number, firstCallUsdMicro: number): RunWrapUpLine {
   const first = Math.max(0, firstCallUsdMicro);
@@ -431,6 +440,15 @@ export class SessionBudget {
   wrapUpLineNow(runId: string): RunWrapUpLine | undefined {
     const line = this.runLines.get(runId);
     return line ? withoutRunState(lineAtStep(line, line.stepUsdMicro)) : undefined;
+  }
+
+  /**
+   * ADR 0132: what one step of the run may cost as it stood at its last call; its first call's
+   * worst case when that call was refused; 0 for a run never seen here.
+   */
+  stepWorstUsdMicro(runId: string): number {
+    const line = this.runLines.get(runId);
+    return line ? Math.max(line.stepUsdMicro, line.firstCallUsdMicro) : 0;
   }
 
   /**

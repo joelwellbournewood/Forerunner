@@ -1,5 +1,6 @@
 import type { StateStore, TaskRow, WaitsOn } from "@forerunner/state";
 import type { HeldStartTask } from "../daemon/start-words.ts";
+import { tidyRoomUsdMicro } from "../enforcement/budget.ts";
 import {
   type EstimatePort,
   type KeptWork,
@@ -157,6 +158,9 @@ export interface StartCheck {
    */
   pullRequestsWaiting?: { taskId: string; title: string; lifts?: string }[];
 }
+
+/** What a run's own first step may cost beyond this check's figure of it (ADR 0132). */
+const FIRST_STEP_MARGIN = 1.2;
 
 /** A task whose next run could not pay for its first step (`StartCheck.tooSmall`). */
 export interface StartCheckTooSmall {
@@ -521,11 +525,16 @@ export async function startCheck(
       const step = reviewOnly.has(row.id)
         ? 0
         : ((await deps.firstStepUsdMicro?.(row).catch(() => null)) ?? 0);
-      const own = row.budget_usd_micro > 0 && step > left;
-      if (own || (t.taskId === firstId && step > workBudgetUsdMicro)) {
+      // ADR 0132: with room for what the run's brief adds to this figure (its notes, its git
+      // state). On the installed app a session of $0.06 passed here at $0.05 a step and then
+      // stopped before that step, after "it works until that budget is used".
+      const near = step * FIRST_STEP_MARGIN;
+      const own = row.budget_usd_micro > 0 && near > left;
+      if (own || (t.taskId === firstId && near > workBudgetUsdMicro)) {
         // Room for the run to be told to wrap up in time (three steps), and for its review; its
         // estimate as if it had no budget, which that small budget caps.
-        const needs = Math.max(await priced({ ...row, budget_usd_micro: 0 }), 3 * step) + worst;
+        const needs =
+          Math.max(await priced({ ...row, budget_usd_micro: 0 }), tidyRoomUsdMicro(step)) + worst;
         const whole = own ? row.actual_cost_usd_micro + needs : needs / (1 - reserveShare);
         tooSmall.push({
           taskId: row.id,

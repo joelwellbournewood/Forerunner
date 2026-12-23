@@ -6,6 +6,7 @@ import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
+import { tidyRoomUsdMicro, wrapUpLineOf } from "../src/enforcement/budget.ts";
 import { continueLabel, continueUsdMicro } from "../src/session/budget-card.ts";
 import { usdWords } from "../src/session/money-words.ts";
 import { closingReply, submitReply } from "./loop-helpers.ts";
@@ -331,5 +332,32 @@ describe("how much Continue adds (budget-resume)", () => {
     expect(
       continueUsdMicro({ est_cost_usd_micro: 0 }, { capUsdMicro: 0, source: "task_budget" }),
     ).toBe(10_000);
+  });
+
+  // The installed app, 2026-12-23 (ADR 0132): "Continue ($0.08 more)" was offered twice for a run
+  // that itself said "too little for a tidy stop (each step may cost $0.05)".
+  it("a small session's Continue leaves room for three steps and the review's call, with a fifth of the session kept for its end", () => {
+    const task = { est_cost_usd_micro: 62_507 };
+    const finishUsdMicro = tidyRoomUsdMicro(50_000) + 30_000;
+    expect(finishUsdMicro).toBe(180_000);
+    const more = continueUsdMicro(
+      task,
+      { capUsdMicro: 80_000, source: "session" },
+      { estimateLeftUsdMicro: 16_187, finishUsdMicro },
+    );
+    expect(continueLabel(more)).toBe("Continue ($0.23 more)");
+    // What the run it starts may spend: enough to be told to wrap up in time.
+    expect(wrapUpLineOf(more * 0.8 - 30_000, 50_000).saveOnly).toBe(false);
+    expect(
+      continueUsdMicro(
+        task,
+        { capUsdMicro: 80_000, source: "specialist_limit" },
+        { finishUsdMicro },
+      ),
+    ).toBe(180_000);
+    // A larger budget is offered as before.
+    expect(
+      continueUsdMicro(task, { capUsdMicro: 2_000_000, source: "session" }, { finishUsdMicro }),
+    ).toBe(2_000_000);
   });
 });
