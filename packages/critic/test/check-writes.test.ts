@@ -211,9 +211,25 @@ describe("U-104: only a run that writes nothing resolves the finding", () => {
         ],
       }),
     );
-    expect(v.checks[0]?.output).toHaveLength(2000);
+    expect(v.checks[0]?.output.length).toBeLessThanOrEqual(2000);
     expect(v.checks[0]?.wrote?.changed).toHaveLength(300);
     expect(v.checks[1]).not.toHaveProperty("wrote");
+  });
+
+  it("a long output is cut in its middle: which check it was, the runner's count and what Forerunner adds at the end stay (Windows CI, 2026-12-23)", () => {
+    const at =
+      "location: 'C:\\\\Users\\\\ada\\\\Documents\\\\Bookshop\\\\swap\\\\list.test.mjs:4:1'\n";
+    const said = `new since before this task: a book is added\nother runs of the same files failed on: the calendar`;
+    const long = `node --test -> exit 1 in 306 ms\n${at.repeat(60)}# fail 2\n${said}`;
+    const cut = (output: string) =>
+      verificationOf(
+        baseEvidence({ checkResults: [{ name: "node --test", passed: false, output }] }),
+      ).checks[0]?.output ?? "";
+    expect(cut(long).length).toBeLessThanOrEqual(2000);
+    expect(cut(long).startsWith("node --test -> exit 1 in 306 ms\nlocation:")).toBe(true);
+    expect(cut(long).endsWith(`# fail 2\n${said}`)).toBe(true);
+    expect(cut(long)).toContain("\n[... cut ...]\n");
+    expect(cut(said)).toBe(said);
   });
 });
 

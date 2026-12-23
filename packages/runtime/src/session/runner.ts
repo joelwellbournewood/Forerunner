@@ -4400,6 +4400,14 @@ export class SessionRunner {
                   costUsdMicro: 0,
                   errorCode: code,
                 };
+            // What a card says of it in a sentence, the log says with its cause: a two-people run on
+            // GitHub's machine (2026-12-23) ended here before its first step and left no line.
+            if (result.outcome === "failed")
+              this.logger.warn("a task's run ended on an error", {
+                taskId: task.id,
+                code,
+                error: errorMessage(e),
+              });
           } finally {
             await steps;
             renew();

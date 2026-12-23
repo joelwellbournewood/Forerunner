@@ -528,8 +528,11 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
       // The harness composes each home without its background services (as for Approve and
       // start above), so Continue starts no session here; Ada presses Start, and her session
       // goes on with her task. With the services (`fr daemon`) Continue starts it at once.
-      await startAndWait(ada, made.id);
-      expect(await spentBy(ada)).toBeGreaterThan(adaSpent);
+      const wentOn = await startAndWait(ada, made.id);
+      expect(
+        await spentBy(ada),
+        (await ada.client.sessionEvents(wentOn)).map((e) => e.text).join("\n"),
+      ).toBeGreaterThan(adaSpent);
       expect(await spentBy(bob)).toBe(bobSpent);
       expect(await cardsAbout(bob, LONG)).toEqual([]);
       expect((await bob.client.tasks(made.id)).map((t) => t.title)).not.toContain(LONG);

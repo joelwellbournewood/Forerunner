@@ -177,7 +177,7 @@ Verification (ADR 0104, `types.ts`):
   runtime: verified)" with `WRITES_LINE` (a test never writes into the project; such a pass is not
   stable evidence; the changed files were put back; judge "the tests change no source file" from
   this list, not from the diff), and `CHECKS_TRUST_LINE` no longer covers a pass whose run wrote
-  the project's files. `verificationOf` keeps `wrote` whole (the output is cut at 2000
+  the project's files. `verificationOf` keeps `wrote` whole (the output is cut to 2000
   characters). Before, the runtime's note named at most five files with no count, and the critic
   filed it as a note: the kite club's tests were accepted four times with grades 80 to 93.
   Tests: `test/check-writes.test.ts`; the runtime's `check-writes.test.ts` runs the kite-shaped
@@ -251,7 +251,8 @@ Verification (ADR 0104, `types.ts`):
 - **Not checked.** `evidence.notChecked` (what could not be run or tried, and why) is rendered
   with the artifacts.
 - **For the person.** A task review's output carries `verification` (`VerificationRecord`:
-  checks with their output cut to 2000 characters, the tries, what was not checked), persisted
+  checks with their output cut to 2000 characters in its middle (`cutInside`: the end holds the runner's
+  count and what the runtime adds, "new since before this task: ..."), the tries, what was not checked), persisted
   as one `{ verification }` entry of the review row's `evidence`; the daemon reads it for
   "Reviewed" / "Reviewed and tried" and the task drawer.
 - A `doc_drift` that starts with "none" (or "no drift", "n/a") is no drift (`noDocDrift`; live,

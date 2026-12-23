@@ -1892,8 +1892,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   above. An independent review of the fixes found 14 faults in them, all fixed with a test: "My
   passwords.txt" was read, cancelling the last question started paid work, and a fault of the task's own in an
   old test could be excused. Its second look found 4 of them closed only for its own examples and 6 new ones,
-  the worst a failure of the task's own lost beside an old one; all fixed. Left for W7: a test file the coder puts beside a website's pages, and estimates that are still too
-  low or too high.
+  the worst a failure of the task's own lost beside an old one; all fixed. GitHub's Windows run then showed
+  that "See what was checked" cut a long output at its end, where "new since before this task: ..." stands;
+  it is cut in its middle now. Left for W7: a test file the coder puts beside a website's pages, and
+  estimates that are still too low or too high.
 - **Tests:** `packages/runtime/test/project-files-read.test.ts`, `start-owed.test.ts`,
   `intake-owner-content.test.ts`, `failed-before-task.test.ts`, `session-budget-card.test.ts`,
   `sandbox-waiting.test.ts`, `continuity-budget.test.ts`, `estimates.test.ts`;
