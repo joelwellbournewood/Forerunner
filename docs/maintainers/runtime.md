@@ -1047,6 +1047,9 @@ kept), the person stops it, or the wall clock runs out. A sent-back task is coun
 `retried`. A run that failed with a transient error (`isTransientError`: `provider_error`,
 network, rate limit, overloaded; `TaskExecutionResult.errorCode`) is tried again once at once,
 its claim released and its attempt count unchanged (`task.retrying`).
+A run that throws an error the runner has no other end for is `failed` with the error's sentence
+on its card, and the daemon's log has a warning `a task's run ended on an error` with the task's
+id, the error's code and its text (tests: `session-keeps-going.test.ts`).
 
 **Nothing runnable means nothing is used up (§4.7, §4.8).** An empty plan ends the session with
 the stop reason `nothing_runnable` (status `completed`): no session review, no Update, no queue
