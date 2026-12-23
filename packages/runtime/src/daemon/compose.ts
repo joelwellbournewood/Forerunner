@@ -31,6 +31,7 @@ import {
   GitOps,
   gitAuthFor,
   githubHostForSecretRef,
+  LOCAL_ONLY_DIR,
   MemoryGitHost,
   MIRROR_APPROVE_OPTION,
   type MirrorApprovalAnswer,
@@ -337,6 +338,7 @@ import {
 } from "../session/plan-approval.ts";
 import { answeredCardsWatermark, syncPrAnswers } from "../session/pr-answers.ts";
 import {
+  dropStartOwed,
   dropStartPending,
   type PrepareDeps,
   type PreparedContext,
@@ -1663,6 +1665,8 @@ export interface RuntimeApp {
 }
 
 /** CE-9: the one-off "Use API key" in chat is priced as one quick answer of this size. */
+/** The longest a plan waits for the repository's copy before it reads what is there (ADR 0132). */
+const PLAN_COPY_WAIT_MS = 60_000;
 const ONE_OFF_CHAT_INPUT_TOKENS = 4_000;
 const ONE_OFF_CHAT_OUTPUT_TOKENS = 800;
 
@@ -4452,6 +4456,34 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // A rejected proposal ends the deferral of a creation with `intake: true` (spec G.5): the
     // standard set from the templates, through the same scaffold the create path runs.
     docs,
+    // ADR 0132: the planning call is shown the files there are. A repository's copy is made or
+    // fetched first, for at most PLAN_COPY_WAIT_MS (a large one goes on in the background and
+    // this plan reads what is there); its Local only folder is never in a plan, whose documents
+    // go to GitHub.
+    projectFolder: async (project) => {
+      if (!repositoryOfLink(project.repos[0]))
+        return {
+          root: projectFolderOf(dataAssets.projectsRoot, project),
+          what: "What the project's folder holds now",
+        };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        docs.refreshCopy(project).catch((e: unknown) =>
+          logger.warn("a plan reads the repository's copy as it was: it was not refreshed", {
+            projectId: project.id,
+            error: errorMessage(e),
+          }),
+        ),
+        new Promise<void>((done) => {
+          timer = setTimeout(done, PLAN_COPY_WAIT_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+      const root = docs.copyDir(project.id);
+      return fileExists(join(root, ".git"))
+        ? { root, what: "What the repository holds now", skipTop: [LOCAL_ONLY_DIR] }
+        : null;
+    },
     // U-044, ADR 0107: specialists reach the web through the page reader, on an API key and,
     // through the Agent SDK's tool server, on a subscription ('sites'); without it the intake
     // plans no task that needs the web (a subscription alone is not offered search either).
@@ -5365,6 +5397,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // never starts a second one for what is left after it.
     if (req.projectId && req.by === "hands_off")
       await dropStartPending(store, req.projectId).catch(() => undefined);
+    // ADR 0132: any session of the project is the start an approved plan still owed.
+    if (req.projectId) await dropStartOwed(store, req.projectId).catch(() => undefined);
     return runSession(req);
   };
   // The scheduler runs a start in the background and only logs a rejection: one bound to an
@@ -5544,6 +5578,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // w8-start-money: a hands-off start passes the money refusals (silently) first.
       return quietStart(req, "prepared work");
     },
+    // ADR 0132: the start the person gave with a plan that waited for their answers.
+    startOwed: (req) => personStart(req),
     frozen: (agentId) => kill.isFrozen({ agentId }),
     startedFor: (agentId, projectId) => scheduler.activeStart(agentId)?.req.projectId === projectId,
     // S-10: the person's session waits to go on: it takes the prepared work then, if it fits.

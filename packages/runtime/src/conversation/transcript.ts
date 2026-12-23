@@ -459,6 +459,7 @@ const TOOL_WORDS: Readonly<Record<string, string>> = {
   recall: "the records",
   recall_open: "the record",
   files_list: "the files",
+  file_read: "the file",
   history: "the history",
   costs: "the costs",
   fix_tasks: "the task check",

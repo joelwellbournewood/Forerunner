@@ -195,6 +195,8 @@ export interface RequestWordsContext {
    * option that makes it ready says it runs once they are (`preparedExplain`).
    */
   waitsOn?: readonly string[];
+  /** ADR 0132: the plan's questions whose last answer starts its work (`PreparedContext`). */
+  startOwed?: PreparedContext["startOwed"];
   /**
    * fixup-w8-l4-leftovers-chat (W8a-left-11, -24): what the card's project is linked to, read
    * when the card is shown (`recordPlaceOf`): a person-questions card's body says where its
@@ -688,10 +690,23 @@ function questionsCard(card: JsonObject, ctx: RequestWordsContext): RequestWords
       label: "Send answers",
       // The person's own task is done by the answers (the body says so); a specialist's goes on.
       explain: planned
-        ? "Saves your answers in the decision record and closes the task."
+        ? `Saves your answers in the decision record and closes the task${owedClause(card, ctx)}.`
         : `The task goes on with your answers; ${next}.`,
     },
   };
+}
+
+/**
+ * ADR 0132: what answering the person's own task starts, when they approved and started the plan
+ * it is in: the work, or nothing before the plan's other questions are answered too.
+ */
+function owedClause(card: JsonObject, ctx: RequestWordsContext): string {
+  const open = ctx.startOwed?.questions ?? [];
+  if (!open.includes(str(card.task_id) ?? "")) return "";
+  if (ctx.stopped) return "; the work runs at your next Start once you allow sessions again";
+  return open.length > 1
+    ? "; the work starts once the plan's other questions are answered too"
+    : "; the work you approved then starts";
 }
 
 function questionsOutcome(card: JsonObject, ctx: RequestWordsContext): string | null {
@@ -711,7 +726,8 @@ function questionsOutcome(card: JsonObject, ctx: RequestWordsContext): string | 
     ctx.taskStatus === "done"
       ? isPreparedOutcome(card.start) || card.start_by === "hands_off" || !own
         ? afterWords
-        : started
+        : // ADR 0132: the start given with the plan; "it" would be the answered task.
+          (started?.replace(/^it /, "the work that waited ") ?? null)
       : started;
   if (outcome === "without")
     return ctx.taskStatus === "done"

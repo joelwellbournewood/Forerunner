@@ -30,7 +30,7 @@ import {
   personQuestionsAnswerFor,
 } from "../wiring/request-answers.ts";
 import { answerApplied, markAnswer } from "./answer-mark.ts";
-import type { PreparePort } from "./prepared-work.ts";
+import { type PreparePort, startOwedOf } from "./prepared-work.ts";
 import {
   DECISION_DOC_DIR,
   namedDecisionRecord,
@@ -1325,6 +1325,18 @@ async function applyAnswers(
           await audit(tx, "cancelled", status);
           out.cancelled++;
         });
+        // ADR 0132: a plan whose last open question goes this way starts what can run now.
+        if (task && startOwedOf(await store.project.get(task.project_id)))
+          await recordStart(
+            store,
+            row.id,
+            await prepareAnswer(deps.prepare, {
+              by: "person",
+              agentId: deps.agentId,
+              projectId: task.project_id,
+              reason: `you cancelled "${task.title}"`,
+            }),
+          );
         continue;
       }
       // The answers are the person's decisions whatever became of the task: the doc first. A

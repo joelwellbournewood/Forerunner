@@ -1968,6 +1968,7 @@ const CHAT_READ_TOOLS = new Set([
   "task_get",
   "session_last",
   "files_list",
+  "file_read",
   "recall",
   "recall_open",
 ]);

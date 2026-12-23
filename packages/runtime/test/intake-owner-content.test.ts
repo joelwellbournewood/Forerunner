@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { appDirs, type Clock, join, SimulatedClock } from "@forerunner/platform";
 import type { JsonObject } from "@forerunner/state";
 import { MemoryVault } from "@forerunner/vault";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import type {
@@ -20,6 +20,8 @@ import {
   promisedContent,
   withOwnersContent,
 } from "../src/session/intake-content.ts";
+import { startOwedOf } from "../src/session/prepared-work.ts";
+import type { StartRequest } from "../src/session/triggers.ts";
 
 /**
  * A brief that promises the person's own content gets a step that asks for it (live L-11,
@@ -355,6 +357,40 @@ describe("the bakery brief through the daemon: the plan card asks for the conten
     expect(plan?.outcome).toBe(
       "Plan approved: 3 tasks written; the work starts once you answer its questions in the Inbox.",
     );
+    // ADR 0132: and it does. Before (the installed app, 2026-12-23) the answers were saved, the
+    // card then said "what waits on it runs at your next Start", and nothing ran.
+    const submit = (questions?.submit as { explain?: string } | undefined)?.explain;
+    expect(submit).toBe(
+      "Saves your answers in the decision record and closes the task; the work you approved then starts.",
+    );
+    const started: StartRequest[] = [];
+    const asked = vi.spyOn(rt.scheduler, "requestStart").mockImplementation(async (r) => {
+      started.push(r);
+      return { id: "start-1", result: "started" } as never;
+    });
+    const sent = await req(`/requests/${questions?.id}/answer`, {
+      method: "POST",
+      body: JSON.stringify({
+        version: questions?.version,
+        answer: {
+          answers: [
+            { question: "What is the menu?", answer: "Bread and cake" },
+            { question: "What are the hours?", answer: "7 to 18" },
+            { question: "What is the address?", answer: "Marktgasse 1" },
+          ],
+        },
+      }),
+    });
+    expect(sent.status, JSON.stringify(await sent.clone().json())).toBe(200);
+    await rt.syncApprovals();
+    const after = (await json(await req("/inbox"))) as { requests: Record<string, unknown>[] };
+    expect(after.requests.find((r) => r.id === questions?.id)?.outcome).toBe(
+      'Answers saved in the decision record; "Give the real menu, hours and address" is done; a session started.',
+    );
+    expect(started.map((s) => [s.by, s.projectId])).toEqual([["person", project.id]]);
+    asked.mockRestore();
+    // Given once: nothing is owed any more.
+    expect(startOwedOf(await rt.store.project.get(project.id))).toBeNull();
   });
 
   it("Change the plan: another change keeps the step; a change that drops it is the new plan, and the model is told the plan the person read (review of 2026-11-02)", async () => {
