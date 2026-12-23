@@ -1786,6 +1786,21 @@ export function olderDrift(text: string): boolean {
 
 export type { RuleAdjustment };
 
+/** The characters of an output the person sees in "See what was checked". */
+const SHOWN_OUTPUT = 2000;
+
+/**
+ * A long output without its middle: its first line says what ran, and its end holds the runner's
+ * count and what the runtime found out ("new since before this task: ..."). Cut at its end, that
+ * was lost on Windows first, where every test names a longer path (its CI, 2026-12-23).
+ */
+function cutInside(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const mark = "\n[... cut ...]\n";
+  const head = Math.floor(max * 0.4);
+  return `${text.slice(0, head)}${mark}${text.slice(text.length - (max - head - mark.length))}`;
+}
+
 /**
  * What the person sees of the check (ADR 0104): the checks the runtime ran (their output cut
  * short, the files their run wrote in the project whole) and what it tried, with the
@@ -1797,13 +1812,16 @@ export function verificationOf(e: ReviewEvidence): VerificationRecord {
       name: c.name,
       passed: c.passed,
       required: c.required !== false,
-      output: stripAnsi(c.output).slice(0, 2000),
+      output: cutInside(stripAnsi(c.output), SHOWN_OUTPUT),
       // U-104: the files the run wrote, whole (the output above is cut).
       ...(wroteAny(c.wrote) ? { wrote: structuredClone(c.wrote) } : {}),
       ...(failedBeforeToo(c) ? { failedBefore: true as const } : {}),
       ...(c.passed && c.unsteady ? { unsteady: true as const } : {}),
     })),
-    tried: (e.tried ?? []).map((t) => ({ ...t, output: stripAnsi(t.output).slice(0, 2000) })),
+    tried: (e.tried ?? []).map((t) => ({
+      ...t,
+      output: stripAnsi(t.output).slice(0, SHOWN_OUTPUT),
+    })),
     notChecked: [...(e.notChecked ?? [])],
   };
 }

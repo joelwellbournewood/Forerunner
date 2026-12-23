@@ -1,5 +1,5 @@
 import { reviewSession } from "@forerunner/critic";
-import { SimulatedClock } from "@forerunner/platform";
+import { Logger, type LogRecord, SimulatedClock } from "@forerunner/platform";
 import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { describeEvent } from "../src/daemon/views.ts";
@@ -250,6 +250,29 @@ describe("a session keeps going until nothing it can run is left (design §4.2, 
     expect(r2.summary.split("\n")[0]).toBe(
       '"Add script.js" failed: Claude did not answer (model call failed).',
     );
+  });
+
+  it("a run that ends on an error nobody planned for fails its task, and the log names the task and the cause", async () => {
+    const t = await add("Create the page skeleton");
+    const lines: LogRecord[] = [];
+    const off = Logger.addSink((r) => lines.push(r));
+    try {
+      const r = await start(
+        runner({
+          executor: {
+            async execute() {
+              throw new Error("cannot lock ref 'refs/heads/fr/page'");
+            },
+          },
+        }),
+      );
+      expect(r.failed).toEqual([t.id]);
+    } finally {
+      off();
+    }
+    expect(lines.filter((l) => l.level === "warn" && l.data?.taskId === t.id)).toMatchObject([
+      { data: { code: "internal", error: "cannot lock ref 'refs/heads/fr/page'" } },
+    ]);
   });
 
   it("nothing runnable: nothing is consumed, reviewed or graded, and the result says why", async () => {

@@ -81,8 +81,7 @@ async function judged(
   if (then?.same && passed) return excused(passed, failed, then.tests);
   const shown = then?.unlike ?? mostNamed(failed);
   const lines: string[] = [];
-  // Settled over several runs, which one more could only blur (`BeforeTask.compare`). Said first:
-  // the person's view of a check's output is cut at its end.
+  // Settled over several runs, which one more could only blur (`BeforeTask.compare`).
   if (then?.before) {
     shown.before = then.before;
     const said = then.same
