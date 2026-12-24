@@ -90,6 +90,12 @@ export const TRY_WIDTHS: readonly number[] = [1280, 390];
 const DEFAULT_TIMEOUT_MS = 20_000;
 /** The page's visible text, evaluated in the page (a string: this package has no DOM types). */
 const BODY_TEXT_SCRIPT = "document.body ? document.body.innerText : ''";
+/**
+ * How wide the page is beside its window. A page without a viewport meta tag is laid out wider
+ * only on a real phone, so the tag is looked for as well.
+ */
+const FIT_SCRIPT =
+  "({ page: Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0), window: document.documentElement.clientWidth, viewport: !!document.querySelector('meta[name=viewport]') })";
 /** Text a person sees, as evidence: at most this many characters. */
 const TEXT_SEEN_CHARS = 500;
 
@@ -278,6 +284,7 @@ async function tryOne(
   let opened = true;
   let openProblem = "";
   const screenshots: PageTry["screenshots"] = [];
+  const fits: string[] = [];
   const name = safeSegment(target.replace(/\.[^./]+$/, "").replace(/[\\/]/g, "-"), "page");
   for (const width of widths) {
     const context = await browser.newContext({
@@ -336,6 +343,19 @@ async function tryOne(
             .replace(/\s+/g, " ")
             .trim()
             .slice(0, TEXT_SEEN_CHARS);
+        const fit = (await page.evaluate(FIT_SCRIPT).catch(() => null)) as {
+          page: number;
+          window: number;
+          viewport: boolean;
+        } | null;
+        if (fit)
+          fits.push(
+            `${width} pixels wide: ${
+              fit.page > fit.window + 1
+                ? `the page is ${fit.page} pixels wide and scrolls sideways`
+                : "the page fits, nothing scrolls sideways"
+            }${width < 800 && !fit.viewport ? "; it has no viewport meta tag, so a real phone shows it small" : ""}`,
+          );
         const file = `${name}-${width}.png`;
         try {
           await page.screenshot({
@@ -366,6 +386,7 @@ async function tryOne(
     `${opened ? "opened" : "tried to open"} ${target} at ${widths.join(" and ")} pixels wide, the network off`,
     ...(title ? [`title: ${title}`] : opened ? ["title: (none)"] : []),
     ...(opened ? [`text seen: ${seen || "(no text)"}`] : []),
+    ...fits,
     ...problems.map((p) => `problem: ${p}`),
     ...(blocked.size
       ? [

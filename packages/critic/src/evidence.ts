@@ -205,7 +205,8 @@ export const TRIED_TRUST_LINE =
   "task's sandbox, network off); this is verified evidence, not a claim of the worker. Judge " +
   "the output against the acceptance criteria. A problem here (a file that did not load, an " +
   "error on the page, a command that failed, a route that answered with an error) means the " +
-  "work does not work yet.";
+  "work does not work yet. A criterion on how a page looks or fits a screen is settled by this, " +
+  "also where the worker was asked to render it: the worker has no browser.";
 
 /** The line above the project's files the critic may read (ADR 0104). */
 export const PROJECT_FILES_LINE =

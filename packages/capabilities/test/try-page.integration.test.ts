@@ -64,6 +64,26 @@ describe.skipIf(!ready.ok)(`tryPages in a real browser (${ready.reason})`, () =>
     expect(existsSync(join(out, "index-390.png"))).toBe(true);
   }, 60_000);
 
+  it("says at each width whether the page fits or scrolls sideways, and a missing viewport tag (ADR 0134)", async () => {
+    const { root, out } = folder({
+      "index.html":
+        '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fits</title></head><body><p>Short.</p></body></html>',
+      "wide.html":
+        '<!doctype html><html><head><title>Wide</title></head><body><div style="width:700px">Wide</div></body></html>',
+    });
+    dirs.push(out);
+    const r = await tryPages({ root, pages: ["index.html", "wide.html"], outDir: out });
+    if (!("tried" in r)) throw new Error(r.unavailable);
+    const [fits, wide] = r.tried;
+    expect(fits?.output).toContain("390 pixels wide: the page fits, nothing scrolls sideways");
+    expect(fits?.output).not.toContain("viewport");
+    expect(wide?.output).toContain("1280 pixels wide: the page fits, nothing scrolls sideways");
+    expect(wide?.output).toMatch(
+      /390 pixels wide: the page is 7\d\d pixels wide and scrolls sideways; it has no viewport meta tag/,
+    );
+    expect(wide).toMatchObject({ ok: true, blocking: false });
+  }, 60_000);
+
   it("a linked file that is missing is a problem, not a block; an error thrown by the page blocks", async () => {
     const { root, out } = folder({
       "index.html":

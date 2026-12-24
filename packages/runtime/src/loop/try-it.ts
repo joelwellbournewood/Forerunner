@@ -64,6 +64,44 @@ export function pagesToTry(changedFiles: readonly string[], root: string | undef
   return [];
 }
 
+/** What a page looks like or whether it fits a screen: words only a browser settles. */
+const VIEW_WORDS =
+  /\b(?:browsers?|phones?|mobile|tablets?|screens?|screenshots?|viewports?|responsive|render(?:s|ed|ing)?)\b|\b\d{3,4} ?(?:px|pixels?)\b/i;
+
+/** Whether a task speaks of how a page looks or fits a screen (ADR 0134). */
+export function speaksOfPageView(text: string): boolean {
+  return VIEW_WORDS.test(text);
+}
+
+/**
+ * The pages a task is about though it changed none (ADR 0134): a checking task writes only its
+ * report, and its review saw no page. The pages of the folder its text names, else, where it
+ * speaks of how a page looks, `index.html`.
+ */
+export function pagesNamed(text: string, root: string | undefined): string[] {
+  if (!root) return [];
+  const named = [...new Set(text.match(/[\w][\w./-]*\.html?\b/gi) ?? [])].filter(
+    (p) =>
+      !p.split("/").some((s) => s === ".." || s === "node_modules" || s.startsWith(".")) &&
+      underNeverPushed([p]).length === 0 &&
+      existsSync(join(root, ...p.split("/"))),
+  );
+  if (named.length) return named.slice(0, MAX_PAGES_TRIED);
+  return speaksOfPageView(text) && existsSync(join(root, "index.html")) ? ["index.html"] : [];
+}
+
+/** The worker's brief, where its task speaks of how a page looks (ADR 0134). */
+export const PAGE_VIEW_LINE =
+  "Pages: there is no browser where you work and none can be installed: never try to install one, and never ask for one or for a task that sets one up. Forerunner itself opens the project's pages in a browser, 1280 and 390 pixels wide, when this task is reviewed, and the reviewer judges how they look from that. Check in the files what the files can show, and say so in your report.";
+
+/** The planner's rule on pages (ADR 0134). */
+export const PAGE_VIEW_RULE =
+  'Forerunner itself opens a project\'s web pages in a browser, 1280 and 390 pixels wide, when it reviews a task, and its reviewer judges how they look and whether they fit a phone. Specialists have no browser: no criterion asks a specialist for a screenshot, a rendered page or a browser run, and no task sets a browser up. Say what the page must do ("index.html fits a screen 390 pixels wide without scrolling sideways").';
+
+/** The critic's line where no browser opened the page: nobody can supply what is missing. */
+export const PAGE_NOT_OPENED_LINE =
+  "no browser could open the page here, and the worker has none either: judge how it looks from its files, and never send the work back, or ask for a step, only because nobody rendered it";
+
 /**
  * Where the screenshots of a try are kept: `<data>/evidence/<task id>/<review key>/`. The
  * daemon reads them back for the task drawer (`GET /tasks/:id/evidence?file=`).

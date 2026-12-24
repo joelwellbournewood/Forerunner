@@ -110,7 +110,13 @@ import {
   untestedFiles,
 } from "./project-checks.ts";
 import { linkedFolderOf } from "./project-folder.ts";
-import { MAX_PAGES_TRIED, pagesToTry, type TryItPort } from "./try-it.ts";
+import {
+  MAX_PAGES_TRIED,
+  PAGE_NOT_OPENED_LINE,
+  pagesNamed,
+  pagesToTry,
+  type TryItPort,
+} from "./try-it.ts";
 import { planTries, TRY_FOLDER, type TryPlan } from "./try-plan.ts";
 import { runTries } from "./try-run.ts";
 import { EVERY_TIME, steadyResult } from "./unsteady-check.ts";
@@ -768,9 +774,18 @@ export class CriticLoop implements CriticPort {
         ? [m.target]
         : [],
     );
+    // ADR 0134: a task that checks a page changes only its report; the page it is about is opened.
+    const changedPages = pagesToTry(changedFiles, root);
+    const asked = [task.title, task.outcome, ...task.acceptance_criteria].join("\n");
     const pages = this.deps.tryIt
-      ? [...new Set([...again, ...pagesToTry(changedFiles, root)])].slice(0, MAX_PAGES_TRIED)
+      ? [
+          ...new Set([...again, ...(changedPages.length ? changedPages : pagesNamed(asked, root))]),
+        ].slice(0, MAX_PAGES_TRIED)
       : [];
+    const notOpened = (why: string) => {
+      evidence.notChecked?.push(`${pagesWords(pages)} not tried: ${why}`);
+      evidence.artifacts = [...(evidence.artifacts ?? []), PAGE_NOT_OPENED_LINE];
+    };
     if (pages.length && root && this.deps.tryIt) {
       try {
         const tried = await this.deps.tryIt.tryPages({
@@ -784,11 +799,9 @@ export class CriticLoop implements CriticPort {
         });
         if ("tried" in tried)
           evidence.tried = tried.tried.map((t) => attributeTry(t, changedFiles));
-        else evidence.notChecked?.push(`${pagesWords(pages)} not tried: ${tried.unavailable}`);
+        else notOpened(tried.unavailable);
       } catch (e) {
-        evidence.notChecked?.push(
-          `${pagesWords(pages)} not tried: ${errorMessage(e).split("\n")[0]?.slice(0, 200)}`,
-        );
+        notOpened(errorMessage(e).split("\n")[0]?.slice(0, 200) ?? "");
       }
     }
     // A review stopped while its page was opened (a Cancel in the first moment of "Being

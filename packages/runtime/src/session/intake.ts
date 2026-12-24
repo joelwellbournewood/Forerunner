@@ -73,6 +73,7 @@ import {
   ownDocsHead,
   recordDocsHead,
 } from "../loop/task-docs.ts";
+import { PAGE_VIEW_RULE } from "../loop/try-it.ts";
 import {
   capEffort,
   DEFAULT_CEILING,
@@ -2825,6 +2826,7 @@ export class IntakeService {
       "Forerunner decides where the files live (the project's folder on this computer, or the",
       "linked repository) and keeps their history in git: never ask the person where files go or",
       "whether to use version control, and plan no task for it.",
+      PAGE_VIEW_RULE,
       ...(this.deps.webSpecialists?.() === false ? [NO_WEB_RULE] : []),
       ...(commandsRun ? [] : [NO_COMMANDS_RULE]),
       "",
