@@ -736,6 +736,8 @@ round's test runs (17,704 `fr-email-*`, 7,756 `fr-update-*`, 5,232 `fr-voice-ins
 more; about 15 GB, with 8 GB of the disk free).
 Instead of asking every test to clean up, each run gets one folder and removes it at its end;
 no test file needs to change.
+Test files that run side by side share that folder: a case that asserts what is left in it gives
+itself a folder of its own (`vi.stubEnv` of `TMPDIR`, `TMP` and `TEMP`; `failed-before-task.test.ts`).
 
 - **The run folder.** `<temp>/frt-<start>` (the start in seconds, base 36; two runs that start
   in the same second get the next free second), with a marker file `.fr-test-run` that says what
