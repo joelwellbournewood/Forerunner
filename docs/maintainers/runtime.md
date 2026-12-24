@@ -15720,8 +15720,8 @@ sandbox"; a tier-2 task whose engine went away after the plan is not put back to
 Claude Code, the coder's `mcpServers.forerunner` read as handed (`type` `sdk`, `timeout` 20
 minutes) and a coder without host commands asking for `run_command` and `cc:Bash` (neither in
 the helper's options nor its tool server, a forged Bash denied by its hooks,
-`HELPER_NO_HOST_COMMANDS_LINE` in its brief, "could not run checks here: Claude Code may not
-run commands on this computer" on `helper.finished` and in the coder's answer).
+`HELPER_NO_HOST_COMMANDS_LINE` in its brief, "could not run checks here: the Docker sandbox
+is not ready on this computer" on `helper.finished` and in the coder's answer).
 `helpers-container.integration.test.ts` runs a helper's `run_command` in a real container
 through the daemon's `DetectingSandboxPort` (`buildpack-deps:bookworm-scm`, Debian with git,
 pulled on demand; skipped visibly with the reason without an engine or the image, so it runs

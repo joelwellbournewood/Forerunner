@@ -1,7 +1,10 @@
-# 0133. A subscription's commands run in Docker, and nobody is asked for a shell
+# 0133 — A subscription's commands run in Docker, and nobody is asked for a shell
 
-- Status: accepted
-- Date: 2026-12-24
+Date: 2026-12-24
+Status: accepted
+
+Deciders: the agent, for the owner's plan of 2026-12-22 (Part 1, the try on the owner's PC).
+Amends ADR 0043 and 0124.
 
 ## Context
 

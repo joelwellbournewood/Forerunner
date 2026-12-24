@@ -2471,7 +2471,7 @@ asks you anything.
   the work they did; the task drawer's "Used" line says what the coder kept of a helper's draft.
 - **Commands.** A helper runs the project's tests or other commands only in the Docker sandbox,
   on its own copy, never on your computer itself. Without Docker, or on your Claude
-  subscription when Claude Code may not run commands on this computer, it does not run them and
+  subscription when the Docker sandbox is not ready on this computer, it does not run them and
   its specialist is told why ("could not run checks here: no container sandbox" or "...: Claude
   Code may not run commands on this computer").
 - **Stop.** Stop now, Stop all and Quit end the helper with its specialist; what it spent until

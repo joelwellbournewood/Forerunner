@@ -478,7 +478,7 @@ describe("helpers-core: the helper brief (HL-3)", () => {
     });
     expect(reviewer).toContain("- You write no file: hand back what you found as text.");
     expect(reviewer).toContain(
-      "- You cannot run commands here: Claude Code may not run commands on this computer. Read, research and draft only.",
+      "- You cannot run commands here: the Docker sandbox is not ready on this computer. Read, research and draft only.",
     );
   });
 });
