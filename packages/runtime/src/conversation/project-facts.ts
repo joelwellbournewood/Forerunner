@@ -27,6 +27,7 @@ import {
   mergeModeOf,
   throughNumberOf,
 } from "../loop/merge-mode.ts";
+import { type AtWork, foldAtWork } from "../session/at-work.ts";
 import type { IntakeState } from "../session/intake.ts";
 import { usdWords } from "../session/money-words.ts";
 import { elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
@@ -745,19 +746,15 @@ export async function workingNowBlock(
       Math.max(0, (await store.event.latestSeq(s.id)) - 400),
       400,
     );
-    const last = events
-      .filter((e) => e.type === "task.started" || e.type === "task.finished")
-      .at(-1);
-    const p = (last?.payload ?? {}) as { title?: unknown; specialist?: unknown };
+    const atWork = events.reduce(foldAtWork, [] as readonly AtWork[]);
     const started = Date.parse(s.started_at ?? s.created_at);
     const minutes = Number.isFinite(started)
       ? Math.max(0, Math.round((now - started) / 60_000))
       : null;
     const where = project ? ` on ${project.name}` : "";
-    const task =
-      last?.type === "task.started" && typeof p.title === "string"
-        ? `: ${quote(p.title)}${typeof p.specialist === "string" ? ` (the ${p.specialist})` : ""}`
-        : ": between tasks";
+    const task = atWork.length
+      ? `: ${atWork.map((t) => `${quote(t.title)}${t.specialist ? ` (the ${t.specialist})` : ""}`).join(" and, at the same time, ")}`
+      : ": between tasks";
     const spent = usdWords(s.spent_usd_micro);
     const seen = here
       ? await elsewhereOf(store, s, { deviceId: here.deviceId, nowMs: now }).catch(() => null)

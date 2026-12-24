@@ -1,5 +1,6 @@
+import { type AtWork, foldAtWork } from "@forerunner/runtime/session/at-work";
 import { useEffect, useState } from "react";
-import type { DaemonClient, EventView } from "../api/client.ts";
+import type { DaemonClient, EventView, SessionView } from "../api/client.ts";
 import { type StreamOptions, subscribeSessionEvents } from "../api/sse.ts";
 
 /**
@@ -40,31 +41,35 @@ export interface TaskInFlight {
 /** A session in one of these has ended: its log is complete and nothing more streams (U-071). */
 export const ENDED_SESSION = new Set(["completed", "stopped", "failed", "killed"]);
 
-/**
- * The task in flight and its last `max` step lines, or null between tasks and after the end.
- */
-export function currentFromLog(events: readonly EventView[], max = 8): TaskInFlight | null {
-  let current: TaskInFlight | null = null;
+/** The tasks at work (ADR 0136: there can be more than one), each with its last `max` step lines. */
+export function tasksFromLog(events: readonly EventView[], max = 8): TaskInFlight[] {
+  let now: readonly AtWork[] = [];
+  const steps = new Map<string, StepLine[]>();
   for (const e of events) {
+    now = foldAtWork(now, e);
     const p = (e.payload ?? {}) as Record<string, unknown>;
-    if (e.type === "task.started") {
-      current = {
-        taskId: typeof p.taskId === "string" ? p.taskId : null,
-        title: typeof p.title === "string" ? p.title : "a task",
-        specialist: typeof p.specialist === "string" ? p.specialist : null,
-        steps: [],
-      };
-    } else if (
-      (e.type === "task.step" || e.type === SKILL_READ_STEP || e.type === SKILL_NOTE_STEP) &&
-      current
-    ) {
+    const taskId = typeof p.taskId === "string" ? p.taskId : "";
+    if (e.type === "task.started") steps.set(taskId, []);
+    else if (e.type === "task.step" || e.type === SKILL_READ_STEP || e.type === SKILL_NOTE_STEP) {
       const text = typeof p.text === "string" && p.text ? p.text : e.text;
-      current.steps = [...current.steps, { seq: e.seq, text }].slice(-max);
-    } else if (e.type === "task.finished" || e.type === "session.ended") {
-      current = null;
+      const of = taskId || (now.at(-1)?.taskId ?? "");
+      steps.set(of, [...(steps.get(of) ?? []), { seq: e.seq, text }].slice(-max));
     }
   }
-  return current;
+  return now.map((t) => ({
+    ...{ taskId: t.taskId || null, title: t.title, specialist: t.specialist },
+    steps: steps.get(t.taskId) ?? [],
+  }));
+}
+
+/** The tasks at work as the session's own view names them, for a log not read yet. */
+export function tasksOfView(s: SessionView): NonNullable<SessionView["currentTasks"]> {
+  return s.currentTasks ?? (s.currentTask ? [s.currentTask] : []);
+}
+
+/** The first task at work, or null between tasks and after the end. */
+export function currentFromLog(events: readonly EventView[], max = 8): TaskInFlight | null {
+  return tasksFromLog(events, max)[0] ?? null;
 }
 
 /**
@@ -76,8 +81,7 @@ export function taskStepsFromLog(
   taskId: string,
   max = 5,
 ): StepLine[] | null {
-  const current = currentFromLog(events, max);
-  return current && current.taskId === taskId ? current.steps : null;
+  return tasksFromLog(events, max).find((t) => t.taskId === taskId)?.steps ?? null;
 }
 
 /**

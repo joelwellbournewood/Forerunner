@@ -984,6 +984,10 @@ export const SessionView = z.object({
   stepCap: z.number().int(),
   steps: z.number().int(),
   currentTask: z.object({ id: z.string(), title: z.string(), specialist: z.string() }).nullable(),
+  /** Every task whose agent works now (ADR 0136), in the order they began. */
+  currentTasks: z
+    .array(z.object({ id: z.string(), title: z.string(), specialist: z.string() }))
+    .optional(),
   summary: z.string(),
   handoff: z.unknown().nullable(),
   runner: z.string(),
@@ -1365,6 +1369,11 @@ export const HumanRequestView = z.object({
          * Absent from an older service.
          */
         oversized: z.string().nullable().optional(),
+        /**
+         * ADR 0136: the titles of the plan's tasks it runs at the same time as; absent when it
+         * runs alone, and from an older service.
+         */
+        beside: z.array(z.string()).optional(),
         /**
          * skills-agents (SK-26, SK-32): the skills the task's run would get now, by name, sorted:
          * those the plan names for it that are on for its specialist in the project, or every one

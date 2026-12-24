@@ -1,3 +1,4 @@
+import { type AtWork, foldAtWork, titlesWords } from "../session/at-work.ts";
 import { formatUsd } from "../session/money-words.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
 import type { RunningView } from "./api-types.ts";
@@ -70,6 +71,8 @@ export interface RunWords {
    * reads the project's skills (which can wait on GitHub): "reads the project's skills".
    */
   preparing?: "skills" | null;
+  /** The titles of the other tasks whose agents work at the same time (ADR 0136). */
+  others?: readonly string[];
 }
 
 /** "your API key", "your subscription": a credential kind as the indicator names it. */
@@ -100,7 +103,9 @@ export function runWhat(w: RunWords, titleMax = 200): string {
 }
 
 function runDoes(w: RunWords, titleMax: number): string {
-  const title = w.taskTitle ? `"${shortTitle(w.taskTitle, titleMax)}"` : null;
+  const cut = (t: string) => shortTitle(t, titleMax);
+  const title = w.taskTitle ? `"${cut(w.taskTitle)}"` : null;
+  const others = w.others ?? [];
   // CS-7: the running task went on with the credential the person's choice puts second.
   const on = w.on ? ` on ${credentialName(w.on)}` : "";
   switch (w.state) {
@@ -112,17 +117,25 @@ function runDoes(w: RunWords, titleMax: number): string {
         ? (startedByReason("continuation", { continuesAt: w.continues.at }) ?? "plans the session")
         : "plans the session";
     case "working":
+      if (title && others.length)
+        return `${others.length + 1} agents work on ${titlesWords([w.taskTitle ?? "", ...others].map(cut))}`;
       return title
         ? `${specialistWords(w.specialist)} works on ${title}${on}`
         : "picks the next task";
-    case "reviewing":
-      return title ? `the critic checks ${title}` : "the critic checks the work";
+    case "reviewing": {
+      const checks = title ? `the critic checks ${title}` : "the critic checks the work";
+      return others.length
+        ? `${checks}, ${others.length > 1 ? "agents work" : "an agent works"} on ${titlesWords(others.map(cut))}`
+        : checks;
+    }
     case "between":
       return "picks the next task";
     case "wrapping":
       return title ? `wraps up ${title} at its budget` : "wraps up at its budget";
     case "stopping":
-      return title ? `stops after ${title}` : "stops after this task";
+      return title
+        ? `stops after ${titlesWords([w.taskTitle ?? "", ...others].map(cut))}`
+        : "stops after this task";
     case "calibrating":
       return CALIBRATION_WHAT;
     case "waiting": {
@@ -231,6 +244,8 @@ export interface RunFold {
   on: string | null;
   /** sk-stopfix (W8j-sgfu-laterow): the session reads the project's skills now (planning). */
   preparing: "skills" | null;
+  /** Every task whose agent works now, the one in `taskId` too while it does (ADR 0136). */
+  atWork: readonly AtWork[];
   /** The last event folded (`event.seq`): the next read starts after it. */
   afterSeq: number;
 }
@@ -244,6 +259,7 @@ export function emptyRunFold(): RunFold {
     titles: {},
     on: null,
     preparing: null,
+    atWork: [],
     afterSeq: 0,
   };
 }
@@ -268,6 +284,7 @@ export function foldRunEvents(
     f.afterSeq = e.seq;
     const p = (e.payload ?? {}) as Record<string, unknown>;
     const taskId = str(p.taskId);
+    f.atWork = foldAtWork(f.atWork, e);
     const titleOf = () => str(p.title) ?? (taskId ? (f.titles[taskId] ?? null) : null);
     switch (e.type) {
       case "session.started":
@@ -335,9 +352,26 @@ export function foldRunEvents(
       default:
         break;
     }
+    // Between two tasks of one agent another one may still work: that is what goes on.
+    const gone = f.phase === "working" && !f.atWork.some((t) => t.taskId === f.taskId);
+    const goesOn = f.phase === "between" || gone ? f.atWork[0] : undefined;
+    if (goesOn)
+      f = {
+        ...f,
+        phase: "working",
+        taskId: goesOn.taskId,
+        taskTitle: goesOn.title,
+        specialist: goesOn.specialist,
+        on: null,
+      };
+    else if (gone) f = { ...f, phase: "between", taskId: null, taskTitle: null, specialist: null };
   }
   return f;
 }
+
+/** The titles of the tasks at work besides the one the fold names. */
+export const othersAtWork = (f: RunFold): string[] =>
+  f.atWork.filter((t) => t.taskId !== f.taskId).map((t) => t.title);
 
 /** The event types the fold reads (the rest of a session's log says nothing of its phase). */
 export const RUN_EVENT_TYPES = [
@@ -351,6 +385,9 @@ export const RUN_EVENT_TYPES = [
   "task.started",
   "task.step",
   "task.finished",
+  "task.clash",
+  "task.claim_lost",
+  "task.sandbox_waiting",
   "critic.review_started",
   "critic.review_resumed",
   "critic.verdict",

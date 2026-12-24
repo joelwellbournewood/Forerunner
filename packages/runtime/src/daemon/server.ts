@@ -62,6 +62,7 @@ import { createSharedSecretRoutes } from "../secrets/routes.ts";
 import { createRunnerUnlockRoutes } from "../secrets/runner-unlock-routes.ts";
 import { applySharedGrantAnswer } from "../secrets/shared-grants.ts";
 import { createSecretStoreRoutes } from "../secrets/store-routes.ts";
+import { atWorkNow } from "../session/at-work.ts";
 import { CODE_COMMANDS_DEFAULT } from "../session/billing.ts";
 import { grantForStart } from "../session/credential-ask.ts";
 import { needsOf } from "../session/credential-choice.ts";
@@ -2494,7 +2495,7 @@ export function createDaemonApp(
         sessionView(
           s,
           names.get(s.agent_id) ?? s.agent_id,
-          null,
+          [],
           await stillBlocked(rt.store, s.handoff),
           {
             ...(spend ? { spend } : {}),
@@ -2930,19 +2931,11 @@ export function createDaemonApp(
   /** The live view's session: the row, the agent's name and the task in flight. */
   const liveSessionView = async (s: SessionRow) => {
     const name = (await rt.store.agent.get(s.agent_id))?.name ?? s.agent_id;
-    // d1109-run-visible: the newest task event only (the run indicator's read), not the whole log.
-    const [last] = await rt.store.event.ofTypes(s.id, ["task.started", "task.finished"], {
-      limit: 1,
-    });
-    const current =
-      last?.type === "task.started" &&
-      !["completed", "stopped", "failed", "killed"].includes(s.status)
-        ? {
-            id: String((last.payload as { taskId: string }).taskId),
-            title: String((last.payload as { title: string }).title),
-            specialist: String((last.payload as { specialist: string }).specialist),
-          }
-        : null;
+    const current = ["completed", "stopped", "failed", "killed"].includes(s.status)
+      ? []
+      : (await atWorkNow((types, limit) => rt.store.event.ofTypes(s.id, types, { limit }))).map(
+          (t) => ({ id: t.taskId, title: t.title, specialist: t.specialist ?? "" }),
+        );
     // L-21: "Ended: 1 task needs you" only while that task still waits on the person.
     // d1109-sessions: its one figure (the ledger's sum, read now), and a planning call's words.
     const spend = (await sessionSpends(rt.store, [s.id])).get(s.id);

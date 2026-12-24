@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { emptyRunFold, foldRunEvents, othersAtWork, runWhat } from "../src/daemon/run-words.ts";
 import {
   apart,
   type BesideTask,
@@ -55,5 +56,33 @@ describe("which tasks may work side by side (ADR 0136)", () => {
   it("the project's number: two unless said, never more than three", () => {
     expect([sideBySideOf({}), sideBySideOf({ side_by_side: 1 })]).toEqual([2, 1]);
     expect([sideBySideOf({ side_by_side: 9 }), sideBySideOf({ side_by_side: 0 })]).toEqual([3, 2]);
+  });
+});
+
+describe("what the person reads while more than one works", () => {
+  const ev = (seq: number, type: string, payload: Record<string, unknown> = {}) => ({
+    ...{ seq, type, payload },
+  });
+  const said = (...events: ReturnType<typeof ev>[]) => {
+    const f = foldRunEvents(emptyRunFold(), events);
+    return runWhat({
+      ...{ state: f.phase, taskTitle: f.taskTitle, specialist: f.specialist },
+      others: othersAtWork(f),
+    });
+  };
+  const a = ev(1, "task.started", { taskId: "a", title: "About", specialist: "writer" });
+  const b = ev(2, "task.started", { taskId: "b", title: "Menu", specialist: "coder" });
+  it("the bar names both, then the one left, also while the critic checks the first", () => {
+    expect(said(a)).toBe('the writer works on "About"');
+    expect(said(a, b)).toBe('2 agents work on "Menu" and "About"');
+    const checked = ev(3, "task.finished", { taskId: "a", title: "About", review: true });
+    expect(said(a, b, checked)).toBe('the critic checks "About", an agent works on "Menu"');
+    const verdict = ev(4, "critic.verdict", { taskId: "a" });
+    expect(said(a, b, checked, verdict)).toBe('the coder works on "Menu"');
+    expect(said(a, b, checked, verdict, ev(5, "task.clash", { taskId: "b" }))).toBe(
+      "picks the next task",
+    );
+    // The one the bar names ends first, with no review.
+    expect(said(a, b, ev(3, "task.finished", { taskId: "b" }))).toBe('the writer works on "About"');
   });
 });

@@ -1,6 +1,7 @@
 import { usdWords } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import type { HumanRequestRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
+import { atWorkNow } from "../session/at-work.ts";
 import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import { elsewhereOf, goneComputerStatus, isIntakeSession, namesOf } from "../session/recovery.ts";
 import {
@@ -690,13 +691,10 @@ export async function workingWords(
   return sessionRunText(store, row, null, here);
 }
 
-/** The task a working session runs now: its last task.started with no task.finished after it. */
-async function runningTaskIdOf(store: StateStore, sessionId: string): Promise<string | null> {
-  const [last] = await store.event.ofTypes(sessionId, ["task.started", "task.finished"], {
-    limit: 1,
-  });
-  const taskId = (last?.payload as { taskId?: unknown } | undefined)?.taskId;
-  return last?.type === "task.started" && typeof taskId === "string" ? taskId : null;
+/** The tasks a working session runs now. */
+async function runningTaskIdsOf(store: StateStore, sessionId: string): Promise<string[]> {
+  const now = await atWorkNow((types, limit) => store.event.ofTypes(sessionId, types, { limit }));
+  return now.map((t) => t.taskId);
 }
 
 // --- The list --------------------------------------------------------------------------------
@@ -967,7 +965,7 @@ export async function sessionTasksView(
       ...(outcome.pausedByYou ?? []),
     ])
       if (!order.includes(t.id)) order.push(t.id);
-  const runningId = working ? await runningTaskIdOf(store, row.id) : null;
+  const runningIds = working ? await runningTaskIdsOf(store, row.id) : [];
   const gone = working && here ? await elsewhereOf(store, row, here).catch(() => null) : null;
   const goneWords = gone?.gone ? goneComputerStatus(gone, here as RunHere) : null;
   const spendByTask = new Map(
@@ -983,7 +981,7 @@ export async function sessionTasksView(
     : rows;
   const ctx = await loadTaskDisplayContext(store, projectTasks, null, here);
   const tasks: SessionTaskView[] = rows.map((t) => {
-    const here = hereOf(record, t.id, runningId, goneWords);
+    const here = hereOf(record, t.id, runningIds.includes(t.id) ? t.id : null, goneWords);
     const display = taskDisplay(t, ctx);
     const b = spendByTask.get(t.id);
     const spent: Money = b ? { usdMicro: b.usd_micro } : { usdMicro: 0 };

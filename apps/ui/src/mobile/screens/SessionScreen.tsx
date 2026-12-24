@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import type { EventView, SessionView } from "../../api/state-client.ts";
 import { type SyncMode, subscribeStateSessionEvents } from "../../api/state-sse.ts";
 import { Badge, Loading, SpendBar, statusTone } from "../../components/ui.tsx";
+import { tasksOfView } from "../../lib/session-steps.ts";
 import { formatTime } from "../../lib/time.ts";
 import { useMobileController } from "../store.tsx";
 
@@ -82,11 +83,11 @@ export function SessionScreen() {
           <div className="mt-2">
             <SpendBar spent={session.spent} cap={session.budgetCap} />
           </div>
-          {session.currentTask ? (
-            <p className="mt-2 text-xs">
-              Now: {session.currentTask.title} ({session.currentTask.specialist})
+          {tasksOfView(session).map((t) => (
+            <p key={t.id} className="mt-2 text-xs">
+              Now: {t.title} ({t.specialist})
             </p>
-          ) : null}
+          ))}
         </div>
       ) : (
         <Loading what="session" />

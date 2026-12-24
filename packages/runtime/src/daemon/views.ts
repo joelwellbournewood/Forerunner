@@ -828,7 +828,7 @@ export async function stillBlocked(store: StateStore, handoff: unknown): Promise
 export function sessionView(
   s: SessionRow,
   agentName: string,
-  current: SessionView["currentTask"] = null,
+  current: NonNullable<SessionView["currentTasks"]> = [],
   /** The tasks it left waiting that still wait now (`stillBlocked`); absent: as it left them. */
   blockedNow?: number | EndedWaits,
   /**
@@ -860,7 +860,8 @@ export function sessionView(
     spent,
     stepCap: s.step_cap,
     steps: s.steps,
-    currentTask: current,
+    currentTask: current[0] ?? null,
+    ...(current.length > 1 ? { currentTasks: current } : {}),
     // A planning call's row says what became of its plan, never "intake: Quote page
     // (completed)"; a session's result reads its cost sentence from the ledger's sum now.
     // w8i-redo-minor-a (W8i-fd-requestid): a summary stored with an id in it (the session

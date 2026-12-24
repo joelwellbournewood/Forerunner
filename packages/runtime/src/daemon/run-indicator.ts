@@ -35,6 +35,7 @@ import {
   calibrationExplain,
   emptyRunFold,
   foldRunEvents,
+  othersAtWork,
   type RunFold,
   type RunState,
   type RunWait,
@@ -580,6 +581,7 @@ export async function runViews(deps: RunIndicatorDeps): Promise<RunningView[]> {
     const words: RunWords = {
       state,
       taskTitle: state === "between" || state === "planning" ? null : fold.taskTitle,
+      others: othersAtWork(fold),
       specialist: fold.specialist,
       // CS-7: the running task went on with the credential the person's choice puts second.
       ...(state === "working" && fold.on ? { on: fold.on } : {}),
@@ -713,6 +715,7 @@ export async function sessionRunText(
     projectName: projectName || "Your project",
     state,
     taskTitle: state === "between" || state === "planning" ? null : fold.taskTitle,
+    others: othersAtWork(fold),
     specialist: fold.specialist,
     // sk-stopfix (W8j-sgfu-laterow): as the bar, while it reads the project's skills.
     ...(state === "planning" && fold.preparing ? { preparing: fold.preparing } : {}),
