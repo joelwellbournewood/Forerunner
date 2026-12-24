@@ -494,12 +494,12 @@ faults (W7), the full Windows check) starts once the owner has tried Part 1.
 | 5b. The Timeline screen (W3b; ADR 0129 items 10 to 16, U-123) | done, in the commit that adds this line: an independent review (14 faults, all fixed) |
 | 6a. The installable build, tried on Linux with the real Claude (ADR 0132, U-124) | tried on `daffc49`: 15 faults, 13 fixed in the commit that adds this line, one was the test screen's, one left for W7; the review of the fixes found 14 more, all fixed |
 | 6b. The build with those fixes, once more on Linux with the real Claude | tried on `53649de`: all of it held; one fault in Chat's words, fixed in the commit that adds this line |
-| 6c. The build on the owner's PC, then the owner tries it | the owner had the old 1.0.4 and its data deleted; the installer of `2700a40` (Desktop app run 51460307233) is installed in `C:\Program Files\Forerunner`, starts and answers without an error (24 December 2026); the owner did the setup; the agent's first project there, driven in the real window, found U-125 (fixed, ADR 0133), and its repeat on Linux U-126 (fixed, ADR 0134); next: the fixed build on the PC, the same project again |
+| 6c. The build on the owner's PC, then the owner tries it | the owner had the old 1.0.4 and its data deleted; the installer of `2700a40` (Desktop app run 51460307233) is installed in `C:\Program Files\Forerunner`, starts and answers without an error (24 December 2026); the owner did the setup; the agent's first project there, driven in the real window, found U-125 (fixed, ADR 0133), and its repeat on Linux U-126 (fixed, ADR 0134); the fixed build (`f3a34b1`, Desktop app run 51538509316) installed there over the old one after a normal Quit (24 December 2026): the same project done in two minutes, both tasks accepted and tried in the PC's own browser, $0.41; Put it back, Stop now (1.3 s) and going on after it, and a task paused at its budget all held; next: the owner tries it |
 
 - The timeline's **screen** is built as in the mock-up the owner was
   given a link to; they have not said yet whether it is right, so it may still change.
 - The owner asked to be asked again when real-Claude testing of Part 1 reaches USD 25; it stood at about
-  USD 15.8 on 2026-12-24.
+  USD 16.4 on 2026-12-24.
 - Left for Part 2. W4b: Home shows a second person's project of a shared store that Chat does not read.
   W7: "add a task for later: ..." keeps "For later:" in the title; an agent is told of a decision record it
   cannot open (it is kept in the app, not in the folder); a question's **Cancel task** names "the plan's other
