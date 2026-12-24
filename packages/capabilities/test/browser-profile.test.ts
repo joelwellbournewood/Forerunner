@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, Logger } from "@forerunner/platform";
 import type { BrowserContext } from "playwright";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import {
   AI_AGENT_UA_SUFFIX,
   BROWSER_EXECUTABLE_ENV,
@@ -11,10 +11,12 @@ import {
   DISABLE_FEATURES_ARG,
   FORERUNNER_DISABLED_FEATURES,
   HARDENING_ARGS,
+  installedBrowserPaths,
   launchAgentBrowser,
   PLAYWRIGHT_DISABLED_FEATURES,
   resolveChromiumExecutable,
   sandboxRefusalOf,
+  tryBrowsers,
 } from "../src/browser/profile.ts";
 import { navigationInterruptedRetry } from "../src/browser/session.ts";
 
@@ -306,5 +308,39 @@ describe("a navigation interrupted by the same page is tried once more (R-9)", (
       false,
     );
     expect(navigationInterruptedRetry("page.goto: net::ERR_ABORTED", url)).toBe(false);
+  });
+});
+
+describe("the browser that opens a task's pages in its review (ADR 0134)", () => {
+  // Live (2026-12-24): a computer with Chrome said "no Chromium, Edge or Chrome was found", since
+  // only Playwright's folder was looked at.
+  const nothing = mkdtempSync(join(tmpdir(), "fr-no-browsers-"));
+  afterAll(() => rmSync(nothing, { recursive: true, force: true }));
+
+  it("Windows: Edge first, wherever Program Files is; then Chrome, also one installed for this person only", () => {
+    const paths = installedBrowserPaths(
+      { "ProgramFiles(x86)": "D:\\P86", ProgramFiles: "D:\\P", LOCALAPPDATA: "D:\\L" },
+      "windows",
+    );
+    expect(paths[0]).toBe("D:\\P86\\Microsoft\\Edge\\Application\\msedge.exe");
+    expect(paths).toContain("D:\\P\\Google\\Chrome\\Application\\chrome.exe");
+    expect(paths).toContain("D:\\L\\Google\\Chrome\\Application\\chrome.exe");
+    expect(installedBrowserPaths({}, "windows")[0]).toBe(
+      "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    );
+  });
+
+  it("an executable the person named is the only one, also when it is not there", () => {
+    const env = { [BROWSER_EXECUTABLE_ENV]: join(nothing, "x") };
+    expect(tryBrowsers(env, () => true)).toEqual([]);
+  });
+
+  it("Playwright's own first where there is one, then every installed one, in order", () => {
+    const env = { PLAYWRIGHT_BROWSERS_PATH: nothing };
+    const own = resolveChromiumExecutable(env).ok ? 1 : 0;
+    const there = ["/usr/bin/google-chrome", "/usr/bin/chromium"];
+    const found = tryBrowsers(env, (x) => there.includes(x), "linux");
+    expect(found.slice(own).map((b) => b.executablePath)).toEqual(there);
+    expect(tryBrowsers(env, () => false)).toHaveLength(own);
   });
 });

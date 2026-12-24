@@ -64,6 +64,66 @@ export function pagesToTry(changedFiles: readonly string[], root: string | undef
   return [];
 }
 
+/** Words that speak of how a page looks by themselves. */
+const VIEW_WORDS =
+  /\b(?:browsers?|viewports?|responsive|screenshots?)\b|\b\d{3,4}[- ]?(?:px|pixels?)\b|\b(?:(?:smart)?phone|mobile|tablet|screen)[- ](?:width|size|screen|view|layout)s?\b/i;
+/** Words that do so where the text is about a page ("Collect the phone numbers" is not). */
+const SCREEN_WORDS =
+  /\b(?:(?:smart)?phones?(?!\s+(?:numbers?|fields?|calls?|valid\w*))|mobile|tablets?|screens?|narrow|layouts?|render(?:s|ed|ing)?)\b/i;
+const PAGE_WORDS = /\b(?:(?:web|home)?pages?|(?:web)?sites?|html|css)\b/i;
+
+/** Whether a task speaks of how a page looks or fits a screen (ADR 0134). */
+export function speaksOfPageView(text: string): boolean {
+  return VIEW_WORDS.test(text) || (PAGE_WORDS.test(text) && SCREEN_WORDS.test(text));
+}
+
+/** The pages of the folder a text names; one with a space in its name when it is quoted. */
+export function pagesNamed(text: string, root: string | undefined): string[] {
+  if (!root) return [];
+  const names = [
+    ...[...text.matchAll(/["'`“]([^"'`“”\n]{1,200}\.html?)["'`”]/gi)].map((m) => m[1] ?? ""),
+    ...(text.match(/[\p{L}\p{N}_][\p{L}\p{N}_./-]{0,200}\.html?(?![\p{L}\p{N}])/giu) ?? []),
+  ];
+  return [...new Set(names)]
+    .filter(
+      (p) =>
+        !p.split("/").some((s) => !s || s === "node_modules" || s.startsWith(".")) &&
+        underNeverPushed([p]).length === 0 &&
+        existsSync(join(root, ...p.split("/"))),
+    )
+    .slice(0, MAX_PAGES_TRIED);
+}
+
+/**
+ * The pages a review opens (ADR 0134): those the task names, those it changed, and, where it
+ * speaks of how a page looks and names none, `index.html` as well. A checking task writes only
+ * its report, which may itself be a page: the page it is about is opened too.
+ */
+export function pagesOfTask(
+  asked: string,
+  changedFiles: readonly string[],
+  root: string | undefined,
+): string[] {
+  const named = pagesNamed(asked, root);
+  const index =
+    !named.length && root && speaksOfPageView(asked) && existsSync(join(root, "index.html"))
+      ? ["index.html"]
+      : [];
+  return [...new Set([...named, ...index, ...pagesToTry(changedFiles, root)])];
+}
+
+/** The worker's brief, where its task speaks of how a page looks (ADR 0134). */
+export const PAGE_VIEW_LINE =
+  "Pages: there is no browser where you work and none can be installed: never try to install one, and never ask for one or for a task that sets one up. When this task is reviewed, Forerunner itself opens the project's HTML pages in a browser where it can, 1280 and 390 pixels wide, and measures whether they open without errors and scroll sideways. Check in the files what the files can show, and say so in your report.";
+
+/** The planner's rule on pages (ADR 0134). */
+export const PAGE_VIEW_RULE =
+  'When Forerunner reviews a task it opens the project\'s HTML pages in a browser itself where it can, 1280 and 390 pixels wide, and measures whether they open without errors and scroll sideways. Specialists have no browser: no criterion asks a specialist for a screenshot, a rendered page or a browser run, and no task sets a browser up. Say what the page must do ("index.html fits a screen 390 pixels wide without scrolling sideways").';
+
+/** The critic's line where the task speaks of how a page looks and none was opened. */
+export const PAGE_NOT_OPENED_LINE =
+  "no page of this task was opened in a browser, and nobody can supply that: judge how it looks from the files, say in the review that it was not seen, and never send the work back, or ask for a step, only because nobody rendered it";
+
 /**
  * Where the screenshots of a try are kept: `<data>/evidence/<task id>/<review key>/`. The
  * daemon reads them back for the task drawer (`GET /tasks/:id/evidence?file=`).

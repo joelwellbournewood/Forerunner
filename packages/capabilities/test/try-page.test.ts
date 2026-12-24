@@ -122,6 +122,22 @@ describe("the page try's browser (C-17, R-1)", () => {
     });
   });
 
+  it("nor in the next browser: the sandbox is the computer's (ADR 0134)", async () => {
+    const { root, out } = folder();
+    const l = launcher({ sandboxWorks: false });
+    const r = await tryPages({
+      root,
+      pages: ["index.html"],
+      outDir: out,
+      launch: l.launch,
+      requireBrowserSandbox: true,
+      browsers: () =>
+        ["edge", "chrome"].map((p) => ({ ok: true, executablePath: p, reason: "installed" })),
+    });
+    expect(l.calls).toHaveLength(1);
+    expect(r).toEqual({ unavailable: expect.stringContaining("with its own sandbox") });
+  });
+
   // R-sandbox's sibling: a launch that fails for another reason (a timeout) never drops the
   // sandbox for a light review, and a full review does not blame the sandbox for it.
   for (const requireBrowserSandbox of [false, true]) {
@@ -151,6 +167,32 @@ describe("the page try's browser (C-17, R-1)", () => {
       });
     });
   }
+
+  it("a browser that does not start is followed by the next one, which is then started first (ADR 0134)", async () => {
+    const { root, out } = folder();
+    const started: (string | undefined)[] = [];
+    const run = (works: string) =>
+      tryPages({
+        root,
+        pages: ["index.html"],
+        outDir: out,
+        widths: [1280],
+        browsers: () =>
+          ["edge", "chrome"].map((p) => ({ ok: true, executablePath: p, reason: "installed" })),
+        launch: async (o: LaunchOptions) => {
+          started.push(o.executablePath);
+          if (o.executablePath !== works) throw new Error("browserType.launch: closed by a policy");
+          return fakeBrowser();
+        },
+        serve: async () => ({ server: { close: (cb) => cb?.() }, origin: "http://127.0.0.1:1" }),
+      });
+    expect("tried" in (await run("chrome"))).toBe(true);
+    expect("tried" in (await run("chrome"))).toBe(true);
+    expect(started).toEqual(["edge", "chrome", "chrome"]);
+    expect(await run("none")).toEqual({
+      unavailable: "the browser did not start; the page was judged from its files",
+    });
+  });
 
   it("R-1: a folder that cannot be served leaves no browser running", async () => {
     const { root, out } = folder();

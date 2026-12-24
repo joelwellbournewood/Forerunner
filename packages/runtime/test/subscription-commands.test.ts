@@ -8,6 +8,7 @@ import { claudeCodeToolNames } from "../src/agent/cc-tools.ts";
 import type { QueryLike, SdkServerTool, SdkToolServerFactory } from "../src/agent/sdk.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
+import { PAGE_VIEW_LINE, PAGE_VIEW_RULE } from "../src/loop/try-it.ts";
 import { FakeSandbox } from "../src/sandbox/fake.ts";
 import type { SandboxReadiness } from "../src/sandbox/readiness.ts";
 import { needsOf } from "../src/session/credential-choice.ts";
@@ -138,11 +139,11 @@ async function world(opts: {
 
 type World = Awaited<ReturnType<typeof world>>;
 
-async function runTester({ rt, clock }: World) {
+async function runTester({ rt, clock }: World, title = "Check the page") {
   const project = await rt.store.project.insert({ name: "Reading evening", goal: "g", repos: [] });
   const task = await rt.store.task.insert({
     project_id: project.id,
-    title: "Check the page",
+    title,
     outcome: "the page matches the notes",
     acceptance_criteria: ["the page matches the notes"],
     risk_tier: 1,
@@ -275,6 +276,15 @@ describe("commands on a Claude subscription", () => {
     expect(w.opened).toEqual([]);
   });
 
+  it("a task on how a page looks is told that the review opens it; another task is not (ADR 0134)", async () => {
+    const w = await world({ dockerReady: true });
+    await runTester(w, "Check the page at phone width");
+    expect(w.calls.at(-1)?.prompt).toContain(PAGE_VIEW_LINE);
+    const other = await world({ dockerReady: true });
+    await runTester(other, "Check the page against the notes");
+    expect(other.calls.at(-1)?.prompt).not.toContain(PAGE_VIEW_LINE);
+  });
+
   it("Docker gone since the pick: nothing runs in the stand-in on this computer", async () => {
     const w = await world({ dockerReady: true, engine: "process" });
     await runTester(w);
@@ -293,5 +303,6 @@ describe("commands on a Claude subscription", () => {
     const system = w.provider.calls.at(-1)?.system ?? "";
     expect(system).not.toBe("");
     expect(system.includes(NO_COMMANDS_RULE)).toBe(told);
+    expect(system).toContain(PAGE_VIEW_RULE);
   });
 });

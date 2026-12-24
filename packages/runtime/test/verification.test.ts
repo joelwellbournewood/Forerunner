@@ -1,11 +1,20 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { NO_ACTION_GIVEN, SUBMIT_REVIEW_TOOL, type VerificationRecord } from "@forerunner/critic";
+import {
+  NO_ACTION_GIVEN,
+  PAGE_TRIED_LINE,
+  SUBMIT_REVIEW_TOOL,
+  type VerificationRecord,
+} from "@forerunner/critic";
 import { join, run } from "@forerunner/platform";
 import { toolReply } from "@forerunner/testenv";
 import { afterAll, describe, expect, it } from "vitest";
 import { verificationIn } from "../src/daemon/task-display.ts";
-import type { TryPagesRequest } from "../src/loop/try-it.ts";
+import {
+  PAGE_NOT_OPENED_LINE,
+  type TryPagesRequest,
+  type TryPagesResult,
+} from "../src/loop/try-it.ts";
 import { HOW_WORK_IS_CHECKED, outcomeCriterion, reviewTierOf } from "../src/loop/verification.ts";
 import type { ModelRequest } from "../src/provider/types.ts";
 import { FakeSandbox } from "../src/sandbox/fake.ts";
@@ -336,6 +345,66 @@ describe("verification: nothing is Done without the right check", () => {
     expect(v?.tried[0]).toMatchObject({ target: "index.html", ok: true });
     expect(v?.tried[0]?.screenshots?.[0]?.file).toMatch(/\/index-1280\.png$/);
     await w.close();
+  });
+
+  it("a task that only checks a page has it opened too; without a browser the critic is told that nobody can render it (ADR 0134)", async () => {
+    const root = taskFolder({ "index.html": "<h1>Reading evening</h1>", "report.md": "ok" });
+    const asked: string[][] = [];
+    const run = async (answer: TryPagesResult) => {
+      const w = await loopWorld({
+        replies: [submitReply({ grade: 90 }), closingReply()],
+        critic: {
+          tryIt: {
+            tryPages: async (req) => {
+              asked.push(req.pages);
+              return answer;
+            },
+          },
+        },
+      });
+      await w.addTask("Check the page against the notes and at phone width");
+      await w.start(w.runner(doneExecutor(w, { worktree: root, changedFiles: ["report.md"] })));
+      const sent = JSON.stringify(reviewCalls(w)[0]?.request.messages);
+      await w.close();
+      return sent;
+    };
+    const seen = await run({
+      tried: [
+        {
+          what: "opened index.html in a browser, 1280 and 390 pixels wide",
+          target: "index.html",
+          ok: true,
+          output: "390 pixels wide: the page fits, nothing scrolls sideways",
+        },
+      ],
+    });
+    expect(seen).toContain("390 pixels wide: the page fits, nothing scrolls sideways");
+    expect(seen).toContain(PAGE_TRIED_LINE);
+    expect(seen).not.toContain(PAGE_NOT_OPENED_LINE);
+    const none = await run({ unavailable: "no Chromium, Edge or Chrome was found" });
+    expect(none).toContain(PAGE_NOT_OPENED_LINE);
+    expect(none).not.toContain(PAGE_TRIED_LINE);
+    expect(asked).toEqual([["index.html"], ["index.html"]]);
+  });
+
+  it("a page only a server draws is not opened, and the critic is not told that its look is settled (ADR 0134)", async () => {
+    const root = taskFolder({ "app.py": "print('x')" });
+    const w = await loopWorld({
+      replies: [submitReply({ grade: 90 }), closingReply()],
+      critic: {
+        tryIt: {
+          tryPages: async () => {
+            throw new Error("no page to open");
+          },
+        },
+      },
+    });
+    await w.addTask("The page fits a phone screen");
+    await w.start(w.runner(doneExecutor(w, { worktree: root, changedFiles: ["app.py"] })));
+    const sent = JSON.stringify(reviewCalls(w)[0]?.request.messages);
+    await w.close();
+    expect(sent).toContain(PAGE_NOT_OPENED_LINE);
+    expect(sent).not.toContain(PAGE_TRIED_LINE);
   });
 
   it("a page that throws when it is opened is sent back whatever the model said; without a browser the review says the page was not tried", async () => {

@@ -78,6 +78,7 @@ import {
   tierForAttempt,
 } from "../loop/ports.ts";
 import { linkedFolderOf } from "../loop/project-folder.ts";
+import { PAGE_VIEW_LINE, speaksOfPageView } from "../loop/try-it.ts";
 import {
   HOW_WORK_IS_CHECKED,
   outcomeCriterion,
@@ -1656,6 +1657,14 @@ export class LoopTaskExecutor implements TaskExecutor {
       !!this.deps.sandbox &&
       (await this.sdkDeps().sandboxCommands?.()) === true;
     if (wantsCommands) webLines.push(servedCommands ? SDK_COMMANDS_LINE : SDK_NO_COMMANDS_LINE);
+    // ADR 0134: with host commands on the person's own browser may be there, and a specialist
+    // of the loop driver may have the browser tools.
+    const taskText = [task.title, task.outcome, ...task.acceptance_criteria].join("\n");
+    const mayBrowse =
+      choice.driver === "sdk"
+        ? !!this.sdkDeps().hostCommands
+        : spec.allowedTools.some((t) => t.startsWith("browser_"));
+    if (speaksOfPageView(taskText) && !mayBrowse) webLines.push(PAGE_VIEW_LINE);
     // U-022: every specialist on the loop driver may ask the person (`ask_person`, when the
     // composition registered it); the SDK path has no bridge for the runtime's own tools, so
     // there the brief asks for a "Questions for the person:" list instead.
@@ -3777,7 +3786,7 @@ export class LoopTaskExecutor implements TaskExecutor {
 
 /** What a subscription's run is told of its commands (its brief's rules). */
 export const SDK_COMMANDS_LINE =
-  'Commands: run them with the run_command tool (an argv array, no shell, for example ["node","--test"]); it runs in a Linux container that holds this project\'s folder. Bash and PowerShell are not offered and nobody can switch them on for you: never ask for them.';
+  'Commands: run them with the run_command tool (an argv array, no shell, for example ["node","--test"]); it runs in a Linux container that shows this project\'s folder as /work. Your file tools (Read, Write, Edit, Glob) use the folder\'s own path, never /work. Bash and PowerShell are not offered and nobody can switch them on for you: never ask for them.';
 export const SDK_NO_COMMANDS_LINE =
   "Commands: none can run here, and the person cannot switch them on for this task: never ask for Bash, PowerShell or any other tool. Check by reading the files, and say in your report which checks you made by reading and which could not run.";
 

@@ -12,7 +12,7 @@ import {
   stripAnsi,
 } from "@forerunner/platform";
 import { type Browser, chromium, type LaunchOptions } from "playwright";
-import { resolveChromiumExecutable, sandboxRefusalOf } from "./profile.ts";
+import { type ChromiumProbe, sandboxRefusalOf, tryBrowsers } from "./profile.ts";
 
 /**
  * "Try it" for a page (ADR 0104, the owner's decision of 2026-11-01: work a person will use is
@@ -69,6 +69,8 @@ export interface TryPagesOptions {
   requireBrowserSandbox?: boolean;
   /** How the browser is started; default Playwright's `chromium.launch`. Tests hand in one. */
   launch?: (opts: LaunchOptions) => Promise<Browser>;
+  /** The browsers to start, in order; default `tryBrowsers`. Tests hand in some. */
+  browsers?: (env: NodeJS.ProcessEnv) => ChromiumProbe[];
   /** How the folder is served; default a loopback server on a random port. Tests hand in one. */
   serve?: (root: string) => Promise<{ server: ServedFolder; origin: string }>;
 }
@@ -90,6 +92,59 @@ export const TRY_WIDTHS: readonly number[] = [1280, 390];
 const DEFAULT_TIMEOUT_MS = 20_000;
 /** The page's visible text, evaluated in the page (a string: this package has no DOM types). */
 const BODY_TEXT_SCRIPT = "document.body ? document.body.innerText : ''";
+/**
+ * How wide the page's content is beside its window, whether a person can scroll to it (the
+ * `overflow-x` of `html`, else of `body`, is the window's), and the first large box that cuts
+ * its own content off. A page without a viewport meta tag is laid out wider only on a real
+ * phone, so the tag is looked for as well.
+ */
+const FIT_SCRIPT = `(() => {
+  const h = document.documentElement, b = document.body;
+  const ox = (e) => getComputedStyle(e).overflowX;
+  const cuts = (v) => v === "hidden" || v === "clip";
+  const win = h.clientWidth;
+  const own = b && ox(h) !== "visible" && ox(b) !== "visible";
+  const page = Math.max(h.scrollWidth, b ? b.scrollWidth : 0);
+  const held = !(
+    (h.scrollWidth > win + 1 && !cuts(ox(h) !== "visible" || !b ? ox(h) : ox(b))) ||
+    (own && b.scrollWidth > b.clientWidth + 1 && !cuts(ox(b)))
+  );
+  let box = null;
+  for (const e of b ? b.querySelectorAll("*") : []) {
+    if (e.clientWidth >= win / 2 && e.scrollWidth > e.clientWidth + 1 && cuts(ox(e))) {
+      box = { name: e.tagName.toLowerCase() + (e.id ? "#" + e.id : ""), content: e.scrollWidth, width: e.clientWidth };
+      break;
+    }
+  }
+  return { page, window: win, held, box, viewport: !!document.querySelector("meta[name=viewport]") };
+})()`;
+
+interface PageFit {
+  page: number;
+  window: number;
+  held: boolean;
+  box: { name: string; content: number; width: number } | null;
+  viewport: boolean;
+}
+
+/** The evidence's line on how a page fits a window of this width. */
+function fitLine(width: number, fit: PageFit): string {
+  const wide = fit.page > fit.window + 1;
+  const parts = [
+    !wide
+      ? "the page fits, nothing scrolls sideways"
+      : fit.held
+        ? `nothing scrolls sideways, but content reaches ${fit.page} pixels and is cut off at the window's edge (a closed side menu may be meant, cut-off text is not)`
+        : `the page is ${fit.page} pixels wide and scrolls sideways`,
+  ];
+  if (fit.box)
+    parts.push(
+      `<${fit.box.name.slice(0, 60)}> is ${fit.box.width} pixels wide and cuts off its content of ${fit.box.content}`,
+    );
+  if (width < 800 && !fit.viewport)
+    parts.push("it has no viewport meta tag, so a real phone shows it small");
+  return `${width} pixels wide: ${parts.join("; ")}`;
+}
 /** Text a person sees, as evidence: at most this many characters. */
 const TEXT_SEEN_CHARS = 500;
 
@@ -153,10 +208,30 @@ export async function tryPages(opts: TryPagesOptions): Promise<TryPagesOutcome> 
   const owned = !browser;
   let unsandboxed: string | null = null;
   if (!browser) {
-    const probe = resolveChromiumExecutable(opts.env ?? process.env);
-    if (!probe.ok) return { unavailable: "no Chromium, Edge or Chrome was found on this computer" };
-    const started = await launchBrowser(opts, probe.executablePath, logger);
-    if ("unavailable" in started) return started;
+    const found = (opts.browsers ?? tryBrowsers)(opts.env ?? process.env);
+    // The one that started last time first: a browser that cannot start may take a minute to say so.
+    found.sort(
+      (a, b) =>
+        Number(b.executablePath === startedLast?.path) -
+        Number(a.executablePath === startedLast?.path),
+    );
+    let started: Awaited<ReturnType<typeof launchBrowser>> = {
+      unavailable: "no Chromium, Edge or Chrome was found on this computer",
+    };
+    for (const probe of found) {
+      if (opts.signal?.aborted) break;
+      const next = await launchBrowser(opts, probe.executablePath, logger);
+      if ("browser" in next) {
+        started = next;
+        startedLast = { path: probe.executablePath };
+        break;
+      }
+      // The first one's reason is the person's usual browser's.
+      if (probe === found[0]) started = next;
+      // A sandbox that cannot start is the computer's, not this browser's: no other one is opened.
+      if (next.sandboxRefused) return { unavailable: next.unavailable };
+    }
+    if ("unavailable" in started) return { unavailable: started.unavailable };
     browser = started.browser;
     unsandboxed = started.unsandboxed;
     if (unsandboxed) logger.warn("page try without the browser's sandbox", { why: unsandboxed });
@@ -209,7 +284,10 @@ async function launchBrowser(
   opts: TryPagesOptions,
   executablePath: string | undefined,
   logger: Logger,
-): Promise<{ browser: Browser; unsandboxed: string | null } | { unavailable: string }> {
+): Promise<
+  | { browser: Browser; unsandboxed: string | null }
+  | { unavailable: string; sandboxRefused?: boolean }
+> {
   const launch = opts.launch ?? ((o: LaunchOptions) => chromium.launch(o));
   const base: LaunchOptions = {
     headless: true,
@@ -231,6 +309,7 @@ async function launchBrowser(
     if (why === null) return didNotStart(e);
     if (opts.requireBrowserSandbox)
       return {
+        sandboxRefused: true,
         unavailable: `the browser could not start with its own sandbox on this computer (${why}), and a page of a full-review task is only opened with it`,
       };
     try {
@@ -240,6 +319,9 @@ async function launchBrowser(
     }
   }
 }
+
+/** The browser that started last in this process. */
+let startedLast: { path: string | undefined } | null = null;
 
 /** How long the browser has to start before a page try gives up on it. */
 export const BROWSER_START_TIMEOUT_MS = 60_000;
@@ -278,6 +360,7 @@ async function tryOne(
   let opened = true;
   let openProblem = "";
   const screenshots: PageTry["screenshots"] = [];
+  const fits: string[] = [];
   const name = safeSegment(target.replace(/\.[^./]+$/, "").replace(/[\\/]/g, "-"), "page");
   for (const width of widths) {
     const context = await browser.newContext({
@@ -336,6 +419,8 @@ async function tryOne(
             .replace(/\s+/g, " ")
             .trim()
             .slice(0, TEXT_SEEN_CHARS);
+        const fit = (await page.evaluate(FIT_SCRIPT).catch(() => null)) as PageFit | null;
+        if (typeof fit?.page === "number") fits.push(fitLine(width, fit));
         const file = `${name}-${width}.png`;
         try {
           await page.screenshot({
@@ -366,6 +451,7 @@ async function tryOne(
     `${opened ? "opened" : "tried to open"} ${target} at ${widths.join(" and ")} pixels wide, the network off`,
     ...(title ? [`title: ${title}`] : opened ? ["title: (none)"] : []),
     ...(opened ? [`text seen: ${seen || "(no text)"}`] : []),
+    ...fits,
     ...problems.map((p) => `problem: ${p}`),
     ...(blocked.size
       ? [
