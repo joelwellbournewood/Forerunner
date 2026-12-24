@@ -841,7 +841,7 @@ describe("helpers-core: a coder's helper on the subscription, through Claude Cod
     expect(events.filter((e) => e.type === HELPER_FINISHED_EVENT).map((e) => e.payload)).toEqual([
       expect.objectContaining({
         ended: "finished",
-        noChecks: "could not run checks here: Claude Code may not run commands on this computer",
+        noChecks: "could not run checks here: the Docker sandbox is not ready on this computer",
       }),
     ]);
     const told = String(
@@ -849,7 +849,7 @@ describe("helpers-core: a coder's helper on the subscription, through Claude Cod
         .updatedMCPToolOutput,
     );
     expect(told).toContain(
-      "It could not run checks here: Claude Code may not run commands on this computer.",
+      "It could not run checks here: the Docker sandbox is not ready on this computer.",
     );
     // Nothing reached the coder's folder; nothing of the helper's is left on disk.
     expect(cc.seen.after).toEqual(cc.seen.before);

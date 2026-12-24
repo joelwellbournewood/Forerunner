@@ -57,9 +57,10 @@ export function needsOf(input: NeedsInput): TaskNeeds {
   if (t.includes(CC_WEB_FETCH) || t.includes(WEB_FETCH_TOOL)) hard.push("webRead");
   if (t.includes(CC_WEB_SEARCH)) hard.push("webSearch");
   if (input.task && !input.answered && needsPersonsAnswers(input.task)) hard.push("askPerson");
-  if (t.includes(CC_BASH) || t.includes(RUN_COMMAND_TOOL))
-    (input.codeCommands === "api_key" ? hard : better).push("commands");
-  return { hard, better };
+  const commands = t.includes(CC_BASH) || t.includes(RUN_COMMAND_TOOL);
+  const onKey = commands && input.codeCommands === "api_key";
+  if (commands) (onKey ? hard : better).push("commands");
+  return { hard, better, ...(onKey ? { commandsOnKey: true } : {}) };
 }
 
 /**
@@ -228,7 +229,14 @@ export function abilityTable(
               ? "Yes, in a separate folder; a full review waits for Docker"
               : "Yes, in the sandbox",
           ),
-          cell(sub.commands, sub.commands ? "Yes, outside the sandbox" : "No"),
+          cell(
+            sub.commands,
+            facts.hostCommands
+              ? "Yes, outside the sandbox"
+              : sub.commands
+                ? "Yes, in the sandbox"
+                : "No: that needs Docker",
+          ),
         ],
       },
       {

@@ -48122,6 +48122,56 @@
       "cacheRead": 8721,
       "cacheWrite": 1102,
       "usd": 0.007873
+    },
+    {
+      "date": "2026-12-23",
+      "run": "2026-12-23T09:53:05.480Z",
+      "model": "claude-haiku-5-5",
+      "tokensIn": 2225,
+      "tokensOut": 402,
+      "cacheRead": 0,
+      "cacheWrite": 18068,
+      "usd": 0.002682
+    },
+    {
+      "date": "2026-12-23",
+      "run": "2026-12-23T09:53:05.480Z",
+      "model": "claude-haiku-5-5",
+      "tokensIn": 2,
+      "tokensOut": 489,
+      "cacheRead": 18068,
+      "cacheWrite": 2467,
+      "usd": 0.000734
+    },
+    {
+      "date": "2026-12-23",
+      "run": "2026-12-23T09:53:05.480Z",
+      "model": "claude-haiku-5-5",
+      "tokensIn": 2,
+      "tokensOut": 301,
+      "cacheRead": 20535,
+      "cacheWrite": 377,
+      "usd": 0.000403
+    },
+    {
+      "date": "2026-12-23",
+      "run": "2026-12-23T09:53:05.480Z",
+      "model": "claude-haiku-5-5",
+      "tokensIn": 1919,
+      "tokensOut": 382,
+      "cacheRead": 18068,
+      "cacheWrite": 158,
+      "usd": 0.000583
+    },
+    {
+      "date": "2026-12-23",
+      "run": "2026-12-23T09:53:05.480Z",
+      "model": "claude-haiku-5-5",
+      "tokensIn": 2,
+      "tokensOut": 52,
+      "cacheRead": 18226,
+      "cacheWrite": 2197,
+      "usd": 0.000483
     }
   ]
 }

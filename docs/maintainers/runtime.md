@@ -7630,7 +7630,11 @@ group's skipped sources). `capabilitiesOf` is the one place 'web-search' and 'si
 their kind: the API key reads pages when the page reader is on, searches once `keySearch` is on,
 runs commands (in the sandbox), asks the person; the subscription reads pages and searches
 wherever the page reader is registered (`subscriptionPages`, composed as `webFetchOn`, 'sites'),
-runs commands only with host commands, never asks. Its inputs are
+runs commands in the Docker sandbox while it is ready (ADR 0133: `run_command` through the SDK's tool
+server on the run's own lease, `SdkExecutorDeps.sandboxCommands`; never the process stand-in) or with
+host commands, never asks. Without either the run's brief carries `SDK_NO_COMMANDS_LINE` and the
+planner `NO_COMMANDS_RULE` (`IntakeDeps.commandsRun`: the credential tasks go to first); tests:
+`subscription-commands.test.ts`. Its inputs are
 `ChooserFacts` (`RuntimeApp.chooser.facts()`, composed from `webFetchOn`, `sdkHostCommands` and the
 sandbox's readiness; `ComposeOptions.billing.facts` is the test seam). The pick's reason (the
 `billing.pick` audit row) ends with "chooser: only api_key meets webRead (first choice
@@ -15716,8 +15720,8 @@ sandbox"; a tier-2 task whose engine went away after the plan is not put back to
 Claude Code, the coder's `mcpServers.forerunner` read as handed (`type` `sdk`, `timeout` 20
 minutes) and a coder without host commands asking for `run_command` and `cc:Bash` (neither in
 the helper's options nor its tool server, a forged Bash denied by its hooks,
-`HELPER_NO_HOST_COMMANDS_LINE` in its brief, "could not run checks here: Claude Code may not
-run commands on this computer" on `helper.finished` and in the coder's answer).
+`HELPER_NO_HOST_COMMANDS_LINE` in its brief, "could not run checks here: the Docker sandbox
+is not ready on this computer" on `helper.finished` and in the coder's answer).
 `helpers-container.integration.test.ts` runs a helper's `run_command` in a real container
 through the daemon's `DetectingSandboxPort` (`buildpack-deps:bookworm-scm`, Debian with git,
 pulled on demand; skipped visibly with the reason without an engine or the image, so it runs

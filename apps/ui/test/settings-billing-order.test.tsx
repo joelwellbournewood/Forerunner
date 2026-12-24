@@ -125,7 +125,7 @@ describe("Settings: the person's Claude credentials (U-078; d1109-cred-screens)"
       ["Read web pages", "Yes", "Yes"],
       // Anthropic's web search on the API key ('web-search', the owner's decision of 2026-11-02).
       ["Search the web", "Yes", "Yes"],
-      ["Run commands (its tests)", "Yes, in the sandbox", "No"],
+      ["Run commands (its tests)", "Yes, in the sandbox", "No: that needs Docker"],
       ["Ask you while it works", "Yes", "No: it lists its questions in its report"],
       ["What it costs", "Money per use", "Your plan's limits, no money per use"],
     ]);

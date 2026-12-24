@@ -218,7 +218,7 @@ export interface HelperLate {
 /** The finished event's words for "could not run checks here" (HL-5, HL-7). */
 export const NO_CHECKS_NO_CONTAINER = "could not run checks here: no container sandbox";
 export const NO_CHECKS_NO_HOST_COMMANDS =
-  "could not run checks here: Claude Code may not run commands on this computer";
+  "could not run checks here: the Docker sandbox is not ready on this computer";
 
 /** One helper run as the executor drives it, on the parent's own driver and source. */
 export interface HelperDriveRequest {

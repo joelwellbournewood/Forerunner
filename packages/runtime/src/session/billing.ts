@@ -173,6 +173,8 @@ export interface TaskNeeds {
   hard: readonly TaskNeed[];
   /** What only makes the work better: the person's order decides; the words say what is lost. */
   better: readonly TaskNeed[];
+  /** "Code tasks that need commands: the API key": only the key counts as running commands. */
+  commandsOnKey?: boolean;
 }
 
 /** What one credential can do on this install (`capabilitiesOf`, `wiring/billing-pick.ts`). */

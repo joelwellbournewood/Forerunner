@@ -691,7 +691,7 @@ export const SETTINGS: SettingView[] = [
     scopeId: "human_alice",
     value: "first_choice",
     description:
-      "Your first choice anyway (on a Claude subscription they cannot run commands, so their own tests do not run), or the API key, which runs them in the sandbox and costs money",
+      "Your first choice anyway (on a Claude subscription they run commands only while Docker is ready), or the API key, which runs them in the sandbox and costs money",
     risk: "medium",
   },
   {

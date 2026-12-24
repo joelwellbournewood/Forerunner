@@ -500,7 +500,9 @@ export class SdkAgentDriver {
               message:
                 t === "WebSearch"
                   ? "Claude Code did not offer web search on this run, so research cannot search here"
-                  : "Claude Code did not load Forerunner's page reader on this run, so research cannot read web pages here",
+                  : t.endsWith("__run_command")
+                    ? "Claude Code did not load Forerunner's command tool on this run, so no command can run"
+                    : "Claude Code did not load Forerunner's page reader on this run, so research cannot read web pages here",
             });
       }
       if (type === "stream_event") {
@@ -1104,10 +1106,12 @@ export class SdkAgentDriver {
       const useId = String(input.tool_use_id ?? "");
       const modelInput = rawInputs.has(useId) ? rawInputs.get(useId) : input.tool_input;
       rawInputs.delete(useId);
+      // A served command's result is recorded as it reads ("exit 1 ..."), which `ranCommands` finds.
       const raw =
         typeof input.tool_response === "string"
           ? input.tool_response
-          : JSON.stringify(input.tool_response ?? "");
+          : ((servedToolOf(toolName) === "run_command" ? mcpText(input.tool_response) : null) ??
+            JSON.stringify(input.tool_response ?? ""));
       const toolInput = input.tool_input as { url?: string; file_path?: string; path?: string };
       // What came from outside the run is data (spec S.2): a page or search result (Forerunner's
       // page reader through the tool server too, 'sites'), and a repository file the subprocess
@@ -1411,6 +1415,16 @@ export function webSearchInputFor(
   return { input: all.length ? { ...base, blocked_domains: all } : base };
 }
 
+/** The text of an MCP tool's answer (its content blocks, bare or under `content`), else null. */
+function mcpText(response: unknown): string | null {
+  const blocks = Array.isArray(response)
+    ? response
+    : (response as { content?: unknown } | null | undefined)?.content;
+  if (!Array.isArray(blocks)) return null;
+  const texts = blocks.map((b) => (b as { text?: unknown } | null)?.text);
+  return texts.length && texts.every((t) => typeof t === "string") ? texts.join("\n") : null;
+}
+
 /** A tool spec as the SDK's tool server offers it: the handler runs it with the run's context. */
 function serverToolOf(
   spec: ToolSpec,
@@ -1431,7 +1445,10 @@ function serverToolOf(
         else origins?.delete(spec.name);
         return {
           content: [{ type: "text", text: r.content }],
-          ...(r.isError ? { isError: true } : {}),
+          // Claude Code reports a result marked as an error to PostToolUseFailure, where its text is
+          // neither recorded, scrubbed nor wrapped: a command that ended with exit 1 says so in
+          // its text and goes the way of every result.
+          ...(r.isError && spec.name !== "run_command" ? { isError: true } : {}),
         };
       } catch (e) {
         return { content: [{ type: "text", text: errorMessage(e) }], isError: true };

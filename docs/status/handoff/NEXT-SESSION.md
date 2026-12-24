@@ -494,12 +494,12 @@ faults (W7), the full Windows check) starts once the owner has tried Part 1.
 | 5b. The Timeline screen (W3b; ADR 0129 items 10 to 16, U-123) | done, in the commit that adds this line: an independent review (14 faults, all fixed) |
 | 6a. The installable build, tried on Linux with the real Claude (ADR 0132, U-124) | tried on `daffc49`: 15 faults, 13 fixed in the commit that adds this line, one was the test screen's, one left for W7; the review of the fixes found 14 more, all fixed |
 | 6b. The build with those fixes, once more on Linux with the real Claude | tried on `53649de`: all of it held; one fault in Chat's words, fixed in the commit that adds this line |
-| 6c. The build on the owner's PC, then the owner tries it | next |
+| 6c. The build on the owner's PC, then the owner tries it | the owner had the old 1.0.4 and its data deleted; the installer of `2700a40` (Desktop app run 51460307233) is installed in `C:\Program Files\Forerunner`, starts and answers without an error (24 December 2026); the owner did the setup; the agent's first project there, driven in the real window, found U-125 (fixed, ADR 0133); next: the fixed build on the PC, the same project again |
 
 - The timeline's **screen** is built as in the mock-up the owner was
   given a link to; they have not said yet whether it is right, so it may still change.
 - The owner asked to be asked again when real-Claude testing of Part 1 reaches USD 25; it stood at about
-  USD 13.1 on 2026-12-23.
+  USD 14.0 on 2026-12-24.
 - Left for Part 2. W4b: Home shows a second person's project of a shared store that Chat does not read.
   W7: "add a task for later: ..." keeps "For later:" in the title; an agent is told of a decision record it
   cannot open (it is kept in the app, not in the folder); a question's **Cancel task** names "the plan's other
@@ -509,7 +509,9 @@ faults (W7), the full Windows check) starts once the owner has tried Part 1.
   one; estimates are weak ("about $0.03" for work that took $0.09; on 33 real tasks a new project's first plan
   was 3.9 times too high in the median, and tasks added in Chat too low); the coder puts a test file
   beside a website's pages (a prompt change, so it needs the evals); Costs counts a run that was paused
-  or cut by a crash as "not accepted"; the Timeline of a one-day project shows no hours. For the owner: under automatic merging
+  or cut by a crash as "not accepted"; the Timeline of a one-day project shows no hours. A suggestion to change a task stays in the
+  Inbox after that task is cancelled; Chat says it asks before it cancels, but answers a waiting question's card
+  with its Cancel at once when told to (as the button does). For the owner: under automatic merging
   Forerunner's own docs pull requests and the ones of "Take this work out" still wait for a press; the
   plan-approved docs could join by themselves too.
 
