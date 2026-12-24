@@ -281,6 +281,11 @@ export const ENTITIES: Record<string, EntityDef> = {
         "The task an agent does by hand to take this one's work out, where git cannot (migration 0020); NULL for none. Written without a new `version` (`task.setTakenOutBy`).",
         { nullable: true },
       ),
+      json(
+        "files",
+        "The files and folders the task is expected to change, as its plan named them (migration 0021, ADR 0136): two tasks work side by side only when both name theirs and share none; NULL when nobody said.",
+        { nullable: true },
+      ),
     ],
     indexes: [
       { columns: ["project_id", "status"] },

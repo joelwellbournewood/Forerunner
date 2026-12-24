@@ -10,6 +10,8 @@
  * same weight: about 80 lines for a session of three tasks, with event type names, markdown cut
  * mid-word and the notification channels that were not set up.
  */
+import { TASK_CLASH_EVENT } from "../session/beside.ts";
+
 export type EventAudience = "person" | "detail";
 
 /**
@@ -140,6 +142,7 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   LATE_COST_EVENT,
   ...HELPER_EVENT_TYPES,
   "task.files",
+  TASK_CLASH_EVENT,
   "task.finished",
   "task.retrying",
   "task.sandbox_waiting",

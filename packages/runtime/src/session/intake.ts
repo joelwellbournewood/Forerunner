@@ -2787,7 +2787,7 @@ export class IntakeService {
       '{ "plan": { "reason": string, "milestones": [ { "name": string, "successCriteria": [string],',
       '  "targetDate": "YYYY-MM-DD" | null, "tasks": [ { "key": string, "title": string, "outcome": string,',
       '  "acceptanceCriteria": [string], "priority": "low" | "medium" | "high", "dependsOn": [key],',
-      '  "specialist": string?, "riskTier": 0-3?, "budgetUsdMicro": int? } ] } ], "tasks": [] },',
+      '  "files": [path], "specialist": string?, "riskTier": 0-3?, "budgetUsdMicro": int? } ] } ], "tasks": [] },',
       planOnly
         ? '  "firstSession": { "summary": string,'
         : '  "docs": { "<path>": "<markdown>" }, "firstSession": { "summary": string,',
@@ -2822,6 +2822,10 @@ export class IntakeService {
       "the project itself sends or gives its own people (a newsletter to subscribers) is the work,",
       "not such content; and a change from the person that drops that task, or says they have",
       "nothing to give, wins.",
+      "files names every file or folder the task creates or changes, as a path in the project (a",
+      "folder when you cannot name its files yet). Forerunner runs two tasks at the same time only",
+      "when neither depends on the other and their files differ, so name a dependency only when a",
+      "task needs the other's result, and give each task files of its own where the work allows it.",
       "Specialists write files and run commands in the project's folder; Forerunner commits each",
       "task's changes itself (and opens the pull request when the project has a repository). An",
       "outcome or a criterion never asks a specialist to commit, push or open a pull request:",

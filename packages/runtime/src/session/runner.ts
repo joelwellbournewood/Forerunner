@@ -145,6 +145,13 @@ import type { SchemaSyncPort } from "../update/sync.ts";
 import { pausedSessionOf } from "../wiring/session-ports.ts";
 import { decisionSentence, plainRows } from "../wiring/state-ports.ts";
 import {
+  clashLine,
+  mayWorkBeside,
+  SIDE_BY_SIDE_MAX,
+  sideBySideOf,
+  TASK_CLASH_EVENT,
+} from "./beside.ts";
+import {
   BILLING_BACK_EVENT,
   BILLING_FALLBACK_EVENT,
   BILLING_SWITCH_EVENT,
@@ -196,6 +203,7 @@ import {
   fileFailedTaskCard,
   fileReviewFailedRequest,
 } from "./findings.ts";
+import { Floor } from "./floor.ts";
 import {
   GITHUB_WAIT_EVENT,
   GITHUB_WAIT_REASON,
@@ -2124,7 +2132,11 @@ export class SessionRunner {
     /** Promised tasks a step added before them took out of the promise (D7). */
     const leftPromise = new Set<string>();
     /** The run in flight and what the session had spent when it began (its remaining estimate). */
-    let inFlight: { taskId: string; spentAtStart: number } | null = null;
+    /**
+     * The tasks this session claimed and works on, with what was spent when each began. `beside`:
+     * another one worked meanwhile, so what the session spent since is not all this one's.
+     */
+    const inFlight = new Map<string, { spentAtStart: number; booked: number; shared: boolean }>();
     // w8-status-read: the last read of GitHub's status this session, what its briefs were told was
     // merged (the merged-since mark moves there at the end), and whether a failed read was said.
     let githubRead: StatusRead | null = null;
@@ -2277,7 +2289,7 @@ export class SessionRunner {
     /** Who stopped the session from outside its run (Stop now, Stop all, Quit), if anyone. */
     let personStop: PersonStop | null = null;
     /** The task whose run is going now, for the stop line. */
-    let runningTask: { id: string; title: string } | null = null;
+    const running = new Map<string, { id: string; title: string }>();
     const heldClaims = new Set<string>();
 
     // Some transitions (in_review, done) clear the claim themselves; release only what we still hold.
@@ -3010,8 +3022,9 @@ export class SessionRunner {
             // this session will not take again holds none.
             if (!open.has(id) || notAgain.has(id)) continue;
             const est = joined.get(id) ?? ownEstimate.get(id) ?? 0;
-            sum +=
-              inFlight?.taskId === id ? Math.max(0, est - (spentNow - inFlight.spentAtStart)) : est;
+            const now = inFlight.get(id);
+            const used = now ? (now.shared ? now.booked : spentNow - now.spentAtStart) : 0;
+            sum += Math.max(0, est - used);
           }
           return sum;
         };
@@ -3566,1906 +3579,2119 @@ export class SessionRunner {
           }
           return true;
         };
-        for (;;) {
-          if (controller.signal.aborted) throw new ForerunnerError("killed", "session stopped");
-          // w8-status-write: the task boundary; a task that ended leaves Working on now.
-          if (project) this.deps.statusBoard?.taskBoundary(project.id);
-          budget.checkWallClock(clock.now());
-          // d1109-selftasks-run: the task boundary; after a change the session plans again.
-          if (await checkTaskList()) {
-            queue.length = 0;
-            continue;
+        /**
+         * Tasks side by side (ADR 0136). `atWork`: the tasks whose agents work now; `apart`: each
+         * in a copy of the folder, so others may join it. A lane takes one task after another; the
+         * first is the session as it was, others start when a second task may join and end when
+         * nothing is left for them.
+         */
+        const floor = new Floor();
+        const atWork = new Map<string, { row: TaskRow; apart: boolean }>();
+        /** Tasks whose work met another's on the same lines: each runs once more, alone. */
+        const alone = new Set<string>();
+        /** A lane ended the session (its work is done, a stop, a limit): no lane starts more. */
+        let ending = false;
+        const lanes: Promise<void>[] = [];
+        /** The project's tasks, for what each needs; and whether more than one may work at all. */
+        const sideBySide = async () => {
+          if (!project || handover || !this.deps.executor.canWorkBeside) return null;
+          const max = sideBySideOf((await store.project.get(project.id))?.settings);
+          if (max < 2) return null;
+          const rows = await store.task.forProject(project.id, {}, { limit: 10_000 });
+          return { max, all: new Map(rows.map((t) => [t.id, t])) };
+        };
+        const canBeside = async (row: TaskRow) =>
+          !alone.has(row.id) &&
+          row.status !== "in_review" &&
+          ((await this.deps.executor.canWorkBeside?.(row).catch(() => false)) ?? false);
+        /** What the tasks at work may still spend of their estimates. */
+        const heldByOthers = () =>
+          [...inFlight].reduce(
+            (sum, [id, f]) =>
+              atWork.has(id)
+                ? sum + Math.max(0, (joined.get(id) ?? ownEstimate.get(id) ?? 0) - f.booked)
+                : sum,
+            0,
+          );
+        /** The place in the queue of the next task that may work beside those at work; -1: none. */
+        const nextBeside = async (): Promise<number> => {
+          if ([...atWork.values()].some((w) => !w.apart)) return -1;
+          if (await takesNothingNew()) return -1;
+          const now = await sideBySide();
+          if (!now || atWork.size >= now.max) return -1;
+          if (queue.length === 0) queue.push(...(await replan()));
+          await this.frontFirst(queue);
+          const others = [...atWork.values()].map((w) => w.row);
+          const room = budget.workRemainingUsdMicro() - heldByOthers();
+          for (const [i, item] of queue.entries()) {
+            const row = now.all.get(item.taskId);
+            if (!row || item.wholeEstimateUsdMicro !== undefined) continue;
+            if (item.estimateUsdMicro > room || !mayWorkBeside(row, others, now.all)) continue;
+            if (await canBeside(row)) return i;
           }
-          if (queue.length === 0) {
-            // "Stop after this task" (the pause port marks the row `paused`): nothing more.
-            if ((await store.session.get(session.id))?.status === "paused") break;
-            // R0-16 (U-116): past an outer 80% line no new work is looked for either.
-            if (!budget.noNewWork && (await outerLineNow()) === null) {
-              // S-7: the last look closes the session to newcomers first, so work prepared
-              // between an empty look and the session's end never hears "joins".
-              if (liveHandle) liveHandle.closing = true;
-              const more = await replan();
-              if (more.length > 0) {
-                if (liveHandle) liveHandle.closing = false;
-                queue.push(...more);
+          return -1;
+        };
+        /** Whether a task that starts now works apart, so that one in the queue may join it. */
+        const worksApart = async (row: TaskRow): Promise<boolean> => {
+          if (atWork.size > 0) return true;
+          const now = queue.length ? await sideBySide() : null;
+          if (!now || !(await canBeside(row))) return false;
+          for (const item of queue) {
+            const other = now.all.get(item.taskId);
+            if (other && mayWorkBeside(other, [row], now.all) && (await canBeside(other)))
+              return true;
+          }
+          return false;
+        };
+        const startLane = () => {
+          lanes.push(
+            (async () => {
+              await floor.take();
+              try {
+                await lane();
+              } finally {
+                floor.give();
+              }
+            })(),
+          );
+        };
+        const lane = async (): Promise<void> => {
+          /** The task this lane works on, until its next look at the queue. */
+          let mine: string | null = null;
+          const settleMine = () => {
+            if (mine) {
+              atWork.delete(mine);
+              inFlight.delete(mine);
+              mine = null;
+              if (atWork.size === 0) budget.shareCap(false);
+              floor.changed();
+            }
+          };
+          try {
+            for (;;) {
+              settleMine();
+              if (controller.signal.aborted) throw new ForerunnerError("killed", "session stopped");
+              if (ending) return;
+              let beside = -1;
+              if (atWork.size > 0) {
+                beside = await nextBeside();
+                if (beside < 0) {
+                  await floor.wait();
+                  continue;
+                }
+              }
+              // w8-status-write: the task boundary; a task that ended leaves Working on now.
+              if (project) this.deps.statusBoard?.taskBoundary(project.id);
+              budget.checkWallClock(clock.now());
+              // d1109-selftasks-run: the task boundary; after a change the session plans again. With
+              // another task at work it waits until none is.
+              if (atWork.size === 0 && (await checkTaskList())) {
+                queue.length = 0;
                 continue;
               }
-            }
-            if (liveHandle) liveHandle.closing = true;
-            break;
-          }
-          await this.frontFirst(queue);
-          let item = queue.shift() as PlanItem;
-          if (budget.noNewWork) {
-            skipped.push(item.taskId);
-            continue;
-          }
-          // R0-16 (U-116, spec I.5): past 80% of this month's cap, the project's budget or the
-          // subscription's share the task that ran is the last: this one and those after it do
-          // not start, and the log says why and what lets them start, once. Before, the line was
-          // a warning nobody read and the next task started.
-          const line = await outerLineNow();
-          if (line) {
-            if (!outerLineSaid) {
-              outerLineSaid = true;
-              await emit("session.budget_line", {
-                level: line.level,
-                tasks: [item, ...queue].map((i) => ({ id: i.taskId, title: i.title })),
-                ...(line.level === "plan"
-                  ? {}
-                  : { capUsdMicro: line.capUsdMicro, spentUsdMicro: line.spentUsdMicro }),
-                text: outerLineLogText(
-                  line,
-                  [item, ...queue].map((i) => i.title),
-                ),
-              });
-            }
-            skipped.push(item.taskId);
-            continue;
-          }
-          // S-7 (D7): a promised task a step added before it took out of the promise waits for
-          // the next Start with that step.
-          if (leftPromise.has(item.taskId)) {
-            skipped.push(item.taskId);
-            continue;
-          }
-          // D4 (OP-0): the task larger than the work budget, at its turn, with what is left.
-          if (item.wholeEstimateUsdMicro !== undefined && !(await takeLarger(item))) continue;
-          const recheck = await this.recheckInbox(agent.id, session.id, emit, heard);
-          if (recheck.interrupt) {
-            stopReason = "stopped_by_message";
-            skipped.push(item.taskId, ...queue.map((i) => i.taskId));
-            queue.length = 0;
-            break;
-          }
-          runsOf.set(item.taskId, (runsOf.get(item.taskId) ?? 0) + 1);
-          // Overlap check against the peers' current activity before any work starts.
-          const planned = knownTasks.get(item.taskId);
-          const work = {
-            taskId: item.taskId,
-            title: item.title,
-            files: planned
-              ? extractPathHints(
-                  `${planned.title}\n${planned.outcome}\n${planned.acceptance_criteria.join("\n")}`,
-                )
-              : [],
-          };
-          feed = await peerFeed();
-          const overlaps = detectOverlap(work, feed);
-          let blocked = false;
-          for (const o of overlaps) {
-            const key = `${o.peerId}:${o.kind}:${o.taskId}`;
-            if (overlapNotified.has(key)) continue;
-            overlapNotified.add(key);
-            await emit("peer.overlap", { ...o, plannedTaskId: item.taskId });
-            if (o.kind === "task_claimed") continue; // the claim below reports and messages this case
-            await store.message.send({
-              from_agent_id: agent.id,
-              to_agent_id: o.peerId,
-              project_id: project?.id ?? null,
-              task_id: item.taskId,
-              type: "warning",
-              body: overlapMessage(work, o),
-              requires_ack: false,
-              author_agent: agent.id,
-            });
-            if (overlapBlocks(o)) blocked = true;
-          }
-          if (blocked) {
-            skipped.push(item.taskId);
-            notAgain.add(item.taskId);
-            await emit("task.skipped", { taskId: item.taskId, reason: "peer_in_flight" });
-            continue;
-          }
-          // w8-status-read (W8-read-2, D-W8-7): GitHub's status read again before the claim; a
-          // task whose every file another Forerunner's fresh announcement names is left to it
-          // (its title quoted as data); some files shared, a heads-up and the work goes on. By
-          // files only: a task that names none, and a branch, never match.
-          let githubHeadsUp: { line: AnnouncedWork; files: string[] } | null = null;
-          if (project && this.deps.githubStatus) {
-            const read = await this.deps.githubStatus.readBoard(project).catch(() => null);
-            if (read && !read.none) {
-              githubRead = read;
-              if (!read.ok) await sayGitHubRead(read);
-            }
-            const files = planned
-              ? extractPathHints(
-                  `${planned.title}\n${planned.outcome}\n${planned.acceptance_criteria.join("\n")}`,
-                  5,
-                )
-              : [];
-            const match = matchAnnounced(
-              files,
-              githubRead?.read?.announced ?? [],
-              clock.now(),
-              item.title,
-            );
-            if (match?.kind === "all") {
-              skipped.push(item.taskId);
-              notAgain.add(item.taskId);
-              const leftLine = leftToLine(item.title, match.line);
-              const repeat = await heldRepeat(item.taskId, leftLine);
-              leftToOthers.set(item.taskId, {
-                title: item.title,
-                login: match.line.login,
-                ...(match.line.yours ? { yours: true } : {}),
-                ...(repeat.repeat ? { saidBefore: true } : {}),
-              });
-              await emit("task.skipped", {
-                taskId: item.taskId,
-                title: item.title,
-                reason: "announced_on_github",
-                by: match.line.login,
-                announcedTitle: match.line.title,
-                line: leftLine,
-                ...repeat,
-              });
-              continue;
-            }
-            // w8f-feed-nc (W8e-left-6): the same work (every file, the same title) in another
-            // Forerunner's open pull request that waits for its Merge is not done twice: the task
-            // waits for that pull request. A task that only shares files goes on (D-W8-38).
-            // W8e-left-43: a task whose failed try needs files only another Forerunner's open
-            // pull request has waits for its Merge: one paid try at most; once the reader no
-            // longer sees that pull request waiting (merged), it is ready again.
-            const announced = githubRead?.read?.announced ?? [];
-            // w8h-github-work-rest (W8f-left-2, never cut: money): the same work (every file, the
-            // same title) in another Forerunner's pull request that is merged is not done again:
-            // the task is left to the person (Mark done on its row, or Edit into other work),
-            // with one line, as Next says it. Before, the merge cleared the waiting line and the
-            // next Start paid for the same work a second time. From the last good read too (what
-            // was merged stays merged), so it holds while GitHub cannot be read.
-            // fixup-w8h-github-work-rest: never a task the person redid here (the board's record
-            // of the Redo): the critic's send-back, Stop now or Try again that replaced 'Redo
-            // asked by you' held it again before, and dropped the rework mid-session.
-            const doneThere = sameWorkMerged(
-              files,
-              githubRead?.read?.merged ?? [],
-              item.title,
-              planned?.reason,
-              !!project && !!this.deps.githubStatus?.redoneTasks?.(project.id).has(item.taskId),
-            );
-            if (doneThere) {
-              const line = { ...doneThere, login: doneThere.login ?? "" };
-              skipped.push(item.taskId);
-              notAgain.add(item.taskId);
-              const mergedLine = sameWorkMergedLine(item.title, line);
-              const repeat = await heldRepeat(item.taskId, mergedLine);
-              leftToOthers.set(item.taskId, {
-                title: item.title,
-                login: line.login,
-                why: "same_work_merged",
-                number: doneThere.number,
-                ...(doneThere.yours ? { yours: true } : {}),
-                ...(repeat.repeat ? { saidBefore: true } : {}),
-              });
-              await emit("task.skipped", {
-                taskId: item.taskId,
-                title: item.title,
-                reason: "same_work_merged",
-                by: line.login || null,
-                number: doneThere.number,
-                line: mergedLine,
-                ...repeat,
-              });
-              continue;
-            }
-            const fresh = sameWorkWaiting(files, announced, clock.now(), item.title);
-            // W8f-left-3's sibling (money): the same-work wait is kept on the task (its reason),
-            // so it holds while GitHub cannot be read and the last read no longer names that
-            // pull request; a read that works decides again and clears it.
-            const sameKept = await this.keptSameWork(item.taskId, !!fresh, !!read?.ok);
-            const same = fresh ?? (sameKept ? { login: "", number: undefined } : null);
-            const needs = same
-              ? null
-              : await this.needsOthersFilesOf(project, item.taskId, announced, !!read?.ok);
-            // W8f-left-3: a kept wait while GitHub cannot be read has no line (no login, no
-            // number): it waits all the same, said in words without them.
-            const waitFor = same ?? needs?.line ?? null;
-            // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer's pull
-            // request (the line's `yours`), said "your other computer's pull request #3".
-            const yoursHold = same ? fresh?.yours === true : needs?.line?.yours === true;
-            if (same || needs) {
-              skipped.push(item.taskId);
-              notAgain.add(item.taskId);
-              const waitLine = same
-                ? sameWorkWaitsLine(item.title, same)
-                : waitsForMergeLine(item.title, waitFor ?? {});
-              const repeat = await heldRepeat(item.taskId, waitLine);
-              leftToOthers.set(item.taskId, {
-                title: item.title,
-                login: waitFor?.login ?? "",
-                why: same ? "same_work" : "needs_files",
-                ...(waitFor?.number !== undefined ? { number: waitFor.number } : {}),
-                ...(yoursHold ? { yours: true } : {}),
-                ...(repeat.repeat ? { saidBefore: true } : {}),
-              });
-              await emit("task.skipped", {
-                taskId: item.taskId,
-                title: item.title,
-                reason: same ? "same_work_waiting" : "waits_for_pull_request",
-                by: waitFor?.login || null,
-                number: waitFor?.number,
-                ...(needs ? { files: needs.files } : {}),
-                line: waitLine,
-                ...repeat,
-              });
-              continue;
-            }
-            if (match?.kind === "some") githubHeadsUp = { line: match.line, files: match.files };
-          }
-          // OP-0: a paused task this start took goes back to ready with its card closed, in one
-          // transaction, as the session claims it; nothing is added to any budget.
-          if (continuingIds.has(item.taskId)) {
-            continuingIds.delete(item.taskId);
-            await closeByStart({
-              store,
-              task: { id: item.taskId },
-              session,
-              agentId: agent.id,
-              startTime: clockTime(
-                session.started_at ?? clock.nowIso(),
-                (await store.human.get(agent.owner_human_id).catch(() => undefined))?.timezone ??
-                  undefined,
-                clock.now(),
-              ),
-              now: clock.nowIso(),
-            }).catch((e: unknown) =>
-              this.logger.warn("the card of a task this start took was not closed", {
-                taskId: item.taskId,
-                error: errorMessage(e),
-              }),
-            );
-          }
-          const claim = await store.task.claim(item.taskId, agent.id, claimTtlMs, clock.now(), {
-            reason: `session ${session.id}`,
-            deviceId: this.claimDevice(),
-          });
-          if (!claim.ok) {
-            skipped.push(item.taskId);
-            notAgain.add(item.taskId);
-            await emit("task.skipped", {
-              taskId: item.taskId,
-              reason: claim.reason,
-              holder: claim.reason === "held_by" ? claim.holder : undefined,
-            });
-            // W8-own-4: held by this same agent on another of the person's devices (the cloud
-            // runner): no note to itself.
-            if (claim.reason === "held_by" && claim.holder !== agent.id) {
-              await store.message.send({
-                from_agent_id: agent.id,
-                to_agent_id: claim.holder,
-                project_id: project?.id ?? null,
-                task_id: item.taskId,
-                type: "info",
-                body: `I planned to work on "${item.title}" but you hold the claim; I moved on.`,
-                requires_ack: false,
-                author_agent: agent.id,
-              });
-            }
-            continue;
-          }
-          heldClaims.add(item.taskId);
-          inFlight = { taskId: item.taskId, spentAtStart: budget.snapshot().sessionSpentUsdMicro };
-          let task = claim.task;
-          // S-8 (ADR 0118): edits apply before a task starts: the claimed row's title and the
-          // specialist the person set replace the plan's before the specialist is chosen and the
-          // start line is said (the estimate the plan was promised with stays).
-          item = {
-            ...item,
-            title: task.title,
-            ...(task.specialist && task.specialist !== item.specialist
-              ? { specialist: task.specialist }
-              : {}),
-          };
-          if (task.status === "claimed")
-            task = await store.task.transition(
-              task.id,
-              task.version,
-              "in_progress",
-              `session ${session.id} started work`,
-              { agentId: agent.id },
-              { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
-            );
-          // w8-status-read (W8-read-7, D-W8-8): the claim is announced on GitHub now, before any
-          // work; when another Forerunner's announcement of the same files was stamped earlier by
-          // GitHub, this task stops before its first commit, goes back to ready for the next plan
-          // and is not counted as done. A heads-up for files shared with another's work goes in
-          // this writer's comment and the log.
-          if (project && this.deps.githubStatus) {
-            const first = await this.deps.githubStatus
-              .announceFirst(project, task)
-              .catch(() => null);
-            if (first) {
-              heldClaims.delete(task.id);
-              inFlight = null;
-              await store.task
-                .releaseClaim(
-                  task.id,
-                  agent.id,
-                  "another Forerunner announced it first",
-                  this.claimDevice(),
-                )
-                .catch((e: unknown) =>
-                  this.logger.warn(
-                    "the claim of a task announced first elsewhere was not released",
-                    {
-                      taskId: task.id,
-                      error: errorMessage(e),
-                    },
-                  ),
-                );
-              skipped.push(task.id);
-              notAgain.add(task.id);
-              leftToOthers.set(task.id, {
-                title: task.title,
-                login: first.login,
-                ...(first.yours ? { yours: true } : {}),
-              });
-              await emit("task.skipped", {
-                taskId: task.id,
-                title: task.title,
-                reason: "announced_first",
-                by: first.login,
-                announcedTitle: first.title,
-                line: announcedFirstLine(first),
-              });
-              continue;
-            }
-            if (githubHeadsUp) {
-              this.deps.githubStatus.headsUp(project.id, task.id, {
-                title: task.title,
-                login: githubHeadsUp.line.login,
-                files: githubHeadsUp.files,
-              });
-              await emit("github.heads_up", {
-                taskId: task.id,
-                title: task.title,
-                by: githubHeadsUp.line.login,
-                files: githubHeadsUp.files,
-                line: headsUpLine(task.title, githubHeadsUp.line, githubHeadsUp.files),
-              });
-            }
-          }
-          // W15-27 (TR-15): a task whose last run finished and whose review a limit refused is
-          // reviewed now, without running its specialist again, while its attempt and its work
-          // are unchanged; anything else runs it again, as before. Before, the next session ran
-          // the specialist again first (live check 2, RUN-6), although its card said the work
-          // was done and only its review waited.
-          const kept = await this.reviewOnlyResult(task);
-          // W15B-14: the session log says the waiting review goes on (before: nothing until the
-          // verdict, and no "started" line, since the specialist does not run). Not a
-          // `task.started`: no `task.finished` follows a pass without a run, and the session
-          // page, the drawer, the project's header and the chat read the last `task.started` as
-          // the task in flight, so they said the reviewed task still ran after its verdict.
-          if (kept && this.deps.critic)
-            await emit(REVIEW_RESUMED_EVENT, {
-              taskId: task.id,
-              title: task.title,
-              specialist: "critic",
-            });
-          // The specialist that runs this attempt, known before the log says who started it
-          // (U-044): the retry ladder's stand-in after two failed attempts, the plan's name read
-          // as the registry's. Before, the log named the plan's specialist for work another one
-          // did ("The coder started …" for the migration specialist's run).
-          const chosen = await this.deps.executor
-            .chooseSpecialist?.({ task, item })
-            .catch((e: unknown) => {
-              this.logger.warn("the specialist for the task was not chosen ahead", {
-                taskId: task.id,
-                error: errorMessage(e),
-              });
-              return null;
-            });
-          const chosenItem: PlanItem = chosen ? { ...item, specialist: chosen } : item;
-          // d1116-budget-all (BA-4): the room its review needs in its own budget (R + W), for the
-          // executor to keep out of the run's cap when the budget can hold it (a copy: the plan's
-          // item is not changed).
-          const reviewRoom = await this.reviewRoomOf(task, chosenItem);
-          const runItem: PlanItem =
-            reviewRoom > 0 ? { ...chosenItem, reviewRoomUsdMicro: reviewRoom } : chosenItem;
-          const before = startedWith.get(task.id);
-          const again = before !== undefined;
-          // Who ran it last, in this session or an earlier one: another specialist taking over
-          // says so ("The migration specialist takes over … from the coder").
-          const previous = before ?? (chosen ? await lastWorkSpecialist(store, task.id) : null);
-          // The log's start line is written when the run really starts (the leftovers of wave
-          // 7, W5-20): the executor says so (`onStarted`) after its credential pick and any
-          // hand-over, with the specialist that runs. Before, it was written here, so a run
-          // handed to another specialist for the web named the planned one, and a task whose
-          // credential pick then waited read "The writer started …" although nothing ran. An
-          // executor that does not say it is started at its first step, or when it returns
-          // (unless it waited for a credential before any run).
-          let started = false;
-          const sayStarted = async (specialist: string) => {
-            if (started) return;
-            started = true;
-            startedWith.set(task.id, specialist);
-            await emit("task.started", {
-              taskId: task.id,
-              title: task.title,
-              specialist,
-              estimateUsdMicro: item.estimateUsdMicro,
-              ...(again ? { again: true } : {}),
-              ...(previous && previous !== specialist ? { handedFrom: previous } : {}),
-            });
-            // w8-status-write: its Working on now line on the status issue (not awaited).
-            if (project) this.deps.statusBoard?.taskStarted(project.id, task);
-          };
-          runningTask = { id: task.id, title: task.title };
-          // The claim is renewed for as long as the task runs (`keepClaim`); its review keeps it
-          // again (W8f-left-7).
-          const renew = this.keepClaim(task.id, agent.id, claimTtlMs);
-          // What the human said since the last task started reaches this task's brief (spec
-          // O.9): read now, between the tasks, and given to this task alone.
-          // The review-only pass writes no brief: what was said waits for a run.
-          const said = kept ? [] : heard.filter((h) => h.deliveredTo === null);
-          for (const h of said) {
-            h.deliveredTo = task.id;
-            await store.message.markRead(h.id);
-          }
-          if (said.length)
-            await emit("task.heard", { taskId: task.id, ids: said.map((h) => h.id) });
-          // A person's move of this task while it runs (Cancel, Mark failed, Needs me) stops this
-          // task's run and nothing else (U-039): the task's own controller, registered with the
-          // kill switch under the task, which the daemon's transition route stops at once
-          // (`KillSwitch.stopTask`; the specialist's run is registered under the task too), and
-          // a watch of the task's row for a move made where no route of this process sees it.
-          const taskController = new AbortController();
-          const onSessionAbort = () => taskController.abort(controller.signal.reason);
-          if (controller.signal.aborted) onSessionAbort();
-          else controller.signal.addEventListener("abort", onSessionAbort, { once: true });
-          const unregisterTask = this.deps.kill.register({
-            agentId: agent.id,
-            sessionId: session.id,
-            taskId: task.id,
-            controller: taskController,
-            label: `task ${task.id} of session ${session.id}`,
-          });
-          const stopWatch = this.watchTask(task.id, taskController.signal, {
-            agentId: agent.id,
-            deviceId: this.claimDevice(),
-          });
-          // The queue's notes for this task (U-038): those naming it, or naming no task. ADR 0129:
-          // and the messages the person sent its agent since this session read the queue.
-          const given = new Set<string>();
-          const giveNotes = async (list: readonly QueueNote[], live = false) => {
-            if (!list.length) return;
-            for (const n of list) {
-              given.add(n.id);
-              notesGiven.set(n.id, [...(notesGiven.get(n.id) ?? []), task.id]);
-            }
-            await store.queue.markRead(list.filter((n) => n.taskId).map((n) => n.id));
-            await emit("task.notes", {
-              taskId: task.id,
-              title: task.title,
-              ids: list.map((q) => q.id),
-              count: list.length,
-              ...(live ? { live: true } : {}),
-            });
-          };
-          const messages = async (): Promise<QueueNote[]> => {
-            const rows = await store.queue.messagesFor(task.id);
-            for (const q of rows) if (!queueSeen.has(q.id)) queueSeen.set(q.id, q);
-            return rows.filter((q) => !given.has(q.id)).map(noteOf);
-          };
-          const briefed = kept
-            ? []
-            : notesForTask(brief.queue.items, task, [...knownTasks.values()]).filter(
-                (n) => !n.taskId,
-              );
-          const notes = kept ? [] : [...briefed, ...(await messages())];
-          await giveNotes(notes);
-          const hear = async (): Promise<readonly QueueNote[]> => {
-            const said = await messages();
-            await giveNotes(said, true);
-            return said;
-          };
-          // The newest message this run was given is the one it answers; a second answer to it
-          // is added to the first.
-          const answerPerson = async (text: string): Promise<boolean> => {
-            const rows = (await store.queue.messagesFor(task.id)).filter((q) => given.has(q.id));
-            const to = rows.findLast((q) => q.answer === null) ?? rows.at(-1);
-            if (!to) return false;
-            await store.queue.setAnswer(to.id, to.answer ? `${to.answer}\n${text}` : text);
-            await emit("task.answered", { taskId: task.id, title: task.title, id: to.id, text });
-            return true;
-          };
-          let result: TaskExecutionResult;
-          const execStarted = clock.monotonic();
-          // Steps are recorded in order, one after the other, and all before the task ends.
-          let steps: Promise<void> = Promise.resolve();
-          // W15-21 (design §4.14): each model call's cost reaches the task while it runs, not
-          // only when the run returns (the drawer and the Tasks row read $0.00 until then);
-          // what was booked live is not added again at the end.
-          let bookedLive = 0;
-          // helpers-visible (HL-11): what this run's helpers spent, each on its own line; the
-          // run's own line (`task.finished`) carries the rest (`ownUsdMicro`).
-          let helpersSpent = 0;
-          const recordStep = async (t: TaskRow, step: TaskStep) => {
-            if (step.kind === "model") {
-              const cost = Math.max(0, step.costUsdMicro);
-              await store.session.recordSpend(session.id, cost, 1);
-              if (cost > 0) {
-                await store.task.addCost(t.id, cost);
-                bookedLive += cost;
+              if (queue.length === 0) {
+                // "Stop after this task" (the pause port marks the row `paused`): nothing more.
+                if ((await store.session.get(session.id))?.status === "paused") break;
+                // R0-16 (U-116): past an outer 80% line no new work is looked for either.
+                if (!budget.noNewWork && (await outerLineNow()) === null) {
+                  // S-7: the last look closes the session to newcomers first, so work prepared
+                  // between an empty look and the session's end never hears "joins".
+                  if (liveHandle) liveHandle.closing = true;
+                  const more = await replan();
+                  if (more.length > 0) {
+                    if (liveHandle) liveHandle.closing = false;
+                    queue.push(...more);
+                    continue;
+                  }
+                }
+                if (liveHandle) liveHandle.closing = true;
+                break;
               }
-              return;
-            }
-            // A line of the run's own (its budget line, its wrap-up; ADR 0112): no step.
-            if (step.kind === "note") {
-              await emit("task.step", { taskId: t.id, title: t.title, ok: true, text: step.text });
-              return;
-            }
-            // skills-run (SK-9): the run's skills, said once when it starts; no step.
-            if (step.kind === "skills") {
-              await emit(RUN_SKILLS_EVENT, {
-                taskId: t.id,
-                title: t.title,
-                skills: step.skills,
-                text: runSkillsLine(step.skills),
+              if (beside < 0) await this.frontFirst(queue);
+              let item = queue.splice(Math.max(0, beside), 1)[0] as PlanItem;
+              if (budget.noNewWork) {
+                skipped.push(item.taskId);
+                continue;
+              }
+              // R0-16 (U-116, spec I.5): past 80% of this month's cap, the project's budget or the
+              // subscription's share the task that ran is the last: this one and those after it do
+              // not start, and the log says why and what lets them start, once. Before, the line was
+              // a warning nobody read and the next task started.
+              const line = await outerLineNow();
+              if (line) {
+                if (!outerLineSaid) {
+                  outerLineSaid = true;
+                  await emit("session.budget_line", {
+                    level: line.level,
+                    tasks: [item, ...queue].map((i) => ({ id: i.taskId, title: i.title })),
+                    ...(line.level === "plan"
+                      ? {}
+                      : { capUsdMicro: line.capUsdMicro, spentUsdMicro: line.spentUsdMicro }),
+                    text: outerLineLogText(
+                      line,
+                      [item, ...queue].map((i) => i.title),
+                    ),
+                  });
+                }
+                skipped.push(item.taskId);
+                continue;
+              }
+              // S-7 (D7): a promised task a step added before it took out of the promise waits for
+              // the next Start with that step.
+              if (leftPromise.has(item.taskId)) {
+                skipped.push(item.taskId);
+                continue;
+              }
+              // D4 (OP-0): the task larger than the work budget, at its turn, with what is left.
+              if (item.wholeEstimateUsdMicro !== undefined && !(await takeLarger(item))) continue;
+              const recheck = await this.recheckInbox(agent.id, session.id, emit, heard);
+              if (recheck.interrupt) {
+                stopReason = "stopped_by_message";
+                skipped.push(item.taskId, ...queue.map((i) => i.taskId));
+                queue.length = 0;
+                break;
+              }
+              runsOf.set(item.taskId, (runsOf.get(item.taskId) ?? 0) + 1);
+              // Overlap check against the peers' current activity before any work starts.
+              const planned = knownTasks.get(item.taskId);
+              const work = {
+                taskId: item.taskId,
+                title: item.title,
+                files: planned
+                  ? extractPathHints(
+                      `${planned.title}\n${planned.outcome}\n${planned.acceptance_criteria.join("\n")}`,
+                    )
+                  : [],
+              };
+              feed = await peerFeed();
+              const overlaps = detectOverlap(work, feed);
+              let blocked = false;
+              for (const o of overlaps) {
+                const key = `${o.peerId}:${o.kind}:${o.taskId}`;
+                if (overlapNotified.has(key)) continue;
+                overlapNotified.add(key);
+                await emit("peer.overlap", { ...o, plannedTaskId: item.taskId });
+                if (o.kind === "task_claimed") continue; // the claim below reports and messages this case
+                await store.message.send({
+                  from_agent_id: agent.id,
+                  to_agent_id: o.peerId,
+                  project_id: project?.id ?? null,
+                  task_id: item.taskId,
+                  type: "warning",
+                  body: overlapMessage(work, o),
+                  requires_ack: false,
+                  author_agent: agent.id,
+                });
+                if (overlapBlocks(o)) blocked = true;
+              }
+              if (blocked) {
+                skipped.push(item.taskId);
+                notAgain.add(item.taskId);
+                await emit("task.skipped", { taskId: item.taskId, reason: "peer_in_flight" });
+                continue;
+              }
+              // w8-status-read (W8-read-2, D-W8-7): GitHub's status read again before the claim; a
+              // task whose every file another Forerunner's fresh announcement names is left to it
+              // (its title quoted as data); some files shared, a heads-up and the work goes on. By
+              // files only: a task that names none, and a branch, never match.
+              let githubHeadsUp: { line: AnnouncedWork; files: string[] } | null = null;
+              if (project && this.deps.githubStatus) {
+                const read = await this.deps.githubStatus.readBoard(project).catch(() => null);
+                if (read && !read.none) {
+                  githubRead = read;
+                  if (!read.ok) await sayGitHubRead(read);
+                }
+                const files = planned
+                  ? extractPathHints(
+                      `${planned.title}\n${planned.outcome}\n${planned.acceptance_criteria.join("\n")}`,
+                      5,
+                    )
+                  : [];
+                const match = matchAnnounced(
+                  files,
+                  githubRead?.read?.announced ?? [],
+                  clock.now(),
+                  item.title,
+                );
+                if (match?.kind === "all") {
+                  skipped.push(item.taskId);
+                  notAgain.add(item.taskId);
+                  const leftLine = leftToLine(item.title, match.line);
+                  const repeat = await heldRepeat(item.taskId, leftLine);
+                  leftToOthers.set(item.taskId, {
+                    title: item.title,
+                    login: match.line.login,
+                    ...(match.line.yours ? { yours: true } : {}),
+                    ...(repeat.repeat ? { saidBefore: true } : {}),
+                  });
+                  await emit("task.skipped", {
+                    taskId: item.taskId,
+                    title: item.title,
+                    reason: "announced_on_github",
+                    by: match.line.login,
+                    announcedTitle: match.line.title,
+                    line: leftLine,
+                    ...repeat,
+                  });
+                  continue;
+                }
+                // w8f-feed-nc (W8e-left-6): the same work (every file, the same title) in another
+                // Forerunner's open pull request that waits for its Merge is not done twice: the task
+                // waits for that pull request. A task that only shares files goes on (D-W8-38).
+                // W8e-left-43: a task whose failed try needs files only another Forerunner's open
+                // pull request has waits for its Merge: one paid try at most; once the reader no
+                // longer sees that pull request waiting (merged), it is ready again.
+                const announced = githubRead?.read?.announced ?? [];
+                // w8h-github-work-rest (W8f-left-2, never cut: money): the same work (every file, the
+                // same title) in another Forerunner's pull request that is merged is not done again:
+                // the task is left to the person (Mark done on its row, or Edit into other work),
+                // with one line, as Next says it. Before, the merge cleared the waiting line and the
+                // next Start paid for the same work a second time. From the last good read too (what
+                // was merged stays merged), so it holds while GitHub cannot be read.
+                // fixup-w8h-github-work-rest: never a task the person redid here (the board's record
+                // of the Redo): the critic's send-back, Stop now or Try again that replaced 'Redo
+                // asked by you' held it again before, and dropped the rework mid-session.
+                const doneThere = sameWorkMerged(
+                  files,
+                  githubRead?.read?.merged ?? [],
+                  item.title,
+                  planned?.reason,
+                  !!project && !!this.deps.githubStatus?.redoneTasks?.(project.id).has(item.taskId),
+                );
+                if (doneThere) {
+                  const line = { ...doneThere, login: doneThere.login ?? "" };
+                  skipped.push(item.taskId);
+                  notAgain.add(item.taskId);
+                  const mergedLine = sameWorkMergedLine(item.title, line);
+                  const repeat = await heldRepeat(item.taskId, mergedLine);
+                  leftToOthers.set(item.taskId, {
+                    title: item.title,
+                    login: line.login,
+                    why: "same_work_merged",
+                    number: doneThere.number,
+                    ...(doneThere.yours ? { yours: true } : {}),
+                    ...(repeat.repeat ? { saidBefore: true } : {}),
+                  });
+                  await emit("task.skipped", {
+                    taskId: item.taskId,
+                    title: item.title,
+                    reason: "same_work_merged",
+                    by: line.login || null,
+                    number: doneThere.number,
+                    line: mergedLine,
+                    ...repeat,
+                  });
+                  continue;
+                }
+                const fresh = sameWorkWaiting(files, announced, clock.now(), item.title);
+                // W8f-left-3's sibling (money): the same-work wait is kept on the task (its reason),
+                // so it holds while GitHub cannot be read and the last read no longer names that
+                // pull request; a read that works decides again and clears it.
+                const sameKept = await this.keptSameWork(item.taskId, !!fresh, !!read?.ok);
+                const same = fresh ?? (sameKept ? { login: "", number: undefined } : null);
+                const needs = same
+                  ? null
+                  : await this.needsOthersFilesOf(project, item.taskId, announced, !!read?.ok);
+                // W8f-left-3: a kept wait while GitHub cannot be read has no line (no login, no
+                // number): it waits all the same, said in words without them.
+                const waitFor = same ?? needs?.line ?? null;
+                // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer's pull
+                // request (the line's `yours`), said "your other computer's pull request #3".
+                const yoursHold = same ? fresh?.yours === true : needs?.line?.yours === true;
+                if (same || needs) {
+                  skipped.push(item.taskId);
+                  notAgain.add(item.taskId);
+                  const waitLine = same
+                    ? sameWorkWaitsLine(item.title, same)
+                    : waitsForMergeLine(item.title, waitFor ?? {});
+                  const repeat = await heldRepeat(item.taskId, waitLine);
+                  leftToOthers.set(item.taskId, {
+                    title: item.title,
+                    login: waitFor?.login ?? "",
+                    why: same ? "same_work" : "needs_files",
+                    ...(waitFor?.number !== undefined ? { number: waitFor.number } : {}),
+                    ...(yoursHold ? { yours: true } : {}),
+                    ...(repeat.repeat ? { saidBefore: true } : {}),
+                  });
+                  await emit("task.skipped", {
+                    taskId: item.taskId,
+                    title: item.title,
+                    reason: same ? "same_work_waiting" : "waits_for_pull_request",
+                    by: waitFor?.login || null,
+                    number: waitFor?.number,
+                    ...(needs ? { files: needs.files } : {}),
+                    line: waitLine,
+                    ...repeat,
+                  });
+                  continue;
+                }
+                if (match?.kind === "some")
+                  githubHeadsUp = { line: match.line, files: match.files };
+              }
+              // OP-0: a paused task this start took goes back to ready with its card closed, in one
+              // transaction, as the session claims it; nothing is added to any budget.
+              if (continuingIds.has(item.taskId)) {
+                continuingIds.delete(item.taskId);
+                await closeByStart({
+                  store,
+                  task: { id: item.taskId },
+                  session,
+                  agentId: agent.id,
+                  startTime: clockTime(
+                    session.started_at ?? clock.nowIso(),
+                    (await store.human.get(agent.owner_human_id).catch(() => undefined))
+                      ?.timezone ?? undefined,
+                    clock.now(),
+                  ),
+                  now: clock.nowIso(),
+                }).catch((e: unknown) =>
+                  this.logger.warn("the card of a task this start took was not closed", {
+                    taskId: item.taskId,
+                    error: errorMessage(e),
+                  }),
+                );
+              }
+              const claim = await store.task.claim(item.taskId, agent.id, claimTtlMs, clock.now(), {
+                reason: `session ${session.id}`,
+                deviceId: this.claimDevice(),
               });
-              return;
-            }
-            // helpers-core (HL-4): a helper ended. Its money is already on the session and the
-            // task (its calls' `model` steps); the event carries it for its line, at cost 0.
-            if (step.kind === "helper") {
-              // helpers-visible (HL-11): the helper's own person line, with its cost as the
-              // line's; the asker's line then carries only its own run's (`helpersSpent`).
-              helpersSpent += Math.max(0, step.costUsdMicro);
-              await emit(
-                HELPER_FINISHED_EVENT,
-                {
-                  taskId: t.id,
-                  title: t.title,
-                  helperRunId: step.helperRunId,
-                  parentRunId: step.parentRunId,
-                  specialist: step.specialist,
-                  costUsdMicro: step.costUsdMicro,
-                  ended: step.ended,
-                  ...(step.stoppedBy ? { stoppedBy: step.stoppedBy } : {}),
-                  // fixup2 of helpers-visible (item C): the stopping limit's cap, for its line.
-                  ...(step.stoppedByCapUsdMicro !== null
-                    ? { stoppedByCapUsdMicro: step.stoppedByCapUsdMicro }
-                    : {}),
-                  ...(step.noChecks ? { noChecks: step.noChecks } : {}),
-                  capUsdMicro: step.capUsdMicro,
-                  durationMs: step.durationMs,
-                  addedLines: step.addedLines,
-                  answerLines: step.answerLines,
-                  ...(step.commands ? { commands: step.commands } : {}),
-                },
-                Math.max(0, step.costUsdMicro),
-              );
-              return;
-            }
-            // helpers-visible (HL-11): a helper started; its line names the asker, the model, its
-            // cap (no cost: its calls' money is on its end's line).
-            if (step.kind === "helper_started") {
-              await emit(HELPER_STARTED_EVENT, {
-                taskId: t.id,
-                title: t.title,
-                helperRunId: step.helperRunId,
-                parentRunId: step.parentRunId,
-                specialist: step.specialist,
-                model: step.model,
-                goal: step.goal.slice(0, 500),
-                capUsdMicro: step.capUsdMicro,
+              if (!claim.ok) {
+                skipped.push(item.taskId);
+                notAgain.add(item.taskId);
+                await emit("task.skipped", {
+                  taskId: item.taskId,
+                  reason: claim.reason,
+                  holder: claim.reason === "held_by" ? claim.holder : undefined,
+                });
+                // W8-own-4: held by this same agent on another of the person's devices (the cloud
+                // runner): no note to itself.
+                if (claim.reason === "held_by" && claim.holder !== agent.id) {
+                  await store.message.send({
+                    from_agent_id: agent.id,
+                    to_agent_id: claim.holder,
+                    project_id: project?.id ?? null,
+                    task_id: item.taskId,
+                    type: "info",
+                    body: `I planned to work on "${item.title}" but you hold the claim; I moved on.`,
+                    requires_ack: false,
+                    author_agent: agent.id,
+                  });
+                }
+                continue;
+              }
+              heldClaims.add(item.taskId);
+              mine = item.taskId;
+              inFlight.set(item.taskId, {
+                ...{ spentAtStart: budget.snapshot().sessionSpentUsdMicro, booked: 0 },
+                shared: atWork.size > 0,
               });
-              return;
-            }
-            // helpers-visible (HL-11, review item 3): a refused ask in plain words.
-            if (step.kind === "helper_refused") {
-              await emit(HELPER_REFUSED_EVENT, {
-                taskId: t.id,
-                title: t.title,
-                specialist: step.specialist,
-                code: step.code,
+              for (const id of atWork.keys()) {
+                const other = inFlight.get(id);
+                if (other) other.shared = true;
+              }
+              let task = claim.task;
+              // S-8 (ADR 0118): edits apply before a task starts: the claimed row's title and the
+              // specialist the person set replace the plan's before the specialist is chosen and the
+              // start line is said (the estimate the plan was promised with stays).
+              item = {
+                ...item,
+                title: task.title,
+                ...(task.specialist && task.specialist !== item.specialist
+                  ? { specialist: task.specialist }
+                  : {}),
+              };
+              if (task.status === "claimed")
+                task = await store.task.transition(
+                  task.id,
+                  task.version,
+                  "in_progress",
+                  `session ${session.id} started work`,
+                  { agentId: agent.id },
+                  { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
+                );
+              // w8-status-read (W8-read-7, D-W8-8): the claim is announced on GitHub now, before any
+              // work; when another Forerunner's announcement of the same files was stamped earlier by
+              // GitHub, this task stops before its first commit, goes back to ready for the next plan
+              // and is not counted as done. A heads-up for files shared with another's work goes in
+              // this writer's comment and the log.
+              if (project && this.deps.githubStatus) {
+                const first = await this.deps.githubStatus
+                  .announceFirst(project, task)
+                  .catch(() => null);
+                if (first) {
+                  heldClaims.delete(task.id);
+                  inFlight.delete(task.id);
+                  await store.task
+                    .releaseClaim(
+                      task.id,
+                      agent.id,
+                      "another Forerunner announced it first",
+                      this.claimDevice(),
+                    )
+                    .catch((e: unknown) =>
+                      this.logger.warn(
+                        "the claim of a task announced first elsewhere was not released",
+                        {
+                          taskId: task.id,
+                          error: errorMessage(e),
+                        },
+                      ),
+                    );
+                  skipped.push(task.id);
+                  notAgain.add(task.id);
+                  leftToOthers.set(task.id, {
+                    title: task.title,
+                    login: first.login,
+                    ...(first.yours ? { yours: true } : {}),
+                  });
+                  await emit("task.skipped", {
+                    taskId: task.id,
+                    title: task.title,
+                    reason: "announced_first",
+                    by: first.login,
+                    announcedTitle: first.title,
+                    line: announcedFirstLine(first),
+                  });
+                  continue;
+                }
+                if (githubHeadsUp) {
+                  this.deps.githubStatus.headsUp(project.id, task.id, {
+                    title: task.title,
+                    login: githubHeadsUp.line.login,
+                    files: githubHeadsUp.files,
+                  });
+                  await emit("github.heads_up", {
+                    taskId: task.id,
+                    title: task.title,
+                    by: githubHeadsUp.line.login,
+                    files: githubHeadsUp.files,
+                    line: headsUpLine(task.title, githubHeadsUp.line, githubHeadsUp.files),
+                  });
+                }
+              }
+              // W15-27 (TR-15): a task whose last run finished and whose review a limit refused is
+              // reviewed now, without running its specialist again, while its attempt and its work
+              // are unchanged; anything else runs it again, as before. Before, the next session ran
+              // the specialist again first (live check 2, RUN-6), although its card said the work
+              // was done and only its review waited.
+              const kept = await this.reviewOnlyResult(task);
+              // W15B-14: the session log says the waiting review goes on (before: nothing until the
+              // verdict, and no "started" line, since the specialist does not run). Not a
+              // `task.started`: no `task.finished` follows a pass without a run, and the session
+              // page, the drawer, the project's header and the chat read the last `task.started` as
+              // the task in flight, so they said the reviewed task still ran after its verdict.
+              if (kept && this.deps.critic)
+                await emit(REVIEW_RESUMED_EVENT, {
+                  taskId: task.id,
+                  title: task.title,
+                  specialist: "critic",
+                });
+              // The specialist that runs this attempt, known before the log says who started it
+              // (U-044): the retry ladder's stand-in after two failed attempts, the plan's name read
+              // as the registry's. Before, the log named the plan's specialist for work another one
+              // did ("The coder started …" for the migration specialist's run).
+              const chosen = await this.deps.executor
+                .chooseSpecialist?.({ task, item })
+                .catch((e: unknown) => {
+                  this.logger.warn("the specialist for the task was not chosen ahead", {
+                    taskId: task.id,
+                    error: errorMessage(e),
+                  });
+                  return null;
+                });
+              const chosenItem: PlanItem = chosen ? { ...item, specialist: chosen } : item;
+              // d1116-budget-all (BA-4): the room its review needs in its own budget (R + W), for the
+              // executor to keep out of the run's cap when the budget can hold it (a copy: the plan's
+              // item is not changed).
+              const reviewRoom = await this.reviewRoomOf(task, chosenItem);
+              const runItem: PlanItem =
+                reviewRoom > 0 ? { ...chosenItem, reviewRoomUsdMicro: reviewRoom } : chosenItem;
+              const before = startedWith.get(task.id);
+              const again = before !== undefined;
+              // Who ran it last, in this session or an earlier one: another specialist taking over
+              // says so ("The migration specialist takes over … from the coder").
+              const previous = before ?? (chosen ? await lastWorkSpecialist(store, task.id) : null);
+              // The log's start line is written when the run really starts (the leftovers of wave
+              // 7, W5-20): the executor says so (`onStarted`) after its credential pick and any
+              // hand-over, with the specialist that runs. Before, it was written here, so a run
+              // handed to another specialist for the web named the planned one, and a task whose
+              // credential pick then waited read "The writer started …" although nothing ran. An
+              // executor that does not say it is started at its first step, or when it returns
+              // (unless it waited for a credential before any run).
+              let started = false;
+              const sayStarted = async (specialist: string) => {
+                if (started) return;
+                started = true;
+                startedWith.set(task.id, specialist);
+                await emit("task.started", {
+                  taskId: task.id,
+                  title: task.title,
+                  specialist,
+                  estimateUsdMicro: item.estimateUsdMicro,
+                  ...(again ? { again: true } : {}),
+                  ...(previous && previous !== specialist ? { handedFrom: previous } : {}),
+                });
+                // w8-status-write: its Working on now line on the status issue (not awaited).
+                if (project) this.deps.statusBoard?.taskStarted(project.id, task);
+              };
+              running.set(task.id, { id: task.id, title: task.title });
+              // The claim is renewed for as long as the task runs (`keepClaim`); its review keeps it
+              // again (W8f-left-7).
+              const renew = this.keepClaim(task.id, agent.id, claimTtlMs);
+              // What the human said since the last task started reaches this task's brief (spec
+              // O.9): read now, between the tasks, and given to this task alone.
+              // The review-only pass writes no brief: what was said waits for a run.
+              const said = kept ? [] : heard.filter((h) => h.deliveredTo === null);
+              for (const h of said) {
+                h.deliveredTo = task.id;
+                await store.message.markRead(h.id);
+              }
+              if (said.length)
+                await emit("task.heard", { taskId: task.id, ids: said.map((h) => h.id) });
+              // A person's move of this task while it runs (Cancel, Mark failed, Needs me) stops this
+              // task's run and nothing else (U-039): the task's own controller, registered with the
+              // kill switch under the task, which the daemon's transition route stops at once
+              // (`KillSwitch.stopTask`; the specialist's run is registered under the task too), and
+              // a watch of the task's row for a move made where no route of this process sees it.
+              const taskController = new AbortController();
+              const onSessionAbort = () => taskController.abort(controller.signal.reason);
+              if (controller.signal.aborted) onSessionAbort();
+              else controller.signal.addEventListener("abort", onSessionAbort, { once: true });
+              const unregisterTask = this.deps.kill.register({
+                agentId: agent.id,
+                sessionId: session.id,
+                taskId: task.id,
+                controller: taskController,
+                label: `task ${task.id} of session ${session.id}`,
               });
-              return;
-            }
-            // helpers-visible (HL-11, HL-12): what the asker kept of its helper's result.
-            if (step.kind === "helper_used") {
-              await emit(HELPER_USED_EVENT, {
-                taskId: t.id,
-                title: t.title,
-                helperRunId: step.helperRunId,
-                parentRunId: step.parentRunId,
-                specialist: step.specialist,
-                ordinal: step.ordinal,
-                of: step.of,
-                addedLines: step.addedLines,
-                keptLines: step.keptLines,
-                share: step.share,
-                said: step.said,
-                ...(step.reason ? { reason: step.reason } : {}),
+              const stopWatch = this.watchTask(task.id, taskController.signal, {
+                agentId: agent.id,
+                deviceId: this.claimDevice(),
               });
-              return;
-            }
-            // helpers-core (HL-4, R-lateusage): a stopped run's late report, its own line with its
-            // cost; the session row's spend follows the ledger (one statement, so a report that
-            // lands after the session's end reaches it whatever order the writes run in).
-            if (step.kind === "late") {
-              if (step.costUsdMicro > 0)
-                await emit(
-                  LATE_COST_EVENT,
-                  {
+              // The queue's notes for this task (U-038): those naming it, or naming no task. ADR 0129:
+              // and the messages the person sent its agent since this session read the queue.
+              const given = new Set<string>();
+              const giveNotes = async (list: readonly QueueNote[], live = false) => {
+                if (!list.length) return;
+                for (const n of list) {
+                  given.add(n.id);
+                  notesGiven.set(n.id, [...(notesGiven.get(n.id) ?? []), task.id]);
+                }
+                await store.queue.markRead(list.filter((n) => n.taskId).map((n) => n.id));
+                await emit("task.notes", {
+                  taskId: task.id,
+                  title: task.title,
+                  ids: list.map((q) => q.id),
+                  count: list.length,
+                  ...(live ? { live: true } : {}),
+                });
+              };
+              const messages = async (): Promise<QueueNote[]> => {
+                const rows = await store.queue.messagesFor(task.id);
+                for (const q of rows) if (!queueSeen.has(q.id)) queueSeen.set(q.id, q);
+                return rows.filter((q) => !given.has(q.id)).map(noteOf);
+              };
+              const briefed = kept
+                ? []
+                : notesForTask(brief?.queue.items ?? [], task, [...knownTasks.values()]).filter(
+                    (n) => !n.taskId,
+                  );
+              const notes = kept ? [] : [...briefed, ...(await messages())];
+              await giveNotes(notes);
+              const hear = async (): Promise<readonly QueueNote[]> => {
+                const said = await messages();
+                await giveNotes(said, true);
+                return said;
+              };
+              // The newest message this run was given is the one it answers; a second answer to it
+              // is added to the first.
+              const answerPerson = async (text: string): Promise<boolean> => {
+                const rows = (await store.queue.messagesFor(task.id)).filter((q) =>
+                  given.has(q.id),
+                );
+                const to = rows.findLast((q) => q.answer === null) ?? rows.at(-1);
+                if (!to) return false;
+                await store.queue.setAnswer(to.id, to.answer ? `${to.answer}\n${text}` : text);
+                await emit("task.answered", {
+                  taskId: task.id,
+                  title: task.title,
+                  id: to.id,
+                  text,
+                });
+                return true;
+              };
+              const apart = !kept && (await worksApart(task));
+              atWork.set(task.id, { row: task, apart });
+              if (apart) {
+                budget.shareCap(true);
+                if (lanes.length < SIDE_BY_SIDE_MAX - 1) startLane();
+              }
+              let result: TaskExecutionResult;
+              const execStarted = clock.monotonic();
+              // Steps are recorded in order, one after the other, and all before the task ends.
+              let steps: Promise<void> = Promise.resolve();
+              // W15-21 (design §4.14): each model call's cost reaches the task while it runs, not
+              // only when the run returns (the drawer and the Tasks row read $0.00 until then);
+              // what was booked live is not added again at the end.
+              let bookedLive = 0;
+              // helpers-visible (HL-11): what this run's helpers spent, each on its own line; the
+              // run's own line (`task.finished`) carries the rest (`ownUsdMicro`).
+              let helpersSpent = 0;
+              const recordStep = async (t: TaskRow, step: TaskStep) => {
+                if (step.kind === "model") {
+                  const cost = Math.max(0, step.costUsdMicro);
+                  await store.session.recordSpend(session.id, cost, 1);
+                  if (cost > 0) {
+                    await store.task.addCost(t.id, cost);
+                    bookedLive += cost;
+                    const now = inFlight.get(t.id);
+                    if (now) now.booked += cost;
+                  }
+                  return;
+                }
+                // A line of the run's own (its budget line, its wrap-up; ADR 0112): no step.
+                if (step.kind === "note") {
+                  await emit("task.step", {
                     taskId: t.id,
                     title: t.title,
-                    runId: step.runId,
-                    specialist: step.specialist,
-                    costUsdMicro: step.costUsdMicro,
-                  },
-                  step.costUsdMicro,
-                );
-              await store.session.syncSpent(session.id);
-              return;
-            }
-            // skills-run fixup (SK-3): a skill the run left out is the person's line; no step.
-            if (step.kind === "skill_note") {
-              await emit(SKILL_NOTE_EVENT, { taskId: t.id, title: t.title, text: step.text });
-              return;
-            }
-            await store.session.recordSpend(session.id, 0, 1);
-            // skills-run fixup (SK-2, ADR 0124 item 11): a skill read the hooks refused is the
-            // person's line, which skill and why (before: a Details line "was not allowed to use
-            // use skill"). Written from the strict read of the refusal, never the model's text.
-            if (step.refusedSkill) {
-              await emit(SKILL_NOTE_EVENT, {
-                taskId: t.id,
-                title: t.title,
-                skill: step.refusedSkill.name,
-                switchedOff: step.refusedSkill.switchedOff,
-                text: skillRefusedLine(step.refusedSkill),
-              });
-              return;
-            }
-            // skills-run (SK-9): a skill the run read with use_skill is the person's line. Only
-            // a read use_skill answered: its name is one of the run's skills (the tool refuses
-            // any other), so the line quotes no model text but a skill name and its file.
-            const read = skillReadOf(step);
-            if (read) {
-              await emit(SKILL_READ_EVENT, {
-                taskId: t.id,
-                title: t.title,
-                skill: read.name,
-                ...(read.path ? { path: read.path } : {}),
-                text: skillReadLine(read.name, read.path),
-              });
-              return;
-            }
-            // helpers-visible (HL-11): an ask_helper call is told by its helper's own lines
-            // (started, finished, refused); before, Details said "used ask helper (failed)".
-            if (step.name.replace(/^mcp__forerunner__/, "") === ASK_HELPER_TOOL && !step.denied)
-              return;
-            await emit("task.step", {
-              taskId: t.id,
-              title: t.title,
-              tool: step.name,
-              ok: !step.isError,
-              text: stepLine(step),
-            });
-          };
-          // W8c-left-1: the GitHub sections this brief carries, kept on its work run below.
-          const githubBrief = kept ? {} : githubBriefFor();
-          // w8j-quit-wait (W8i-ma-quitpush): the Run row whose result the executor kept ahead
-          // of its push (`keepResult`).
-          let keptAheadRun: string | null = null;
-          try {
-            result =
-              kept ??
-              (await this.deps.executor.execute({
-                task,
-                session,
-                token,
-                budget,
-                item: runItem,
-                signal: taskController.signal,
-                heard: said.map(({ deliveredTo: _to, ...line }) => line),
-                ...(notes.length ? { notes } : {}),
-                hear,
-                answerPerson,
-                ...(opts.note?.trim() ? { sessionNote: opts.note.trim() } : {}),
-                ...githubBrief,
-                // w8j-quit-wait (W8i-ma-quitpush): the executor keeps the run's result ahead of
-                // its push (`keepForReview`) and drops it when the push ends in a state of its
-                // own. w8j-carried-rest (W8j-rvquit-nocritic, money): with or without a critic;
-                // before, with none nothing was kept and a push Quit cut short was run again
-                // (the specialist paid twice). With no critic the next Start's pass pushes it
-                // and opens its pull request (`reviewOnlyResult`, then `openOrKeepWaiting`).
-                keepResult: async (kept) => {
-                  if (kept) {
-                    keptAheadRun = kept.runId ?? keptAheadRun;
-                    await this.keepForReview(task, kept, runItem.specialist);
-                  } else if (keptAheadRun)
-                    await this.dropKeptForReview(task.id, { runId: keptAheadRun });
-                },
-                onStarted: ({ specialist, switched, continues, sourceKind }) => {
-                  const startedAt = clock.nowIso();
-                  steps = steps
-                    .then(() => sayStarted(specialist))
-                    // C5-left-1 (CE-11): the switch's line after the start line; the back line
-                    // when this run is on the first choice again.
-                    .then(() =>
-                      switched
-                        ? saySwitch(task, switched, continues === true, startedAt)
-                        : sourceKind
-                          ? sayBack(sourceKind)
-                          : undefined,
-                    )
-                    .catch((e: unknown) =>
-                      this.logger.warn("start not recorded", { error: errorMessage(e) }),
-                    );
-                },
-                onStep: (step) => {
-                  steps = steps
-                    .then(() => sayStarted(runItem.specialist))
-                    .then(() => recordStep(task, step))
-                    .catch((e: unknown) =>
-                      this.logger.warn("step not recorded", { error: errorMessage(e) }),
-                    );
-                },
-                // U-112 (W8j-sg-skillreadwait): the run's skills read GitHub is slow to answer,
-                // before its start line: the log says it waits, then how it ended, and the row
-                // says it reads the project's skills meanwhile.
-                onSkillsWait: (e) => {
-                  const named = { taskId: task.id, title: task.title };
-                  steps = steps
-                    .then(() =>
-                      e.ended
-                        ? emit(SKILLS_READ_EVENT, {
-                            ...named,
-                            count: e.count,
-                            readFailed: e.readFailed,
-                          })
-                        : emit(SKILLS_READING_EVENT, named),
-                    )
-                    .catch((err: unknown) =>
-                      this.logger.warn("skills read not recorded", { error: errorMessage(err) }),
-                    );
-                },
-              }));
-          } catch (e) {
-            if (isSandboxNotReady(e)) {
-              // U-079: the sandbox stopped being ready after the plan (Docker quit): the task
-              // waits for it like the ones left out of the plan. Its claim is given back, so it
-              // is ready again with its attempt count unchanged, and the session goes on.
-              // (The finally below stops the claim renewal, the watch and the registration.)
-              const details = (e.details ?? {}) as Partial<SandboxGateAnswer>;
-              sandboxAnswer ??= {
-                ready: false,
-                state: details.state ?? "not_running",
-                step: details.step ?? "",
-                headline: details.headline ?? "The Docker sandbox is not ready.",
-              };
-              waitingForSandbox.push({ id: task.id, title: task.title });
-              notAgain.add(task.id);
-              await releaseIfHeld(task.id, "waits for the Docker sandbox (U-079)");
-              await emit("task.sandbox_waiting", {
-                taskId: task.id,
-                title: task.title,
-                state: details.state ?? null,
-                warning: errorMessage(e),
-              });
-              continue;
-            }
-            const code = e instanceof ForerunnerError ? e.code : "internal";
-            // U-078: no credential that may serve the task can now (each rests or was refused,
-            // or 'wait' holds to a first choice that rests). Before, the router's "no billing
-            // source available ..." made it a failed task with that raw sentence on its card,
-            // task after task. Now it waits, and the session ends on that one sentence.
-            const wait =
-              code === "unavailable" && e instanceof ForerunnerError
-                ? (e.details.wait as unknown as CredentialWait | undefined)
-                : undefined;
-            // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit stopped the task's
-            // GitHub work (its pull request, a push's read): the summary says it is GitHub's limit
-            // and when it lifts, in the owner's zone; never GitHub's method, path and status line.
-            const limited = githubLimitOf(e)
-              ? githubLimitWords(
-                  e,
-                  (await store.human.get(agent.owner_human_id).catch(() => undefined))?.timezone ??
-                    undefined,
-                  "changes",
-                )
-              : null;
-            result = wait
-              ? {
-                  outcome: "usage_limit",
-                  summary: errorMessage(e),
-                  costUsdMicro: 0,
-                  credentialWait: wait,
+                    ok: true,
+                    text: step.text,
+                  });
+                  return;
                 }
-              : {
-                  outcome:
-                    code === "budget_exceeded"
-                      ? "budget_exceeded"
-                      : code === "timeout"
-                        ? "timeout"
-                        : code === "killed"
-                          ? "killed"
-                          : "failed",
-                  summary: limited ? `${limited}, so this run stopped.` : errorMessage(e),
-                  costUsdMicro: 0,
-                  errorCode: code,
-                };
-            // What a card says of it in a sentence, the log says with its cause: a two-people run on
-            // GitHub's machine (2026-12-23) ended here before its first step and left no line.
-            if (result.outcome === "failed")
-              this.logger.warn("a task's run ended on an error", {
-                taskId: task.id,
-                code,
-                error: errorMessage(e),
-              });
-          } finally {
-            await steps;
-            renew();
-            stopWatch();
-            unregisterTask();
-            controller.signal.removeEventListener("abort", onSessionAbort);
-          }
-          // w8g-github-work (W8f-left-1, rule (A)): GitHub did not answer before the run could
-          // begin (no copy of the repository here and git could not reach it, or its address is
-          // not known here yet): no model was called. The task goes back to ready (no try
-          // counted, its claim released) and runs at the next Start once GitHub answers; one line
-          // in words, never "Failed", an address or an error code. The session goes on.
-          if (result.githubWait) {
-            inFlight = null;
-            runningTask = null;
-            await releaseIfHeld(task.id, GITHUB_WAIT_REASON);
-            if (project) this.deps.githubStatus?.withdraw?.(project.id, task.id);
-            waitedForGitHub.set(task.id, task.title);
-            skipped.push(task.id);
-            notAgain.add(task.id);
-            await emit(GITHUB_WAIT_EVENT, {
-              taskId: task.id,
-              title: task.title,
-              kind: "cannot_begin",
-              line: githubWaitLine(task.title),
-            });
-            continue;
-          }
-          // w8-start-money (W8c-left-1): the GitHub sections this run's brief carried are kept on
-          // its Run row, so the sample's fold takes their price out of what the work cost.
-          if (githubBrief.github && result.runId)
-            await keepGithubBrief(store, result.runId, githubSectionsTokens(githubBrief.github));
-          // An executor that never said it started (a person's task, a test's executor) is
-          // started now, before its end; a task whose credential pick waited before any run
-          // never started, and its wait's line says so.
-          if (result.outcome !== "usage_limit" && !result.reviewOnly)
-            await sayStarted(result.specialist ?? runItem.specialist);
-          // TR-13: added in one statement, so the tail a stopped run reports later (added the
-          // same way, `lateRunCost`) is never written over by this. W15-21: less what each model
-          // call already booked while it ran (the steps are all recorded before this).
-          await steps;
-          if (helpersSpent > 0) result = { ...result, helpersUsdMicro: helpersSpent };
-          const rest = (result.costUsdMicro ?? 0) - bookedLive;
-          if (rest > 0) await store.task.addCost(task.id, rest);
-          task = await store.task.mustGet(task.id);
-          // w8-own-devices (W8-own-4): another of the person's runtimes holds the task now (its
-          // claim lapsed while this computer was away and the cloud runner took it), or it went
-          // back to the list: the task is not this run's any more. Nothing is moved, patched or
-          // pushed; the log says so in one line; the task is left to its holder. A claim this
-          // install gave back itself (Stop all, Quit: the session's own stop) is no lost claim:
-          // its stop words stand.
-          const lostClaim =
-            !controller.signal.aborted &&
-            CLAIM_STATUSES.includes(task.status) &&
-            (task.claimed_by
-              ? !heldBy(task, agent.id, this.claimDevice())
-              : task.reason === "claim expired");
-          if (lostClaim) {
-            heldClaims.delete(task.id);
-            inFlight = null;
-            runningTask = null;
-            skipped.push(task.id);
-            notAgain.add(task.id);
-            const holderDevice = task.claimed_device
-              ? await store.device.get(task.claimed_device).catch(() => undefined)
-              : undefined;
-            const holder = task.claimed_by
-              ? holderDevice?.kind === "runner"
-                ? "runner"
-                : "computer"
-              : null;
-            const branch = result.branch ?? task.branch ?? null;
-            this.logger.info(
-              "the task's claim was taken over while it ran; nothing moved or pushed",
-              {
-                taskId: task.id,
-              },
-            );
-            await emit("task.claim_lost", {
-              taskId: task.id,
-              title: task.title,
-              holder,
-              ...(branch ? { branch } : {}),
-              line: claimLostLine(task.title, holder, branch),
-            });
-            continue;
-          }
-          await store.task.patch(task.id, {
-            ...(result.prUrl ? { pr_url: result.prUrl } : {}),
-            ...(result.branch ? { branch: result.branch } : {}),
-            ...(task.owner_agent_id ? {} : { owner_agent_id: agent.id }),
-          });
-          task = await store.task.mustGet(task.id);
-          // A run the person cancelled changed nothing that stays (`recordMove` sets it aside):
-          // the session's result and the task's files never list it.
-          if (result.changedFiles?.length && task.status !== "cancelled" && !result.reviewOnly) {
-            filesByTask.set(task.id, result.changedFiles);
-            // The pull request and branch the files went to, for the session page and the log
-            // (GitHub walk, 2026-11-02: neither named the PR or the branch).
-            await emit(TASK_FILES_EVENT, {
-              taskId: task.id,
-              files: result.changedFiles,
-              ...(result.prUrl ? { prUrl: result.prUrl } : {}),
-              ...(result.prUrl && result.branch ? { branch: result.branch } : {}),
-            });
-          }
-          // What the session log needs to tell the run once (design §3.7, `eventAudience`):
-          // whether the critic reviews it next (the branches below), and the words of a run
-          // that said it could not do the work, which the critic's line then quotes.
-          // ADR 0104: every task an agent finished goes to the critic, tier 0 included.
-          const toCritic =
-            !!this.deps.critic &&
-            task.status === "in_progress" &&
-            (result.outcome === "done" || result.outcome === "in_review");
-          const couldNot =
-            result.outcome === "done" || result.outcome === "in_review"
-              ? couldNotWords(result.summary)
-              : null;
-          if (!result.reviewOnly)
-            await emit(
-              "task.finished",
-              {
-                taskId: task.id,
-                // The log's line names the task and who did it (design §3.7, §5 rule 3).
-                title: task.title,
-                specialist: result.specialist ?? runItem.specialist,
-                outcome: result.outcome,
-                // helpers-visible (HL-11): its own run's, its helpers' on their own lines.
-                costUsdMicro: ownUsdMicro(result),
-                summary: result.summary,
-                // A paused run's own report (ADR 0112): the drawer shows it under the sentence.
-                ...(result.outcome === "paused" && result.finalReport?.trim()
-                  ? { report: result.finalReport.trim().slice(0, 4_000) }
-                  : {}),
-                ...(toCritic ? { review: true } : {}),
-                ...(couldNot !== null ? { couldNot } : {}),
-                ...(again ? { again: true } : {}),
-                // w8-l4-leftovers (L4i-left-58, L4-money-110): the run that goes on in this
-                // session from where its pause left it keeps its own person line with its amount
-                // (`eventAudience`), so the person-level lines add up to the session's spend.
-                ...(again && item.continuesPause === true ? { continued: true } : {}),
-              },
-              ownUsdMicro(result),
-            );
-          // w8g-github-work (W8f-left-1): the run's work is kept on this computer because GitHub
-          // did not answer at its push or its pull request; the critic reviews it here. U-110
-          // (W8j-lce-paidlimit): or because GitHub's limit refused it: the log says the limit and
-          // when it lifts, once (the accept does not ask GitHub again before it lifts).
-          if (result.prWaitsForGitHub && !result.reviewOnly)
-            await emit(
-              GITHUB_WAIT_EVENT,
-              result.prLimit
-                ? {
-                    taskId: task.id,
-                    title: task.title,
-                    kind: "pull_request_limited",
-                    line: prLimitLine(
-                      task.title,
-                      limitClause(
-                        result.prLimit,
-                        "changes",
-                        (await store.human.get(agent.owner_human_id).catch(() => undefined))
-                          ?.timezone ?? undefined,
-                      ),
-                    ),
-                  }
-                : {
-                    taskId: task.id,
-                    title: task.title,
-                    kind: "pull_request_waits",
-                    line: prWaitsLine(task.title),
-                  },
-            );
-          // d1116-budget-all (BA-7): the finished hook waits for the task's close
-          // (`closeIfFinished`), after the verdict that closes it.
-          finishedRuns.set(task.id, {
-            sessionId: session.id,
-            task,
-            item,
-            result,
-            durationMs: Math.max(0, Math.round(clock.monotonic() - execStarted)),
-          });
-          // The task is read again now that the run returned: a state a person set while it ran
-          // stands, and the runner never moves the task from it (U-039). A session stopped by
-          // the kill switch still ends as killed; when the person's move of the task stopped
-          // the run first (a cancel, then Stop now), the move is recorded before, so a
-          // cancel's work is set aside as its line said.
-          const movedByPerson = task.status !== "in_progress" && stoppedByMove(taskController);
-          // w8j-quit-wait (W8i-cm-quitwait): Quit (or Stop all) waited for the run's push, which
-          // went through after the stop gave the task back: the session was stopped all the
-          // same, never "moved while it ran". Its result is kept for the review the stop cut
-          // (`keepResult`), which the next Start runs with no specialist call.
-          const sessionStopped =
-            controller.signal.aborted &&
-            (result.outcome === "killed" || (task.status !== "in_progress" && !movedByPerson));
-          // w8j-carried-rest (W8j-rvquit-failedpush, never cut: money): GitHub answered the
-          // run's push with a refusal after the stop gave the task back. What the run came to
-          // stands: the task takes the refused-push path (failed with its card; refused for the
-          // account's access, it waits on its card with the work kept), as with no stop. Before,
-          // it went back to Ready ('... It is ready again.') and the next Start ran the
-          // specialist again, paid twice, for a push GitHub refused again.
-          if (sessionStopped && !movedByPerson && result.pushRefused) {
-            const settled = await this.settleRefusedPush(task, result, session, agent).catch(
-              (e: unknown) => {
-                this.logger.warn("refused push after a stop not recorded", {
-                  taskId: task.id,
-                  error: errorMessage(e),
+                // skills-run (SK-9): the run's skills, said once when it starts; no step.
+                if (step.kind === "skills") {
+                  await emit(RUN_SKILLS_EVENT, {
+                    taskId: t.id,
+                    title: t.title,
+                    skills: step.skills,
+                    text: runSkillsLine(step.skills),
+                  });
+                  return;
+                }
+                // helpers-core (HL-4): a helper ended. Its money is already on the session and the
+                // task (its calls' `model` steps); the event carries it for its line, at cost 0.
+                if (step.kind === "helper") {
+                  // helpers-visible (HL-11): the helper's own person line, with its cost as the
+                  // line's; the asker's line then carries only its own run's (`helpersSpent`).
+                  helpersSpent += Math.max(0, step.costUsdMicro);
+                  await emit(
+                    HELPER_FINISHED_EVENT,
+                    {
+                      taskId: t.id,
+                      title: t.title,
+                      helperRunId: step.helperRunId,
+                      parentRunId: step.parentRunId,
+                      specialist: step.specialist,
+                      costUsdMicro: step.costUsdMicro,
+                      ended: step.ended,
+                      ...(step.stoppedBy ? { stoppedBy: step.stoppedBy } : {}),
+                      // fixup2 of helpers-visible (item C): the stopping limit's cap, for its line.
+                      ...(step.stoppedByCapUsdMicro !== null
+                        ? { stoppedByCapUsdMicro: step.stoppedByCapUsdMicro }
+                        : {}),
+                      ...(step.noChecks ? { noChecks: step.noChecks } : {}),
+                      capUsdMicro: step.capUsdMicro,
+                      durationMs: step.durationMs,
+                      addedLines: step.addedLines,
+                      answerLines: step.answerLines,
+                      ...(step.commands ? { commands: step.commands } : {}),
+                    },
+                    Math.max(0, step.costUsdMicro),
+                  );
+                  return;
+                }
+                // helpers-visible (HL-11): a helper started; its line names the asker, the model, its
+                // cap (no cost: its calls' money is on its end's line).
+                if (step.kind === "helper_started") {
+                  await emit(HELPER_STARTED_EVENT, {
+                    taskId: t.id,
+                    title: t.title,
+                    helperRunId: step.helperRunId,
+                    parentRunId: step.parentRunId,
+                    specialist: step.specialist,
+                    model: step.model,
+                    goal: step.goal.slice(0, 500),
+                    capUsdMicro: step.capUsdMicro,
+                  });
+                  return;
+                }
+                // helpers-visible (HL-11, review item 3): a refused ask in plain words.
+                if (step.kind === "helper_refused") {
+                  await emit(HELPER_REFUSED_EVENT, {
+                    taskId: t.id,
+                    title: t.title,
+                    specialist: step.specialist,
+                    code: step.code,
+                  });
+                  return;
+                }
+                // helpers-visible (HL-11, HL-12): what the asker kept of its helper's result.
+                if (step.kind === "helper_used") {
+                  await emit(HELPER_USED_EVENT, {
+                    taskId: t.id,
+                    title: t.title,
+                    helperRunId: step.helperRunId,
+                    parentRunId: step.parentRunId,
+                    specialist: step.specialist,
+                    ordinal: step.ordinal,
+                    of: step.of,
+                    addedLines: step.addedLines,
+                    keptLines: step.keptLines,
+                    share: step.share,
+                    said: step.said,
+                    ...(step.reason ? { reason: step.reason } : {}),
+                  });
+                  return;
+                }
+                // helpers-core (HL-4, R-lateusage): a stopped run's late report, its own line with its
+                // cost; the session row's spend follows the ledger (one statement, so a report that
+                // lands after the session's end reaches it whatever order the writes run in).
+                if (step.kind === "late") {
+                  if (step.costUsdMicro > 0)
+                    await emit(
+                      LATE_COST_EVENT,
+                      {
+                        taskId: t.id,
+                        title: t.title,
+                        runId: step.runId,
+                        specialist: step.specialist,
+                        costUsdMicro: step.costUsdMicro,
+                      },
+                      step.costUsdMicro,
+                    );
+                  await store.session.syncSpent(session.id);
+                  return;
+                }
+                // skills-run fixup (SK-3): a skill the run left out is the person's line; no step.
+                if (step.kind === "skill_note") {
+                  await emit(SKILL_NOTE_EVENT, { taskId: t.id, title: t.title, text: step.text });
+                  return;
+                }
+                await store.session.recordSpend(session.id, 0, 1);
+                // skills-run fixup (SK-2, ADR 0124 item 11): a skill read the hooks refused is the
+                // person's line, which skill and why (before: a Details line "was not allowed to use
+                // use skill"). Written from the strict read of the refusal, never the model's text.
+                if (step.refusedSkill) {
+                  await emit(SKILL_NOTE_EVENT, {
+                    taskId: t.id,
+                    title: t.title,
+                    skill: step.refusedSkill.name,
+                    switchedOff: step.refusedSkill.switchedOff,
+                    text: skillRefusedLine(step.refusedSkill),
+                  });
+                  return;
+                }
+                // skills-run (SK-9): a skill the run read with use_skill is the person's line. Only
+                // a read use_skill answered: its name is one of the run's skills (the tool refuses
+                // any other), so the line quotes no model text but a skill name and its file.
+                const read = skillReadOf(step);
+                if (read) {
+                  await emit(SKILL_READ_EVENT, {
+                    taskId: t.id,
+                    title: t.title,
+                    skill: read.name,
+                    ...(read.path ? { path: read.path } : {}),
+                    text: skillReadLine(read.name, read.path),
+                  });
+                  return;
+                }
+                // helpers-visible (HL-11): an ask_helper call is told by its helper's own lines
+                // (started, finished, refused); before, Details said "used ask helper (failed)".
+                if (step.name.replace(/^mcp__forerunner__/, "") === ASK_HELPER_TOOL && !step.denied)
+                  return;
+                await emit("task.step", {
+                  taskId: t.id,
+                  title: t.title,
+                  tool: step.name,
+                  ok: !step.isError,
+                  text: stepLine(step),
                 });
-                return null;
-              },
-            );
-            if (settled === "failed") failed.push(task.id);
-            if (settled === "needs_human") needsHuman.push(task.id);
-            if (settled) runningTask = null;
-          }
-          if (sessionStopped && !movedByPerson)
-            throw new ForerunnerError("killed", "session stopped during task");
-          runningTask = null;
-          if (task.status !== "in_progress") {
-            await recordMove(task, result.outcome, "run", movedByPerson);
-            if (sessionStopped) throw new ForerunnerError("killed", "session stopped during task");
-            continue;
-          }
-          if (result.outcome === "usage_limit") {
-            // U-078, ADR 0100 amended: a credential stopped the run (its usage limit, or
-            // Anthropic refused it) or no credential may serve it now. The executor rested or
-            // marked the source; the task goes back to ready by its claim's release, not
-            // through `failed`, so the retry ladder's attempt stays as it was, no critic
-            // reviews it and it is never tried again as a passing error. The session log says
-            // what happened and what comes next in one plain sentence.
-            // A second task waiting for the same credential is a detail (design §4.5: a blocker
-            // is named once); the session's end says the wait again.
-            const sameWait =
-              !!credentialWait &&
-              !!result.credentialWait &&
-              credentialWait.sourceId === result.credentialWait.sourceId &&
-              credentialWait.reason === result.credentialWait.reason;
-            const tries = (movedOnCredential.get(task.id) ?? 0) + 1;
-            movedOnCredential.set(task.id, tries);
-            const waits = !!result.credentialWait || tries > MAX_CREDENTIAL_MOVES;
-            // C5-left-1 (CE-11): when another credential takes over now, the run that goes on
-            // writes the switch's line ('"X" goes on with your API key from where it stopped:
-            // ...'), once per stop and session; this stop's own line is then a detail. Before,
-            // the log said '...; "X" continues on your API key now.' and again for each task.
-            await emit(BILLING_FALLBACK_EVENT, {
-              taskId: task.id,
-              title: task.title,
-              sentence: result.summary,
-              ...(sameWait || !waits ? { repeat: true } : {}),
-            });
-            await releaseIfHeld(
-              task.id,
-              waits ? CREDENTIAL_WAIT_REASON : "a Claude credential could not serve: back to ready",
-            );
-            if (waits) {
-              // Nothing this task may run on can be billed now: it waits (one sentence, no
-              // failed task) and starts by itself at the reset, or once a new credential is
-              // saved (the executor noted the wait). Only this task waits (ADR 0100 point 10):
-              // the session goes on with the rest of its queue, where each task's own pick
-              // decides whether it runs now or waits too. Before, the session ended here and
-              // skipped the queue, a task whose first choice could serve now included (the
-              // leftovers of wave 7).
-              credentialWait ??= result.credentialWait ?? null;
-              sayClaudeWait(credentialWait);
-              // W8c-left-4: its claim was announced before the credential pick; it does not
-              // work now, so its Working on now line goes from GitHub (holding no files).
-              if (project) this.deps.githubStatus?.withdraw?.(project.id, task.id);
-              waitedForCredential = true;
-              skipped.push(task.id);
-              notAgain.add(task.id);
-              continue;
-            }
-            // Another credential takes over now ("Use the other one", or after a refusal): the
-            // task goes on at once in this session.
-            queue.unshift(item);
-            continue;
-          }
-          lessonCandidates.push(...(result.lessons ?? []));
-          // d1109-selftasks-run: the report's "For the task list:" lines, for the next boundary.
-          if (result.taskListNotes?.length)
-            taskListNotes.push({
-              source: "report",
-              taskId: task.id,
-              taskTitle: task.title,
-              specialist: result.specialist ?? runItem.specialist,
-              runId: result.runId ?? null,
-              lines: result.taskListNotes,
-              at: clock.nowIso(),
-            });
-          // A runner composed without a critic (an engine test world; the daemon always
-          // composes one) closes a tier 0 task on its run. With a critic, nothing is Done
-          // before the critic reviewed it (ADR 0104): tier 0 is reviewed as the light review.
-          const closeTier0 =
-            !this.deps.critic &&
-            result.outcome === "done" &&
-            task.risk_tier === 0 &&
-            result.checksPassed;
-          if (closeTier0) {
-            // The store still refuses the close while a finding is open (B.4); that is
-            // surfaced, never worked around.
-            await store.task.transition(
-              task.id,
-              task.version,
-              "in_review",
-              "automated checks passed",
-              { agentId: agent.id },
-              { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
-            );
-            const t2 = await store.task.mustGet(task.id);
-            try {
-              await store.task.transition(
-                t2.id,
-                t2.version,
-                "done",
-                "tier 0: automated checks only",
-                { agentId: agent.id },
-              );
-              completed.push(task.id);
-            } catch (e) {
-              if (!(e instanceof ForerunnerError && e.code === "findings_open")) throw e;
-              inReview.push(task.id);
-              blockedByFindings.push(task.id);
-              await this.blockedByFindings({
-                task: await store.task.mustGet(task.id),
-                session,
-                agentId: agent.id,
-                humanId: agent.owner_human_id,
-                runId: result.runId ?? null,
-                path: "tier0",
-                emit,
-              });
-            }
-          } else if (result.outcome === "done" || result.outcome === "in_review") {
-            // The review is stopped with the task's run when the person cancels it meanwhile
-            // (`KillSwitch.stopTask`, as for the run, U-039): its own controller, registered
-            // under the task, which a stop of the session aborts too. Registered before the
-            // task reads "Being reviewed" (L-8, live check of phase C): a Cancel from the first
-            // moment it reads so finds the review to stop, and its line says so truly.
-            const reviewController = new AbortController();
-            const onReviewAbort = () => reviewController.abort(controller.signal.reason);
-            if (controller.signal.aborted) onReviewAbort();
-            else controller.signal.addEventListener("abort", onReviewAbort, { once: true });
-            const unregisterReview = this.deps.kill.register({
-              agentId: agent.id,
-              sessionId: session.id,
-              taskId: task.id,
-              controller: reviewController,
-              label: `review of task ${task.id} in session ${session.id}`,
-            });
-            // w8g-own-devices (W8f-left-7, money): the claim is renewed through the review as
-            // through the run, so a review longer than the claim's TTL never lets a start check
-            // put the task back to ready and pay for it again.
-            const stopReviewClaim = this.keepClaim(task.id, agent.id, claimTtlMs);
-            let reviewHeld = true;
-            const endReviewHold = () => {
-              if (!reviewHeld) return;
-              reviewHeld = false;
-              stopReviewClaim();
-              unregisterReview();
-              controller.signal.removeEventListener("abort", onReviewAbort);
-            };
-            let toReview: TaskRow;
-            try {
+              };
+              // W8c-left-1: the GitHub sections this brief carries, kept on its work run below.
+              const githubBrief = kept ? {} : githubBriefFor();
+              // w8j-quit-wait (W8i-ma-quitpush): the Run row whose result the executor kept ahead
+              // of its push (`keepResult`).
+              let keptAheadRun: string | null = null;
               try {
+                result =
+                  kept ??
+                  (await floor.off(() =>
+                    this.deps.executor.execute({
+                      task,
+                      ...(apart ? { beside: true } : {}),
+                      session,
+                      token,
+                      budget,
+                      item: runItem,
+                      signal: taskController.signal,
+                      heard: said.map(({ deliveredTo: _to, ...line }) => line),
+                      ...(notes.length ? { notes } : {}),
+                      hear,
+                      answerPerson,
+                      ...(opts.note?.trim() ? { sessionNote: opts.note.trim() } : {}),
+                      ...githubBrief,
+                      // w8j-quit-wait (W8i-ma-quitpush): the executor keeps the run's result ahead of
+                      // its push (`keepForReview`) and drops it when the push ends in a state of its
+                      // own. w8j-carried-rest (W8j-rvquit-nocritic, money): with or without a critic;
+                      // before, with none nothing was kept and a push Quit cut short was run again
+                      // (the specialist paid twice). With no critic the next Start's pass pushes it
+                      // and opens its pull request (`reviewOnlyResult`, then `openOrKeepWaiting`).
+                      keepResult: async (kept) => {
+                        if (kept) {
+                          keptAheadRun = kept.runId ?? keptAheadRun;
+                          await this.keepForReview(task, kept, runItem.specialist);
+                        } else if (keptAheadRun)
+                          await this.dropKeptForReview(task.id, { runId: keptAheadRun });
+                      },
+                      onStarted: ({ specialist, switched, continues, sourceKind }) => {
+                        const startedAt = clock.nowIso();
+                        steps = steps
+                          .then(() => sayStarted(specialist))
+                          // C5-left-1 (CE-11): the switch's line after the start line; the back line
+                          // when this run is on the first choice again.
+                          .then(() =>
+                            switched
+                              ? saySwitch(task, switched, continues === true, startedAt)
+                              : sourceKind
+                                ? sayBack(sourceKind)
+                                : undefined,
+                          )
+                          .catch((e: unknown) =>
+                            this.logger.warn("start not recorded", { error: errorMessage(e) }),
+                          );
+                      },
+                      onStep: (step) => {
+                        steps = steps
+                          .then(() => sayStarted(runItem.specialist))
+                          .then(() => recordStep(task, step))
+                          .catch((e: unknown) =>
+                            this.logger.warn("step not recorded", { error: errorMessage(e) }),
+                          );
+                      },
+                      // U-112 (W8j-sg-skillreadwait): the run's skills read GitHub is slow to answer,
+                      // before its start line: the log says it waits, then how it ended, and the row
+                      // says it reads the project's skills meanwhile.
+                      onSkillsWait: (e) => {
+                        const named = { taskId: task.id, title: task.title };
+                        steps = steps
+                          .then(() =>
+                            e.ended
+                              ? emit(SKILLS_READ_EVENT, {
+                                  ...named,
+                                  count: e.count,
+                                  readFailed: e.readFailed,
+                                })
+                              : emit(SKILLS_READING_EVENT, named),
+                          )
+                          .catch((err: unknown) =>
+                            this.logger.warn("skills read not recorded", {
+                              error: errorMessage(err),
+                            }),
+                          );
+                      },
+                    }),
+                  ));
+              } catch (e) {
+                if (isSandboxNotReady(e)) {
+                  // U-079: the sandbox stopped being ready after the plan (Docker quit): the task
+                  // waits for it like the ones left out of the plan. Its claim is given back, so it
+                  // is ready again with its attempt count unchanged, and the session goes on.
+                  // (The finally below stops the claim renewal, the watch and the registration.)
+                  const details = (e.details ?? {}) as Partial<SandboxGateAnswer>;
+                  sandboxAnswer ??= {
+                    ready: false,
+                    state: details.state ?? "not_running",
+                    step: details.step ?? "",
+                    headline: details.headline ?? "The Docker sandbox is not ready.",
+                  };
+                  waitingForSandbox.push({ id: task.id, title: task.title });
+                  notAgain.add(task.id);
+                  await releaseIfHeld(task.id, "waits for the Docker sandbox (U-079)");
+                  await emit("task.sandbox_waiting", {
+                    taskId: task.id,
+                    title: task.title,
+                    state: details.state ?? null,
+                    warning: errorMessage(e),
+                  });
+                  continue;
+                }
+                const code = e instanceof ForerunnerError ? e.code : "internal";
+                // U-078: no credential that may serve the task can now (each rests or was refused,
+                // or 'wait' holds to a first choice that rests). Before, the router's "no billing
+                // source available ..." made it a failed task with that raw sentence on its card,
+                // task after task. Now it waits, and the session ends on that one sentence.
+                const wait =
+                  code === "unavailable" && e instanceof ForerunnerError
+                    ? (e.details.wait as unknown as CredentialWait | undefined)
+                    : undefined;
+                // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit stopped the task's
+                // GitHub work (its pull request, a push's read): the summary says it is GitHub's limit
+                // and when it lifts, in the owner's zone; never GitHub's method, path and status line.
+                const limited = githubLimitOf(e)
+                  ? githubLimitWords(
+                      e,
+                      (await store.human.get(agent.owner_human_id).catch(() => undefined))
+                        ?.timezone ?? undefined,
+                      "changes",
+                    )
+                  : null;
+                result = wait
+                  ? {
+                      outcome: "usage_limit",
+                      summary: errorMessage(e),
+                      costUsdMicro: 0,
+                      credentialWait: wait,
+                    }
+                  : {
+                      outcome:
+                        code === "budget_exceeded"
+                          ? "budget_exceeded"
+                          : code === "timeout"
+                            ? "timeout"
+                            : code === "killed"
+                              ? "killed"
+                              : "failed",
+                      summary: limited ? `${limited}, so this run stopped.` : errorMessage(e),
+                      costUsdMicro: 0,
+                      errorCode: code,
+                    };
+                // What a card says of it in a sentence, the log says with its cause: a two-people run on
+                // GitHub's machine (2026-12-23) ended here before its first step and left no line.
+                if (result.outcome === "failed")
+                  this.logger.warn("a task's run ended on an error", {
+                    taskId: task.id,
+                    code,
+                    error: errorMessage(e),
+                  });
+              } finally {
+                await steps;
+                renew();
+                stopWatch();
+                unregisterTask();
+                controller.signal.removeEventListener("abort", onSessionAbort);
+              }
+              // w8g-github-work (W8f-left-1, rule (A)): GitHub did not answer before the run could
+              // begin (no copy of the repository here and git could not reach it, or its address is
+              // not known here yet): no model was called. The task goes back to ready (no try
+              // counted, its claim released) and runs at the next Start once GitHub answers; one line
+              // in words, never "Failed", an address or an error code. The session goes on.
+              if (result.githubWait) {
+                inFlight.delete(task.id);
+                running.delete(task.id);
+                await releaseIfHeld(task.id, GITHUB_WAIT_REASON);
+                if (project) this.deps.githubStatus?.withdraw?.(project.id, task.id);
+                waitedForGitHub.set(task.id, task.title);
+                skipped.push(task.id);
+                notAgain.add(task.id);
+                await emit(GITHUB_WAIT_EVENT, {
+                  taskId: task.id,
+                  title: task.title,
+                  kind: "cannot_begin",
+                  line: githubWaitLine(task.title),
+                });
+                continue;
+              }
+              // w8-start-money (W8c-left-1): the GitHub sections this run's brief carried are kept on
+              // its Run row, so the sample's fold takes their price out of what the work cost.
+              if (githubBrief.github && result.runId)
+                await keepGithubBrief(
+                  store,
+                  result.runId,
+                  githubSectionsTokens(githubBrief.github),
+                );
+              // An executor that never said it started (a person's task, a test's executor) is
+              // started now, before its end; a task whose credential pick waited before any run
+              // never started, and its wait's line says so.
+              if (result.outcome !== "usage_limit" && !result.reviewOnly)
+                await sayStarted(result.specialist ?? runItem.specialist);
+              // TR-13: added in one statement, so the tail a stopped run reports later (added the
+              // same way, `lateRunCost`) is never written over by this. W15-21: less what each model
+              // call already booked while it ran (the steps are all recorded before this).
+              await steps;
+              if (helpersSpent > 0) result = { ...result, helpersUsdMicro: helpersSpent };
+              const rest = (result.costUsdMicro ?? 0) - bookedLive;
+              if (rest > 0) await store.task.addCost(task.id, rest);
+              task = await store.task.mustGet(task.id);
+              // w8-own-devices (W8-own-4): another of the person's runtimes holds the task now (its
+              // claim lapsed while this computer was away and the cloud runner took it), or it went
+              // back to the list: the task is not this run's any more. Nothing is moved, patched or
+              // pushed; the log says so in one line; the task is left to its holder. A claim this
+              // install gave back itself (Stop all, Quit: the session's own stop) is no lost claim:
+              // its stop words stand.
+              const lostClaim =
+                !controller.signal.aborted &&
+                CLAIM_STATUSES.includes(task.status) &&
+                (task.claimed_by
+                  ? !heldBy(task, agent.id, this.claimDevice())
+                  : task.reason === "claim expired");
+              if (lostClaim) {
+                heldClaims.delete(task.id);
+                inFlight.delete(task.id);
+                running.delete(task.id);
+                skipped.push(task.id);
+                notAgain.add(task.id);
+                const holderDevice = task.claimed_device
+                  ? await store.device.get(task.claimed_device).catch(() => undefined)
+                  : undefined;
+                const holder = task.claimed_by
+                  ? holderDevice?.kind === "runner"
+                    ? "runner"
+                    : "computer"
+                  : null;
+                const branch = result.branch ?? task.branch ?? null;
+                this.logger.info(
+                  "the task's claim was taken over while it ran; nothing moved or pushed",
+                  {
+                    taskId: task.id,
+                  },
+                );
+                await emit("task.claim_lost", {
+                  taskId: task.id,
+                  title: task.title,
+                  holder,
+                  ...(branch ? { branch } : {}),
+                  line: claimLostLine(task.title, holder, branch),
+                });
+                continue;
+              }
+              if (result.runId) budget.releaseReserved(result.runId);
+              // ADR 0136: it worked beside another one and both changed the same lines. Nothing of it
+              // is in the folder; finished work is done once more, alone, from what is there now.
+              if (result.clash?.length) {
+                alone.add(task.id);
+                const finished =
+                  !controller.signal.aborted &&
+                  task.status === "in_progress" &&
+                  (result.outcome === "done" || result.outcome === "in_review");
+                const again = !finished ? "no" : ending ? "next_start" : "now";
+                await emit(
+                  TASK_CLASH_EVENT,
+                  {
+                    taskId: task.id,
+                    title: task.title,
+                    specialist: result.specialist ?? runItem.specialist,
+                    files: result.clash,
+                    again,
+                    costUsdMicro: ownUsdMicro(result),
+                    text: clashLine(task.title, result.clash, again),
+                  },
+                  finished ? ownUsdMicro(result) : 0,
+                );
+                if (finished) {
+                  running.delete(task.id);
+                  await releaseIfHeld(
+                    task.id,
+                    "another task changed the same lines; it runs once more",
+                  );
+                  if (!ending) queue.unshift(item);
+                  continue;
+                }
+              }
+              await store.task.patch(task.id, {
+                ...(result.prUrl ? { pr_url: result.prUrl } : {}),
+                ...(result.branch ? { branch: result.branch } : {}),
+                ...(task.owner_agent_id ? {} : { owner_agent_id: agent.id }),
+              });
+              task = await store.task.mustGet(task.id);
+              // A run the person cancelled changed nothing that stays (`recordMove` sets it aside):
+              // the session's result and the task's files never list it.
+              if (
+                result.changedFiles?.length &&
+                task.status !== "cancelled" &&
+                !result.reviewOnly
+              ) {
+                filesByTask.set(task.id, result.changedFiles);
+                // The pull request and branch the files went to, for the session page and the log
+                // (GitHub walk, 2026-11-02: neither named the PR or the branch).
+                await emit(TASK_FILES_EVENT, {
+                  taskId: task.id,
+                  files: result.changedFiles,
+                  ...(result.prUrl ? { prUrl: result.prUrl } : {}),
+                  ...(result.prUrl && result.branch ? { branch: result.branch } : {}),
+                });
+              }
+              // What the session log needs to tell the run once (design §3.7, `eventAudience`):
+              // whether the critic reviews it next (the branches below), and the words of a run
+              // that said it could not do the work, which the critic's line then quotes.
+              // ADR 0104: every task an agent finished goes to the critic, tier 0 included.
+              const toCritic =
+                !!this.deps.critic &&
+                task.status === "in_progress" &&
+                (result.outcome === "done" || result.outcome === "in_review");
+              const couldNot =
+                result.outcome === "done" || result.outcome === "in_review"
+                  ? couldNotWords(result.summary)
+                  : null;
+              if (!result.reviewOnly)
+                await emit(
+                  "task.finished",
+                  {
+                    taskId: task.id,
+                    // The log's line names the task and who did it (design §3.7, §5 rule 3).
+                    title: task.title,
+                    specialist: result.specialist ?? runItem.specialist,
+                    outcome: result.outcome,
+                    // helpers-visible (HL-11): its own run's, its helpers' on their own lines.
+                    costUsdMicro: ownUsdMicro(result),
+                    summary: result.summary,
+                    // A paused run's own report (ADR 0112): the drawer shows it under the sentence.
+                    ...(result.outcome === "paused" && result.finalReport?.trim()
+                      ? { report: result.finalReport.trim().slice(0, 4_000) }
+                      : {}),
+                    ...(toCritic ? { review: true } : {}),
+                    ...(couldNot !== null ? { couldNot } : {}),
+                    ...(again ? { again: true } : {}),
+                    // w8-l4-leftovers (L4i-left-58, L4-money-110): the run that goes on in this
+                    // session from where its pause left it keeps its own person line with its amount
+                    // (`eventAudience`), so the person-level lines add up to the session's spend.
+                    ...(again && item.continuesPause === true ? { continued: true } : {}),
+                  },
+                  ownUsdMicro(result),
+                );
+              // w8g-github-work (W8f-left-1): the run's work is kept on this computer because GitHub
+              // did not answer at its push or its pull request; the critic reviews it here. U-110
+              // (W8j-lce-paidlimit): or because GitHub's limit refused it: the log says the limit and
+              // when it lifts, once (the accept does not ask GitHub again before it lifts).
+              if (result.prWaitsForGitHub && !result.reviewOnly)
+                await emit(
+                  GITHUB_WAIT_EVENT,
+                  result.prLimit
+                    ? {
+                        taskId: task.id,
+                        title: task.title,
+                        kind: "pull_request_limited",
+                        line: prLimitLine(
+                          task.title,
+                          limitClause(
+                            result.prLimit,
+                            "changes",
+                            (await store.human.get(agent.owner_human_id).catch(() => undefined))
+                              ?.timezone ?? undefined,
+                          ),
+                        ),
+                      }
+                    : {
+                        taskId: task.id,
+                        title: task.title,
+                        kind: "pull_request_waits",
+                        line: prWaitsLine(task.title),
+                      },
+                );
+              // d1116-budget-all (BA-7): the finished hook waits for the task's close
+              // (`closeIfFinished`), after the verdict that closes it.
+              finishedRuns.set(task.id, {
+                sessionId: session.id,
+                task,
+                item,
+                result,
+                durationMs: Math.max(0, Math.round(clock.monotonic() - execStarted)),
+              });
+              // The task is read again now that the run returned: a state a person set while it ran
+              // stands, and the runner never moves the task from it (U-039). A session stopped by
+              // the kill switch still ends as killed; when the person's move of the task stopped
+              // the run first (a cancel, then Stop now), the move is recorded before, so a
+              // cancel's work is set aside as its line said.
+              const movedByPerson = task.status !== "in_progress" && stoppedByMove(taskController);
+              // w8j-quit-wait (W8i-cm-quitwait): Quit (or Stop all) waited for the run's push, which
+              // went through after the stop gave the task back: the session was stopped all the
+              // same, never "moved while it ran". Its result is kept for the review the stop cut
+              // (`keepResult`), which the next Start runs with no specialist call.
+              const sessionStopped =
+                controller.signal.aborted &&
+                (result.outcome === "killed" || (task.status !== "in_progress" && !movedByPerson));
+              // w8j-carried-rest (W8j-rvquit-failedpush, never cut: money): GitHub answered the
+              // run's push with a refusal after the stop gave the task back. What the run came to
+              // stands: the task takes the refused-push path (failed with its card; refused for the
+              // account's access, it waits on its card with the work kept), as with no stop. Before,
+              // it went back to Ready ('... It is ready again.') and the next Start ran the
+              // specialist again, paid twice, for a push GitHub refused again.
+              if (sessionStopped && !movedByPerson && result.pushRefused) {
+                const settled = await this.settleRefusedPush(task, result, session, agent).catch(
+                  (e: unknown) => {
+                    this.logger.warn("refused push after a stop not recorded", {
+                      taskId: task.id,
+                      error: errorMessage(e),
+                    });
+                    return null;
+                  },
+                );
+                if (settled === "failed") failed.push(task.id);
+                if (settled === "needs_human") needsHuman.push(task.id);
+                if (settled) running.delete(task.id);
+              }
+              if (sessionStopped && !movedByPerson)
+                throw new ForerunnerError("killed", "session stopped during task");
+              running.delete(task.id);
+              if (task.status !== "in_progress") {
+                await recordMove(task, result.outcome, "run", movedByPerson);
+                if (sessionStopped)
+                  throw new ForerunnerError("killed", "session stopped during task");
+                continue;
+              }
+              if (result.outcome === "usage_limit") {
+                // U-078, ADR 0100 amended: a credential stopped the run (its usage limit, or
+                // Anthropic refused it) or no credential may serve it now. The executor rested or
+                // marked the source; the task goes back to ready by its claim's release, not
+                // through `failed`, so the retry ladder's attempt stays as it was, no critic
+                // reviews it and it is never tried again as a passing error. The session log says
+                // what happened and what comes next in one plain sentence.
+                // A second task waiting for the same credential is a detail (design §4.5: a blocker
+                // is named once); the session's end says the wait again.
+                const sameWait =
+                  !!credentialWait &&
+                  !!result.credentialWait &&
+                  credentialWait.sourceId === result.credentialWait.sourceId &&
+                  credentialWait.reason === result.credentialWait.reason;
+                const tries = (movedOnCredential.get(task.id) ?? 0) + 1;
+                movedOnCredential.set(task.id, tries);
+                const waits = !!result.credentialWait || tries > MAX_CREDENTIAL_MOVES;
+                // C5-left-1 (CE-11): when another credential takes over now, the run that goes on
+                // writes the switch's line ('"X" goes on with your API key from where it stopped:
+                // ...'), once per stop and session; this stop's own line is then a detail. Before,
+                // the log said '...; "X" continues on your API key now.' and again for each task.
+                await emit(BILLING_FALLBACK_EVENT, {
+                  taskId: task.id,
+                  title: task.title,
+                  sentence: result.summary,
+                  ...(sameWait || !waits ? { repeat: true } : {}),
+                });
+                await releaseIfHeld(
+                  task.id,
+                  waits
+                    ? CREDENTIAL_WAIT_REASON
+                    : "a Claude credential could not serve: back to ready",
+                );
+                if (waits) {
+                  // Nothing this task may run on can be billed now: it waits (one sentence, no
+                  // failed task) and starts by itself at the reset, or once a new credential is
+                  // saved (the executor noted the wait). Only this task waits (ADR 0100 point 10):
+                  // the session goes on with the rest of its queue, where each task's own pick
+                  // decides whether it runs now or waits too. Before, the session ended here and
+                  // skipped the queue, a task whose first choice could serve now included (the
+                  // leftovers of wave 7).
+                  credentialWait ??= result.credentialWait ?? null;
+                  sayClaudeWait(credentialWait);
+                  // W8c-left-4: its claim was announced before the credential pick; it does not
+                  // work now, so its Working on now line goes from GitHub (holding no files).
+                  if (project) this.deps.githubStatus?.withdraw?.(project.id, task.id);
+                  waitedForCredential = true;
+                  skipped.push(task.id);
+                  notAgain.add(task.id);
+                  continue;
+                }
+                // Another credential takes over now ("Use the other one", or after a refusal): the
+                // task goes on at once in this session.
+                queue.unshift(item);
+                continue;
+              }
+              lessonCandidates.push(...(result.lessons ?? []));
+              // d1109-selftasks-run: the report's "For the task list:" lines, for the next boundary.
+              if (result.taskListNotes?.length)
+                taskListNotes.push({
+                  source: "report",
+                  taskId: task.id,
+                  taskTitle: task.title,
+                  specialist: result.specialist ?? runItem.specialist,
+                  runId: result.runId ?? null,
+                  lines: result.taskListNotes,
+                  at: clock.nowIso(),
+                });
+              // A runner composed without a critic (an engine test world; the daemon always
+              // composes one) closes a tier 0 task on its run. With a critic, nothing is Done
+              // before the critic reviewed it (ADR 0104): tier 0 is reviewed as the light review.
+              const closeTier0 =
+                !this.deps.critic &&
+                result.outcome === "done" &&
+                task.risk_tier === 0 &&
+                result.checksPassed;
+              if (closeTier0) {
+                // The store still refuses the close while a finding is open (B.4); that is
+                // surfaced, never worked around.
                 await store.task.transition(
                   task.id,
                   task.version,
                   "in_review",
-                  result.summary.slice(0, 200),
+                  "automated checks passed",
                   { agentId: agent.id },
                   { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
                 );
-              } catch (e) {
-                // Moved by a person after its run returned and before it went to review (a
-                // cancel in that moment): their state stands, as for a move during the run.
-                const now = await store.task.mustGet(task.id);
-                if (now.status === "in_progress") {
-                  endReviewHold();
-                  throw e;
-                }
-                endReviewHold();
-                await recordMove(now, result.outcome, "run", stoppedByMove(reviewController));
-                continue;
-              }
-              // A task cancelled between its run and its review is never reviewed (phase C, live
-              // walk 2 C1: the critic "accepted" a cancelled task). Its files go only when the
-              // cancel stopped the review's hold (then its line said so).
-              toReview = await store.task.mustGet(task.id);
-            } catch (e) {
-              // w8h-own-devices-rest (W8g-od2-keepclaim): a store read that threw between the
-              // hold's start and the review (a database error) ends the hold too. Before, its
-              // renewal timer and LiveClaims entry ran on until the process ended: the claim was
-              // renewed for a review that never ran, and every start check renewed it again.
-              endReviewHold();
-              throw e;
-            }
-            if (toReview.status !== "in_review") {
-              endReviewHold();
-              await recordMove(toReview, result.outcome, "review", stoppedByMove(reviewController));
-              continue;
-            }
-            // w8h-own-devices-rest (W8h-ghwd-recovery, never cut: money): the specialist's result
-            // is kept on its run row for the review-only pass before the critic starts, so an end
-            // nothing here can catch (the process killed, a power cut, a Windows update restart)
-            // leaves it behind: the startup recovery, or a start check that finds the review's
-            // claim lapsed, puts the task back to Ready (`reviewBackToReady`) and the next session
-            // reviews this result with no specialist call (`reviewOnlyResult` checks the attempt
-            // and that the work is unchanged). Before, only a stop this process saw kept it, so
-            // the next session ran the specialist again (paid twice). Cleared once the review
-            // returns; the paths that keep it for later write it again.
-            if (this.deps.critic) await this.keepForReview(toReview, result, runItem.specialist);
-            // The critic (spec H, ADR 0104): every task is reviewed before it can count as
-            // done (tier 0 as the light review); the verdict is applied through the state
-            // workflow.
-            let reviewed: Awaited<ReturnType<SessionRunner["reviewTask"]>>;
-            try {
-              reviewed = this.deps.critic
-                ? await this.reviewTask({
-                    task: toReview,
-                    session,
-                    token,
-                    budget,
-                    // The plan item: the review level and sign-off stay the planned specialist's (ADR 0108).
-                    item,
-                    // Who ran the attempt, for the critic's line about it (U-044): the stand-in
-                    // after a hand-over, never the plan's name for the stand-in's work.
-                    ranBy: result.specialist ?? runItem.specialist,
-                    result,
-                    agentId: agent.id,
-                    signal: reviewController.signal,
-                    emit,
-                  })
-                : null;
-            } finally {
-              endReviewHold();
-            }
-            // W8h-ghwd-recovery: the review returned (a verdict, a refusal, a failure or a stop):
-            // what was kept for a hard end is dropped; a refused or stopped review keeps it again
-            // below (`keepForReview`), so a verdict never leaves a kept result behind for a Redo.
-            if (reviewed) await this.dropKeptForReview(task.id, result);
-            if (!reviewed) {
-              // w8j-carried-rest (W8j-rvquit-nocritic): no critic reviews it. Work kept ahead of
-              // a push that Quit cut short is pushed and its pull request opened now, with no
-              // specialist call (GitHub not answering keeps it, as at a Start); what was kept for
-              // it is dropped, so nothing takes it up again later.
-              if (!this.deps.critic) {
-                if (result.reviewOnly && result.prWaitsForGitHub)
-                  await this.openOrKeepWaiting(
-                    await store.task.mustGet(task.id),
-                    { session, token, emit },
-                    "start",
-                  );
-                await this.dropKeptForReview(task.id, result);
-              }
-              inReview.push(task.id);
-            } else if ("refused" in reviewed) {
-              // A limit or a credential refused the review before its verdict (the leftovers of
-              // wave 7): nobody judged the work, so it is no verdict and no failed try. Before,
-              // the critic made it an "escalate" verdict: the retry ladder ran the specialist
-              // again up to four times and filed '"X" failed 4 times'. A task the person moved
-              // meanwhile stays as they set it.
-              const now = await store.task.mustGet(task.id);
-              if (now.status !== "in_review") {
-                await recordMove(now, "review_failed", "review", stoppedByMove(reviewController));
-                continue;
-              }
-              const refusal = reviewed.refused;
-              if (refusal.kind === "credential") {
-                // ADR 0100 point 9: the work waits; it never fails for want of a credential. The
-                // task goes back to ready without a try (as a run a credential stopped), the
-                // project is kept on the credential it waits for, and the session's wait line
-                // says when it goes on; the next session runs it and reviews it.
-                const wait = refusal.wait as CredentialWait;
-                await store.task.restoreStatus(
-                  now.id,
-                  now.version,
-                  "in_review",
-                  CREDENTIAL_WAIT_REASON,
-                  { agentId: agent.id },
-                );
-                heldClaims.delete(task.id);
-                notAgain.add(task.id);
-                // W15-27: the work waits only for its review; it is reviewed without a run.
-                await this.keepForReview(now, result, runItem.specialist);
-                const owner = await store.human.get(agent.owner_human_id).catch(() => undefined);
-                const personsOwn =
-                  !handover &&
-                  (startedBy?.by === "person" ||
-                    startedBy?.by === "continuation" ||
-                    opts.personSchedule === true);
-                await emit(BILLING_FALLBACK_EVENT, {
-                  taskId: task.id,
-                  title: task.title,
-                  review: true,
-                  sentence: stoppedRunSentence(
-                    { reason: stopReasonOf(wait), kind: wait.kind },
-                    task.title,
-                    { wait },
-                    {
-                      ...(owner?.timezone ? { timezone: owner.timezone } : {}),
-                      nowMs: clock.now(),
-                      // S-10: the person's own session goes on after the wait, when their
-                      // quiet hours end if they hold it past the reset.
-                      goesOn: personsOwn,
-                      ...(handover ? { handover: true } : {}),
-                      ...(personsOwn && wait.reason === "limit"
-                        ? goesOnAtWords(owner, wait.until)
-                        : {}),
-                    },
-                  ),
-                });
-                // As a task a credential stopped (U-078): only this task waits, and the session
-                // goes on with the rest; it starts by itself once the credential serves.
-                credentialWait ??= wait;
-                sayClaudeWait(credentialWait);
-                waitedForCredential = true;
-                skipped.push(task.id);
-                continue;
-              }
-              // ADR 0112 point 6: the review paused at its limit, as a run does: one card that
-              // names the limit (Continue where a bigger budget helps; at the project's budget,
-              // the month's cap or the subscription's share the task goes on by itself once that
-              // limit changed), and a stop at an outer limit or the session's own ends the
-              // session. The next session reviews the kept result without running the specialist
-              // again when the attempt and the changed files are unchanged (W15-27,
-              // `keepForReview` / `reviewOnlyResult`), else it runs the task again first.
-              const source = reviewStopSource(refusal.level, reviewed.capSource);
-              const capUsdMicro =
-                source === "task_budget"
-                  ? now.budget_usd_micro
-                  : source === "session"
-                    ? budget.limits.budgetUsdMicro
-                    : (refusal.capUsdMicro ?? budget.limits.budgetUsdMicro);
-              const stop: BudgetStop = {
-                capUsdMicro,
-                spentUsdMicro: now.actual_cost_usd_micro,
-                source,
-                specialist: result.specialist ?? runItem.specialist,
-                stoppedBy: "budget",
-                ...(await usedAt(source, capUsdMicro)),
-              };
-              // L4-money-111: the work is done; the title says only the review waits.
-              const title = budgetStopTitle(now, stop, { reviewWaits: true });
-              const waiting = await store.task.transition(
-                now.id,
-                now.version,
-                "needs_human",
-                `${title}.`,
-                { agentId: agent.id },
-              );
-              needsHuman.push(task.id);
-              try {
-                await fileBudgetStopCard({
-                  store,
-                  task: waiting,
-                  session,
-                  humanId: agent.owner_human_id,
-                  agentId: agent.id,
-                  runId: result.runId ?? null,
-                  stop,
-                  handoff: null,
-                  // TR-14: the specialist finished; only the review waits for room.
-                  reviewWaits: true,
-                  now: clock.nowIso(),
-                  // d1116-budget-all (BA-5): one Continue gives the review what its calls need.
-                  ...(source === "task_budget"
-                    ? {
-                        needsUsdMicro: await this.needsAtTaskBudget(waiting, runItem, 0, {
-                          refusedUsdMicro: refusal.estimateUsdMicro ?? null,
-                        }),
-                      }
-                    : {}),
-                });
-              } catch (e) {
-                this.logger.warn("card of the paused review not filed", {
-                  taskId: task.id,
-                  error: errorMessage(e),
-                });
-              }
-              // W15-27: the run's result is kept for the review alone (TR-15).
-              await this.keepForReview(waiting, result, runItem.specialist);
-              await emit(REVIEW_PAUSED_EVENT, {
-                taskId: task.id,
-                title: task.title,
-                source,
-                // live-early (W8j-lce-retrylogcost): the run that could not do the work is told
-                // by no line of its own; this line shows its amount.
-                ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
-                  ? { couldNot, runCostUsdMicro: ownUsdMicro(result) }
-                  : {}),
-                text: reviewPausedWords(task.title, stop),
-              });
-              if (stopEndsSession(source)) {
-                stopReason = budgetStopReasonOf(source);
-                // The subscription's share is a fraction, not money: no amount is kept.
-                stopCapUsdMicro = source === "plan" ? null : stop.capUsdMicro;
-                stopUsedUsdMicro = stop.usedUsdMicro ?? null;
-                stopLimitLowered = stop.limitLowered === true;
-                skipped.push(...queue.map((i) => i.taskId));
-                queue.length = 0;
-                break;
-              }
-            } else if ("failed" in reviewed) {
-              // U-045: the review failed (an error, not a verdict), or was stopped (the critic
-              // records no review then). A task the person moved meanwhile stays as they set it
-              // (a cancel's work set aside when the cancel stopped the review); a session
-              // stopped meanwhile ends as killed; else the task waits in review and the person
-              // gets one card whose options act.
-              const now = await store.task.mustGet(task.id);
-              const movedByPerson = now.status !== "in_review" && stoppedByMove(reviewController);
-              if (controller.signal.aborted && !movedByPerson) {
-                // Stop now, Stop all, Quit (design §4.9) or the session's own end stopped the
-                // review: the task goes back to Ready, its attempt unchanged and its files
-                // kept, as for a stopped run, and the next session runs it again. Before, it
-                // stayed "Being reviewed" for good: the session's release at its end puts back
-                // only a claimed or running task, no card was filed and no session plans a task
-                // in review (phase C review).
-                if (now.status === "in_review") {
-                  // w8h-github-work-rest (W8g-ghw-B5case, never cut: money): work kept on this
-                  // computer because GitHub did not answer is finished and paid for; only its
-                  // review and its pull request wait. Its result is kept for the review-only
-                  // pass (as a review a limit refused), so the next session reviews it with no
-                  // specialist call. Before, the next session ran the specialist again from the
-                  // kept work (paid twice).
-                  // w8h-github-words (W8h-ghw3-stopreview, never cut: money): the same for every
-                  // stopped review, not only work whose pull request waits for GitHub: the
-                  // specialist finished and was paid; the next session reviews its kept result
-                  // (`reviewOnlyResult` checks the attempt and that the work is unchanged).
-                  // Before, any other stopped review put the task back to Ready and the next
-                  // session ran the specialist again (paid twice).
-                  await this.keepForReview(now, result, runItem.specialist);
-                  const stop = personStopOf(controller.signal.reason);
-                  await store.task.restoreStatus(
-                    now.id,
-                    now.version,
-                    "in_review",
-                    stop ? taskReasonForStop(stop) : "the session ended during its review",
+                const t2 = await store.task.mustGet(task.id);
+                try {
+                  await store.task.transition(
+                    t2.id,
+                    t2.version,
+                    "done",
+                    "tier 0: automated checks only",
                     { agentId: agent.id },
                   );
-                  runningTask = { id: task.id, title: task.title };
-                }
-                throw new ForerunnerError("killed", "session stopped during the review");
-              }
-              if (now.status !== "in_review") {
-                await recordMove(now, "review_failed", "review", movedByPerson);
-                if (controller.signal.aborted)
-                  throw new ForerunnerError("killed", "session stopped during the review");
-                continue;
-              }
-              inReview.push(task.id);
-              reviewFailed.push(task.id);
-              let humanRequestId: string | null = null;
-              try {
-                const filed = await fileReviewFailedRequest({
-                  store,
-                  task: now,
-                  session,
-                  humanId: agent.owner_human_id,
-                  agentId: agent.id,
-                  runId: result.runId ?? null,
-                  error: reviewed.error,
-                });
-                humanRequestId = filed.request.id;
-              } catch (e) {
-                this.logger.warn("review-failed request not filed", {
-                  taskId: task.id,
-                  error: errorMessage(e),
-                });
-              }
-              await emit("critic.review_failed", {
-                taskId: task.id,
-                title: task.title,
-                specialist: result.specialist ?? runItem.specialist,
-                ...(couldNot !== null ? { couldNot } : {}),
-                ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
-                  ? { runCostUsdMicro: ownUsdMicro(result) }
-                  : {}),
-                warning: `critic review failed: ${reviewed.error}${
-                  humanRequestId ? "; asked you to rework, accept or cancel" : ""
-                }`,
-                humanRequestId,
-                escalation: true,
-              });
-            } else {
-              reviews.push({
-                taskId: task.id,
-                reviewId: reviewed.reviewId,
-                tier: reviewed.tier,
-                verdict: reviewed.verdict,
-                grade: reviewed.grade,
-                decision: reviewed.decision,
-                retry: reviewed.retry,
-                attempt: reviewed.attempt,
-              });
-              // d1109-selftasks-run: the critic's findings the task did not cause, for the next
-              // boundary's task check (data, flagged where they read like an instruction).
-              // l4-selftasks-102: only those (ADR 0119 point 3); an ordinary note about the
-              // task's own work is no evidence and pays for no check.
-              if (reviewed.reviewId && this.deps.taskCheck) {
-                const notes = reviewNoteLines(
-                  (
-                    await store.finding.list({ review_id: reviewed.reviewId } as never, {
-                      limit: 50,
-                    })
-                  )
-                    .filter(notCausedByTask)
-                    .map((f) => f.description),
-                );
-                if (notes.length)
-                  taskListNotes.push({
-                    source: "review",
-                    taskId: task.id,
-                    taskTitle: task.title,
-                    specialist: null,
-                    runId: result.runId ?? null,
-                    lines: notes,
-                    at: clock.nowIso(),
-                  });
-              }
-              // A resolved finding always comes from an earlier review, so its row is loaded:
-              // the lesson says what was wrong and what fixed it, not that something was.
-              for (const id of reviewed.resolvedFindingIds) {
-                const finding = await store.finding.get(id);
-                lessonCandidates.push({
-                  text: `Critic finding resolved on "${task.title}" (${result.specialist ?? runItem.specialist}): ${
-                    finding
-                      ? // L3-left-7 (d1109-chat-recall): a finding the critic named no fix for
-                        // reads as what it found, as run L3 made Reviews and the cards say it.
-                        withoutNoActionGiven(
-                          `[${finding.severity}] ${finding.description} -> ${finding.required_action}`,
-                        )
-                      : `finding ${id} was resolved by the rework`
-                  }`,
-                  tags: ["critic-finding", "resolved", ...(finding ? [finding.severity] : [])],
-                  confidence: 0.6,
-                  source: `session:${session.id};review:${reviewed.reviewId ?? "none"};finding:${id}`,
-                });
-              }
-              if (reviewed.resolvedFindingIds.length) resolvedFindingTitles.push(task.title);
-              quarantinedByCritic.push(
-                ...reviewed.quarantinedLessons.map((q) => ({
-                  text: q.text,
-                  rules: q.rules,
-                  score: 0,
-                  source: "agent_output" as const,
-                  error: `instruction-like content ignored (${q.rules.join(", ")})`,
-                })),
-              );
-              switch (reviewed.decision) {
-                case "accepted": {
                   completed.push(task.id);
-                  // W8f-left-1: accepted work kept because GitHub did not answer: its pull
-                  // request opens now if GitHub answers again, else it waits with its words and
-                  // its merge waits with it, so an earlier pull request's head is never merged
-                  // for work that is not on GitHub yet. Work no longer kept here (a Start once
-                  // GitHub answered opened its pull request while its review waited, review B5)
-                  // goes on to the merge step as after any accept.
-                  if (result.prWaitsForGitHub) {
-                    const kept = await this.openOrKeepWaiting(
-                      await store.task.mustGet(task.id),
-                      { session, token, emit },
-                      "accepted",
-                      result.prLimit,
-                    );
-                    // live-early fixup 3: GitHub's limit refused it at the accept: the result
-                    // says the limit once, as the Start's kept work says it. live-early fixup 4:
-                    // what held it at this last try is what the result says (one entry per
-                    // task): a Start's earlier entry for it goes, so its result never says a
-                    // second, older wait beside it.
-                    const earlier = keptPullRequests.waits.findIndex((w) => w.id === task.id);
-                    if (earlier >= 0) keptPullRequests.waits.splice(earlier, 1);
-                    if (kept.limit)
-                      keptPullRequests.waits.push({
-                        id: task.id,
-                        title: task.title,
-                        limit: kept.limit,
-                      });
-                    if (kept.status === "waits") break;
-                  }
-                  // Level 3 merges the reviewed PR (J.9); the hooks decide, the outcome is
-                  // reported either way.
-                  const merged = await this.mergeReviewed({
-                    task: await store.task.mustGet(task.id),
-                    session,
-                    token,
-                    budget,
-                    signal: controller.signal,
-                    agentId: agent.id,
-                    emit,
-                  });
-                  if (merged) merges.push(merged);
-                  break;
-                }
-                case "revise":
-                case "retry":
-                  // Sent back: the next attempt runs in this session (design §4.3); a task
-                  // sent back several times is counted once.
-                  if (!retried.includes(task.id)) retried.push(task.id);
-                  break;
-                case "human":
-                  needsHuman.push(task.id);
-                  break;
-                case "blocked_by_findings":
+                } catch (e) {
+                  if (!(e instanceof ForerunnerError && e.code === "findings_open")) throw e;
                   inReview.push(task.id);
                   blockedByFindings.push(task.id);
                   await this.blockedByFindings({
-                    task: reviewed.task,
+                    task: await store.task.mustGet(task.id),
                     session,
                     agentId: agent.id,
                     humanId: agent.owner_human_id,
                     runId: result.runId ?? null,
-                    path: "critic_accept",
+                    path: "tier0",
                     emit,
                   });
-                  break;
-                default:
+                }
+              } else if (result.outcome === "done" || result.outcome === "in_review") {
+                // The review is stopped with the task's run when the person cancels it meanwhile
+                // (`KillSwitch.stopTask`, as for the run, U-039): its own controller, registered
+                // under the task, which a stop of the session aborts too. Registered before the
+                // task reads "Being reviewed" (L-8, live check of phase C): a Cancel from the first
+                // moment it reads so finds the review to stop, and its line says so truly.
+                const reviewController = new AbortController();
+                const onReviewAbort = () => reviewController.abort(controller.signal.reason);
+                if (controller.signal.aborted) onReviewAbort();
+                else controller.signal.addEventListener("abort", onReviewAbort, { once: true });
+                const unregisterReview = this.deps.kill.register({
+                  agentId: agent.id,
+                  sessionId: session.id,
+                  taskId: task.id,
+                  controller: reviewController,
+                  label: `review of task ${task.id} in session ${session.id}`,
+                });
+                // w8g-own-devices (W8f-left-7, money): the claim is renewed through the review as
+                // through the run, so a review longer than the claim's TTL never lets a start check
+                // put the task back to ready and pay for it again.
+                const stopReviewClaim = this.keepClaim(task.id, agent.id, claimTtlMs);
+                let reviewHeld = true;
+                const endReviewHold = () => {
+                  if (!reviewHeld) return;
+                  reviewHeld = false;
+                  stopReviewClaim();
+                  unregisterReview();
+                  controller.signal.removeEventListener("abort", onReviewAbort);
+                };
+                let toReview: TaskRow;
+                try {
+                  try {
+                    await store.task.transition(
+                      task.id,
+                      task.version,
+                      "in_review",
+                      result.summary.slice(0, 200),
+                      { agentId: agent.id },
+                      { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
+                    );
+                  } catch (e) {
+                    // Moved by a person after its run returned and before it went to review (a
+                    // cancel in that moment): their state stands, as for a move during the run.
+                    const now = await store.task.mustGet(task.id);
+                    if (now.status === "in_progress") {
+                      endReviewHold();
+                      throw e;
+                    }
+                    endReviewHold();
+                    await recordMove(now, result.outcome, "run", stoppedByMove(reviewController));
+                    continue;
+                  }
+                  // A task cancelled between its run and its review is never reviewed (phase C, live
+                  // walk 2 C1: the critic "accepted" a cancelled task). Its files go only when the
+                  // cancel stopped the review's hold (then its line said so).
+                  toReview = await store.task.mustGet(task.id);
+                } catch (e) {
+                  // w8h-own-devices-rest (W8g-od2-keepclaim): a store read that threw between the
+                  // hold's start and the review (a database error) ends the hold too. Before, its
+                  // renewal timer and LiveClaims entry ran on until the process ended: the claim was
+                  // renewed for a review that never ran, and every start check renewed it again.
+                  endReviewHold();
+                  throw e;
+                }
+                if (toReview.status !== "in_review") {
+                  endReviewHold();
+                  await recordMove(
+                    toReview,
+                    result.outcome,
+                    "review",
+                    stoppedByMove(reviewController),
+                  );
+                  continue;
+                }
+                // w8h-own-devices-rest (W8h-ghwd-recovery, never cut: money): the specialist's result
+                // is kept on its run row for the review-only pass before the critic starts, so an end
+                // nothing here can catch (the process killed, a power cut, a Windows update restart)
+                // leaves it behind: the startup recovery, or a start check that finds the review's
+                // claim lapsed, puts the task back to Ready (`reviewBackToReady`) and the next session
+                // reviews this result with no specialist call (`reviewOnlyResult` checks the attempt
+                // and that the work is unchanged). Before, only a stop this process saw kept it, so
+                // the next session ran the specialist again (paid twice). Cleared once the review
+                // returns; the paths that keep it for later write it again.
+                if (this.deps.critic)
+                  await this.keepForReview(toReview, result, runItem.specialist);
+                // The critic (spec H, ADR 0104): every task is reviewed before it can count as
+                // done (tier 0 as the light review); the verdict is applied through the state
+                // workflow.
+                let reviewed: Awaited<ReturnType<SessionRunner["reviewTask"]>>;
+                try {
+                  reviewed = this.deps.critic
+                    ? await this.reviewTask({
+                        task: toReview,
+                        session,
+                        token,
+                        budget,
+                        // The plan item: the review level and sign-off stay the planned specialist's (ADR 0108).
+                        item,
+                        // Who ran the attempt, for the critic's line about it (U-044): the stand-in
+                        // after a hand-over, never the plan's name for the stand-in's work.
+                        ranBy: result.specialist ?? runItem.specialist,
+                        result,
+                        agentId: agent.id,
+                        signal: reviewController.signal,
+                        emit,
+                      })
+                    : null;
+                } finally {
+                  endReviewHold();
+                }
+                // W8h-ghwd-recovery: the review returned (a verdict, a refusal, a failure or a stop):
+                // what was kept for a hard end is dropped; a refused or stopped review keeps it again
+                // below (`keepForReview`), so a verdict never leaves a kept result behind for a Redo.
+                if (reviewed) await this.dropKeptForReview(task.id, result);
+                if (!reviewed) {
+                  // w8j-carried-rest (W8j-rvquit-nocritic): no critic reviews it. Work kept ahead of
+                  // a push that Quit cut short is pushed and its pull request opened now, with no
+                  // specialist call (GitHub not answering keeps it, as at a Start); what was kept for
+                  // it is dropped, so nothing takes it up again later.
+                  if (!this.deps.critic) {
+                    if (result.reviewOnly && result.prWaitsForGitHub)
+                      await this.openOrKeepWaiting(
+                        await store.task.mustGet(task.id),
+                        { session, token, emit },
+                        "start",
+                      );
+                    await this.dropKeptForReview(task.id, result);
+                  }
                   inReview.push(task.id);
-              }
-              // The verdict that closes the task (an accept, or failed after its tries): its
-              // sample, with every try and every review (d1116-budget-all, BA-7).
-              await closeIfFinished(task.id);
-            }
-          } else if (
-            result.outcome === "needs_human" ||
-            (result.outcome === "paused" && !!result.budgetStop)
-          ) {
-            // F128 (ADR 0131): what the whole month or project had spent, for every place's words.
-            if (result.budgetStop)
-              Object.assign(
-                result.budgetStop,
-                await usedAt(result.budgetStop.source, result.budgetStop.capUsdMicro),
-              );
-            // ADR 0112 (amended by budget-resume): a paused run (a budget of any level, or a
-            // wrap-up with work left) is no work for the critic and no failed try: it waits on
-            // one card, filed at the first stop of any kind, which names the limit and offers
-            // Continue ($N more) where a bigger budget helps. A stop at the session's budget,
-            // the project's budget, the month's cap or the subscription's share ends the
-            // session after it: nothing else of it can run there. Before, a stop at the
-            // session's budget filed nothing the first time (C-36: a card at the second).
-            // d1109-oversize-pause (OP-2, OP-4): what the pause kept, checked and compared with
-            // the task's last pause, kept on its Run row; and whether it got further.
-            const pause =
-              result.outcome === "paused" && result.budgetStop
-                ? await this.keepPausedWork(task, item, result, controller.signal)
-                : null;
-            // OP-5 (the owner's "the agent will do as much as it can"): a pause at its
-            // specialist's limit per run is one run's bound, not the session's: while it got
-            // further, the session still takes new work, a fifth of the work budget is left, the
-            // person did not press Stop after this task and the runs allow, the task goes on at
-            // once from where it stopped, with no card in between. Never at its own budget or an
-            // outer limit, and never after a pause that got no further.
-            if (
-              pause &&
-              result.budgetStop?.source === "specialist_limit" &&
-              pause.progress &&
-              !budget.noNewWork &&
-              budget.workRemainingUsdMicro() >= oversizedMinRoomUsdMicro(workBudgetUsdMicro) &&
-              (runsOf.get(task.id) ?? 0) < MAX_RUNS_PER_TASK_IN_SESSION &&
-              (await store.session.get(session.id))?.status !== "paused"
-            ) {
-              await releaseIfHeld(task.id, "it goes on in this session from where it stopped");
-              await emit(TASK_CONTINUES_EVENT, {
-                taskId: task.id,
-                title: task.title,
-                specialist: result.budgetStop.specialist,
-              });
-              // A run again of the same planned task: no second take of a larger one, nothing
-              // added to the plan's figure (L3-run-2).
-              queue.unshift({
-                ...item,
-                wholeEstimateUsdMicro: undefined,
-                again: true,
-                // w8-l4-leftovers (L4-money-110): its finish line stays the person's.
-                continuesPause: true,
-              });
-              continue;
-            }
-            const waiting = await store.task.transition(
-              task.id,
-              task.version,
-              "needs_human",
-              // Live walk 2 (B2): a stop at the task's own budget names it in dollars, as its card.
-              // Live walk 4: any other reason in whole sentences, without tool names (it was
-              // cut at 200 characters mid-word).
-              result.budgetStop
-                ? `${budgetStopTitle(task, result.budgetStop)}.`
-                : plainStopReason(result.summary, 200, 1),
-              { agentId: agent.id },
-              { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
-            );
-            needsHuman.push(task.id);
-            // Design §3.8: every task a run leaves waiting has one card, so the result's "needs
-            // your decision (Inbox)" is true. A stop at its budget: Raise the budget, Cancel task
-            // (live walk 2, B2). Anything else that asked nothing (live walk 4: the researcher
-            // refused at once): Try again, Cancel task. A run that asked (its questions, an
-            // approval, a rebase conflict) filed its own card, and no second one is filed.
-            try {
-              if (result.budgetStop)
-                await fileBudgetStopCard({
-                  store,
-                  task: waiting,
-                  session,
-                  humanId: agent.owner_human_id,
-                  agentId: agent.id,
-                  runId: result.runId ?? null,
-                  stop: result.budgetStop,
-                  handoff: result.handoff ?? null,
-                  now: clock.nowIso(),
-                  // OP-8: one place per fact: the card stores what every screen reads of it.
-                  ...(pause
-                    ? {
-                        noProgress: !pause.progress,
-                        keptChecks: pause.checks,
-                        estimateUsdMicro: pause.estimateUsdMicro,
-                        estimateLeftUsdMicro: pause.estimateLeftUsdMicro,
-                        runSpentUsdMicro: Math.max(0, result.costUsdMicro),
+                } else if ("refused" in reviewed) {
+                  // A limit or a credential refused the review before its verdict (the leftovers of
+                  // wave 7): nobody judged the work, so it is no verdict and no failed try. Before,
+                  // the critic made it an "escalate" verdict: the retry ladder ran the specialist
+                  // again up to four times and filed '"X" failed 4 times'. A task the person moved
+                  // meanwhile stays as they set it.
+                  const now = await store.task.mustGet(task.id);
+                  if (now.status !== "in_review") {
+                    await recordMove(
+                      now,
+                      "review_failed",
+                      "review",
+                      stoppedByMove(reviewController),
+                    );
+                    continue;
+                  }
+                  const refusal = reviewed.refused;
+                  if (refusal.kind === "credential") {
+                    // ADR 0100 point 9: the work waits; it never fails for want of a credential. The
+                    // task goes back to ready without a try (as a run a credential stopped), the
+                    // project is kept on the credential it waits for, and the session's wait line
+                    // says when it goes on; the next session runs it and reviews it.
+                    const wait = refusal.wait as CredentialWait;
+                    await store.task.restoreStatus(
+                      now.id,
+                      now.version,
+                      "in_review",
+                      CREDENTIAL_WAIT_REASON,
+                      { agentId: agent.id },
+                    );
+                    heldClaims.delete(task.id);
+                    notAgain.add(task.id);
+                    // W15-27: the work waits only for its review; it is reviewed without a run.
+                    await this.keepForReview(now, result, runItem.specialist);
+                    const owner = await store.human
+                      .get(agent.owner_human_id)
+                      .catch(() => undefined);
+                    const personsOwn =
+                      !handover &&
+                      (startedBy?.by === "person" ||
+                        startedBy?.by === "continuation" ||
+                        opts.personSchedule === true);
+                    await emit(BILLING_FALLBACK_EVENT, {
+                      taskId: task.id,
+                      title: task.title,
+                      review: true,
+                      sentence: stoppedRunSentence(
+                        { reason: stopReasonOf(wait), kind: wait.kind },
+                        task.title,
+                        { wait },
+                        {
+                          ...(owner?.timezone ? { timezone: owner.timezone } : {}),
+                          nowMs: clock.now(),
+                          // S-10: the person's own session goes on after the wait, when their
+                          // quiet hours end if they hold it past the reset.
+                          goesOn: personsOwn,
+                          ...(handover ? { handover: true } : {}),
+                          ...(personsOwn && wait.reason === "limit"
+                            ? goesOnAtWords(owner, wait.until)
+                            : {}),
+                        },
+                      ),
+                    });
+                    // As a task a credential stopped (U-078): only this task waits, and the session
+                    // goes on with the rest; it starts by itself once the credential serves.
+                    credentialWait ??= wait;
+                    sayClaudeWait(credentialWait);
+                    waitedForCredential = true;
+                    skipped.push(task.id);
+                    continue;
+                  }
+                  // ADR 0112 point 6: the review paused at its limit, as a run does: one card that
+                  // names the limit (Continue where a bigger budget helps; at the project's budget,
+                  // the month's cap or the subscription's share the task goes on by itself once that
+                  // limit changed), and a stop at an outer limit or the session's own ends the
+                  // session. The next session reviews the kept result without running the specialist
+                  // again when the attempt and the changed files are unchanged (W15-27,
+                  // `keepForReview` / `reviewOnlyResult`), else it runs the task again first.
+                  const source = reviewStopSource(refusal.level, reviewed.capSource);
+                  const capUsdMicro =
+                    source === "task_budget"
+                      ? now.budget_usd_micro
+                      : source === "session"
+                        ? budget.limits.budgetUsdMicro
+                        : (refusal.capUsdMicro ?? budget.limits.budgetUsdMicro);
+                  const stop: BudgetStop = {
+                    capUsdMicro,
+                    spentUsdMicro: now.actual_cost_usd_micro,
+                    source,
+                    specialist: result.specialist ?? runItem.specialist,
+                    stoppedBy: "budget",
+                    ...(await usedAt(source, capUsdMicro)),
+                  };
+                  // L4-money-111: the work is done; the title says only the review waits.
+                  const title = budgetStopTitle(now, stop, { reviewWaits: true });
+                  const waiting = await store.task.transition(
+                    now.id,
+                    now.version,
+                    "needs_human",
+                    `${title}.`,
+                    { agentId: agent.id },
+                  );
+                  needsHuman.push(task.id);
+                  try {
+                    await fileBudgetStopCard({
+                      store,
+                      task: waiting,
+                      session,
+                      humanId: agent.owner_human_id,
+                      agentId: agent.id,
+                      runId: result.runId ?? null,
+                      stop,
+                      handoff: null,
+                      // TR-14: the specialist finished; only the review waits for room.
+                      reviewWaits: true,
+                      now: clock.nowIso(),
+                      // d1116-budget-all (BA-5): one Continue gives the review what its calls need.
+                      ...(source === "task_budget"
+                        ? {
+                            needsUsdMicro: await this.needsAtTaskBudget(waiting, runItem, 0, {
+                              refusedUsdMicro: refusal.estimateUsdMicro ?? null,
+                            }),
+                          }
+                        : {}),
+                    });
+                  } catch (e) {
+                    this.logger.warn("card of the paused review not filed", {
+                      taskId: task.id,
+                      error: errorMessage(e),
+                    });
+                  }
+                  // W15-27: the run's result is kept for the review alone (TR-15).
+                  await this.keepForReview(waiting, result, runItem.specialist);
+                  await emit(REVIEW_PAUSED_EVENT, {
+                    taskId: task.id,
+                    title: task.title,
+                    source,
+                    // live-early (W8j-lce-retrylogcost): the run that could not do the work is told
+                    // by no line of its own; this line shows its amount.
+                    ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
+                      ? { couldNot, runCostUsdMicro: ownUsdMicro(result) }
+                      : {}),
+                    text: reviewPausedWords(task.title, stop),
+                  });
+                  if (stopEndsSession(source)) {
+                    stopReason = budgetStopReasonOf(source);
+                    // The subscription's share is a fraction, not money: no amount is kept.
+                    stopCapUsdMicro = source === "plan" ? null : stop.capUsdMicro;
+                    stopUsedUsdMicro = stop.usedUsdMicro ?? null;
+                    stopLimitLowered = stop.limitLowered === true;
+                    skipped.push(...queue.map((i) => i.taskId));
+                    queue.length = 0;
+                    break;
+                  }
+                } else if ("failed" in reviewed) {
+                  // U-045: the review failed (an error, not a verdict), or was stopped (the critic
+                  // records no review then). A task the person moved meanwhile stays as they set it
+                  // (a cancel's work set aside when the cancel stopped the review); a session
+                  // stopped meanwhile ends as killed; else the task waits in review and the person
+                  // gets one card whose options act.
+                  const now = await store.task.mustGet(task.id);
+                  const movedByPerson =
+                    now.status !== "in_review" && stoppedByMove(reviewController);
+                  if (controller.signal.aborted && !movedByPerson) {
+                    // Stop now, Stop all, Quit (design §4.9) or the session's own end stopped the
+                    // review: the task goes back to Ready, its attempt unchanged and its files
+                    // kept, as for a stopped run, and the next session runs it again. Before, it
+                    // stayed "Being reviewed" for good: the session's release at its end puts back
+                    // only a claimed or running task, no card was filed and no session plans a task
+                    // in review (phase C review).
+                    if (now.status === "in_review") {
+                      // w8h-github-work-rest (W8g-ghw-B5case, never cut: money): work kept on this
+                      // computer because GitHub did not answer is finished and paid for; only its
+                      // review and its pull request wait. Its result is kept for the review-only
+                      // pass (as a review a limit refused), so the next session reviews it with no
+                      // specialist call. Before, the next session ran the specialist again from the
+                      // kept work (paid twice).
+                      // w8h-github-words (W8h-ghw3-stopreview, never cut: money): the same for every
+                      // stopped review, not only work whose pull request waits for GitHub: the
+                      // specialist finished and was paid; the next session reviews its kept result
+                      // (`reviewOnlyResult` checks the attempt and that the work is unchanged).
+                      // Before, any other stopped review put the task back to Ready and the next
+                      // session ran the specialist again (paid twice).
+                      await this.keepForReview(now, result, runItem.specialist);
+                      const stop = personStopOf(controller.signal.reason);
+                      await store.task.restoreStatus(
+                        now.id,
+                        now.version,
+                        "in_review",
+                        stop ? taskReasonForStop(stop) : "the session ended during its review",
+                        { agentId: agent.id },
+                      );
+                      running.set(task.id, { id: task.id, title: task.title });
+                    }
+                    throw new ForerunnerError("killed", "session stopped during the review");
+                  }
+                  if (now.status !== "in_review") {
+                    await recordMove(now, "review_failed", "review", movedByPerson);
+                    if (controller.signal.aborted)
+                      throw new ForerunnerError("killed", "session stopped during the review");
+                    continue;
+                  }
+                  inReview.push(task.id);
+                  reviewFailed.push(task.id);
+                  let humanRequestId: string | null = null;
+                  try {
+                    const filed = await fileReviewFailedRequest({
+                      store,
+                      task: now,
+                      session,
+                      humanId: agent.owner_human_id,
+                      agentId: agent.id,
+                      runId: result.runId ?? null,
+                      error: reviewed.error,
+                    });
+                    humanRequestId = filed.request.id;
+                  } catch (e) {
+                    this.logger.warn("review-failed request not filed", {
+                      taskId: task.id,
+                      error: errorMessage(e),
+                    });
+                  }
+                  await emit("critic.review_failed", {
+                    taskId: task.id,
+                    title: task.title,
+                    specialist: result.specialist ?? runItem.specialist,
+                    ...(couldNot !== null ? { couldNot } : {}),
+                    ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
+                      ? { runCostUsdMicro: ownUsdMicro(result) }
+                      : {}),
+                    warning: `critic review failed: ${reviewed.error}${
+                      humanRequestId ? "; asked you to rework, accept or cancel" : ""
+                    }`,
+                    humanRequestId,
+                    escalation: true,
+                  });
+                } else {
+                  reviews.push({
+                    taskId: task.id,
+                    reviewId: reviewed.reviewId,
+                    tier: reviewed.tier,
+                    verdict: reviewed.verdict,
+                    grade: reviewed.grade,
+                    decision: reviewed.decision,
+                    retry: reviewed.retry,
+                    attempt: reviewed.attempt,
+                  });
+                  // d1109-selftasks-run: the critic's findings the task did not cause, for the next
+                  // boundary's task check (data, flagged where they read like an instruction).
+                  // l4-selftasks-102: only those (ADR 0119 point 3); an ordinary note about the
+                  // task's own work is no evidence and pays for no check.
+                  if (reviewed.reviewId && this.deps.taskCheck) {
+                    const notes = reviewNoteLines(
+                      (
+                        await store.finding.list({ review_id: reviewed.reviewId } as never, {
+                          limit: 50,
+                        })
+                      )
+                        .filter(notCausedByTask)
+                        .map((f) => f.description),
+                    );
+                    if (notes.length)
+                      taskListNotes.push({
+                        source: "review",
+                        taskId: task.id,
+                        taskTitle: task.title,
+                        specialist: null,
+                        runId: result.runId ?? null,
+                        lines: notes,
+                        at: clock.nowIso(),
+                      });
+                  }
+                  // A resolved finding always comes from an earlier review, so its row is loaded:
+                  // the lesson says what was wrong and what fixed it, not that something was.
+                  for (const id of reviewed.resolvedFindingIds) {
+                    const finding = await store.finding.get(id);
+                    lessonCandidates.push({
+                      text: `Critic finding resolved on "${task.title}" (${result.specialist ?? runItem.specialist}): ${
+                        finding
+                          ? // L3-left-7 (d1109-chat-recall): a finding the critic named no fix for
+                            // reads as what it found, as run L3 made Reviews and the cards say it.
+                            withoutNoActionGiven(
+                              `[${finding.severity}] ${finding.description} -> ${finding.required_action}`,
+                            )
+                          : `finding ${id} was resolved by the rework`
+                      }`,
+                      tags: ["critic-finding", "resolved", ...(finding ? [finding.severity] : [])],
+                      confidence: 0.6,
+                      source: `session:${session.id};review:${reviewed.reviewId ?? "none"};finding:${id}`,
+                    });
+                  }
+                  if (reviewed.resolvedFindingIds.length) resolvedFindingTitles.push(task.title);
+                  quarantinedByCritic.push(
+                    ...reviewed.quarantinedLessons.map((q) => ({
+                      text: q.text,
+                      rules: q.rules,
+                      score: 0,
+                      source: "agent_output" as const,
+                      error: `instruction-like content ignored (${q.rules.join(", ")})`,
+                    })),
+                  );
+                  switch (reviewed.decision) {
+                    case "accepted": {
+                      completed.push(task.id);
+                      // W8f-left-1: accepted work kept because GitHub did not answer: its pull
+                      // request opens now if GitHub answers again, else it waits with its words and
+                      // its merge waits with it, so an earlier pull request's head is never merged
+                      // for work that is not on GitHub yet. Work no longer kept here (a Start once
+                      // GitHub answered opened its pull request while its review waited, review B5)
+                      // goes on to the merge step as after any accept.
+                      if (result.prWaitsForGitHub) {
+                        const kept = await this.openOrKeepWaiting(
+                          await store.task.mustGet(task.id),
+                          { session, token, emit },
+                          "accepted",
+                          result.prLimit,
+                        );
+                        // live-early fixup 3: GitHub's limit refused it at the accept: the result
+                        // says the limit once, as the Start's kept work says it. live-early fixup 4:
+                        // what held it at this last try is what the result says (one entry per
+                        // task): a Start's earlier entry for it goes, so its result never says a
+                        // second, older wait beside it.
+                        const earlier = keptPullRequests.waits.findIndex((w) => w.id === task.id);
+                        if (earlier >= 0) keptPullRequests.waits.splice(earlier, 1);
+                        if (kept.limit)
+                          keptPullRequests.waits.push({
+                            id: task.id,
+                            title: task.title,
+                            limit: kept.limit,
+                          });
+                        if (kept.status === "waits") break;
                       }
-                    : {}),
-                  // d1116-budget-all (BA-5): at its own budget, what one Continue must add so
-                  // the work's estimate left and its review's first call fit.
-                  ...(pause && result.budgetStop.source === "task_budget"
-                    ? {
-                        needsUsdMicro: await this.needsAtTaskBudget(
-                          waiting,
-                          runItem,
-                          pause.estimateLeftUncappedUsdMicro,
-                          { stepUsdMicro: budget.stepWorstUsdMicro(result.runId ?? "") },
-                        ),
-                      }
-                    : {}),
-                  // ADR 0132: at the session's budget or its specialist's limit, what the rest
-                  // takes to end tidily, its review's call included.
-                  ...(pause && result.budgetStop.source !== "task_budget"
-                    ? {
-                        finishUsdMicro: await this.finishRoomUsdMicro(
-                          waiting,
-                          runItem,
-                          pause.estimateLeftUncappedUsdMicro,
-                          budget.stepWorstUsdMicro(result.runId ?? ""),
-                        ),
-                      }
-                    : {}),
+                      // Level 3 merges the reviewed PR (J.9); the hooks decide, the outcome is
+                      // reported either way.
+                      const merged = await this.mergeReviewed({
+                        task: await store.task.mustGet(task.id),
+                        session,
+                        token,
+                        budget,
+                        signal: controller.signal,
+                        agentId: agent.id,
+                        emit,
+                      });
+                      if (merged) merges.push(merged);
+                      break;
+                    }
+                    case "revise":
+                    case "retry":
+                      // Sent back: the next attempt runs in this session (design §4.3); a task
+                      // sent back several times is counted once.
+                      if (!retried.includes(task.id)) retried.push(task.id);
+                      break;
+                    case "human":
+                      needsHuman.push(task.id);
+                      break;
+                    case "blocked_by_findings":
+                      inReview.push(task.id);
+                      blockedByFindings.push(task.id);
+                      await this.blockedByFindings({
+                        task: reviewed.task,
+                        session,
+                        agentId: agent.id,
+                        humanId: agent.owner_human_id,
+                        runId: result.runId ?? null,
+                        path: "critic_accept",
+                        emit,
+                      });
+                      break;
+                    default:
+                      inReview.push(task.id);
+                  }
+                  // The verdict that closes the task (an accept, or failed after its tries): its
+                  // sample, with every try and every review (d1116-budget-all, BA-7).
+                  await closeIfFinished(task.id);
+                }
+              } else if (
+                result.outcome === "needs_human" ||
+                (result.outcome === "paused" && !!result.budgetStop)
+              ) {
+                // F128 (ADR 0131): what the whole month or project had spent, for every place's words.
+                if (result.budgetStop)
+                  Object.assign(
+                    result.budgetStop,
+                    await usedAt(result.budgetStop.source, result.budgetStop.capUsdMicro),
+                  );
+                // ADR 0112 (amended by budget-resume): a paused run (a budget of any level, or a
+                // wrap-up with work left) is no work for the critic and no failed try: it waits on
+                // one card, filed at the first stop of any kind, which names the limit and offers
+                // Continue ($N more) where a bigger budget helps. A stop at the session's budget,
+                // the project's budget, the month's cap or the subscription's share ends the
+                // session after it: nothing else of it can run there. Before, a stop at the
+                // session's budget filed nothing the first time (C-36: a card at the second).
+                // d1109-oversize-pause (OP-2, OP-4): what the pause kept, checked and compared with
+                // the task's last pause, kept on its Run row; and whether it got further.
+                const pause =
+                  result.outcome === "paused" && result.budgetStop
+                    ? await this.keepPausedWork(task, item, result, controller.signal)
+                    : null;
+                // OP-5 (the owner's "the agent will do as much as it can"): a pause at its
+                // specialist's limit per run is one run's bound, not the session's: while it got
+                // further, the session still takes new work, a fifth of the work budget is left, the
+                // person did not press Stop after this task and the runs allow, the task goes on at
+                // once from where it stopped, with no card in between. Never at its own budget or an
+                // outer limit, and never after a pause that got no further.
+                if (
+                  pause &&
+                  result.budgetStop?.source === "specialist_limit" &&
+                  pause.progress &&
+                  !budget.noNewWork &&
+                  budget.workRemainingUsdMicro() >= oversizedMinRoomUsdMicro(workBudgetUsdMicro) &&
+                  (runsOf.get(task.id) ?? 0) < MAX_RUNS_PER_TASK_IN_SESSION &&
+                  (await store.session.get(session.id))?.status !== "paused"
+                ) {
+                  await releaseIfHeld(task.id, "it goes on in this session from where it stopped");
+                  await emit(TASK_CONTINUES_EVENT, {
+                    taskId: task.id,
+                    title: task.title,
+                    specialist: result.budgetStop.specialist,
+                  });
+                  // A run again of the same planned task: no second take of a larger one, nothing
+                  // added to the plan's figure (L3-run-2).
+                  queue.unshift({
+                    ...item,
+                    wholeEstimateUsdMicro: undefined,
+                    again: true,
+                    // w8-l4-leftovers (L4-money-110): its finish line stays the person's.
+                    continuesPause: true,
+                  });
+                  continue;
+                }
+                const waiting = await store.task.transition(
+                  task.id,
+                  task.version,
+                  "needs_human",
+                  // Live walk 2 (B2): a stop at the task's own budget names it in dollars, as its card.
+                  // Live walk 4: any other reason in whole sentences, without tool names (it was
+                  // cut at 200 characters mid-word).
+                  result.budgetStop
+                    ? `${budgetStopTitle(task, result.budgetStop)}.`
+                    : plainStopReason(result.summary, 200, 1),
+                  { agentId: agent.id },
+                  { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
+                );
+                needsHuman.push(task.id);
+                // Design §3.8: every task a run leaves waiting has one card, so the result's "needs
+                // your decision (Inbox)" is true. A stop at its budget: Raise the budget, Cancel task
+                // (live walk 2, B2). Anything else that asked nothing (live walk 4: the researcher
+                // refused at once): Try again, Cancel task. A run that asked (its questions, an
+                // approval, a rebase conflict) filed its own card, and no second one is filed.
+                try {
+                  if (result.budgetStop)
+                    await fileBudgetStopCard({
+                      store,
+                      task: waiting,
+                      session,
+                      humanId: agent.owner_human_id,
+                      agentId: agent.id,
+                      runId: result.runId ?? null,
+                      stop: result.budgetStop,
+                      handoff: result.handoff ?? null,
+                      now: clock.nowIso(),
+                      // OP-8: one place per fact: the card stores what every screen reads of it.
+                      ...(pause
+                        ? {
+                            noProgress: !pause.progress,
+                            keptChecks: pause.checks,
+                            estimateUsdMicro: pause.estimateUsdMicro,
+                            estimateLeftUsdMicro: pause.estimateLeftUsdMicro,
+                            runSpentUsdMicro: Math.max(0, result.costUsdMicro),
+                          }
+                        : {}),
+                      // d1116-budget-all (BA-5): at its own budget, what one Continue must add so
+                      // the work's estimate left and its review's first call fit.
+                      ...(pause && result.budgetStop.source === "task_budget"
+                        ? {
+                            needsUsdMicro: await this.needsAtTaskBudget(
+                              waiting,
+                              runItem,
+                              pause.estimateLeftUncappedUsdMicro,
+                              { stepUsdMicro: budget.stepWorstUsdMicro(result.runId ?? "") },
+                            ),
+                          }
+                        : {}),
+                      // ADR 0132: at the session's budget or its specialist's limit, what the rest
+                      // takes to end tidily, its review's call included.
+                      ...(pause && result.budgetStop.source !== "task_budget"
+                        ? {
+                            finishUsdMicro: await this.finishRoomUsdMicro(
+                              waiting,
+                              runItem,
+                              pause.estimateLeftUncappedUsdMicro,
+                              budget.stepWorstUsdMicro(result.runId ?? ""),
+                            ),
+                          }
+                        : {}),
+                    });
+                  else
+                    await fileCannotRunCard({
+                      store,
+                      task: waiting,
+                      session,
+                      humanId: agent.owner_human_id,
+                      agentId: agent.id,
+                      runId: result.runId ?? null,
+                      reason: result.summary,
+                      // W8d-left-4: a refused push's finished work, kept for the next run to push.
+                      // fixup-w8-feed-tail: said by the executor (a push refused again keeps it
+                      // too, at no cost of its own; before, only a run with a cost counted).
+                      ...(result.branch && result.workKept ? { keptBranch: result.branch } : {}),
+                    });
+                } catch (e) {
+                  this.logger.warn("card of the waiting task not filed", {
+                    taskId: task.id,
+                    error: errorMessage(e),
+                  });
+                }
+                const after =
+                  result.outcome === "paused" &&
+                  result.budgetStop &&
+                  stopEndsSession(result.budgetStop.source)
+                    ? roomAfterPause(result.budgetStop, queue)
+                    : "go_on";
+                if (after !== "go_on" && result.budgetStop) {
+                  // The session names the limit that ended it (review of budget-stop): before, it
+                  // said "the session's budget is used" at 1% of its own budget. L4-money-102: a
+                  // pause at the session's work budget that left room, too little for the tasks
+                  // after it, is no budget stop (its result says what the larger task left).
+                  if (after === "end") {
+                    stopReason = budgetStopReasonOf(result.budgetStop.source);
+                    // The subscription's share is a fraction (0..1), not money: no amount is kept
+                    // (the leftovers of wave 7: it was stored as if it were money).
+                    stopCapUsdMicro =
+                      result.budgetStop.source === "plan" ? null : result.budgetStop.capUsdMicro;
+                    stopUsedUsdMicro = result.budgetStop.usedUsdMicro ?? null;
+                    stopLimitLowered = result.budgetStop.limitLowered === true;
+                  }
+                  skipped.push(...queue.map((i) => i.taskId));
+                  queue.length = 0;
+                  break;
+                }
+              } else if (
+                result.outcome === "failed" &&
+                isTransientError(result.errorCode) &&
+                !transientRetried.has(task.id)
+              ) {
+                // A transient error (the model call failed, the network, a rate limit) is tried
+                // again once, at once (design §4.4); the attempt count stays as it was.
+                transientRetried.add(task.id);
+                await releaseIfHeld(task.id, "trying again at once after a transient error");
+                await emit("task.retrying", {
+                  taskId: task.id,
+                  title: task.title,
+                  text: `${result.summary} Trying "${task.title}" again.`,
                 });
-              else
-                await fileCannotRunCard({
-                  store,
-                  task: waiting,
-                  session,
-                  humanId: agent.owner_human_id,
-                  agentId: agent.id,
-                  runId: result.runId ?? null,
-                  reason: result.summary,
-                  // W8d-left-4: a refused push's finished work, kept for the next run to push.
-                  // fixup-w8-feed-tail: said by the executor (a push refused again keeps it
-                  // too, at no cost of its own; before, only a run with a cost counted).
-                  ...(result.branch && result.workKept ? { keptBranch: result.branch } : {}),
-                });
-            } catch (e) {
-              this.logger.warn("card of the waiting task not filed", {
-                taskId: task.id,
-                error: errorMessage(e),
-              });
-            }
-            const after =
-              result.outcome === "paused" &&
-              result.budgetStop &&
-              stopEndsSession(result.budgetStop.source)
-                ? roomAfterPause(result.budgetStop, queue)
-                : "go_on";
-            if (after !== "go_on" && result.budgetStop) {
-              // The session names the limit that ended it (review of budget-stop): before, it
-              // said "the session's budget is used" at 1% of its own budget. L4-money-102: a
-              // pause at the session's work budget that left room, too little for the tasks
-              // after it, is no budget stop (its result says what the larger task left).
-              if (after === "end") {
-                stopReason = budgetStopReasonOf(result.budgetStop.source);
-                // The subscription's share is a fraction (0..1), not money: no amount is kept
-                // (the leftovers of wave 7: it was stored as if it were money).
-                stopCapUsdMicro =
-                  result.budgetStop.source === "plan" ? null : result.budgetStop.capUsdMicro;
-                stopUsedUsdMicro = result.budgetStop.usedUsdMicro ?? null;
-                stopLimitLowered = result.budgetStop.limitLowered === true;
+                queue.unshift(item);
+                continue;
+              } else if (result.outcome === "failed" || result.outcome === "timeout") {
+                const failedTask = await store.task.transition(
+                  task.id,
+                  task.version,
+                  "failed",
+                  result.summary.slice(0, 200),
+                  { agentId: agent.id },
+                  { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
+                );
+                failed.push(task.id);
+                // Design §3.8, §4.4: a failed task gets one card (Try again, Mark done anyway,
+                // Cancel task), so it is never stuck silently behind "Nothing waits on you".
+                try {
+                  await fileFailedTaskCard({
+                    store,
+                    task: failedTask,
+                    session,
+                    humanId: agent.owner_human_id,
+                    agentId: agent.id,
+                    runId: result.runId ?? null,
+                    reason: result.summary,
+                  });
+                } catch (e) {
+                  this.logger.warn("failed-task card not filed", {
+                    taskId: task.id,
+                    error: errorMessage(e),
+                  });
+                }
+              } else if (result.outcome === "budget_exceeded" || result.outcome === "paused") {
+                // A stop with no pause's details (an executor from before ADR 0112): the session's
+                // own budget is used (design §4.2), the task goes back to ready by its claim's
+                // release, its attempt count unchanged, and the next session continues it. The
+                // executor of today pauses with the limit named (the branch above: one card).
+                stopReason = "budget_exceeded";
+                await releaseIfHeld(
+                  task.id,
+                  "the session's budget was used during its run; the next session continues it",
+                );
+                skipped.push(task.id, ...queue.map((i) => i.taskId));
+                queue.length = 0;
+                break;
+              } else if (result.outcome === "killed") {
+                throw new ForerunnerError("killed", "session stopped during task");
               }
-              skipped.push(...queue.map((i) => i.taskId));
-              queue.length = 0;
-              break;
+              await releaseIfHeld(task.id, "task finished for this session");
             }
-          } else if (
-            result.outcome === "failed" &&
-            isTransientError(result.errorCode) &&
-            !transientRetried.has(task.id)
-          ) {
-            // A transient error (the model call failed, the network, a rate limit) is tried
-            // again once, at once (design §4.4); the attempt count stays as it was.
-            transientRetried.add(task.id);
-            await releaseIfHeld(task.id, "trying again at once after a transient error");
-            await emit("task.retrying", {
-              taskId: task.id,
-              title: task.title,
-              text: `${result.summary} Trying "${task.title}" again.`,
-            });
-            queue.unshift(item);
-            continue;
-          } else if (result.outcome === "failed" || result.outcome === "timeout") {
-            const failedTask = await store.task.transition(
-              task.id,
-              task.version,
-              "failed",
-              result.summary.slice(0, 200),
-              { agentId: agent.id },
-              { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
-            );
-            failed.push(task.id);
-            // Design §3.8, §4.4: a failed task gets one card (Try again, Mark done anyway,
-            // Cancel task), so it is never stuck silently behind "Nothing waits on you".
-            try {
-              await fileFailedTaskCard({
-                store,
-                task: failedTask,
-                session,
-                humanId: agent.owner_human_id,
-                agentId: agent.id,
-                runId: result.runId ?? null,
-                reason: result.summary,
-              });
-            } catch (e) {
-              this.logger.warn("failed-task card not filed", {
-                taskId: task.id,
-                error: errorMessage(e),
-              });
-            }
-          } else if (result.outcome === "budget_exceeded" || result.outcome === "paused") {
-            // A stop with no pause's details (an executor from before ADR 0112): the session's
-            // own budget is used (design §4.2), the task goes back to ready by its claim's
-            // release, its attempt count unchanged, and the next session continues it. The
-            // executor of today pauses with the limit named (the branch above: one card).
-            stopReason = "budget_exceeded";
-            await releaseIfHeld(
-              task.id,
-              "the session's budget was used during its run; the next session continues it",
-            );
-            skipped.push(task.id, ...queue.map((i) => i.taskId));
-            queue.length = 0;
-            break;
-          } else if (result.outcome === "killed") {
-            throw new ForerunnerError("killed", "session stopped during task");
+          } finally {
+            ending = true;
+            settleMine();
+            floor.changed();
           }
-          await releaseIfHeld(task.id, "task finished for this session");
-        }
+        };
+        await floor.take();
+        const first = await lane().then(
+          () => null,
+          (e: unknown) => ({ error: e }),
+        );
+        floor.give();
+        // The others end the task they work on (a stop ended it already).
+        let failure = first;
+        for (let i = 0; i < lanes.length; i++)
+          await lanes[i]?.catch((e: unknown) => {
+            failure ??= { error: e };
+          });
+        // Set in the lanes, which TypeScript does not follow.
+        credentialWait = credentialWait as CredentialWait | null;
+        if (failure) throw failure.error;
         // Tasks that wait for a credential (U-078): the session ran what could run and ends on
         // the wait's sentence.
         // w8h-start-tests (fix-up): the handover test's session waits for nothing (its job ends
@@ -5500,14 +5726,21 @@ export class SessionRunner {
       if (status === "failed")
         this.logger.error("session failed", { sessionId: session.id, error: errorMessage(e) });
       if (personStop) {
+        const [stoppedOne, ...stoppedToo] = [...running.values()];
         await emit("session.stopped", {
           by: personStop,
-          ...(runningTask ? { taskId: runningTask.id, title: runningTask.title } : {}),
+          ...(stoppedOne ? { taskId: stoppedOne.id, title: stoppedOne.title } : {}),
           ...(killedRunsUsdMicro > 0 ? { runCostUsdMicro: killedRunsUsdMicro } : {}),
-          text: runningTask
-            ? await this.stoppedDuringLine(taskReasonForStop(personStop), runningTask)
+          text: stoppedOne
+            ? await this.stoppedDuringLine(taskReasonForStop(personStop), stoppedOne)
             : `${taskReasonForStop(personStop)}.`,
         });
+        for (const other of stoppedToo)
+          await emit("session.stopped", {
+            by: personStop,
+            ...{ taskId: other.id, title: other.title, also: true },
+            text: await this.stoppedDuringLine(taskReasonForStop(personStop), other),
+          });
       } else await emit("session.error", { code, message: errorMessage(e) });
     } finally {
       if (liveHandle) liveHandle.closing = true;

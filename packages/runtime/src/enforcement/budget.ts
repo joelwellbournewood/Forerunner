@@ -278,6 +278,14 @@ export class SessionBudget {
   /** helpers-core (HL-4): each helper's parent run, whose spend includes the helper's. */
   private readonly helperParents = new Map<string, string>();
 
+  /**
+   * ADR 0136: what each run's call under way may cost at most. Of two runs side by side the next
+   * call starts only when both fit the session's cap; before, each was checked alone and the two
+   * together could pass it.
+   */
+  private readonly reserved = new Map<string, number>();
+  private shared = false;
+
   constructor(readonly limits: SessionLimits) {
     // Negated comparisons so NaN fails each check instead of slipping through every one.
     if (!(limits.budgetUsdMicro >= 0))
@@ -506,6 +514,22 @@ export class SessionBudget {
     return Math.max(0, work - this.spentBySession);
   }
 
+  /** The run is over, and with it any call under way. */
+  releaseReserved(runId: string): void {
+    this.reserved.delete(runId);
+  }
+  /** Whether runs work side by side now, so that their calls under way count together. */
+  shareCap(on: boolean): void {
+    this.shared = on;
+    if (!on) this.reserved.clear();
+  }
+  /** Its helpers' and its asker's calls are never under way with its own. */
+  private reservedByOthers(runId: string): number {
+    let sum = 0;
+    for (const [id, amount] of this.reserved) if (id !== runId) sum += amount;
+    return sum;
+  }
+
   /** `precheck` without the run's wrap-up line: the run cap, the session cap and its lines. */
   private precheckCaps(
     runId: string,
@@ -529,7 +553,7 @@ export class SessionBudget {
       });
     }
     const cap = this.limits.budgetUsdMicro;
-    const projected = this.spentBySession + estimateUsdMicro;
+    const projected = this.spentBySession + this.reservedByOthers(runId) + estimateUsdMicro;
     if (this.spentBySession >= cap || projected > cap) {
       this._noNewWork = true;
       throw new ForerunnerError("budget_exceeded", "session budget would be exceeded", {
@@ -543,6 +567,7 @@ export class SessionBudget {
         },
       });
     }
+    if (this.shared) this.reserved.set(runId, estimateUsdMicro);
     const workCeiling = cap * (1 - this.limits.reserveShare);
     if (phase === "work" && projected > workCeiling) {
       // Work may not eat into the review reserve; the current call still runs if within cap,
@@ -582,6 +607,7 @@ export class SessionBudget {
   record(runId: string, usdMicro: number): void {
     checkAmount(usdMicro, "budget spend");
     this.spentBySession += usdMicro;
+    this.reserved.delete(runId);
     this.spentByRun.set(runId, this.spentByRunId(runId) + usdMicro);
     const parent = this.helperParents.get(runId);
     if (parent !== undefined) this.spentByRun.set(parent, this.spentByRunId(parent) + usdMicro);

@@ -6,6 +6,7 @@
  * `describeEvent` (`views.ts`); an unknown one gets its type in words and its warning, never
  * JSON.
  */
+
 import { aboutUsd, formatUsd, rowsTotal, usdWords, usdWordsFirst } from "@forerunner/billing";
 import { branchWords } from "@forerunner/capabilities";
 import { quotedWords, saidByName, sentencesOf } from "@forerunner/critic";
@@ -18,6 +19,7 @@ import {
   HELPER_USED_EVENT,
 } from "../helpers/tools.ts";
 import { hostUpdatingWords } from "../loop/merge-mode.ts";
+import { TASK_CLASH_EVENT } from "../session/beside.ts";
 import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "../session/credential-wait.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
 import {
@@ -368,6 +370,8 @@ export function personLine(type: string, p: Payload): string | null {
     case "task.retrying":
     case "session.stopped":
       return s("text") ? cutAtWord(plainLine(s("text")), 200) : null;
+    case TASK_CLASH_EVENT:
+      return s("text") ? cutAtWord(plainLine(s("text")), 500) : null;
     // R0-16 (U-116): the tasks an outer 80% line kept from starting, the limit and the way out
     // (up to three titles are named, so the way out is never cut off).
     case "session.budget_line":
