@@ -76,6 +76,9 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
           credentials: { github: true, anthropic: false, anthropicSubscription: false },
           stateUrl: "sqlite::memory:",
         },
+        // The cases drive the retry themselves (`retryWaiting`): the watcher's own pass, each minute
+        // of this real clock, met one of them on a slow Windows run and held the merge it waited for.
+        githostWatch: { enabled: true, pollMs: 86_400_000 },
       },
     ));
   }, 120_000);
@@ -877,6 +880,9 @@ describe("the UI client against the real daemon: leftovers of wave 7, merge side
           credentials: { github: true, anthropic: false, anthropicSubscription: false },
           stateUrl: "sqlite::memory:",
         },
+        // The cases drive the retry themselves (`retryWaiting`): the watcher's own pass, each minute
+        // of this real clock, met one of them on a slow Windows run and held the merge it waited for.
+        githostWatch: { enabled: true, pollMs: 86_400_000 },
       },
     ));
   }, 120_000);

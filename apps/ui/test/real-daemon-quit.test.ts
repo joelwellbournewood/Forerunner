@@ -1027,6 +1027,8 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
             credentials: { github: true, anthropic: false, anthropicSubscription: false },
             stateUrl,
           },
+          // As in real-daemon-merge.test.ts: the cases drive the retry, never the minute's clock.
+          githostWatch: { enabled: true, pollMs: 86_400_000 },
           ...over,
         },
       );
