@@ -7,6 +7,9 @@ you do not need it to start. Older documents (ADRs 0102 to 0110, `UPDATE-LOG.md`
 `scripts/app-icon.test.ts`) cite this file for the owner's decisions of that round, such as
 its "Owner decisions" section: those are in the log now.
 
+**Paused on 2026-12-24 during Part 2: read [PART-2.md](PART-2.md) for what is done, on which branch,
+and what comes next.**
+
 ## 0. Why these two days matter
 
 The owner has asked, in their words, to "fix this fucked up project": make Forerunner work for a
