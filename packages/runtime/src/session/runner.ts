@@ -622,6 +622,11 @@ export interface TaskExecutionResult {
    * (`session/budget-card.ts`: Raise the budget, Cancel task; live walk 2, B2).
    */
   budgetStop?: BudgetStop;
+  /**
+   * ADR 0136: it worked beside another task, and these files were changed on the same lines
+   * meanwhile. None of its work is in the project's folder; it runs once more, alone.
+   */
+  clash?: string[];
   /** A paused run's "Where I stopped:" and "Left to do:" (ADR 0112), data only. */
   handoff?: RunHandoff;
   /** The web pages the run read (ADR 0107); the critic checks cited claims against them. */
@@ -748,7 +753,11 @@ export interface BudgetStop {
 }
 
 export interface TaskExecutor {
+  /** ADR 0136: whether the task may work beside another one now. Absent: it may not. */
+  canWorkBeside?(task: TaskRow): Promise<boolean>;
   execute(ctx: {
+    /** ADR 0136: another task may work at the same time: work in a copy of a folder. */
+    beside?: boolean;
     task: TaskRow;
     session: SessionRow;
     token: SignedToken;

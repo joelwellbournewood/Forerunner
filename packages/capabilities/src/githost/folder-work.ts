@@ -25,6 +25,7 @@ import {
   linkOnTheWay,
   resolve,
   safeSegment,
+  toPosix,
 } from "@forerunner/platform";
 import { GitOps, HISTORY_MAX_FILE_BYTES, type StoredFile } from "./git.ts";
 import {
@@ -153,6 +154,8 @@ export interface RunChanges {
   shared: string[];
   /** Files the run changed that nothing holds a copy of (too big, or ignored). */
   uncovered: string[];
+  /** What git leaves out and was not there before the run: a build's folder, a cache. */
+  made: string[];
 }
 
 /** The last line of a run's commit: what its tree cannot say. */
@@ -554,6 +557,11 @@ export class FolderWork extends GitOps {
         others: by.files,
         shared: by.shared.map((s) => s.file).filter((f) => kept.parts.has(f)),
         uncovered: [...new Set([...by.unseen, ...(await this.bigSince(run.startedMs))])].sort(),
+        made: run.ignored
+          ? (await this.ignoredHere())
+              .filter((p) => !run.ignored?.has(p))
+              .map((p) => (p.endsWith("/") ? p.slice(0, -1) : p))
+          : [],
       };
     } finally {
       if (running.get(resolve(this.dir)) === run.taskId) running.delete(resolve(this.dir));
@@ -944,6 +952,90 @@ export class FolderWork extends GitOps {
     };
     const was = await this.commitOf(await side((m) => m.was), null, `Before: ${message}`);
     return this.commitOf(await side((m) => m.now), was, message);
+  }
+
+  // --- a run beside another one (ADR 0136) --------------------------------------------------
+
+  /** A history of its own for this copy of `folder`, which finds the folder's versions too. */
+  async startCopyOf(folder: FolderWork): Promise<void> {
+    const [mine, theirs] = [gitFolderOf(this.dir), gitFolderOf(folder.dir)];
+    await this.init("main");
+    mkdirSync(join(mine, "info"), { recursive: true });
+    for (const name of ["exclude", "attributes"])
+      if (existsSync(join(theirs, "info", name)))
+        copyFileSync(join(theirs, "info", name), join(mine, "info", name));
+    writeFileSync(
+      join(mine, "objects", "info", "alternates"),
+      `${toPosix(join(theirs, "objects"))}\n`,
+    );
+  }
+
+  /**
+   * What the newest run of `task` in `copy` did goes into this folder, all of it or nothing: where
+   * the person or another task changed the same lines since the copy was made, nothing is changed
+   * and `clash` names the files. It is kept as if the run had worked here.
+   */
+  async bringIn(
+    task: { id: string; title: string },
+    copy: FolderWork,
+    opts: { reviewed: boolean },
+  ): Promise<{ result: "in"; files: string[] } | { result: "clash"; files: string[] }> {
+    const run = (await copy.runsOf(didRefs(task.id)))[0];
+    if (!run) return { result: "in", files: [] };
+    this.must(
+      await this.git(["fetch", "-q", "--no-tags", gitFolderOf(copy.dir), run.ref]),
+      "fetch",
+    );
+    const changes = await this.changeOf(run.sha);
+    const clash = (files: readonly string[]) => ({ result: "clash" as const, files: [...files] });
+    const looked = await this.move(changes, null, true);
+    if (looked.kept.length) return clash(looked.kept.map((k) => k.file));
+    const before = await this.tree();
+    const r = await this.tryMove(changes, null);
+    if ("stuck" in r) return clash([r.stuck]);
+    if (r.kept.length) {
+      this.undoMove();
+      return clash(r.kept.map((k) => k.file));
+    }
+    // Parent: the folder just before, a file `.gitignore` names included; tree: with the work.
+    const side = async (tree: string, pick: "was" | "now") => {
+      const files = new Map<string, StoredFile | null>();
+      for (const [path, m] of r.moved) {
+        const held = m[pick];
+        files.set(path, held ? await this.storeHeld(path, held) : null);
+      }
+      return this.treeWith(tree, files);
+    };
+    const was = await side(before, "was");
+    let head = await this.resolveRef("HEAD");
+    if (!head || (await this.treeOf(head)) !== was)
+      head = await this.commitOf(was, head, `Workspace before "${task.title}"`);
+    const files = [...r.moved.keys()].sort();
+    const message = this.must(await this.git(["log", "-1", "--format=%B", run.sha]), "log").stdout;
+    const did = files.length
+      ? await this.commitOf(await side(was, "now"), head, message.trim())
+      : null;
+    const n = Math.max(0, ...(await this.runsOf(didRefs(task.id))).map((x) => x.n)) + 1;
+    await this.record([
+      ["HEAD", head],
+      [snapshotRef(task.id), head],
+      ...((await this.hasRef(firstSnapshotRef(task.id)))
+        ? []
+        : [[firstSnapshotRef(task.id), head] as [string, string]]),
+      ...(did ? [[`${didRefs(task.id)}${n}`, did] as [string, string]] : []),
+      [wipRef(task.id), opts.reviewed ? null : did],
+    ]);
+    const hidden = files.filter((f) => existsSync(this.abs(f)));
+    if (hidden.length) await this.git(["add", "-f", "--", ...hidden.map((f) => `:(literal)${f}`)]);
+    return { result: "in", files };
+  }
+
+  /** Whether some run of the task worked in this folder, whatever became of its work. */
+  async workedHere(taskId: string): Promise<boolean> {
+    const names = [wipRef(taskId), outRef(taskId), setAsideRef(taskId), snapshotRef(taskId)];
+    return (
+      (await this.refsNamed(names)).size > 0 || (await this.runsOf(didRefs(taskId))).length > 0
+    );
   }
 
   /**

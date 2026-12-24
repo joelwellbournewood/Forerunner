@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import {
+  basename,
   type Clock,
   cannotHoldOf,
   cannotHoldSentence,
@@ -8,6 +9,7 @@ import {
   hasGitFolder,
   historyOutside,
   join,
+  keepHistoryOutside,
   linkOnTheWay,
   log,
   safeSegment,
@@ -26,8 +28,10 @@ import {
 import { ensureBaseBranch } from "./base-branch.ts";
 // branch-rules.ts reads DEPS_BASE_REF from this module; both are used only inside functions.
 import { holdsMergedWork, ownChangeId } from "./branch-rules.ts";
+import { bringNew, copyFits, copyFolder } from "./folder-copy.ts";
 import { FolderInStep } from "./folder-in-step.ts";
 import {
+  type ChangedByOthers,
   type FolderSteps,
   FolderWork,
   type FolderWorkMoved,
@@ -1201,6 +1205,26 @@ export function prepareOutsideHistory(dir: string): void {
     );
 }
 
+/** ADR 0136: under the worktrees, the copies of folders that tasks side by side work in. */
+const COPIES_DIR = "beside";
+const COPY_OF = "folder.txt";
+
+/** Nobody but the task works in its copy: whatever changed there is its work. */
+function stepsInCopy(steps: FolderSteps | undefined): FolderSteps | undefined {
+  if (!steps) return undefined;
+  const own = (by: ChangedByOthers): ChangedByOthers => ({
+    files: [],
+    shared: [],
+    hidden: by.hidden.map((h) => ({ ...h, changes: [] })),
+    unseen: by.unseen,
+  });
+  return {
+    begin: (dir, keep, leaveOut) => steps.begin(dir, keep, leaveOut),
+    end: async (dir, files) => own(await steps.end(dir, files)),
+    recover: async (dir, keep, files) => own(await steps.recover(dir, keep, files)),
+  };
+}
+
 /**
  * A `.gitignore` in a project's folder when it has none; one it has is never changed. U-113
  * (review of f24dcfac): a link there counts as one it has, a dangling one too (`existsSync`
@@ -1251,7 +1275,7 @@ export class PrTaskExecutor implements TaskExecutor {
             error: errorMessage(e),
           }),
         );
-        return this.inWorkspace(ctx, workspace);
+        return ctx.beside ? this.inCopy(ctx, workspace) : this.inWorkspace(ctx, workspace);
       }
       // Tasks without a repository or a workspace run the inner executor as is.
       return this.deps.inner.execute(ctx);
@@ -4238,6 +4262,7 @@ export class PrTaskExecutor implements TaskExecutor {
   /** W1: at the app's start, the folder of a project: see `inFolder`. */
   async settleFolder(dir: string): Promise<void> {
     await this.inFolder(dir, async () => undefined);
+    await this.settleCopiesOf(dir);
   }
 
   /**
@@ -4465,7 +4490,7 @@ export class PrTaskExecutor implements TaskExecutor {
     const inner = this.deps.inner.withWorktree
       ? this.deps.inner.withWorktree(dir)
       : this.deps.inner;
-    let changes: RunChanges = { files: [], others: [], shared: [], uncovered: [] };
+    let changes: RunChanges = { files: [], others: [], shared: [], uncovered: [], made: [] };
     let nested: string[] = [];
     // W1 (ADR 0127): the run's change as a commit of its own, however the run ended, so a review
     // reads it (not the folder, which the person works in too) and it can be taken out. What the
@@ -4506,6 +4531,169 @@ export class PrTaskExecutor implements TaskExecutor {
       worktree: dir,
       ...(changes.files.length ? { changedFiles: changes.files } : {}),
     };
+  }
+
+  // --- side by side (ADR 0136) --------------------------------------------------------------
+
+  /** Where the copies of project folders are: `<beside>/<task>/<the folder's name>`. */
+  private get copiesRoot(): string {
+    return join(this.deps.worktreeRoot, COPIES_DIR);
+  }
+  private readonly liveCopies = new Set<string>();
+
+  /**
+   * Whether this task may work beside another one now: in a repository each has its own copy
+   * anyway; in a folder, when the folder is small enough to copy and no earlier run of the task
+   * worked there (its next one goes on from what is in the folder).
+   */
+  async canWorkBeside(task: TaskRow): Promise<boolean> {
+    const dir = (await this.deps.workspaceFor?.(task)) ?? null;
+    if (!dir) return (await this.targetOf(task).catch(() => null)) !== null;
+    if (!existsSync(dir)) return false;
+    const ran = await this.inFolder(dir, (work) => work.workedHere(task.id));
+    return !ran && (await copyFits(dir));
+  }
+
+  /**
+   * A run in a copy of the project's folder. Its work goes into the folder in one step when it is
+   * done; `clash`: somebody changed the same lines there meanwhile, so none of it did.
+   */
+  private async inCopy(ctx: ExecuteCtx, dir: string): Promise<TaskExecutionResult> {
+    const { task } = ctx;
+    const place = join(this.copiesRoot, safeSegment(task.id));
+    const copyDir = join(place, basename(dir) || "folder");
+    const copy = this.copyAt(copyDir, place);
+    this.liveCopies.add(place);
+    // Work that could not be brought in for a fault of the disk or git stays for the next start.
+    let keep = false;
+    try {
+      const steps = stepsInCopy(this.deps.folderSteps);
+      const started = await inWorktree(dir, async () => {
+        const work = this.folderAt(dir);
+        await this.prepareWorkspace(work, dir);
+        for (const cut of await work.settle(this.deps.folderSteps))
+          await this.noteFolderWork(cut.taskId, "in");
+        rmSync(place, { recursive: true, force: true });
+        mkdirSync(place, { recursive: true });
+        writeFileSync(join(place, COPY_OF), dir, "utf8");
+        // The folder grew meanwhile: this one works in it, as a task alone does.
+        if (!(await copyFolder(dir, copyDir))) return null;
+        await copy.startCopyOf(work);
+        return copy.startRun({ id: task.id, title: titleOf(task) }, steps);
+      });
+      if (!started) return await this.inWorkspace(ctx, dir);
+      const inner = this.deps.inner.withWorktree?.(copyDir) ?? this.deps.inner;
+      let result: TaskExecutionResult | null = null;
+      let failed: unknown;
+      try {
+        result = await inner.execute(ctx);
+      } catch (e) {
+        failed = e;
+      }
+      const reviewed = result?.outcome === "done" || result?.outcome === "in_review";
+      keep = true;
+      const changes = await copy.endRun(started, steps, {
+        reviewed,
+        ...(reviewed
+          ? {}
+          : {
+              message: result ? workInProgressMessage(task, result) : `Stopped: "${titleOf(task)}"`,
+            }),
+      });
+      const joined = await this.joinCopy(task, dir, copy, copyDir, {
+        reviewed,
+        big: changes.uncovered,
+        made: changes.made,
+      });
+      keep = false;
+      if (!result) throw failed;
+      if (joined.result === "clash")
+        return {
+          outcome: result.outcome,
+          summary: result.summary,
+          costUsdMicro: result.costUsdMicro,
+          ...(result.runId ? { runId: result.runId } : {}),
+          ...(result.specialist ? { specialist: result.specialist } : {}),
+          clash: joined.files,
+        };
+      const nested = await this.folderAt(dir)
+        .nestedRepositories()
+        .catch(() => []);
+      return {
+        ...result,
+        summary: withNestedRepositories(result.summary.replaceAll(copyDir, dir), nested),
+        worktree: dir,
+        ...(joined.files.length ? { changedFiles: joined.files } : {}),
+      };
+    } finally {
+      this.liveCopies.delete(place);
+      if (!keep) rmSync(place, { recursive: true, force: true });
+    }
+  }
+
+  private folderAt(dir: string): FolderWork {
+    return new FolderWork({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
+  }
+  private copyAt(copyDir: string, place: string): FolderWork {
+    keepHistoryOutside(copyDir, join(place, "history"));
+    return this.folderAt(copyDir);
+  }
+
+  /**
+   * The work in the copy, into the folder. `big`: files the history cannot hold, which clash with
+   * one that is there; `made`: what `.gitignore` names, which goes where nothing is.
+   */
+  private async joinCopy(
+    task: Pick<TaskRow, "id" | "title">,
+    dir: string,
+    copy: FolderWork,
+    copyDir: string,
+    o: { reviewed: boolean; big: readonly string[]; made: readonly string[] },
+  ): Promise<{ result: "in" | "clash"; files: string[] }> {
+    return inWorktree(dir, async () => {
+      const work = this.folderAt(dir);
+      for (const cut of await work.settle(this.deps.folderSteps))
+        await this.noteFolderWork(cut.taskId, "in");
+      const there = o.big.filter((f) => existsSync(join(dir, f)));
+      if (there.length) return { result: "clash", files: there };
+      const joined = await work.bringIn({ id: task.id, title: titleOf(task) }, copy, {
+        reviewed: o.reviewed,
+      });
+      if (joined.result === "clash") return joined;
+      for (const f of [...o.big, ...o.made])
+        if (!FORERUNNER_OWN_DIRS.includes(f)) await bringNew(join(copyDir, f), join(dir, f));
+      await this.noteWorkOf(work, task.id);
+      return joined;
+    });
+  }
+
+  /** The copies a daemon that died left: what was done in them goes into the folder, as after a stop. */
+  private async settleCopiesOf(dir: string): Promise<void> {
+    for (const name of existsSync(this.copiesRoot) ? readdirSync(this.copiesRoot) : []) {
+      const place = join(this.copiesRoot, name);
+      const copyDir = join(place, basename(dir) || "folder");
+      const of = join(place, COPY_OF);
+      if (this.liveCopies.has(place)) continue;
+      if (!existsSync(of) || readFileSync(of, "utf8") !== dir) continue;
+      const copy = this.copyAt(copyDir, place);
+      try {
+        const task = hasGitFolder(copyDir) ? await this.deps.store.task.get(name) : undefined;
+        if (task) await copy.settle(stepsInCopy(this.deps.folderSteps));
+        if (task && (await copy.workedHere(task.id))) {
+          const joined = await this.joinCopy(task, dir, copy, copyDir, {
+            reviewed: false,
+            big: [],
+            made: [],
+          });
+          if (joined.result === "clash")
+            this.logger.warn("work a stopped task did beside another one no longer fits", {
+              ...{ taskId: task.id, files: joined.files },
+            });
+        }
+      } finally {
+        rmSync(place, { recursive: true, force: true });
+      }
+    }
   }
 
   /** The folder a run works in, with its history ready. */
