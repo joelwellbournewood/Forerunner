@@ -165,7 +165,7 @@ interface DidNote {
 const NOTE = "Forerunner: ";
 
 /** A file's bytes and its git mode. */
-interface Held {
+export interface Held {
   mode: string;
   bytes: Buffer;
   /** The permissions on disk, kept when the file is written again. */
@@ -184,7 +184,7 @@ const nameOf = (bytes: Buffer): string =>
 const running = new Map<string, string>();
 
 /** A write that did not work, and the file it was for. */
-class NotWritten extends Error {
+export class NotWritten extends Error {
   constructor(
     readonly file: string,
     cause: unknown,
@@ -214,7 +214,7 @@ export class FolderWork extends GitOps {
   private get dir(): string {
     return this.opts.cwd;
   }
-  private abs(path: string): string {
+  protected abs(path: string): string {
     return join(this.dir, ...path.split("/"));
   }
   /** Copies of what a run's steps found and left, while it goes on (`FolderSteps`). */
@@ -230,7 +230,7 @@ export class FolderWork extends GitOps {
     return this.must(await this.git(["write-tree"]), "write-tree").stdout.trim();
   }
 
-  private async treeOf(rev: string): Promise<string> {
+  protected async treeOf(rev: string): Promise<string> {
     return this.must(
       await this.git(["rev-parse", "--verify", `${rev}^{tree}`]),
       "rev-parse",
@@ -238,7 +238,7 @@ export class FolderWork extends GitOps {
   }
 
   /** `tree` with these files as given (null: not in it). */
-  private async treeWith(
+  protected async treeWith(
     tree: string,
     files: ReadonlyMap<string, StoredFile | null>,
   ): Promise<string> {
@@ -250,7 +250,7 @@ export class FolderWork extends GitOps {
     });
   }
 
-  private async withIndex<T>(fn: (env: { GIT_INDEX_FILE: string }) => Promise<T>): Promise<T> {
+  protected async withIndex<T>(fn: (env: { GIT_INDEX_FILE: string }) => Promise<T>): Promise<T> {
     const env = { GIT_INDEX_FILE: join(tmpdir(), `forerunner-index-${randomUUID()}`) };
     try {
       return await fn(env);
@@ -277,14 +277,14 @@ export class FolderWork extends GitOps {
     return out;
   }
 
-  private async filesOf(
+  protected async filesOf(
     tree: string,
     names: ReadonlySet<string>,
   ): Promise<Map<string, StoredFile>> {
     return this.entries(["ls-tree", "-r", "-z", "--full-tree", tree], names);
   }
 
-  private async commitOf(tree: string, parent: string | null, message: string): Promise<string> {
+  protected async commitOf(tree: string, parent: string | null, message: string): Promise<string> {
     return this.must(
       await this.git(["commit-tree", tree, ...(parent ? ["-p", parent] : []), "-m", message]),
       "commit-tree",
@@ -302,7 +302,7 @@ export class FolderWork extends GitOps {
   }
 
   /** A run's change of the task, as `did/<task>/<n>` keeps it. */
-  private async changeOf(sha: string): Promise<FileChange[]> {
+  protected async changeOf(sha: string): Promise<FileChange[]> {
     const mixed = new Set((await this.noteOf(sha)).mixed);
     return (await this.changes(`${sha}~1`, sha)).map((c) =>
       mixed.has(c.path) ? { ...c, mixed: true } : c,
@@ -310,7 +310,7 @@ export class FolderWork extends GitOps {
   }
 
   /** The runs of a task whose work is kept under `prefix`, newest first. */
-  private async runsOf(prefix: string): Promise<{ ref: string; sha: string; n: number }[]> {
+  protected async runsOf(prefix: string): Promise<{ ref: string; sha: string; n: number }[]> {
     return (await this.refsUnder(prefix))
       .map((r) => ({ ...r, n: Number(r.ref.slice(prefix.length)) }))
       .sort((a, b) => b.n - a.n);
@@ -664,7 +664,7 @@ export class FolderWork extends GitOps {
   }
 
   /** `tree` without the change of `did`; null where something else changed the same lines. */
-  private async without(tree: string, did: string): Promise<string | null> {
+  protected async without(tree: string, did: string): Promise<string | null> {
     const changes = await this.changeOf(did);
     const now = await this.filesOf(tree, new Set(changes.map((c) => c.path)));
     const out = new Map<string, StoredFile | null>();
@@ -695,7 +695,7 @@ export class FolderWork extends GitOps {
    * fails, or the app dying meanwhile, is undone (`undoMove`): then the files Forerunner wrote are
    * as they were, unless someone changed them since.
    */
-  private async move(
+  protected async move(
     changes: readonly FileChange[],
     besideWords: string | null,
     dry = false,
@@ -867,7 +867,7 @@ export class FolderWork extends GitOps {
   }
 
   /** What a move that did not end wrote is as it was before, but where someone changed it since. */
-  private undoMove(): void {
+  protected undoMove(): void {
     const log = join(this.moveDir, "log");
     if (existsSync(log)) {
       const lines = readFileSync(log, "utf8").split("\n").filter(Boolean);
@@ -912,7 +912,7 @@ export class FolderWork extends GitOps {
    * A move that made its changes is recorded: from here on it is done, and the app dying now only
    * leaves the rest of these refs to `settle`.
    */
-  private async record(refs: [string, string | null][]): Promise<void> {
+  protected async record(refs: [string, string | null][]): Promise<void> {
     const done = join(this.moveDir, "done");
     writeFileSync(`${done}.tmp`, JSON.stringify(refs));
     renameSync(`${done}.tmp`, done);
