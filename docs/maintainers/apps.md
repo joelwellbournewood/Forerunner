@@ -3705,7 +3705,8 @@ ada's pull request #7 to be merged.', 'Ready: 1 task waits for ada's pull reques
   "Subscription first, then wait" or "then ask me"). `home.credential` has `limit(untilMs)` (the
   first credential at its usage limit until then, or null), `sdkCalls` and `keyCalls()`.
 - `watcher: { bob: true }` runs that home's services, so its GitHost watcher is the one compose
-  wires (`rt.githostWatcher`); its clock poll is a day apart and the test drives `pollOnce()`.
+  wires (`rt.githostWatcher`); its clock poll is a day apart and the test drives `pollOnce()`. The
+  merge and quit suites do the same where a case calls `retryWaiting()` itself.
   Sessions are not recovered at its start.
 
 Cases using them: two-installs-feed-tail.test.ts, 'what the other person reads while your work

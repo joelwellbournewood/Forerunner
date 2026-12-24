@@ -4965,6 +4965,10 @@ Two causes, both in the tests, none in the product:
   that had read the pull request before the case merged its twin, and the row read `left_to_you`.
   The describe now composes with `githostWatch: { enabled: true, pollMs: 86_400_000 }`, as every
   other describe that polls already did.
+- "Merge in the app", "leftovers of wave 7 ... on the fake GitHub" and the homes of `real-daemon-quit.test.ts`
+  drive the retry with `retryWaiting()` and had the same clock: on a Windows run of 2026-12-24 the watcher's own
+  pass held the first merge of a chain, the case's call passed over it and read `merging`, `queued`. Starting two
+  passes 30 ms apart gives the same failure; they compose with the poll a day apart now too.
 
 `settleSessions(rt, seen?)` (packages/runtime/test/helpers.ts) takes an optional `seen` and adds
 what it says to its 20 s failure. A new real-time wait in these files: wait for the scheduler's
