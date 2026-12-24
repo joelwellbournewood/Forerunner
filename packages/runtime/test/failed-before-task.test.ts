@@ -6,13 +6,14 @@ import {
   readFileSync,
   symlinkSync,
   utimesSync,
+  watch,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { DEPS_BASE_REF, firstSnapshotRef } from "@forerunner/capabilities";
 import { type CheckResultEvidence, SUBMIT_REVIEW_TOOL } from "@forerunner/critic";
 import { join, run } from "@forerunner/platform";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { verificationIn } from "../src/daemon/task-display.ts";
 import { steadies } from "../src/loop/before-task.ts";
 import { commitBeforeTask } from "../src/loop/project-checks.ts";
@@ -139,10 +140,15 @@ describe("a check that failed before the task began (F74, F87, ADR 0130)", {
   timeout: 180_000,
 }, () => {
   it("the kite club's old failing test does not send the swap list back: the task is done, and the failure is told as one from before", async () => {
-    const copies = () => readdirSync(tmpdir()).filter((f) => f.startsWith("forerunner-before-"));
-    const there = copies();
     const root = await repository(KITE, SWAP);
-    const r = await review(root, SWAP_FILES);
+    // A temp folder of its own: another file's review may hold its copy in the shared one.
+    const own = mkdtempSync(join(tmpdir(), "fr-before-own-"));
+    for (const name of ["TMPDIR", "TMP", "TEMP"]) vi.stubEnv(name, own);
+    const made = watch(own);
+    const names = new Set<string | null>();
+    made.on("change", (_, name) => names.add(String(name)));
+    const r = await review(root, SWAP_FILES).finally(() => vi.unstubAllEnvs());
+    made.close();
     expect(r.verdict, JSON.stringify(r.findings)).toBe("accept");
     expect(r.status).toBe("done");
     expect(r.findings).toEqual([
@@ -160,7 +166,9 @@ describe("a check that failed before the task began (F74, F87, ADR 0130)", {
     expect(r.shown).toContain("(failed the same way before this task)");
     // The folder holds the work alone, and the copy the check ran in is gone.
     expect(existsSync(join(root, ".forerunner-try"))).toBe(false);
-    expect(copies()).toEqual(there);
+    const copy = (f: string | null) => !!f?.startsWith("forerunner-before-");
+    expect([...names].some(copy), "a copy was made in this folder").toBe(true);
+    expect(readdirSync(own).filter(copy)).toEqual([]);
     expect(await gitIn(root)("status", "--porcelain")).toBe("");
   });
 
