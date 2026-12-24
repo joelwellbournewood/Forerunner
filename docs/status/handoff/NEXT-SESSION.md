@@ -509,7 +509,9 @@ faults (W7), the full Windows check) starts once the owner has tried Part 1.
   one; estimates are weak ("about $0.03" for work that took $0.09; on 33 real tasks a new project's first plan
   was 3.9 times too high in the median, and tasks added in Chat too low); the coder puts a test file
   beside a website's pages (a prompt change, so it needs the evals); Costs counts a run that was paused
-  or cut by a crash as "not accepted"; the Timeline of a one-day project shows no hours. For the owner: under automatic merging
+  or cut by a crash as "not accepted"; the Timeline of a one-day project shows no hours. A suggestion to change a task stays in the
+  Inbox after that task is cancelled; Chat says it asks before it cancels, but answers a waiting question's card
+  with its Cancel at once when told to (as the button does). For the owner: under automatic merging
   Forerunner's own docs pull requests and the ones of "Take this work out" still wait for a press; the
   plan-approved docs could join by themselves too.
 
