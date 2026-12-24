@@ -575,7 +575,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
   },
   // U-078 (the owner's decision of 2026-11-02, the credential chooser): a code task that needs
   // commands stays on the first credential in the person's order (the default; on a Claude
-  // subscription it cannot run commands, so its own tests do not run), or goes to the API key,
+  // subscription its commands need the Docker sandbox, ADR 0133), or goes to the API key,
   // which can run them in the sandbox and costs money (a yes first).
   code_commands: {
     key: "code_commands",
@@ -585,7 +585,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     schema: z.enum(["first_choice", "api_key"]),
     narrows: (to) => to !== "api_key",
     description:
-      "Code tasks that need commands (their tests): first_choice (your first Claude credential anyway; on a subscription they cannot run commands, so their tests do not run there) or api_key (the API key, which runs them in the sandbox and costs money).",
+      "Code tasks that need commands (their tests): first_choice (your first Claude credential anyway; on a subscription they run commands only while Docker is ready) or api_key (the API key, which runs them in the sandbox and costs money).",
     display: (value) => (value === "api_key" ? "the API key" : "my first choice anyway"),
     effect: (value) =>
       value === "api_key"

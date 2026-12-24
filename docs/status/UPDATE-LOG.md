@@ -1909,6 +1909,20 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   last answer. Ask Chat "what does <the file> say?". Give a session $0.05: its card's Continue names an
   amount that finishes the task.
 
+### U-125 On a subscription the checking agent asked the person for a shell
+
+- **Status:** open.
+- **Found:** 2026-12-24, by the agent on the owner's Windows PC, in the real window: a reading evening's page.
+- **What worked:** the plan from the notes, the page (every fact right, in under a minute), Chat's answers, the Timeline.
+- **What did not:** the second task, "Check the page against notes and on a phone width", was refused Bash and
+  PowerShell and asked for them in the Inbox; "Go ahead without" led to the same again and to a second task
+  that could not succeed. About $0.50 went on it.
+- **Fix ([ADR 0133](../decisions/0133-a-subscriptions-commands-run-in-docker.md)):** on a subscription commands
+  run in Docker while it is ready. Without it nothing is planned that needs one, and no agent asks for a shell.
+- **Check in the app:** with Docker running and your subscription first, make a project in a new folder: "A
+  one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
+  PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
+
 ### U-123 One page shows a project's whole story
 
 - **Status:** open.

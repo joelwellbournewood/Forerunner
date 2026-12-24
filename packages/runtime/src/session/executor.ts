@@ -450,6 +450,12 @@ export interface SdkExecutorDeps {
    * tool (an audit row says so) and only an explicit opt-in grants it, with a warning on the run.
    */
   hostCommands?: boolean;
+  /**
+   * Whether the Docker sandbox is ready now: the run is then offered `run_command` in place of
+   * `cc:Bash`, served by the SDK's tool server on the run's own container lease, as a helper's is.
+   * Absent or false: the run has no commands, and its brief says so.
+   */
+  sandboxCommands?: () => boolean;
 }
 
 export interface LoopTaskExecutorDeps {
@@ -1637,6 +1643,18 @@ export class LoopTaskExecutor implements TaskExecutor {
     // under the executor's work root, and that is the only path the token allows.
     const sdkCwd =
       choice.driver === "sdk" ? (worktree ?? join(this.sdkDeps().workRoot, runId)) : undefined;
+    // A subscription's run of a specialist that runs commands: in the Docker sandbox when it is
+    // ready, else not at all; its brief says which, so it never asks the person for a shell.
+    const wantsCommands =
+      choice.driver === "sdk" &&
+      !this.sdkDeps().hostCommands &&
+      spec.allowedTools.includes(`${CLAUDE_CODE_PREFIX}Bash`);
+    const servedCommands =
+      wantsCommands &&
+      !!worktree &&
+      !!this.deps.sandbox &&
+      this.sdkDeps().sandboxCommands?.() === true;
+    if (wantsCommands) webLines.push(servedCommands ? SDK_COMMANDS_LINE : SDK_NO_COMMANDS_LINE);
     // U-022: every specialist on the loop driver may ask the person (`ask_person`, when the
     // composition registered it); the SDK path has no bridge for the runtime's own tools, so
     // there the brief asks for a "Questions for the person:" list instead.
@@ -1669,6 +1687,7 @@ export class LoopTaskExecutor implements TaskExecutor {
         ? [
             ...(await this.sdkAllowedTools(
               spec,
+              servedCommands,
               session.id,
               runId,
               session.agent_id,
@@ -2114,8 +2133,9 @@ export class LoopTaskExecutor implements TaskExecutor {
       workDir: worktree ?? sdkCwd,
       commands:
         choice.driver === "sdk"
-          ? this.sdkDeps().hostCommands === true &&
-            allowedTools.includes(`${CLAUDE_CODE_PREFIX}Bash`)
+          ? servedCommands ||
+            (this.sdkDeps().hostCommands === true &&
+              allowedTools.includes(`${CLAUDE_CODE_PREFIX}Bash`))
           : !!worktree && !!this.deps.sandbox && allowedTools.includes(RUN_COMMAND_TOOL),
       onEvent,
     });
@@ -2142,6 +2162,25 @@ export class LoopTaskExecutor implements TaskExecutor {
               "cc:Bash runs on the host where the Claude Code subprocess runs (hostCommands is on); no sandbox lease covers it",
           });
         }
+        let sdkTools = withWebSourceLog(
+          withClaudeCodeTools(this.deps.toolsFor?.() ?? this.deps.tools),
+          webSources,
+        );
+        if (servedCommands && worktree && this.deps.sandbox) {
+          lease = await this.deps.sandbox.open({
+            task,
+            worktree,
+            allowedDomains: child.claims.allowedDomains,
+            timeoutMs,
+            signal: ctx.signal,
+          });
+          for (const w of lease.warnings) onEvent({ type: "warning", message: w });
+          // Docker went away since the pick: never the process stand-in on this computer.
+          sdkTools =
+            lease.engine === "process"
+              ? withNoCommands(sdkTools)
+              : withSandboxedCommands(sdkTools, lease.sandbox);
+        }
         // The credential is read by reference from the vault now and handed to the driver's
         // subprocess environment; it lives in no field of this executor or the Run.
         const credential = await sdk.credential(choice.pick?.source as BillingSource);
@@ -2158,15 +2197,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           cwd,
           // 'sites': the page reader runs here, through the SDK's tool server, and every page it
           // reads is kept for the critic as on the loop driver (`withWebSourceLog`).
-          tools: withAnswer(
-            withHelperTool(
-              withWebSourceLog(
-                withClaudeCodeTools(this.deps.toolsFor?.() ?? this.deps.tools),
-                webSources,
-              ),
-              helpers,
-            ),
-          ),
+          tools: withAnswer(withHelperTool(sdkTools, helpers)),
           webAccess: webAccessOf(project?.settings),
           pricing: sdk.pricing(model),
           // A subagent's or an auxiliary call's own price (R-modelusage).
@@ -3086,7 +3117,8 @@ export class LoopTaskExecutor implements TaskExecutor {
     const parentTools = child.claims.allowedTools;
     const registry = () => this.deps.toolsFor?.() ?? this.deps.tools;
     const commandsHeld = sdk
-      ? sdk.hostCommands === true && parentTools.includes(`${CLAUDE_CODE_PREFIX}Bash`)
+      ? parentTools.includes(RUN_COMMAND_TOOL) ||
+        (sdk.hostCommands === true && parentTools.includes(`${CLAUDE_CODE_PREFIX}Bash`))
       : !!this.deps.sandbox && parentTools.includes(RUN_COMMAND_TOOL);
     const prompt = port.prompt();
     const sandbox = this.deps.sandbox;
@@ -3632,6 +3664,7 @@ export class LoopTaskExecutor implements TaskExecutor {
    */
   private async sdkAllowedTools(
     spec: SpecialistSpec,
+    served: boolean,
     sessionId: string,
     runId: string,
     agentId: string,
@@ -3639,6 +3672,8 @@ export class LoopTaskExecutor implements TaskExecutor {
   ): Promise<string[]> {
     const bash = `${CLAUDE_CODE_PREFIX}Bash`;
     if (this.sdkDeps().hostCommands || !spec.allowedTools.includes(bash)) return spec.allowedTools;
+    // In the Docker sandbox the command tool is Forerunner's own; Claude Code's Bash stays off.
+    if (served) return spec.allowedTools.map((t) => (t === bash ? RUN_COMMAND_TOOL : t));
     try {
       await this.deps.store.auditLog.append({
         session_id: sessionId,
@@ -3734,6 +3769,27 @@ export class LoopTaskExecutor implements TaskExecutor {
       });
     }
   }
+}
+
+/** What a subscription's run is told of its commands (its brief's rules). */
+export const SDK_COMMANDS_LINE =
+  'Commands: run them with the run_command tool (an argv array, no shell, for example ["node","--test"]); it runs in a Linux container that holds this project\'s folder. Bash and PowerShell are not offered and nobody can switch them on for you: never ask for them.';
+export const SDK_NO_COMMANDS_LINE =
+  "Commands: none can run here, and the person cannot switch them on for this task: never ask for Bash, PowerShell or any other tool. Check by reading the files, and say in your report which checks you made by reading and which could not run.";
+
+/** `run_command` that runs nothing: Docker stopped between the pick and the run. */
+function withNoCommands(base: ToolRegistry): ToolRegistry {
+  const out = new ToolRegistry();
+  for (const name of base.names()) {
+    const t = base.get(name);
+    if (!t) continue;
+    out.register(
+      name === RUN_COMMAND_TOOL
+        ? { ...t, execute: async () => ({ content: SDK_NO_COMMANDS_LINE, isError: true }) }
+        : t,
+    );
+  }
+  return out;
 }
 
 /**

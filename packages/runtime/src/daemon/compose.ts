@@ -3339,6 +3339,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         workRoot: join(dirs.worktrees, "sdk-runs"),
         pricing: (modelId) => pricingFor(modelId, pricingTable),
         hostCommands: sdkHostCommands,
+        sandboxCommands: () => chooserFacts().dockerReady === true,
       },
       specialists,
       specialistNames: () => registry.runnableSpecialists().map((d) => d.name),
@@ -4489,6 +4490,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // through the Agent SDK's tool server, on a subscription ('sites'); without it the intake
     // plans no task that needs the web (a subscription alone is not offered search either).
     webSpecialists: () => webFetchOn,
+    commandsRun: async () => {
+      const kinds = await taskBilling.savedKinds();
+      const me = await store.human.get(human.id);
+      const keyFirst =
+        codeCommandsOf(me?.notify_prefs?.[CODE_COMMANDS_SETTING]) === "api_key" &&
+        kinds.includes("api_key");
+      const first = keyFirst ? "api_key" : kinds[0];
+      return !first || capabilitiesOf(first, chooserFacts()).commands;
+    },
     // w8-status-read (W8-read-3): GitHub's status read before the plan (inside the planning, so
     // Add to never waits on GitHub): another Forerunner's announced and merged work, as data.
     ...(statusBoardWired

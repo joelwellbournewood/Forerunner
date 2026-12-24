@@ -315,7 +315,10 @@ export interface ChooserFacts {
   subscriptionPages: boolean;
   /** `cc:Bash` on the SDK path (`FORERUNNER_SDK_HOST_COMMANDS`): commands outside the sandbox. */
   hostCommands: boolean;
-  /** Whether the Docker sandbox is ready (null: not known); only the words read it. */
+  /**
+   * Whether the Docker sandbox is ready (null: not known): a subscription's run then runs its
+   * commands in it, as a run on the API key does (`run_command` through the SDK's tool server).
+   */
   dockerReady?: boolean | null;
 }
 
@@ -341,8 +344,9 @@ export const DEFAULT_CHOOSER_FACTS: ChooserFacts = Object.freeze({
  *   runs commands in the sandbox (Docker for a full review, which waits for it; ADR 0101), and
  *   can ask the person (`ask_person`, ADR 0095).
  * - **Claude subscription** (Claude Code through the Agent SDK): searches the web, opens no page
- *   until 'sites' lands (the hooks refuse every page: an entry's domain list is empty), runs no
- *   command unless host commands are on (no sandbox lease covers the subprocess), and cannot ask
+ *   until 'sites' lands (the hooks refuse every page: an entry's domain list is empty), runs its
+ *   commands in the Docker sandbox when that is ready (never in the process stand-in; on this
+ *   computer only with host commands on), and cannot ask
  *   the person while it works (it lists its questions in its report).
  * - **fake** (an install without credentials): the loop driver, as the API key, without search
  *   (the stand-in model runs no server tool).
@@ -354,7 +358,7 @@ export function capabilitiesOf(kind: BillingSourceKind, facts: ChooserFacts): Cr
       // 'sites': Claude Code's search is offered only beside the page reader, as on the key: a
       // search result alone sources nothing.
       webSearch: facts.subscriptionPages,
-      commands: facts.hostCommands,
+      commands: facts.hostCommands || facts.dockerReady === true,
       askPerson: false,
     };
   return {

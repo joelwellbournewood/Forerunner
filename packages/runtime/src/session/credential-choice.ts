@@ -228,7 +228,14 @@ export function abilityTable(
               ? "Yes, in a separate folder; a full review waits for Docker"
               : "Yes, in the sandbox",
           ),
-          cell(sub.commands, sub.commands ? "Yes, outside the sandbox" : "No"),
+          cell(
+            sub.commands,
+            facts.hostCommands
+              ? "Yes, outside the sandbox"
+              : sub.commands
+                ? "Yes, in the sandbox"
+                : "No: that needs Docker",
+          ),
         ],
       },
       {

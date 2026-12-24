@@ -368,7 +368,7 @@ describe("the credential chooser with both credentials, the subscription first (
       [
         "Run commands (its tests)",
         "Yes, in a separate folder; a full review waits for Docker",
-        "No",
+        "No: that needs Docker",
       ],
       ["Ask you while it works", "Yes", "No: it lists its questions in its report"],
       ["What it costs", "Money per use", "Your plan's limits, no money per use"],

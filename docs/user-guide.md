@@ -1683,8 +1683,9 @@ properly. The two do not do the same things here; Settings → Advanced has a sm
 - **A task that needs your answers** (its words say it needs your decision) runs where it can
   ask you while it works: the API key ("Runs on your API key: only it can ask you questions
   while it works here.").
-- **Code tasks** stay on your first choice. On a subscription they cannot run commands, so
-  their own tests do not run, and on a project whose dependencies must be installed the
+- **Code tasks** stay on your first choice. On a subscription they run commands, their own
+  tests too, in the Docker sandbox while Docker is ready. Without Docker they run none: the plan then
+  asks for nothing that needs a command, and on a project whose dependencies must be installed the
   project's own checks cannot run before the review either; the plan card then says "On your
   subscription this task's tests will not run: commands cannot run there." The setting **Code tasks
   that need commands** (Settings → Advanced, Other settings) sends them to the API key instead
@@ -2426,7 +2427,8 @@ press.
 - **Its scripts.** A skill can come with scripts. On your API key, a task copies its skills into
   `.forerunner-skills` in its working folder, inside the sandbox, where the agent can run them;
   the copy is removed when the task ends and is never committed or pushed. On a Claude
-  subscription, tasks run no commands here (see What each can do here) unless host commands are
+  subscription the same holds while Docker is ready. Without Docker, tasks there run no commands
+  (see What each can do here) unless host commands are
   switched on (`FORERUNNER_SDK_HOST_COMMANDS=1` when Forerunner starts; off by default): with
   them off, the agent reads the skill's text and files and does not run its scripts, and it is
   told so; with them on, the task's skills are copied in the same way and the agent can run their

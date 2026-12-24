@@ -7630,7 +7630,11 @@ group's skipped sources). `capabilitiesOf` is the one place 'web-search' and 'si
 their kind: the API key reads pages when the page reader is on, searches once `keySearch` is on,
 runs commands (in the sandbox), asks the person; the subscription reads pages and searches
 wherever the page reader is registered (`subscriptionPages`, composed as `webFetchOn`, 'sites'),
-runs commands only with host commands, never asks. Its inputs are
+runs commands in the Docker sandbox while it is ready (ADR 0133: `run_command` through the SDK's tool
+server on the run's own lease, `SdkExecutorDeps.sandboxCommands`; never the process stand-in) or with
+host commands, never asks. Without either the run's brief carries `SDK_NO_COMMANDS_LINE` and the
+planner `NO_COMMANDS_RULE` (`IntakeDeps.commandsRun`: the credential tasks go to first); tests:
+`subscription-commands.test.ts`. Its inputs are
 `ChooserFacts` (`RuntimeApp.chooser.facts()`, composed from `webFetchOn`, `sdkHostCommands` and the
 sandbox's readiness; `ComposeOptions.billing.facts` is the test seam). The pick's reason (the
 `billing.pick` audit row) ends with "chooser: only api_key meets webRead (first choice

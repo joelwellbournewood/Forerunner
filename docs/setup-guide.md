@@ -124,8 +124,8 @@ refused, or a proxy or antivirus that inspects HTTPS stands in between.
 
    You can add both, and choose which is used first in Settings → **Claude: which to use
    first**; when one cannot be used (its allowance or cap reached, or Claude says its usage
-   limit is reached), the next one is. Until you choose, tasks use the subscription first and
-   chat replies, project setup and reviews the API key first. Anthropic allows a subscription
+   limit is reached), the next one is. Until you choose, everything uses the subscription
+   first, chat replies, project setup and reviews too, and waits when it is at its limit. Anthropic allows a subscription
    token only in Claude Code, so Forerunner never sends it anywhere itself: it hands it to the
    copy of Claude Code that comes with Forerunner. An API key always goes straight to the API
    and never through Claude Code, because promotional API credits apply only there. A chat

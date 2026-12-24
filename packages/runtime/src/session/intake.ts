@@ -671,6 +671,11 @@ export interface IntakeDeps {
    */
   webSpecialists?: () => boolean;
   /**
+   * Whether the credential a task goes to first can run a command here (a subscription without
+   * Docker cannot); false adds `NO_COMMANDS_RULE` to the planning request. Absent: they run.
+   */
+  commandsRun?: () => Promise<boolean>;
+  /**
    * w8-status-read (W8-read-3, -4, -6): GitHub's status read before planning (inside the
    * planning, so Add to never waits on GitHub): what another Forerunner announces on the
    * project's status issue (working on, waiting to merge, paused, with its handoff) and what was
@@ -740,6 +745,10 @@ export function onlyWebsitesLines(project: Pick<ProjectRow, "settings">): string
 /** The planning rule when no specialist reaches the web on this install (U-044, ADR 0107). */
 export const NO_WEB_RULE =
   "Web access: no specialist on this install can read the web (the web page reader is turned off). Plan no task that needs the web: research works only from the sources the project already holds, never from the model's own knowledge, and the decision record says what had to be assumed.";
+
+/** The planning rule when the credential tasks go to first can run no command here. */
+export const NO_COMMANDS_RULE =
+  "Commands: none can run on this computer now (no Docker sandbox for the person's Claude subscription), whatever the rules above say. Plan no task for the tester and no outcome or criterion that needs a command, a script, a test run or a picture of a page: write criteria that reading the files can settle, and say in the decision record what was not tried out.";
 
 /**
  * What a small plan is (design §3.3: a one-line brief gets one to three tasks and a README, the
@@ -2431,10 +2440,11 @@ export class IntakeService {
           content: [planMessage, perSpecialist, preload.section].filter((s) => s).join("\n\n"),
         },
       ];
+      const commandsRun = (await this.deps.commandsRun?.().catch(() => true)) ?? true;
       for (let call = 1; ; call++) {
         const runId = call === 1 ? firstRunId : `${firstRunId}_${call}`;
         const result = await this.oneCall({
-          system: this.systemPrompt(!!ask.planOnly),
+          system: this.systemPrompt(!!ask.planOnly, commandsRun),
           project,
           session: session.id,
           runId,
@@ -2715,7 +2725,7 @@ export class IntakeService {
    * reader enforces (live check of 2026-11-01: `plan.reason` had no stated limit and three of
    * six plans were lost to it), what a small plan is (design §3.3) and what a specialist can do.
    */
-  private systemPrompt(planOnly = false): string {
+  private systemPrompt(planOnly = false, commandsRun = true): string {
     // d1109-onerepo-link (OR-08): a project that already has work (or is worked on together with
     // another Forerunner) gets the plan-only form: the tasks the brief adds, no documents.
     const intro = planOnly
@@ -2816,6 +2826,7 @@ export class IntakeService {
       "linked repository) and keeps their history in git: never ask the person where files go or",
       "whether to use version control, and plan no task for it.",
       ...(this.deps.webSpecialists?.() === false ? [NO_WEB_RULE] : []),
+      ...(commandsRun ? [] : [NO_COMMANDS_RULE]),
       "",
       ...SMALL_PLAN_RULES,
       "",
