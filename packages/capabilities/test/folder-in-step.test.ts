@@ -295,7 +295,11 @@ describe("a folder and GitHub kept in step (ADR 0135)", () => {
     put(w.folder, none);
     expect(await w.round()).toEqual({ result: "many_gone", side: "folder", gone: 12, of: 13 });
     expect(Object.keys(await w.hub())).toHaveLength(13);
-    await w.ok({ manyGoneOk: true });
+    await w.ok({ manyGone: { side: "folder", choice: "put_back" } });
+    expect(Object.keys(await w.hub())).toHaveLength(13);
+    expect(read(w.folder)["p3.txt"]).toBe("3\n");
+    put(w.folder, none);
+    await w.ok({ manyGone: { side: "folder", choice: "remove" } });
     expect(Object.keys(await w.hub())).toEqual(["keep.txt"]);
 
     const v = await world({ github: { ...many, "keep.txt": "k\n" } });

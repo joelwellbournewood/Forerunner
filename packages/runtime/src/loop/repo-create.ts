@@ -24,7 +24,7 @@ import { REPO_OFFER_BODY, repoOfferQuestion } from "../daemon/request-words.ts";
 import { ANSWER_CARD_KEYS, repoProposalAnswer } from "../wiring/request-answers.ts";
 import { projectWorkspaceDir } from "./docs.ts";
 import type { CommandResultView } from "./ports.ts";
-import { linkedFolderOf } from "./project-folder.ts";
+import { linkedFolderOf, syncedRepositoryOf } from "./project-folder.ts";
 import { createRefusedSentence, firstPushFailedSentence } from "./repo-create-words.ts";
 
 /**
@@ -195,11 +195,13 @@ export class RepoCreator implements RepoCommandPort {
     private: boolean;
   }): Promise<RepoPreview> {
     const project = await this.deps.store.project.mustGet(req.projectId);
-    if (project.repos.length > 0) {
+    // ADR 0135: a project in the person's own folder gets one its folder is kept in step with.
+    const ownFolder = linkedFolderOf(project) !== null && !syncedRepositoryOf(project);
+    if (project.repos.length > 0 && !ownFolder) {
       throw new ForerunnerError(
         "validation",
-        linkedFolderOf(project)
-          ? `${project.name} works in your own folder (${project.repos[0]}); a repository cannot be created for it yet`
+        syncedRepositoryOf(project)
+          ? `The folder of ${project.name} is already kept in step with ${project.repos[1]}`
           : `${project.name} already has a repository (${project.repos[0]}); one is created only for a project without one`,
       );
     }
@@ -215,6 +217,7 @@ export class RepoCreator implements RepoCommandPort {
       fullName: `${owner}/${name}`,
       private: req.private,
       accountKind: owner.toLowerCase() === login.toLowerCase() ? "account" : "organization",
+      ...(ownFolder ? { ownFolder } : {}),
     };
   }
 
@@ -294,7 +297,7 @@ export class RepoCreator implements RepoCommandPort {
     }
     let files = 0;
     try {
-      files = await this.pushWorkspace(project, info, token, adopted);
+      if (!preview.ownFolder) files = await this.pushWorkspace(project, info, token, adopted);
     } catch (e) {
       const why = redact(errorMessage(e));
       await this.audit(req, project, info, false, `first push failed: ${why}`);
@@ -312,7 +315,10 @@ export class RepoCreator implements RepoCommandPort {
     }
     const linked = await store.project.mustGet(project.id);
     const { [REPO_CREATING_SETTING]: _done, ...settings } = linked.settings ?? {};
-    await store.project.patch(project.id, { repos: [info.fullName], settings });
+    await store.project.patch(project.id, {
+      repos: preview.ownFolder ? [project.repos[0] as string, info.fullName] : [info.fullName],
+      settings,
+    });
     await this.audit(req, project, info, true, `created and linked; ${files} file(s) pushed`);
     // R-repooffer: the agent's open offer for this project, and any other card asking for a
     // repository for it (Chat's, a previewed one of the project page), need nobody any more.

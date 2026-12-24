@@ -18,6 +18,7 @@ import type { z } from "zod";
 import { DEFAULT_CALIBRATION_RUN_USD, jobRunUsd } from "../jobs/calibration.ts";
 import { DEFAULT_HANDOVER_RUN_USD } from "../jobs/handover.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
+import { syncedRepositoryOf } from "../loop/project-folder.ts";
 import {
   STATUS_ISSUE_SETTING,
   statusIssuePolicy,
@@ -61,6 +62,9 @@ export const PROXY_ROW_WORDS =
 function onHostRepository(p: ProjectRow): boolean {
   return repositoryOfLink(p.repos[0]) !== null;
 }
+
+/** ADR 0135: in a folder that is kept in step with GitHub, "you" puts the changes in a pull request. */
+const IN_STEP_MERGE_WORDS = `${MERGE_MODE_WORDS.after_review} (accepted work and what you save go from the folder to GitHub by themselves), or ${MERGE_MODE_WORDS.you.toLowerCase()} (they wait there in one pull request that you merge)`;
 
 /** The notification channels `settings.set notify_channel` accepts, desktop when unset. */
 export const NOTIFY_CHANNEL_DEFAULT = "desktop";
@@ -275,13 +279,15 @@ export function settingsView(input: SettingsViewInput): Row[] {
         // Only a project on a host repository: a linked folder on this computer opens no pull
         // request, so the switch would change nothing there (C-57 review).
         // merge-in-app: who merges accepted work, only where there is a pull request to merge.
-        ...(onHostRepository(p)
+        ...(onHostRepository(p) || syncedRepositoryOf(p)
           ? [
               project({
                 key: `project.${MERGE_MODE_SETTING}`,
                 label: "Who merges accepted work",
                 value: mergeModeOf(p.settings),
-                description: `${MERGE_MODE_WORDS.you} (each accepted task's pull request waits for your Merge on the Overview of ${p.name}), or ${MERGE_MODE_WORDS.after_review.toLowerCase()} (Forerunner merges it once the critic accepted it)`,
+                description: syncedRepositoryOf(p)
+                  ? IN_STEP_MERGE_WORDS
+                  : `${MERGE_MODE_WORDS.you} (each accepted task's pull request waits for your Merge on the Overview of ${p.name}), or ${MERGE_MODE_WORDS.after_review.toLowerCase()} (Forerunner merges it once the critic accepted it)`,
                 risk: "medium",
               }),
             ]

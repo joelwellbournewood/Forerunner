@@ -257,6 +257,34 @@ export const ProjectCard = z.object({
   /** The repository the project is linked to, with its page; null without one (ADR 0106). */
   repository: z.object({ fullName: z.string(), url: z.string() }).nullable().optional(),
   /**
+   * ADR 0135: the GitHub repository the project's folder is kept in step with, and how they stand;
+   * null for a project in one place. `repository` stays null then: the work is in the folder.
+   */
+  inStep: z
+    .object({
+      repository: z.object({ fullName: z.string(), url: z.string() }),
+      state: z.enum(["in_step", "starting", "asks", "declined", "waits", "stopped"]),
+      /** Why, in one sentence; null while they are in step. */
+      reason: z.string().nullable(),
+      /** The last time both were the same but for what is listed here. */
+      at: z.string().nullable(),
+      working: z.boolean(),
+      /** Files that stay on one side, and why. */
+      stays: z.array(
+        z.object({ file: z.string(), side: z.enum(["folder", "github"]), why: z.string() }),
+      ),
+      /** Files that go to GitHub once their task's work is accepted. */
+      waiting: z.array(z.string()),
+      /** Files the Inbox asks about. */
+      asked: z.array(z.string()),
+      /** Where the changes wait when the branch takes them only through a pull request. */
+      pull: z
+        .object({ number: z.number(), url: z.string(), note: z.string().nullable() })
+        .nullable(),
+    })
+    .nullable()
+    .optional(),
+  /**
    * What research may read on the web, in one line for the Overview ('sites', the owner's
    * decision of 2026-11-02): "Research reads: any public website", "Research reads: only
    * developer.mozilla.org". From "Web pages research may read" (`researchReadsLine`). Absent on a
@@ -4563,6 +4591,8 @@ export const DAEMON_ROUTES = {
     "GET /tasks/:id/take-out (TaskTakeOutLook: what Take this work out would do, with nothing changed, for the question before it: whole, partly (some files of the folder stay), by_hand (later work changed the same lines: the agent's task it offers, with about what it costs) or refused with the sentence why)",
   takeOutTask:
     "POST /tasks/:id/take-out (TaskTakeOutBody: byHand adds the agent's task that takes it out by hand, task_added; else TaskTakeOutAnswer: 'Take this work out' on a merged task, merged-actions: a branch from main that reverts the task's merge by the way its pull request was merged (a merge commit, a squash or a rebase, read from the merge record and the host), pushed with a pull request 'Take out: <title>' that names the done tasks that built on it; never pushes to main; opened with its number, conflict with one Inbox card, or refused with the sentence why; W1, on a task done in the project's folder: its changes leave the folder at once, keeping what was done since, taken_out or conflict)",
+  bringInStep:
+    "POST /projects/:id/in-step (ADR 0135: one round now that brings the project's folder and its GitHub repository in step; pressing it is also the yes to a first one that was declined; answers the project's card)",
   putBackTask:
     "POST /tasks/:id/put-back (TaskTakeOutAnswer: 'Put it back' on a task whose work was taken out: on GitHub a pull request 'Put back: <title>' that reverts the merged take-out, opened; of the project's folder at once, W1: put_back, conflict when later changes touched the same lines, or refused with the sentence why)",
   setTaskDependencies:

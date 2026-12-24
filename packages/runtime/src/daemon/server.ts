@@ -1363,6 +1363,7 @@ export function createDaemonApp(
       },
       folder: (project) => rt.docs.docsDirsFor(project)[0] ?? null,
       repository: (project) => projectRepository(project, rt.config?.githubApiBase),
+      inStep: (project) => rt.folderGitHub.view(project),
       // A failed plan's button: Try again while Claude is connected, else Connect Claude.
       hasModel: !!rt.provider,
       // A ready project offers Continue only when the Start dialog would start (later #62).
@@ -2014,6 +2015,14 @@ export function createDaemonApp(
     rt.events.emit("project", { id: task.project_id });
     if (answer.state === "conflict" && task.pr_url) rt.events.emit("inbox", {});
     return c.json(answer);
+  });
+
+  app.post("/projects/:id/in-step", async (c) => {
+    const project = await rt.store.project.mustGet(c.req.param("id"));
+    if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
+      return c.json({ code: "forbidden", message: "not your project" }, 403);
+    await rt.folderGitHub.round(project.id, { askAgain: true });
+    return c.json(await projectCardOf(project.id));
   });
 
   // W1 (ADR 0127): "Put it back" on a task whose work was taken out: of the project's folder at

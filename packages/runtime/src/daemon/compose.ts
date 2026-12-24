@@ -151,6 +151,7 @@ import { CommandLoop, sessionCapFromSettings, sessionCommandPorts } from "../loo
 import { CriticLoop } from "../loop/critic.ts";
 import { docsPullRequestNamesProject, ProjectDocs, projectWorkspaceDir } from "../loop/docs.ts";
 import { DocsRepair } from "../loop/docs-repair.ts";
+import { FolderGitHub } from "../loop/folder-github.ts";
 import { FolderWriters } from "../loop/folder-writers.ts";
 import { keptWorkChecker } from "../loop/kept-work-check.ts";
 import {
@@ -425,7 +426,7 @@ import {
 import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../skills/review.ts";
 import { workSkillTexts } from "../skills/work.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
-import { repoHostsFor, repositoryOfLink } from "../sources/locators.ts";
+import { repoHostsFor, repositoryOfLink, typedLink } from "../sources/locators.ts";
 import { chatLinkCheck, chatTogetherOffer, RepositoryUse } from "../sources/repository-use.ts";
 import { composeUpdateManager } from "../update/compose.ts";
 import { type UpdateConfig, updateConfigOrClosed } from "../update/config.ts";
@@ -543,7 +544,7 @@ import { leftToGoOnWith } from "./left-money.ts";
 import { oversizedWarning } from "./oversize-view.ts";
 import { planFiguresOf, planTaskViews } from "./plan-tasks.ts";
 import { isIntakeSession } from "./project-status.ts";
-import { ProjectPullRequests } from "./pull-requests.ts";
+import { ProjectPullRequests, repoWebUrl } from "./pull-requests.ts";
 import { changeNotAppliedWords } from "./request-words.ts";
 import { DaemonRestarter, processExit, type RestartRequestFile } from "./restart.ts";
 import {
@@ -1331,6 +1332,8 @@ export interface RuntimeApp {
   pullRequests: ProjectPullRequests;
   /** "Take this work out" on a merged task (merged-actions): POST /tasks/:id/take-out. */
   takeOut: TaskTakeOut;
+  /** ADR 0135: a project's folder and its GitHub repository kept in step. */
+  folderGitHub: FolderGitHub;
   /**
    * The grant a session of this agent on `projectId` starts with (ADR 0044), as `startSession`
    * computes it: the tools (`merge_pr` among them, J.9), the worktrees root, the git host's and
@@ -3420,7 +3423,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // w8j-carried-rest (W8i-ma-syncpage): how far this daemon's syncs have read the person's
   // answered decision cards; in memory, so the first sync after each start reads them all.
   const prAnswersSince = answeredCardsWatermark();
-  const prExecutor = (withMemory: boolean) =>
+  const prExecutor = (withMemory: boolean): PrTaskExecutor =>
     new PrTaskExecutor({
       store,
       clock,
@@ -3452,7 +3455,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         return project ? linkedFolderHold(project, { data: dirs.data }) : null;
       },
       folderSteps: writers,
-      folderWorkIs: (taskId, state, left) => store.task.setFolderWork(taskId, state, left),
+      folderWorkIs: async (taskId, state, left) => {
+        await store.task.setFolderWork(taskId, state, left);
+        // ADR 0135: work that was taken out, put back or set aside reaches GitHub too.
+        folderGitHub.soon((await store.task.get(taskId))?.project_id);
+      },
+      beforeFolderRun: (task): Promise<void> =>
+        folderGitHub.round(task.project_id, { forTask: task.id }),
       worktreeRoot: dirs.worktrees,
       token: githubTokenNow,
       identity: gitIdentity,
@@ -3476,6 +3485,25 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       beforeBranch: (task): Promise<void> => docsRepair.beforeTaskBranch(task),
     });
   const executor = prExecutor(true);
+  const folderGitHub: FolderGitHub = new FolderGitHub({
+    store,
+    clock,
+    host: gitHost,
+    executor,
+    projectsRoot: dataAssets.projectsRoot,
+    dataDir: dirs.data,
+    humanId: human.id,
+    agentId: agent.id,
+    connected: async () => opts.gitHost !== undefined || !!(await githubTokenNow()),
+    accessHold: (project) => repositoryUse.accessHold(project),
+    held: () => schemaSync.paused || kill.isFrozen({ agentId: agent.id }),
+    changed: (projectId) => {
+      events.emit("project", { id: projectId });
+      events.emit("inbox", {});
+    },
+    webUrl: (ref) => repoWebUrl(config?.githubApiBase, ref),
+    timeZone: zoneNow,
+  });
   // W1 (ADR 0127): what a run the app died in left in a project's folder is kept as that task's
   // work now, before the person or another task changes the folder further.
   for (const project of await store.project.list()) {
@@ -3503,6 +3531,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     worktreeRoot: dirs.worktrees,
     onLinked: (projectId) => {
       events.emit("project", { id: projectId });
+      // ADR 0135: a project in the person's folder: its files go there now. The person said yes to
+      // that with the repository.
+      void folderGitHub.round(projectId, { goAhead: true });
       // merged-copy (W6-25): this computer's copy of the new repository, made at once.
       void refreshProjectCopy(projectId);
     },
@@ -4391,6 +4422,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // w8j-carried-rest (W8j-rvquit-heldwrites): Quit waits for the first plan's documents pull
     // request; one it cut is sent again at the next start (`resumeDocs`).
     whileWritingDocs: (work) => finishing.around("docs", work),
+    beforeDraft: (projectId) => folderGitHub.round(projectId),
     driver,
     // R-planningstart: a start asked for while a planning call runs waits for it in the
     // scheduler's queue (the scheduler is made below: a planning call before it exists, while
@@ -5014,6 +5046,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (e.type !== "critic.verdict" && e.type !== "critic.session_review") return;
     if (e.type === "critic.verdict" && p.decision !== "human" && p.verdict !== "human") return;
     notifyLater(escalate(e, p), `escalation ${String(p.reviewId ?? e.type)}`);
+  });
+  // ADR 0135: a task that ended, or a review: accepted work goes to GitHub at once.
+  events.on("session", (e: SessionBusEvent) => {
+    if (e.type === "task.finished" || e.type === "session.ended" || e.type === "critic.verdict")
+      folderGitHub.soon(e.projectId);
   });
   // Prompt injection seen and ignored (spec S.2, S.25; ADR 0047): every `injection_flagged`
   // run event of either driver (the hooks scanned an untrusted tool result and wrapped it as
@@ -7150,6 +7187,40 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // repo.create (U-037, ADR 0097): the project page's button, Chat ("create a repository")
       // and the agent's proposal create the repository through the git host.
       repos: repoCreator,
+      // ADR 0135: repo.link and repo.unlink.
+      folderGitHub: {
+        check: async (projectId, repository) => {
+          const project = await store.project.mustGet(projectId);
+          const said = `"${project.name}"`;
+          if (!linkedFolderOf(project))
+            throw new ForerunnerError(
+              "validation",
+              `${said} does not work in a folder of yours, so there is nothing to keep in step with a repository.`,
+            );
+          if (project.repos.length > 1)
+            throw new ForerunnerError(
+              "validation",
+              `The folder of ${said} is already kept in step with ${project.repos[1]}.`,
+            );
+          const link = typedLink(repository);
+          const ref = repositoryOfLink(link);
+          if (!ref)
+            throw new ForerunnerError(
+              "validation",
+              `"${repository}" is not a GitHub repository. Write it as owner/name.`,
+            );
+          await repositoryUse.check([link], { except: projectId });
+          return { link, fullName: `${ref.owner}/${ref.name}` };
+        },
+        linked: (projectId) => {
+          events.emit("project", { id: projectId });
+          folderGitHub.soon(projectId);
+        },
+        unlinked: async (projectId) => {
+          await folderGitHub.unlinked(projectId);
+          events.emit("project", { id: projectId });
+        },
+      },
     },
   });
   repoProposals = new RepoProposals({
@@ -7510,6 +7581,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       }),
       // A project's Docker card answered with Cancel task (design §3.8): the task is cancelled.
       sandbox: await sandbox.syncAnswers(),
+      // ADR 0135: what the person said about their folder and GitHub.
+      inStep: await folderGitHub.syncAnswers(),
     };
     // A mirror run waiting on its approval re-reads the request now, not at the next poll.
     mirrorApprovals.wake();
@@ -8104,6 +8177,23 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ),
       })
     : null;
+  // ADR 0135: about once a minute, every folder that is kept in step with GitHub.
+  let inStepTimer: (() => void) | null = null;
+  if (services) {
+    const every = positiveMs(
+      opts.githostWatch?.pollMs ?? env.FORERUNNER_GITHOST_POLL_MS,
+      DEFAULT_GITHOST_POLL_MS,
+    );
+    const tick = async () => {
+      await folderGitHub
+        .poll()
+        .catch((e: unknown) =>
+          logger.warn("folders not brought in step", { error: errorMessage(e) }),
+        );
+      if (inStepTimer) inStepTimer = clock.setTimeout(tick, every);
+    };
+    inStepTimer = clock.setTimeout(tick, every);
+  }
   // Settings -> Devices (spec R.2): the admin token is read from the vault per call and
   // never reaches the app; without a service URL the list and the revocation use the store.
   const deviceServiceUrl =
@@ -8423,6 +8513,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     dependentBranches,
     pullRequests,
     takeOut,
+    folderGitHub,
     sessionGrant: async (projectId) => ({
       ...sessionGrant(
         projectId ? await store.project.mustGet(projectId) : null,
@@ -8579,6 +8670,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       await specialistApprovals.settled();
       remoteWatcher?.stop();
       githostWatcher?.stop();
+      inStepTimer?.();
+      inStepTimer = null;
+      await folderGitHub.close();
       // w8i-carried-minor (W8i-win-takeout): a sync already running (the poll's tick, an
       // answer's) finishes on the open store; before, it read and wrote a closed one ("approvals
       // poll failed: sqlite database is closed") and a take-out it asked was left half done.

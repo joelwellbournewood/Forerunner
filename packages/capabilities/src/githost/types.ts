@@ -90,6 +90,8 @@ export interface PullRequestInfo {
  * nothing merges; required checks are waited for as checks.
  */
 export interface BranchRules {
+  /** Changes reach the branch only through a pull request (no direct push). */
+  pullRequest?: boolean;
   /** Approving reviews a pull request needs before it merges (0: none). */
   requiredApprovals: number;
   /** A code owner must approve. */

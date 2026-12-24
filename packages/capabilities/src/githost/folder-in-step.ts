@@ -43,8 +43,14 @@ export interface InStepAnswer extends InStepConflict {
   choice: InStepChoice;
 }
 
+/** Many files are gone from `side`: remove them on the other one too, or bring them back here. */
+export interface InStepGoneAnswer {
+  side: "folder" | "github";
+  choice: "remove" | "put_back";
+}
+
 /** Why a file of the folder does not go to GitHub, or one of GitHub's does not come here. */
-export type InStepStays = "keys" | "local_only" | "link" | "big" | "name" | "clash";
+export type InStepStays = "keys" | "local_only" | "link" | "repository" | "big" | "name" | "clash";
 export interface InStepStay {
   file: string;
   side: "folder" | "github";
@@ -62,8 +68,8 @@ export interface InStepRequest {
   /** Files that hold passwords or keys, by name. */
   holdsKeys?: (path: string) => boolean;
   answers?: readonly InStepAnswer[];
-  /** The person said yes to carrying over that many files are gone. */
-  manyGoneOk?: boolean;
+  /** The person's answer to `many_gone`: remove the files on the other side too, or put them back. */
+  manyGone?: InStepGoneAnswer;
   /** What the commit on GitHub says. */
   message: (files: readonly string[]) => string;
   /** Only say what it would do. */
@@ -83,8 +89,9 @@ export type InStepRound =
       waiting: string[];
       /** GitHub's default branch now; null for a repository without a commit. */
       head: string | null;
-      /** The commit this round made on GitHub. */
+      /** The commit on GitHub with what went up, and whether it waits in a pull request. */
       commit: string | null;
+      pull: boolean;
       /** Nothing was remembered yet, and whether the two sides have something in common. */
       first: boolean;
       common: boolean;
@@ -164,6 +171,23 @@ export class FolderInStep extends FolderWork {
     return (
       (await this.there(url, `refs/heads/${branch}`)) !== (await this.resolveRef(IN_STEP_REMOTE))
     );
+  }
+
+  /** The lines in which the two versions of a file differ, for the question about it. */
+  async difference(c: InStepConflict, max = 40): Promise<string[]> {
+    if (!c.folder || !c.github) return [];
+    const r = await this.git(["diff", "--no-color", "--unified=1", c.folder, c.github], {
+      maxOutputBytes: 256 * 1024,
+    });
+    if (r.code !== 0 || /^Binary files /m.test(r.stdout)) return [];
+    const lines = r.stdout
+      .split("\n")
+      .filter((l) => /^[-+ ]/.test(l) && !/^(?:---|\+\+\+) /.test(l));
+    const shown = lines
+      .slice(0, max)
+      .map((l) => redact(l.replace(/\r$/, "")))
+      .map((l) => (l.length > 160 ? `${l.slice(0, 159)}…` : l));
+    return lines.length > max ? [...shown, `… and ${lines.length - max} more lines`] : shown;
   }
 
   /** Whether both sides ever agreed. */
@@ -361,7 +385,7 @@ export class FolderInStep extends FolderWork {
       if (mixed.has(p) || !same(live.get(p), f.get(p))) waiting.add(p);
       // Not carried to this side or the other, whoever changed it.
       const odd = (x: StoredFile | null): InStepStays | null =>
-        !x || isText(x) ? null : x.mode === "120000" ? "link" : "name";
+        !x || isText(x) ? null : x.mode === "120000" ? "link" : "repository";
       const stayG =
         theirs &&
         (odd(theirs) ??
@@ -391,6 +415,15 @@ export class FolderInStep extends FolderWork {
       if (same(mine, theirs) || (mine && theirs && mine.sha === theirs.sha)) {
         settledF.set(p, mine);
         settledG.set(p, theirs);
+        continue;
+      }
+      const back = req.manyGone?.choice === "put_back" ? req.manyGone.side : null;
+      if (back === "folder" && !mine && !byG && theirs && !waiting.has(p)) {
+        agree(p, await across(p, theirs, wasG, wasF), theirs);
+        continue;
+      }
+      if (back === "github" && !theirs && !byF && mine) {
+        agree(p, mine, await across(p, mine, wasF, wasG));
         continue;
       }
       if (!byG) {
@@ -462,7 +495,7 @@ export class FolderInStep extends FolderWork {
       [down, bf, "github"],
     ] as const) {
       const gone = [...by.values()].filter((v) => v === null).length;
-      if (!req.manyGoneOk && gone > 10 && gone * 2 > was.size)
+      if (req.manyGone?.side !== side && gone > 10 && gone * 2 > was.size)
         return { result: "many_gone", side, gone, of: was.size };
     }
 
@@ -475,7 +508,8 @@ export class FolderInStep extends FolderWork {
       common:
         cloned || !f.size || !g.size || [...settledF.keys()].some((p) => f.has(p) && g.has(p)),
     };
-    if (req.dry) return { ...done, commit: null };
+    const pull = req.viaPullRequest === true && head !== null && up.size > 0;
+    if (req.dry) return { ...done, commit: null, pull };
 
     let commit: string | null = null;
     if (up.size) {
@@ -486,8 +520,7 @@ export class FolderInStep extends FolderWork {
       commit = await this.send(req, tree, head, done.up);
       if (commit === "moved") return "moved";
       // What waits in a pull request is agreed only once GitHub's default branch has it.
-      if (req.viaPullRequest)
-        for (const p of up.keys()) for (const m of [settledF, settledG]) m.delete(p);
+      if (pull) for (const p of up.keys()) for (const m of [settledF, settledG]) m.delete(p);
     }
     const refs = async (skip: ReadonlySet<string>): Promise<[string, string][]> => {
       const kept = (m: Map<string, StoredFile | null>) =>
@@ -506,12 +539,12 @@ export class FolderInStep extends FolderWork {
       return [
         [IN_STEP_FOLDER, await whole(baseF, bf, settledF)],
         [IN_STEP_GITHUB, await whole(baseG, bg, settledG)],
-        ...(commit && !req.viaPullRequest ? [[IN_STEP_REMOTE, commit] as [string, string]] : []),
+        ...(commit && !pull ? [[IN_STEP_REMOTE, commit] as [string, string]] : []),
       ];
     };
     if (!down.size) {
       await this.setRefs(await refs(new Set()));
-      return { ...done, commit };
+      return { ...done, commit, pull };
     }
     const changes: FileChange[] = [...down].map(([path, to]) => ({
       ...{ path, from: live.get(path) ?? null, to },
@@ -534,7 +567,7 @@ export class FolderInStep extends FolderWork {
       GIT_INDEX_FILE: join(gitFolderOf(this.opts.cwd), "index"),
     });
     await this.record(await refs(skip));
-    return { ...done, down: [...written.keys()].sort(), commit };
+    return { ...done, down: [...written.keys()].sort(), commit, pull };
   }
 
   /** `tree` as a commit on GitHub; "moved" when the branch is not where it was read. */

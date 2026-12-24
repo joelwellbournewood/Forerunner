@@ -9,7 +9,7 @@ import { modelSettingsSet } from "./model-settings.ts";
 import { noteAdd } from "./note.ts";
 import { projectCreate, projectSwitch } from "./project.ts";
 import { projectJoin } from "./project-join.ts";
-import { repoCreate, repoTakeOver } from "./repo.ts";
+import { repoCreate, repoLink, repoTakeOver, repoUnlink } from "./repo.ts";
 import { requestAnswer } from "./request.ts";
 import { sessionPause, sessionResume, sessionStart, sessionStop } from "./session.ts";
 import { settingsSet } from "./settings.ts";
@@ -76,6 +76,8 @@ export function defaultRegistry(): CommandRegistry {
     .register(specialistPropose)
     .register(repoCreate)
     .register(repoTakeOver)
+    .register(repoLink)
+    .register(repoUnlink)
     .register(projectJoin)
     .register(taskSplit)
     .register(taskMarkDone);

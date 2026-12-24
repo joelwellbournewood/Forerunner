@@ -1706,6 +1706,7 @@ function readRule(out: BranchRules, rule: Json, branch: string): void {
   const p = (rule.parameters as Json | undefined) ?? {};
   switch (String(rule.type ?? "")) {
     case "pull_request": {
+      out.pullRequest = true;
       out.requiredApprovals = Math.max(
         out.requiredApprovals,
         Number(p.required_approving_review_count ?? 0) || 0,
@@ -1755,6 +1756,7 @@ function readRule(out: BranchRules, rule: Json, branch: string): void {
 function readProtection(out: BranchRules, p: Json, branch: string): void {
   const reviews = p.required_pull_request_reviews as Json | undefined;
   if (reviews) {
+    out.pullRequest = true;
     out.requiredApprovals = Math.max(
       out.requiredApprovals,
       Number(reviews.required_approving_review_count ?? 0) || 0,

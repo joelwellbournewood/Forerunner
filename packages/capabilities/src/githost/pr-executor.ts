@@ -26,6 +26,7 @@ import {
 import { ensureBaseBranch } from "./base-branch.ts";
 // branch-rules.ts reads DEPS_BASE_REF from this module; both are used only inside functions.
 import { holdsMergedWork, ownChangeId } from "./branch-rules.ts";
+import { FolderInStep } from "./folder-in-step.ts";
 import {
   type FolderSteps,
   FolderWork,
@@ -205,6 +206,11 @@ export interface PrTaskExecutorDeps {
    * (`needs_human`) and nothing is run or spent; the folder is never made anew.
    */
   workspaceHold?: (task: TaskRow) => Promise<string | null>;
+  /**
+   * ADR 0135: before a task works in the folder of a project that is on GitHub too, what is new
+   * there is brought into the folder. A failure is logged and the task works on what is here.
+   */
+  beforeFolderRun?: (task: TaskRow) => Promise<unknown>;
   /**
    * W1 (ADR 0127): who changes what in the project's folder while a run works in it
    * (`FolderWriters`, runtime): the run's steps, or the person. Absent: every change is the run's.
@@ -1238,7 +1244,15 @@ export class PrTaskExecutor implements TaskExecutor {
       const gone = (await this.deps.workspaceHold?.(task)) ?? null;
       if (gone) return { outcome: "needs_human", summary: gone, costUsdMicro: 0 };
       const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
-      if (workspace) return this.inWorkspace(ctx, workspace);
+      if (workspace) {
+        await this.deps.beforeFolderRun?.(task).catch((e: unknown) =>
+          this.logger.warn("the folder was not brought in step with GitHub before the run", {
+            taskId: task.id,
+            error: errorMessage(e),
+          }),
+        );
+        return this.inWorkspace(ctx, workspace);
+      }
       // Tasks without a repository or a workspace run the inner executor as is.
       return this.deps.inner.execute(ctx);
     }
@@ -4224,6 +4238,32 @@ export class PrTaskExecutor implements TaskExecutor {
   /** W1: at the app's start, the folder of a project: see `inFolder`. */
   async settleFolder(dir: string): Promise<void> {
     await this.inFolder(dir, async () => undefined);
+  }
+
+  /**
+   * ADR 0135: `fn` with the project's folder held and ready, for a round that keeps it in step with
+   * the repository at `clone`; null when a task works in the folder (asked with it held).
+   */
+  async withFolderInStep<T>(
+    dir: string,
+    clone: string,
+    busy: () => Promise<boolean>,
+    fn: (work: FolderInStep) => Promise<T>,
+  ): Promise<T | null> {
+    const auth = gitAuthFor(await resolveGitToken(this.deps.token), clone);
+    return inWorktree(dir, async () => {
+      if (await busy()) return null;
+      const work = new FolderInStep({
+        cwd: dir,
+        identity: this.deps.identity ?? WORKSPACE_IDENTITY,
+        ...(auth ? { auth } : {}),
+        untranslated: true,
+      });
+      await this.prepareWorkspace(work, dir);
+      for (const cut of await work.settle(this.deps.folderSteps))
+        await this.noteFolderWork(cut.taskId, "in");
+      return (this.deps.whilePushing ?? ((w) => w()))(() => fn(work));
+    });
   }
 
   /** W1: the person redoes a done task: a cancel of the redo leaves what they had accepted. */

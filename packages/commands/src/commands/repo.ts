@@ -96,6 +96,10 @@ function where(p: RepoPreview): string {
 
 function sentenceOf(p: RepoPreview, files?: number): string {
   const what = `the ${p.private ? "private" : "public"} GitHub repository ${p.fullName} under ${where(p)}`;
+  if (p.ownFolder)
+    return files === undefined
+      ? `Create ${what} for ${p.projectName} and keep it in step with the project's folder.`
+      : `Created ${what} for ${p.projectName}; it is kept in step with the project's folder.`;
   return files === undefined
     ? `Create ${what} for ${p.projectName}, push its workspace as the first commit and link it to the project.`
     : `Created ${what} for ${p.projectName}, pushed its workspace (${files} file${files === 1 ? "" : "s"}) as the first commit and linked it to the project.`;
@@ -143,7 +147,7 @@ export const repoCreate: CommandDef<RepoCreateParams> = {
       // R-repooffer: the card a Chat answer waits on reads as its question, with Yes and No
       // that say what they do (before: the generic "a GitHub repository for X", "yes"/"no").
       // Polish owns the wording.
-      ask: `Create the ${preview.private ? "private" : "public"} GitHub repository ${preview.fullName} for "${project.name.replace(/\s+/g, " ").trim()}"? Its tasks then run on branches with pull requests.`,
+      ask: `Create the ${preview.private ? "private" : "public"} GitHub repository ${preview.fullName} for "${project.name.replace(/\s+/g, " ").trim()}"? ${preview.ownFolder ? "Your folder's files go there, and both are kept in step." : "Its tasks then run on branches with pull requests."}`,
     });
   },
   async run(p, ctx) {
@@ -177,6 +181,146 @@ export const repoCreate: CommandDef<RepoCreateParams> = {
       reversible: false,
     };
   },
+};
+
+const linkParams = z.object({
+  /** Project id or name; the active project when left out. */
+  project: z.string().optional(),
+  /** owner/name, or the repository's address. */
+  repository: z.string().trim().min(3).max(500),
+});
+const unlinkParams = linkParams.pick({ project: true });
+
+function inStepPort(ctx: CommandContext) {
+  const port = ctx.ports.folderGitHub;
+  if (!port)
+    throw new ForerunnerError(
+      "unavailable",
+      "linking a repository needs the git host; this install has none wired",
+    );
+  return port;
+}
+const reposOf = (v: JsonValue | undefined): string[] | null => {
+  const repos = asObject(v ?? null).repos;
+  return Array.isArray(repos) ? repos.filter((r): r is string => typeof r === "string") : null;
+};
+const inStepSentence = (fullName: string, project: string) =>
+  `The folder of "${project.replace(/\s+/g, " ").trim()}" and ${fullName} on GitHub are kept in step.`;
+
+/**
+ * repo.link (ADR 0135): an existing GitHub repository for a project that works in the person's own
+ * folder; from then on what is accepted or saved there goes to GitHub and what is new on GitHub
+ * comes into the folder. The first round asks once more where files would become public or the two
+ * have nothing in common. Its Undo stops it; what was copied stays on both sides.
+ */
+export const repoLink: CommandDef<z.infer<typeof linkParams>> = {
+  name: "repo.link",
+  description:
+    "Keep a project's own folder on this computer in step with an existing GitHub repository (owner/name). Only for a project that works in a folder and has no repository yet, and only when the person asks.",
+  params: linkParams,
+  risk: "medium",
+  maxRisk: "medium",
+  askFromChat: true,
+  scope: "project",
+  reversible: true,
+  undoStrategy: "stop keeping them in step; the files stay on both sides",
+  actionClass: "external_send",
+  async plan(p, ctx) {
+    const { project, usedActive } = await resolveProject(ctx, p.project);
+    const { fullName } = await inStepPort(ctx).check(project.id, p.repository);
+    return buildCard({
+      command: "repo.link",
+      what: `the GitHub repository of ${project.name}`,
+      oldValue: "no repository",
+      newValue: fullName,
+      scope: "project",
+      risk: "medium",
+      sentence: inStepSentence(fullName, project.name),
+      reversible: true,
+      projectId: project.id,
+      projectName: project.name,
+      usesActiveProject: usedActive,
+      ask: `Keep the folder of "${project.name.replace(/\s+/g, " ").trim()}" and ${fullName} on GitHub in step? Files go both ways.`,
+    });
+  },
+  async run(p, ctx) {
+    const { project } = await resolveProject(ctx, p.project);
+    const port = inStepPort(ctx);
+    const { link, fullName } = await port.check(project.id, p.repository);
+    const repos = [project.repos[0] as string, link];
+    await ctx.store.project.patch(project.id, { repos, ...authorOf(ctx) });
+    port.linked(project.id);
+    return {
+      before: { repos: project.repos },
+      after: { repos },
+      sentence: inStepSentence(fullName, project.name),
+      projectId: project.id,
+    };
+  },
+  async undo(p, before, _after, ctx) {
+    const { project } = await resolveProject(ctx, p.project);
+    const repos = reposOf(before);
+    if (!repos) return;
+    await ctx.store.project.patch(project.id, { repos, ...authorOf(ctx) });
+    await ctx.ports.folderGitHub?.unlinked(project.id);
+  },
+  undoSentence: () =>
+    "The folder and GitHub are no longer kept in step. The files stay on both sides.",
+};
+
+/** repo.unlink (ADR 0135): stop keeping the folder and GitHub in step; nothing is deleted. */
+export const repoUnlink: CommandDef<z.infer<typeof unlinkParams>> = {
+  name: "repo.unlink",
+  description:
+    "Stop keeping a project's folder in step with its GitHub repository. Nothing is deleted on either side.",
+  params: unlinkParams,
+  risk: "low",
+  maxRisk: "low",
+  scope: "project",
+  reversible: true,
+  undoStrategy: "keep them in step again",
+  actionClass: "routine_reversible",
+  async plan(p, ctx) {
+    const { project, usedActive } = await resolveProject(ctx, p.project);
+    if (project.repos.length < 2)
+      throw new ForerunnerError(
+        "validation",
+        `"${project.name}" has no folder that is kept in step with GitHub.`,
+      );
+    return buildCard({
+      command: "repo.unlink",
+      what: `the GitHub repository of ${project.name}`,
+      oldValue: project.repos[1] ?? "",
+      newValue: "none",
+      scope: "project",
+      risk: "low",
+      sentence: `"${project.name}" works in its folder alone; ${project.repos[1]} stays on GitHub as it is.`,
+      reversible: true,
+      projectId: project.id,
+      projectName: project.name,
+      usesActiveProject: usedActive,
+    });
+  },
+  async run(p, ctx) {
+    const { project } = await resolveProject(ctx, p.project);
+    const repos = project.repos.slice(0, 1);
+    await ctx.store.project.patch(project.id, { repos, ...authorOf(ctx) });
+    await ctx.ports.folderGitHub?.unlinked(project.id);
+    return {
+      before: { repos: project.repos },
+      after: { repos },
+      sentence: `"${project.name}" works in its folder alone; ${project.repos[1]} stays on GitHub as it is.`,
+      projectId: project.id,
+    };
+  },
+  async undo(p, before, _after, ctx) {
+    const { project } = await resolveProject(ctx, p.project);
+    const repos = reposOf(before);
+    if (!repos) return;
+    await ctx.store.project.patch(project.id, { repos, ...authorOf(ctx) });
+    ctx.ports.folderGitHub?.linked(project.id);
+  },
+  undoSentence: () => "The folder and GitHub are kept in step again.",
 };
 
 /**

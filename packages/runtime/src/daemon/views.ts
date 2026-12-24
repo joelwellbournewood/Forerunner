@@ -215,6 +215,8 @@ export interface ProjectCardFacts {
   folder?: (project: ProjectRow) => string | null;
   /** The repository the project is linked to, with its page (`projectRepository`). */
   repository?: (project: ProjectRow) => { fullName: string; url: string } | null;
+  /** ADR 0135: how the project's folder and its GitHub repository stand (`FolderGitHub.view`). */
+  inStep?: (project: ProjectRow) => ProjectCard["inStep"];
   /** Whether a Claude credential is in force (a failed plan's button: Try again or Connect). */
   hasModel?: boolean | null;
   /** Stop all is on: a ready project offers no Continue the Start dialog would refuse. */
@@ -403,6 +405,7 @@ export async function projectCard(
     working,
     folder,
     repository,
+    inStep: facts?.inStep?.(p) ?? null,
     // 'sites': "Research reads: any public website" (the Overview's line).
     researchReads: researchReadsLine(webAccessOf(p.settings)),
     // W8a-left-22: the guide could not go out (every scaffold branch is someone else's).

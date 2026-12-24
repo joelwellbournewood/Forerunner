@@ -15,7 +15,7 @@ import {
   safeSegment,
 } from "@forerunner/platform";
 import type { ProjectRow } from "@forerunner/state";
-import { isFolderLink, normaliseFolder } from "../sources/locators.ts";
+import { isFolderLink, normaliseFolder, repositoryOfLink } from "../sources/locators.ts";
 
 /**
  * The one folder a project without a GitHub repository is worked on in (W1, ADR 0127).
@@ -45,6 +45,16 @@ export function projectWorkspaceDir(projectsRoot: string, projectId: string): st
 export function linkedFolderOf(project: Pick<ProjectRow, "repos">): string | null {
   const link = project.repos[0]?.trim() ?? "";
   return link && isFolderLink(link) && isAbsolute(link) ? normaliseFolder(link) : null;
+}
+
+/**
+ * ADR 0135: the GitHub repository a project's own folder is kept in step with, its second link; null
+ * for a project with a folder alone, a repository alone, or neither.
+ */
+export function syncedRepositoryOf(
+  project: Pick<ProjectRow, "repos">,
+): { owner: string; name: string } | null {
+  return linkedFolderOf(project) ? repositoryOfLink(project.repos[1]) : null;
 }
 
 /**
