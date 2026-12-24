@@ -16100,7 +16100,11 @@ are kept as a unit case in "an outer limit's start line is whole".
   `<projectsRoot>/<project id>/in-step.json`; another repository starts from nothing. It is written before an
   answered card is marked, so a crash repeats an answer and never loses one.
   - *Questions* are Inbox cards with the keys of `loop/in-step-words.ts` (`in_step:conflict`, `in_step:first`,
-    `in_step:many_gone`); a question nobody needs any more is closed. All words are in that file.
+    `in_step:many_gone`); a question nobody needs any more is closed, and one answered while a round went on is
+    not asked again. All words are in that file. The first one is asked by `firstCard`'s reasons: public
+    (`openTo` in the kept state is the yes to it), made anew, nothing in common, or nobody linked it (`linked`).
+  - *Stopped meanwhile:* a round reads the project again before it moves a file (`goOn`) and before it asks or
+    keeps anything; after **Stop keeping in step** it leaves no question and no state behind.
   - *A pull request* (`IN_STEP_BRANCH`) carries the commit when the branch's rules ask for one
     (`BranchRules.pullRequest`), when GitHub refused a direct commit, or with "You press Merge"; otherwise it is
     merged through `mergeChecked`, as any other.

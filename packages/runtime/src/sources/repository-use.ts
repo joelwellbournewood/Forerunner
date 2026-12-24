@@ -1087,6 +1087,16 @@ export class RepositoryUse {
     }
   }
 
+  /** The name of another project on this computer that uses the link; GitHub is not asked. */
+  async usedBy(projectId: string, link: string): Promise<string | null> {
+    const index = await this.index();
+    for (const l of this.identities([typedLink(link)])) {
+      const use = index.projectsUsing(l, projectId)[0];
+      if (use) return use.project.name;
+    }
+    return null;
+  }
+
   async check(typed: readonly string[], opts: LinkCheckOptions = {}): Promise<LinkCheck> {
     const repos = typed.map((r) => typedLink(r));
     const links = this.identities(repos);
@@ -1102,6 +1112,10 @@ export class RepositoryUse {
           cause: "folder_refused",
         },
       );
+    if (links.some((l) => l.kind === "folder") && links.length > 2)
+      throw linkRefusal("A folder is kept in step with one GitHub repository. Give one.", {
+        cause: "folder_refused",
+      });
     if (!links.length) {
       if (opts.together)
         throw linkRefusal(togetherFolderSentence(null), { cause: "together_refused" });

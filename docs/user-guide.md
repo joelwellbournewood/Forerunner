@@ -959,12 +959,14 @@ on working in your folder, and Forerunner keeps both the same:
   folder named `Local only`, what your `.gitignore` names, links, and files above 50 MB. The Overview
   lists them with the reason, except what `.gitignore` names. A key you wrote inside an ordinary file
   is not noticed, so keep keys out of those.
-- Before the first copy you are asked when the repository is public, or when the folder and the
-  repository have nothing in common.
+- You are asked before the first file goes to a repository that everyone can read, also when you make it
+  public later; and before the first copy when the folder and the repository have nothing in common, or
+  when the repository was deleted and made again.
 - When many files are suddenly gone from one side, you are asked whether that was meant before
   anything is removed on the other.
 - The Overview says when both were last the same and what waits. **Bring in step now** does it at once;
   **Stop keeping in step** ends it, deletes nothing, and has its Undo under Changes.
+  While a task works in the folder, or you pressed Stop all, nothing is copied and the Overview says so.
 - If GitHub accepts changes only through a pull request, one pull request carries the folder's changes
   and is merged by itself where the rules allow it. With **You press Merge** it waits for you there.
 - If you use git yourself in that folder, it shows Forerunner's commits only after you pull.

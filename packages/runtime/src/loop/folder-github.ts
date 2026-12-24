@@ -31,6 +31,7 @@ import {
   carriedSentence,
   conflictCard,
   FIRST_OPTIONS,
+  type FirstWhy,
   filesNamed,
   firstCard,
   GONE_OPTIONS,
@@ -72,7 +73,15 @@ interface Kept {
   reason: string | null;
   /** The last round that ended with both in step. */
   at: string | null;
+  /** Why nothing is copied right now although nothing is wrong; it goes on by itself. */
+  paused?: string | null;
   approved?: boolean;
+  /** The person linked the two themselves; anything else in the project's links is asked about. */
+  linked?: boolean;
+  /** They said yes to files where everyone can read them. */
+  openTo?: boolean;
+  /** The repository was made anew on GitHub. */
+  remade?: boolean;
   /** Files that stay on one side, and why. */
   stays: { file: string; side: "folder" | "github"; why: InStepStays }[];
   /** Files that wait for a task's review. */
@@ -80,7 +89,17 @@ interface Kept {
   conflicts: InStepConflict[];
   answers: InStepAnswer[];
   gone?: InStepGoneAnswer | null;
-  pull: { number: number; url: string; note: string | null; commit: string; closed?: true } | null;
+  /** The files the open question about many gone ones is about. */
+  goneAsked?: { side: "folder" | "github"; files: string[] } | null;
+  pull: {
+    number: number;
+    url: string;
+    note: string | null;
+    commit: string;
+    closed?: boolean;
+    /** Somebody else's changes are in it too. */
+    others?: boolean;
+  } | null;
   /** GitHub refused a direct commit once: the changes go through a pull request. */
   onlyPulls?: boolean;
   /** Tasks whose accepted work is on GitHub. */
@@ -92,6 +111,8 @@ export interface InStepView {
   state: InStepState;
   reason: string | null;
   at: string | null;
+  /** Nothing is copied for the moment, and why; it goes on by itself. */
+  paused: string | null;
   /** A round goes on now. */
   working: boolean;
   stays: { file: string; side: "folder" | "github"; why: string }[];
@@ -128,11 +149,17 @@ const FACTS_MS = 10 * 60_000;
 const TOLD_TOGETHER_MS = 60 * 60_000;
 export const IN_STEP_CHANGE = "folder.in_step";
 const BUSY = ["claimed", "in_progress", "in_review"];
+const TASK_AT_WORK =
+  "A task is at work in the folder, or its work is being reviewed. What changed since then goes when it is done.";
+const ALL_STOPPED = "Everything is stopped: nothing is copied until you continue.";
 
 export class FolderGitHub {
   private readonly logger = log("folder-github");
   /** One round per project at a time; `again`: something happened during it. */
-  private readonly running = new Map<string, { round: Promise<void>; again: boolean }>();
+  private readonly running = new Map<
+    string,
+    { round: Promise<void>; again: boolean; seen?: boolean }
+  >();
   private readonly facts = new Map<string, { at: number; info: RepoInfo; rules: BranchRules }>();
 
   private closed = false;
@@ -145,10 +172,14 @@ export class FolderGitHub {
     if (!ref) return null;
     const kept = this.kept(project, ref);
     const fullName = `${ref.owner}/${ref.name}`;
+    const now = this.running.get(project.id);
+    // Whoever read "a round goes on" is told when it ended, also when nothing changed.
+    if (now) now.seen = true;
     return {
       repository: { fullName, url: this.deps.webUrl(ref) },
       ...{ state: kept.state, reason: kept.reason, at: kept.at },
-      working: this.running.has(project.id),
+      paused: this.deps.held() ? ALL_STOPPED : (kept.paused ?? null),
+      working: now !== undefined,
       stays: kept.stays.map((s) => ({ file: s.file, side: s.side, why: staysWords(s) })),
       waiting: kept.waiting,
       asked: kept.conflicts.map((c) => c.file),
@@ -165,6 +196,21 @@ export class FolderGitHub {
       void this.round(projectId).catch((e: unknown) =>
         this.logger.warn("round failed", { projectId, error: errorMessage(e) }),
       );
+  }
+
+  /**
+   * The person linked the two; `goAhead`: and said yes to the files going there. Kept before this
+   * answers, so no other round takes the repository for one that nobody linked; the round follows.
+   */
+  async linked(projectId: string, goAhead = false): Promise<void> {
+    await this.running.get(projectId)?.round.catch(() => undefined);
+    const project = await this.deps.store.project.get(projectId);
+    const ref = project && syncedRepositoryOf(project);
+    if (!project || !ref) return;
+    this.save(projectId, { ...this.kept(project, ref), linked: true });
+    void this.round(projectId, { goAhead }).catch((e: unknown) =>
+      this.logger.warn("round failed", { projectId, error: errorMessage(e) }),
+    );
   }
 
   /** About once a minute: every project in both places. */
@@ -184,19 +230,23 @@ export class FolderGitHub {
 
   /**
    * One round now, or after the one that goes on. `forTask`: the task that is about to work in the
-   * folder. `goAhead`: the person said yes to the first one. `askAgain`: they said no before and
-   * pressed the button now.
+   * folder. `goAhead`: they said yes to the files going
+   * there too. `askAgain`: they said no before and pressed the button now.
    */
   async round(projectId: string, o: RoundOptions = {}): Promise<void> {
     for (let now = this.running.get(projectId); now; now = this.running.get(projectId))
       await now.round.catch(() => undefined);
-    const entry = { round: Promise.resolve(), again: false };
+    const entry: { round: Promise<void>; again: boolean; seen?: boolean } = {
+      round: Promise.resolve(),
+      again: false,
+    };
     this.running.set(projectId, entry);
     entry.round = this.once(projectId, o);
     try {
       await entry.round;
     } finally {
       this.running.delete(projectId);
+      if (entry.seen) this.deps.changed(projectId);
       if (entry.again) this.soon(projectId);
     }
   }
@@ -210,11 +260,17 @@ export class FolderGitHub {
     const before = JSON.stringify(kept);
     await this.takeAnswers(project.id, kept);
     if (o.askAgain && kept.state === "declined") kept.state = "starting";
-    if (o.goAhead) Object.assign(kept, { approved: true, state: "starting", reason: null });
+    if (o.goAhead) Object.assign(kept, { state: "starting", reason: null });
+    /** The person can stop it, or Stop all, while it goes on. */
+    const still = async () => {
+      const now = await this.deps.store.project.get(projectId);
+      const to = now && now.status !== "archived" ? syncedRepositoryOf(now) : null;
+      return !!to && nameOf(to) === nameOf(ref) && !this.closed && !this.deps.held();
+    };
     // A no is kept as any other outcome (saved below), and no round runs after it.
-    if (kept.state !== "declined" || kept.approved)
+    if (kept.state !== "declined")
       try {
-        await this.go(project, ref, kept, o.forTask);
+        await this.go(project, ref, kept, o, still);
       } catch (e) {
         this.logger.warn("folder and GitHub not brought in step", {
           projectId,
@@ -223,6 +279,8 @@ export class FolderGitHub {
         const [state, reason] = await this.why(project, e);
         Object.assign(kept, { state, reason });
       }
+    // Not linked any more: what the round found says nothing about the project as it is now.
+    if (!(await still())) return;
     if (JSON.stringify(kept) !== before) {
       this.save(project.id, kept);
       this.deps.changed(project.id);
@@ -233,7 +291,8 @@ export class FolderGitHub {
     project: ProjectRow,
     ref: RepoRef,
     kept: Kept & { other?: true },
-    forTask: string | undefined,
+    o: RoundOptions,
+    still: () => Promise<boolean>,
   ): Promise<void> {
     const { store, deps } = { store: this.deps.store, deps: this.deps };
     const stop = (reason: string, state: InStepState = "stopped") => {
@@ -242,12 +301,14 @@ export class FolderGitHub {
     const hold = linkedFolderHold(project, deps.dataDir ? { data: deps.dataDir } : {});
     if (hold) return stop(hold);
     if (!(await deps.connected())) return stop(NOT_CONNECTED);
-    const { info, rules } = await this.factsOf(ref);
+    const facts = await this.factsOf(ref);
+    const { info, rules } = facts;
+    if (o.goAhead) Object.assign(kept, { approved: true, openTo: !info.private });
     const dir = projectFolderOf(deps.projectsRoot, project);
     const busy = async () =>
       (
         await store.task.list({ project_id: project.id, status: BUSY } as never, { limit: 100 })
-      ).some((t) => t.id !== forTask);
+      ).some((t) => t.id !== o.forTask);
     const ends: (() => Promise<void>)[] = [];
     const byPull =
       kept.onlyPulls === true || rulesNeedPull(rules) || mergeModeOf(project.settings) === "you";
@@ -268,19 +329,40 @@ export class FolderGitHub {
         holdsKeys: isKeyFile,
         answers: kept.answers,
         ...(kept.gone ? { manyGone: kept.gone } : {}),
+        goOn: async () => {
+          if (!(await still())) return false;
+          if (kept.openTo || !info.private || deps.clock.now() - facts.at < 60_000) return true;
+          // Made public since GitHub was last asked? Then the person is asked first.
+          this.facts.delete(nameOf(ref).toLowerCase());
+          return (await this.factsOf(ref)).info.private;
+        },
+        pull: () => this.pullState(info, kept),
         message: (files: readonly string[]) => inStepCommitMessage({ ...told, files }),
       };
-      if (!wasInStep && !kept.approved) {
+      const first = !wasInStep && !kept.approved;
+      const open = !info.private && !kept.openTo;
+      if (first || open) {
         const dry = await work.round({ ...req, dry: true });
-        if (dry.result === "done") {
-          const isPublic = !info.private;
-          if ((isPublic && dry.up.length) || !dry.common) {
+        if (dry.result === "done" && (dry.up.length || dry.down.length || dry.conflicts.length)) {
+          const why: FirstWhy | null =
+            open && dry.up.length
+              ? "public"
+              : !first
+                ? null
+                : kept.remade
+                  ? "remade"
+                  : !dry.common
+                    ? "apart"
+                    : !kept.linked
+                      ? "found"
+                      : null;
+          if (why) {
             const words = firstCard({
-              repository: info.fullName,
-              ...{ isPublic, up: dry.up, down: dry.down, common: dry.common },
+              ...{ repository: info.fullName, why, up: dry.up, down: dry.down },
               conflicts: dry.conflicts.length,
             });
-            ends.push(() => this.ask(project, IN_STEP_FIRST_KEY, words, FIRST_OPTIONS, {}));
+            const about = { public: why === "public" };
+            ends.push(() => this.ask(project, IN_STEP_FIRST_KEY, words, FIRST_OPTIONS, about));
             stop("Nothing is copied yet: your Inbox asks you first.", "asks");
             return;
           }
@@ -295,10 +377,15 @@ export class FolderGitHub {
         kept.onlyPulls = true;
         r = await work.round({ ...req, viaPullRequest: true });
       }
-      if (r.result === "done") kept.approved = true;
+      if (r.result === "held") {
+        this.soon(project.id);
+        return;
+      }
+      if (r.result === "done") Object.assign(kept, { approved: true, remade: false });
       await this.take(project, info, kept, r, { work, told, tasks, ends, stop });
     });
-    if (done === null) return;
+    kept.paused = done === null ? TASK_AT_WORK : null;
+    if (done === null || !(await still())) return;
     for (const end of ends) await end();
     if (kept.pull) await this.lookAtPull(project, info, kept);
   }
@@ -318,9 +405,19 @@ export class FolderGitHub {
     },
   ): Promise<void> {
     const { stop, ends } = c;
+    if (r.result === "held") return;
+    if (r.result === "new_history") {
+      // What was agreed is forgotten; the next round is a first one, and asks.
+      const anew = { approved: false, openTo: false, remade: true, pull: null, sent: [] };
+      Object.assign(kept, { ...anew, conflicts: [], answers: [], stays: [], waiting: [] });
+      this.facts.delete(info.fullName.toLowerCase());
+      this.soon(project.id);
+      return stop(`${info.fullName} was made anew on GitHub. Nothing in your folder was changed.`);
+    }
     if (r.result === "many_gone") {
-      const words = goneCard(r.side, r.gone, r.of, info.fullName);
-      const about = { side: r.side, gone: r.gone };
+      const words = goneCard(r.side, r.files.length, r.of, info.fullName);
+      const about = { side: r.side, gone: r.files.length };
+      kept.goneAsked = { side: r.side, files: r.files };
       ends.push(() => this.ask(project, IN_STEP_GONE_KEY, words, GONE_OPTIONS, about));
       return stop(`${words.title}. Your Inbox asks what to do.`, "asks");
     }
@@ -339,30 +436,38 @@ export class FolderGitHub {
         `The branch "${info.defaultBranch}" is not on GitHub any more. Nothing in your folder was changed.`,
       );
     }
-    kept.gone = null;
+    // In a pull request the files are not removed there yet: the answer holds until they are.
+    if (!r.pull) kept.gone = null;
+    kept.goneAsked = null;
     Object.assign(kept, {
       ...{ state: "in_step", reason: null, at: this.deps.clock.nowIso() },
       ...{ stays: r.stays, waiting: r.waiting, conflicts: r.conflicts },
       // An answer is used once; one about other versions says nothing any more.
       answers: [],
-      sent: c.tasks.filter((t) => t.folder_work === "in" && t.status === "done").map((t) => t.id),
     });
     const lines = new Map<string, string[]>();
     for (const x of r.conflicts.slice(0, 20)) lines.set(x.file, await c.work.difference(x));
+    // Pushed, or an earlier round pushed it and the pull request could not be opened then.
+    const opens = r.pull && r.commit !== null && (r.pushed || !kept.pull);
+    if (opens) {
+      const made = { commit: r.commit as string, others: r.others };
+      ends.push(() => this.openPull(info, kept, made, c.told, r.up));
+    }
+    // After the pull request has their names: one that could not be opened keeps them.
     ends.push(async () => {
+      kept.sent = c.tasks
+        .filter((t) => t.folder_work === "in" && t.status === "done")
+        .map((t) => t.id);
       await this.withdraw(project.id, [IN_STEP_FIRST_KEY, IN_STEP_GONE_KEY]);
       await this.askConflicts(project, info.fullName, r.conflicts, lines);
     });
-    const news = r.commit !== null && r.commit !== kept.pull?.commit;
-    if (r.pull && r.commit && news) {
-      const commit = r.commit;
-      ends.push(() => this.openPull(info, kept, commit, c.told, r.up));
+    if (!r.up.length && kept.pull) ends.push(() => this.dropPull(info, kept));
+    const up = r.pushed || opens ? r.up : [];
+    if (up.length || r.down.length) {
+      const gone = new Set(r.removed);
+      const went = { up, down: r.down, gone: [...up, ...r.down].filter((f) => gone.has(f)) };
+      ends.push(() => this.tell(project, went, c.told, r.pull ? () => kept.pull : null));
     }
-    if (!r.up.length && kept.pull && !kept.pull.closed) ends.push(() => this.dropPull(info, kept));
-    if (news || r.down.length)
-      ends.push(() =>
-        this.tell(project, news ? r.up : [], r.down, c.told, r.pull ? () => kept.pull : null),
-      );
   }
 
   // --- the pull request, where the default branch takes no direct commit -------------------
@@ -370,7 +475,7 @@ export class FolderGitHub {
   private async openPull(
     info: RepoInfo,
     kept: Kept,
-    commit: string,
+    made: { commit: string; others: boolean },
     told: Told,
     files: readonly string[],
   ): Promise<void> {
@@ -385,34 +490,51 @@ export class FolderGitHub {
       (await host.createPullRequest(info, {
         ...{ title, body, head: IN_STEP_BRANCH, base: info.defaultBranch },
       }));
-    kept.pull = { number: pr.number, url: pr.htmlUrl, note: null, commit };
+    kept.pull = { number: pr.number, url: pr.htmlUrl, note: null, ...made };
   }
 
   /** The folder and GitHub hold the same without it: merged, or its changes were taken back. */
   private async dropPull(info: RepoInfo, kept: Kept): Promise<void> {
     if (!kept.pull) return;
     const pr = await this.deps.host.getPullRequest(info, kept.pull.number);
-    // A commit somebody else added to it is theirs to decide about.
-    if (pr.state === "open" && pr.head.sha === kept.pull.commit)
+    // What somebody else added to it is theirs to decide about.
+    if (pr.state === "open" && pr.head.sha === kept.pull.commit && !kept.pull.others)
       await this.deps.host.updatePullRequest(info, pr.number, { state: "closed" });
     kept.pull = null;
   }
 
+  /** The pull request on GitHub now; it can be closed, opened again or merged there by hand. */
+  private async readPull(info: RepoInfo, pull: NonNullable<Kept["pull"]>) {
+    const pr = await this.deps.host.getPullRequest(info, pull.number);
+    pull.closed = !pr.merged && pr.state !== "open";
+    if (pull.closed)
+      pull.note =
+        "It was closed without merging. Its changes stay in your folder and go up with your next change.";
+    return pr;
+  }
+
+  private async pullState(info: RepoInfo, kept: Kept): Promise<"open" | "closed" | "none"> {
+    if (kept.pull) {
+      const pr = await this.readPull(info, kept.pull);
+      if (!pr.merged) return kept.pull.closed ? "closed" : "open";
+      kept.pull = null;
+    }
+    const open = await this.deps.host.listPullRequests(info, {
+      ...{ state: "open", head: IN_STEP_BRANCH },
+    });
+    return open.length ? "open" : "none";
+  }
+
   private async lookAtPull(project: ProjectRow, info: RepoInfo, kept: Kept): Promise<void> {
     const pull = kept.pull;
-    if (!pull || pull.closed) return;
-    const pr = await this.deps.host.getPullRequest(info, pull.number);
+    if (!pull) return;
+    const pr = await this.readPull(info, pull);
     if (pr.merged) {
       kept.pull = null;
       this.soon(project.id);
       return;
     }
-    if (pr.state !== "open") {
-      pull.closed = true;
-      pull.note =
-        "It was closed without merging. Its changes stay in your folder and go up with your next change.";
-      return;
-    }
+    if (pull.closed) return;
     if (mergeModeOf(project.settings) === "you") {
       pull.note = "You press Merge, on GitHub.";
       return;
@@ -452,13 +574,19 @@ export class FolderGitHub {
         Object.assign(
           kept,
           yes
-            ? { approved: true, state: "starting", reason: null }
+            ? {
+                ...{ approved: true, state: "starting", reason: null },
+                ...(card.public === true ? { openTo: true } : {}),
+              }
             : { state: "declined", reason: "You chose not to copy anything yet." },
         );
         outcome = yes ? "Kept in step from now on." : "Nothing was copied.";
       } else if (card.key === IN_STEP_GONE_KEY) {
         const what = choice(GONE_OPTIONS);
-        if (what) kept.gone = { side: card.side === "github" ? "github" : "folder", choice: what };
+        const files = kept.goneAsked?.files ?? [];
+        // More went between the question and its answer: it is asked again, with them.
+        if (what && files.length === card.gone)
+          kept.gone = { side: card.side === "github" ? "github" : "folder", choice: what, files };
         outcome = what === "remove" ? "Removed on both sides." : "Put back.";
       } else {
         const what = choice(CONFLICT_OPTIONS);
@@ -507,9 +635,24 @@ export class FolderGitHub {
         await this.deps.store.humanRequest.withdraw(row.id, row.version);
   }
 
-  /** The repository is not linked any more: nothing is asked about it. */
+  /** The repository is not linked any more: nothing is asked about it, and no yes holds. */
   async unlinked(projectId: string): Promise<void> {
+    const project = await this.deps.store.project.get(projectId);
+    const was = this.read(projectId);
+    if (project && was) {
+      const { approved: _a, openTo: _o, linked: _l, gone: _g, goneAsked: _q, ...rest } = was;
+      const none = { conflicts: [], answers: [], stays: [], waiting: [], paused: null };
+      this.save(projectId, { ...rest, ...none, state: "starting", reason: null });
+    }
     await this.withdraw(projectId, IN_STEP_KEYS);
+  }
+
+  /** Answered cards nobody took in yet: given while this round went on. */
+  private async unread(projectId: string, key: string, repository: string) {
+    const rows = await this.cards(projectId, "answered");
+    return rows
+      .map(cardOf)
+      .filter((c) => c.key === key && !c.applied_at && c.repository === repository);
   }
 
   /** One open card of this kind, as things are now. */
@@ -524,6 +667,8 @@ export class FolderGitHub {
   ): Promise<void> {
     const { store, humanId, agentId } = this.deps;
     const repo = syncedRepositoryOf(project);
+    if (!row && (await this.unread(project.id, key, repo ? nameOf(repo) : "")).length)
+      return this.soon(project.id);
     const change_card: JsonObject = {
       ...{ key, ...about, title: words.title, body: words.body, explain: words.explain },
       repository: repo ? nameOf(repo) : "",
@@ -553,6 +698,12 @@ export class FolderGitHub {
     lines: ReadonlyMap<string, string[]>,
   ): Promise<void> {
     const left = new Map(conflicts.map((c) => [c.file, c]));
+    const ref = syncedRepositoryOf(project);
+    for (const card of await this.unread(project.id, IN_STEP_CONFLICT_KEY, ref ? nameOf(ref) : ""))
+      for (const c of conflictsOf(card)) {
+        left.delete(c.file);
+        this.soon(project.id);
+      }
     const file = (of: InStepConflict[], row?: HumanRequestRow) =>
       this.askAbout(project, repository, of, lines, row);
     for (const row of await this.cards(project.id, "open")) {
@@ -615,24 +766,34 @@ export class FolderGitHub {
   /** One line for the timeline; the person's own saving is told once an hour, not every minute. */
   private async tell(
     project: ProjectRow,
-    up: readonly string[],
-    down: readonly string[],
+    went: Went,
     told: Told,
     pull: (() => Kept["pull"]) | null,
   ): Promise<void> {
     const { store, agentId, clock } = this.deps;
-    const tasks = up.length ? [...told.added, ...told.takenOut.map((t) => `Take out: ${t}`)] : [];
+    const tasks = went.up.length
+      ? [...told.added, ...told.takenOut.map((t) => `Take out: ${t}`)]
+      : [];
     const last = (await store.changeLog.forProject(project.id, { limit: 1 }))[0];
-    const was = last?.after as { up?: string[]; down?: string[]; tasks?: string[] } | null;
+    const was = last?.after as (Partial<Went> & { tasks?: string[] }) | null;
     const same =
       last &&
       (last.commands[0] as { name?: unknown } | undefined)?.name === IN_STEP_CHANGE &&
       !tasks.length &&
       !was?.tasks?.length &&
       clock.now() - Date.parse(last.created_at) < TOLD_TOGETHER_MS;
-    const all = {
-      up: [...new Set([...(same ? (was?.up ?? []) : []), ...up])],
-      down: [...new Set([...(same ? (was?.down ?? []) : []), ...down])],
+    const before = same ? was : null;
+    const now = new Set([...went.up, ...went.down]);
+    const both = (a: readonly string[] | undefined, b: readonly string[]) => [
+      ...new Set([...(a ?? []), ...b]),
+    ];
+    const all: Went = {
+      ...{ up: both(before?.up, went.up), down: both(before?.down, went.down) },
+      // A file that was removed and is there again was not removed.
+      gone: both(
+        before?.gone?.filter((f) => !now.has(f)),
+        went.gone,
+      ),
     };
     const sentence = carriedSentence({ ...all, tasks, pull: pull?.()?.number ?? null });
     const after = { ...all, tasks };
@@ -671,7 +832,7 @@ export class FolderGitHub {
     return ["waits", "Your folder and GitHub could not be compared. It is tried again by itself."];
   }
 
-  private async factsOf(ref: RepoRef): Promise<{ info: RepoInfo; rules: BranchRules }> {
+  private async factsOf(ref: RepoRef): Promise<{ at: number; info: RepoInfo; rules: BranchRules }> {
     const key = nameOf(ref).toLowerCase();
     const known = this.facts.get(key);
     const now = this.deps.clock.now();
@@ -689,13 +850,17 @@ export class FolderGitHub {
     return join(this.deps.projectsRoot, safeSegment(projectId, "project"), "in-step.json");
   }
 
-  private kept(project: ProjectRow, ref: RepoRef): Kept & { other?: true } {
-    let was: Kept | null = null;
+  /** null: the first time, or a file nobody can read; what is agreed is in the folder's history. */
+  private read(projectId: string): Kept | null {
     try {
-      was = JSON.parse(readFileSync(this.file(project.id), "utf8")) as Kept;
+      return JSON.parse(readFileSync(this.file(projectId), "utf8")) as Kept;
     } catch {
-      // The first time, or a file nobody can read: what is agreed is in the folder's history.
+      return null;
     }
+  }
+
+  private kept(project: ProjectRow, ref: RepoRef): Kept & { other?: true } {
+    const was = this.read(project.id);
     const repository = nameOf(ref);
     if (was?.repository.toLowerCase() === repository.toLowerCase()) return was;
     return {
@@ -717,6 +882,13 @@ interface RoundOptions {
   forTask?: string;
   goAhead?: boolean;
   askAgain?: boolean;
+}
+
+/** What a round carried; `gone`: of these files, the ones it removed. */
+interface Went {
+  up: string[];
+  down: string[];
+  gone: string[];
 }
 
 interface Told {

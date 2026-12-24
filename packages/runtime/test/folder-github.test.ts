@@ -82,7 +82,7 @@ async function world(o: { folder?: Files; github?: Files; isPublic?: boolean } =
   const human = await store.human.insert({ name: "Ada", email: "ada@x.test" });
   const agent = await store.agent.insert({ name: "Alice", owner_human_id: human.id } as never);
   const projectsRoot = join(root, "data", "projects");
-  const at = { held: false, access: null as string | null };
+  const at = { held: false, access: null as string | null, changed: 0 };
   let inStep: FolderGitHub;
   const executor: PrTaskExecutor = new PrTaskExecutor({
     store,
@@ -110,7 +110,7 @@ async function world(o: { folder?: Files; github?: Files; isPublic?: boolean } =
       ...{ humanId: human.id, agentId: agent.id, connected: async () => true },
       accessHold: async () => at.access,
       held: () => at.held,
-      changed: () => undefined,
+      changed: () => void at.changed++,
       webUrl: (r) => `https://github.com/${r.owner}/${r.name}`,
     });
   inStep = make();
@@ -134,8 +134,10 @@ async function world(o: { folder?: Files; github?: Files; isPublic?: boolean } =
     if (!v) throw new Error("not in both places");
     return v;
   };
-  const round = async (o: Parameters<FolderGitHub["round"]>[1] = {}) => {
-    await inStep.round(project.id, o);
+  const round = async (o: Parameters<FolderGitHub["round"]>[1] & { linked?: boolean } = {}) => {
+    const { linked = true, ...rest } = o;
+    if (linked) await inStep.linked(project.id);
+    await inStep.round(project.id, rest);
     return view();
   };
   const open = async (): Promise<HumanRequestRow[]> =>
@@ -369,5 +371,200 @@ describe("a project's folder and its GitHub repository, brought in step (ADR 013
     expect(await w.round()).toMatchObject({ state: "in_step" });
     expect(await git(w.root, "--git-dir", other, "ls-tree", "--name-only", "main")).toBe("a.txt");
     expect(read(w.folder)).toEqual({ "a.txt": "a\n" });
+  });
+
+  // --- the two reviews of 2026-12-24 ---------------------------------------------------------
+
+  type W = Awaited<ReturnType<typeof world>>;
+  const pullWorld = async (github: Files = { "a.txt": "a\n" }) => {
+    const w = await world({ github });
+    w.host.setBranchRules(w.ref, "main", { pullRequest: true, requiredApprovals: 1 });
+    // The stand-in host reads a pull request's newest commit from the repository.
+    const get = w.host.getPullRequest.bind(w.host);
+    w.host.getPullRequest = async (ref, n) => {
+      const pr = await get(ref, n);
+      const sha = (await git(w.root, "ls-remote", w.url, `refs/heads/${pr.head.ref}`)).split(
+        "\t",
+      )[0];
+      if (sha) pr.head.sha = sha;
+      return pr;
+    };
+    await w.round();
+    return w;
+  };
+  const pulls = async (w: W) =>
+    (await w.host.listPullRequests(w.ref, { state: "all" })).map((p) => `${p.state} ${p.title}`);
+  const none = (files: Files) => Object.fromEntries(Object.keys(files).map((k) => [k, null]));
+
+  it("with a pull request, an answer is given once: which version, or many files gone", async () => {
+    const w = await pullWorld();
+    put(w.folder, { "a.txt": "Ada\n" });
+    await w.boDoes({ "a.txt": "Bo\n" });
+    await w.round();
+    const [card] = (await w.open()) as [HumanRequestRow];
+    await w.answer(card, "Keep the folder's");
+    for (let i = 0; i < 3; i++) await w.round();
+    expect(await w.open()).toEqual([]);
+    expect(await pulls(w)).toEqual(["open Change a.txt"]);
+    expect(await w.hub(IN_STEP_BRANCH)).toEqual({ "a.txt": "Ada\n" });
+
+    const many = Object.fromEntries([...Array(12)].map((_, i) => [`p${i}.txt`, `${i}\n`]));
+    const v = await pullWorld(many);
+    put(v.folder, none(many));
+    await v.round();
+    const [gone] = (await v.open()) as [HumanRequestRow];
+    await v.answer(gone, "Remove them there too");
+    for (let i = 0; i < 3; i++) await v.round();
+    expect(await v.open()).toEqual([]);
+    expect(await pulls(v)).toEqual(["open Change 12 files"]);
+  });
+
+  it("a pull request closed by hand: nothing new is opened for it, and it is forgotten with its changes", async () => {
+    const w = await pullWorld();
+    put(w.folder, { "mine.txt": "m\n" });
+    await w.round();
+    await w.host.updatePullRequest(w.ref, 1, { state: "closed" });
+    await git(w.root, "--git-dir", w.url, "update-ref", "-d", `refs/heads/${IN_STEP_BRANCH}`);
+    for (let i = 0; i < 2; i++) await w.round();
+    expect(await pulls(w)).toEqual(["closed Change mine.txt"]);
+    expect((await w.view()).pull?.note).toContain("go up with your next change");
+    put(w.folder, { "mine.txt": null });
+    await w.round();
+    expect((await w.view()).pull).toBeNull();
+    put(w.folder, { "mine.txt": "again\n" });
+    await w.round();
+    expect(await pulls(w)).toHaveLength(2);
+  });
+
+  it("a pull request that could not be opened once still gets the task's name", async () => {
+    const w = await pullWorld();
+    const t = await w.works("Add a menu", { "menu.txt": "m\n" });
+    await w.is(t, "done");
+    const create = w.host.createPullRequest.bind(w.host);
+    w.host.createPullRequest = async () => {
+      throw new Error("502 Bad gateway");
+    };
+    expect(await w.round()).toMatchObject({ state: "waits" });
+    w.host.createPullRequest = create;
+    await w.round();
+    expect(await pulls(w)).toEqual(["open Add a menu"]);
+    expect((await w.told()).at(-1)).toBe(
+      'Put "Add a menu" (menu.txt) in pull request #1 on GitHub.',
+    );
+  });
+
+  it("asks before the first file goes where everyone can read it, whenever that is", async () => {
+    const w = await world({ github: { "a.txt": "a\n" }, isPublic: true });
+    expect(await w.round()).toMatchObject({ state: "in_step" });
+    put(w.folder, { "diary.txt": "d\n" });
+    expect(await w.round()).toMatchObject({ state: "asks" });
+    expect(await w.hub()).toEqual({ "a.txt": "a\n" });
+
+    // A private one that was made public since GitHub was last asked.
+    const v = await world({ github: { "a.txt": "a\n" } });
+    await v.round();
+    const get = v.host.getRepo.bind(v.host);
+    v.host.getRepo = async (r) => ({ ...(await get(r)), private: false });
+    v.h.clock.advance(61_000);
+    put(v.folder, { "diary.txt": "d\n" });
+    await v.round();
+    expect(await v.round()).toMatchObject({ state: "asks" });
+    expect(await v.hub()).toEqual({ "a.txt": "a\n" });
+    const [card] = (await v.open()) as [HumanRequestRow];
+    await v.answer(card, "Yes, keep them in step");
+    expect(Object.keys(await v.hub())).toContain("diary.txt");
+  });
+
+  it("asks first about a repository that nobody linked to the folder", async () => {
+    const w = await world({
+      folder: { "a.txt": "a\n" },
+      github: { "a.txt": "a\n", "b.txt": "b\n" },
+    });
+    expect(await w.round({ linked: false })).toMatchObject({ state: "asks" });
+    expect(read(w.folder)).toEqual({ "a.txt": "a\n" });
+    const [card] = (await w.open()) as [HumanRequestRow];
+    expect(words(card).body).toContain("is linked to this project");
+  });
+
+  it("a repository made anew on GitHub is asked about, and takes nothing away", async () => {
+    const files = { "a.txt": "a\n", "b.txt": "b\n" };
+    const w = await world({ github: files });
+    await w.round();
+    rmSync(w.url, { recursive: true });
+    await run(["git", "init", "-q", "--bare", "-b", "main", w.url], { cwd: w.root });
+    await w.round();
+    expect(await w.round()).toMatchObject({ state: "asks" });
+    const [card] = (await w.open()) as [HumanRequestRow];
+    expect(words(card).body).toContain("was deleted and made again on GitHub");
+    expect(read(w.folder)).toEqual(files);
+    await w.answer(card, "Yes, keep them in step");
+    expect(await w.hub()).toEqual(files);
+  });
+
+  it("stopped while a round goes on: nothing is sent or asked after it", async () => {
+    const w = await world({ github: { "a.txt": "a\n" } });
+    await w.round();
+    put(w.folder, { "a.txt": "Ada\n", "n.txt": "n\n" });
+    await w.boDoes({ "a.txt": "Bo\n" });
+    const rules = w.host.getBranchRules.bind(w.host);
+    w.h.clock.advance(11 * 60_000);
+    w.host.getBranchRules = async (...a) => {
+      await w.store.project.patch(w.project.id, { repos: [w.folder] });
+      await w.inStep.unlinked(w.project.id);
+      return rules(...a);
+    };
+    await w.inStep.round(w.project.id);
+    await w.poll();
+    expect(await w.open()).toEqual([]);
+    expect(await w.hub()).toEqual({ "a.txt": "Bo\n" });
+  });
+
+  it("an answer given while a round goes on is not asked a second time", async () => {
+    const w = await world({ folder: { "x.txt": "x\n" }, isPublic: true });
+    await w.round();
+    const [card] = (await w.open()) as [HumanRequestRow];
+    const rules = w.host.getBranchRules.bind(w.host);
+    w.h.clock.advance(11 * 60_000);
+    w.host.getBranchRules = async (...a) => {
+      await w.store.humanRequest.answer(card.id, card.version, "Not now", String(card.human_id));
+      w.host.getBranchRules = rules;
+      return rules(...a);
+    };
+    await w.round();
+    expect(await w.round()).toMatchObject({ state: "declined" });
+    expect(await w.open()).toEqual([]);
+  });
+
+  it("says what was removed, and why nothing goes on for now", async () => {
+    const w = await world({ github: { "a.txt": "a\n", "b.txt": "b\n" } });
+    await w.round();
+    w.h.clock.advance(2 * 60 * 60_000);
+    await w.boDoes({ "b.txt": null });
+    put(w.folder, { "a.txt": null });
+    await w.round();
+    expect((await w.told()).at(-1)).toBe(
+      "Removed a.txt on GitHub. Removed b.txt from the folder, as on GitHub.",
+    );
+    const t = await w.store.task.insert({
+      ...{ project_id: w.project.id, title: "Busy", outcome: "x", status: "in_progress" },
+    });
+    expect((await w.round()).paused).toContain("A task is at work in the folder");
+    await w.is(t, "needs_human");
+    expect((await w.round()).paused).toBeNull();
+    w.at.held = true;
+    expect((await w.view()).paused).toContain("Everything is stopped");
+  });
+
+  it("whoever saw a round go on hears that it ended", async () => {
+    const w = await world({ github: { "a.txt": "a\n" } });
+    await w.round();
+    await w.round();
+    const before = w.at.changed;
+    await w.round();
+    expect(w.at.changed).toBe(before);
+    const goes = w.inStep.round(w.project.id);
+    expect((await w.view()).working).toBe(true);
+    await goes;
+    expect(w.at.changed).toBe(before + 1);
   });
 });

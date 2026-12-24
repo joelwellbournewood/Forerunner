@@ -953,6 +953,7 @@ export class FolderWork extends GitOps {
    * everything that works here, with the folder held.
    */
   async settle(steps: FolderSteps | undefined): Promise<{ taskId: string; files: string[] }[]> {
+    this.dropLeftLock();
     if (existsSync(this.moveDir)) {
       const done = join(this.moveDir, "done");
       if (existsSync(done)) await this.endMove(JSON.parse(readFileSync(done, "utf8")));
@@ -986,6 +987,17 @@ export class FolderWork extends GitOps {
       if (files.length) out.push({ taskId, files });
     }
     return out;
+  }
+
+  /**
+   * A git that was killed leaves its lock, and every later one would stop at it. Only of the
+   * history outside the folder, which nobody else's git works in, and never one of just now.
+   */
+  dropLeftLock(): void {
+    if (!historyOutside(this.dir)) return;
+    const lock = join(gitFolderOf(this.dir), "index.lock");
+    const st = lstatSync(lock, { throwIfNoEntry: false });
+    if (st && Date.now() - st.mtimeMs > 60_000) rmSync(lock, { force: true });
   }
 
   /** The tasks that ran in the folder after `did` was made, or run there now (their ids). */

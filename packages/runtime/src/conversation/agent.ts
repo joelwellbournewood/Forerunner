@@ -260,6 +260,8 @@ export interface ConversationDeps {
    * readable. Absent: the kind finds nothing.
    */
   githubStatus?: (projectId: string) => Promise<StoredStatusRead | null>;
+  /** ADR 0135: how a project's folder and its GitHub repository stand; null: in one place. */
+  inStep?: (project: ProjectRow) => InStepFacts | null;
   /**
    * The addresses of a repository project's pull requests that are open on the host now (L-17),
    * asked only when the model calls files_list (d1109-chat-guard: no turn waits on GitHub; the
@@ -273,8 +275,6 @@ export interface ConversationDeps {
    * record keeps), as `ProjectPullRequests.docsFacts` keeps them; `# Your files` names them.
    * Absent: not named (before, a merged docs pull request was nowhere in the facts).
    */
-  /** ADR 0135: how a project's folder and its GitHub repository stand; null: in one place. */
-  inStep?: (project: ProjectRow) => InStepFacts | null;
   docsPullRequests?: (projectId: string) => {
     waiting: readonly { number: number; url: string; title: string }[];
     merged: readonly {

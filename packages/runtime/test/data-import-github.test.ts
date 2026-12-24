@@ -297,6 +297,12 @@ describe("data import: github repository", { timeout: 120_000 }, () => {
       expect(pub.imported.map((f) => f.rel)).toEqual(["tool.sh"]);
       expect((await h.store.project.mustGet(h.projectId)).repos).toEqual(["acme/public-tool"]);
       // Without register the row is skipped but the link and the clone still happen.
+      // ADR 0135: in a project with a folder of the person's, imported data is no link: the
+      // folder would be kept in step with it.
+      const own = await h.store.project.insert({ name: "Own", repos: ["/home/ada/own"] } as never);
+      await base.importGitHubRepo({ repo: "acme/public-tool" }, own.id, { actor: human });
+      expect((await h.store.project.mustGet(own.id)).repos).toEqual(["/home/ada/own"]);
+
       const quiet = await base.importGitHubRepo({ repo: "acme/public-tool" }, h.otherProjectId, {
         actor: human,
         register: false,

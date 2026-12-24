@@ -20,7 +20,13 @@ function world(inStep: Partial<InStep> | null) {
     repos: inStep ? [FOLDER, "ada/shop"] : [FOLDER],
     inStep: inStep && {
       repository: { fullName: "ada/shop", url: "https://github.com/ada/shop" },
-      ...{ state: "in_step", reason: null, at: new Date().toISOString(), working: false },
+      ...{
+        state: "in_step",
+        reason: null,
+        at: new Date().toISOString(),
+        working: false,
+        paused: null,
+      },
       ...{ stays: [], waiting: [], asked: [], pull: null },
       ...inStep,
     },
@@ -42,6 +48,18 @@ describe("a folder and GitHub kept in step, on the Overview (ADR 0135)", () => {
     for (const id of ["asked", "waiting", "pull", "stays"])
       expect(within(box).queryByTestId(`in-step-${id}`)).toBeNull();
     expect(screen.queryByTestId("create-repo")).toBeNull();
+  });
+
+  it("is not plainly in step while something waits; says why nothing is copied for now", async () => {
+    world({
+      pull: { number: 7, url: "https://github.com/ada/shop/pull/7", note: null },
+      paused: "A task is at work in the folder.",
+    });
+    const box = await screen.findByTestId("in-step");
+    expect(within(box).getByTestId("in-step-line")).toHaveTextContent(
+      /^In step with GitHub but for what is listed here, /,
+    );
+    expect(within(box).getByTestId("in-step-paused")).toHaveTextContent("A task is at work");
   });
 
   it("says what waits for a review, an answer and a merge, and which files stay and why", async () => {

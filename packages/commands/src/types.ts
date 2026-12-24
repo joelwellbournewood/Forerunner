@@ -410,7 +410,9 @@ export interface CommandPorts {
    */
   folderGitHub?: {
     check(projectId: string, repository: string): Promise<{ link: string; fullName: string }>;
-    linked(projectId: string): void;
+    /** The name of another project that uses the repository; null: it is free. */
+    usedBy(projectId: string, repository: string): Promise<string | null>;
+    linked(projectId: string): Promise<void>;
     unlinked(projectId: string): Promise<void>;
   };
   /**

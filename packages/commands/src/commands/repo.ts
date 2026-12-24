@@ -249,7 +249,7 @@ export const repoLink: CommandDef<z.infer<typeof linkParams>> = {
     const { link, fullName } = await port.check(project.id, p.repository);
     const repos = [project.repos[0] as string, link];
     await ctx.store.project.patch(project.id, { repos, ...authorOf(ctx) });
-    port.linked(project.id);
+    await port.linked(project.id);
     return {
       before: { repos: project.repos },
       after: { repos },
@@ -264,9 +264,22 @@ export const repoLink: CommandDef<z.infer<typeof linkParams>> = {
     await ctx.store.project.patch(project.id, { repos, ...authorOf(ctx) });
     await ctx.ports.folderGitHub?.unlinked(project.id);
   },
+  undoBlocked: async (p, _before, after, ctx) => linkedSince(p.project, after, ctx),
   undoSentence: () =>
     "The folder and GitHub are no longer kept in step. The files stay on both sides.",
 };
+
+/** Why a link is not put back as it was: the project's links changed again since. */
+async function linkedSince(
+  named: string | undefined,
+  after: JsonValue | null | undefined,
+  ctx: CommandContext,
+): Promise<string | null> {
+  const { project } = await resolveProject(ctx, named);
+  return JSON.stringify(reposOf(after)) === JSON.stringify(project.repos)
+    ? null
+    : "the project's folder or repository was changed again since";
+}
 
 /** repo.unlink (ADR 0135): stop keeping the folder and GitHub in step; nothing is deleted. */
 export const repoUnlink: CommandDef<z.infer<typeof unlinkParams>> = {
@@ -318,7 +331,15 @@ export const repoUnlink: CommandDef<z.infer<typeof unlinkParams>> = {
     const repos = reposOf(before);
     if (!repos) return;
     await ctx.store.project.patch(project.id, { repos, ...authorOf(ctx) });
-    ctx.ports.folderGitHub?.linked(project.id);
+    await ctx.ports.folderGitHub?.linked(project.id);
+  },
+  async undoBlocked(p, before, after, ctx) {
+    const since = await linkedSince(p.project, after, ctx);
+    const repository = reposOf(before)?.[1];
+    if (since || !repository) return since;
+    const { project } = await resolveProject(ctx, p.project);
+    const other = await ctx.ports.folderGitHub?.usedBy(project.id, repository);
+    return other ? `${repository} is used by the project "${other}" now` : null;
   },
   undoSentence: () => "The folder and GitHub are kept in step again.",
 };

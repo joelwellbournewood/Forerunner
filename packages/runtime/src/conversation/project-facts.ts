@@ -1165,6 +1165,7 @@ export interface InStepFacts {
   state: string;
   reason: string | null;
   at: string | null;
+  paused: string | null;
   stays: { file: string; side: "folder" | "github"; why: string }[];
   waiting: string[];
   asked: string[];
@@ -1180,6 +1181,7 @@ function inStepLines(v: InStepFacts | null | undefined, timeZone: string): strin
     v.at
       ? `Last in step: ${factMinute(v.at, timeZone)}.${v.reason ? ` Now: ${v.reason}` : ""}`
       : `Not in step yet.${v.reason ? ` ${v.reason}` : ""}`,
+    v.paused ?? "",
     v.waiting.length ? `Goes to GitHub once its task's work is accepted: ${list(v.waiting)}` : "",
     v.asked.length
       ? `Changed on both sides; the Inbox asks which version counts: ${list(v.asked)}`

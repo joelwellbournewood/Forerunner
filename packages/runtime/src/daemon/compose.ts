@@ -3533,7 +3533,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       events.emit("project", { id: projectId });
       // ADR 0135: a project in the person's folder: its files go there now. The person said yes to
       // that with the repository.
-      void folderGitHub.round(projectId, { goAhead: true });
+      void folderGitHub.linked(projectId, true);
       // merged-copy (W6-25): this computer's copy of the new repository, made at once.
       void refreshProjectCopy(projectId);
     },
@@ -7045,7 +7045,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       projectCreated: async (projectId) => {
         const project = await store.project.get(projectId);
         if (project) void scaffoldProjectDocs({ docs }, project);
-        folderGitHub.soon(projectId);
+        await folderGitHub.linked(projectId);
       },
       // w8-shared-repo (W8b-left-24): the status issue switch (Settings, chat, its Undo) brings
       // the guide's status fact up to date at once, the call the board's state change makes
@@ -7084,6 +7084,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               events,
               docs,
               repositoryUse,
+              folderGitHub,
             },
             {
               name: input.name,
@@ -7213,9 +7214,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           await repositoryUse.check([link], { except: projectId });
           return { link, fullName: `${ref.owner}/${ref.name}` };
         },
-        linked: (projectId) => {
+        usedBy: (projectId, link) => repositoryUse.usedBy(projectId, link),
+        linked: async (projectId) => {
           events.emit("project", { id: projectId });
-          folderGitHub.soon(projectId);
+          await folderGitHub.linked(projectId);
         },
         unlinked: async (projectId) => {
           await folderGitHub.unlinked(projectId);
@@ -8392,6 +8394,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           conversation,
           docs,
           repositoryUse,
+          folderGitHub,
         },
         {
           name: input.name,

@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -6,11 +7,13 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, keepHistoryOutside, run } from "@forerunner/platform";
+import { dirname, join, keepHistoryOutside, run, useNameRulesOf } from "@forerunner/platform";
 import { afterEach, describe, expect, it } from "vitest";
+import { FolderWriters } from "../../runtime/src/loop/folder-writers.ts";
 import {
   FolderInStep,
   type InStepAnswer,
@@ -293,13 +296,14 @@ describe("a folder and GitHub kept in step (ADR 0135)", () => {
     const w = await world({ github: { ...many, "keep.txt": "k\n" } });
     await w.ok();
     put(w.folder, none);
-    expect(await w.round()).toEqual({ result: "many_gone", side: "folder", gone: 12, of: 13 });
+    const files = Object.keys(many);
+    expect(await w.round()).toMatchObject({ result: "many_gone", side: "folder", of: 13 });
     expect(Object.keys(await w.hub())).toHaveLength(13);
-    await w.ok({ manyGone: { side: "folder", choice: "put_back" } });
+    await w.ok({ manyGone: { side: "folder", choice: "put_back", files } });
     expect(Object.keys(await w.hub())).toHaveLength(13);
     expect(read(w.folder)["p3.txt"]).toBe("3\n");
     put(w.folder, none);
-    await w.ok({ manyGone: { side: "folder", choice: "remove" } });
+    await w.ok({ manyGone: { side: "folder", choice: "remove", files } });
     expect(Object.keys(await w.hub())).toEqual(["keep.txt"]);
 
     const v = await world({ github: { ...many, "keep.txt": "k\n" } });
@@ -314,9 +318,9 @@ describe("a folder and GitHub kept in step (ADR 0135)", () => {
     await w.ok();
     put(w.folder, { "mine.txt": "m\n" });
     let once = true;
-    const push = w.work as unknown as { send: (...a: unknown[]) => Promise<string> };
-    const send = push.send.bind(w.work);
-    push.send = async (...a) => {
+    const push = w.work as unknown as { pushed: (...a: unknown[]) => Promise<string> };
+    const send = push.pushed.bind(w.work);
+    push.pushed = async (...a) => {
       if (once) await w.boDoes({ "his.txt": "h\n" });
       once = false;
       return send(...a);
@@ -352,6 +356,7 @@ describe("a folder and GitHub kept in step (ADR 0135)", () => {
     expect(await w.round()).toEqual({ result: "lfs" });
     const v = await world({ github: { "a.txt": "a\n" } });
     await v.ok();
+    await git(v.bo, "push", "-q", "origin", "HEAD:refs/heads/other");
     await git(v.bo, "--git-dir", v.url, "update-ref", "-d", "refs/heads/main");
     expect(await v.round()).toEqual({ result: "branch_gone" });
     expect(read(v.folder)).toEqual({ "a.txt": "a\n" });
@@ -380,5 +385,343 @@ describe("a folder and GitHub kept in step (ADR 0135)", () => {
     await w.ok();
     expect(read(w.folder)["dist/x.js"]).toBe("2\n");
     expect((await w.hub())["dist/x.js"]).toBe("2\n");
+  });
+
+  // --- the two reviews of 2026-12-24 ---------------------------------------------------------
+
+  const BRANCH = "forerunner/folder-changes";
+  const V = { viaPullRequest: true };
+  type W = Awaited<ReturnType<typeof world>>;
+  /** Bo works on the branch of the folder's pull request. */
+  const boOnBranch = async (w: W, files: Files) => {
+    await git(w.bo, "fetch", "-q", "origin", BRANCH);
+    await git(w.bo, "checkout", "-q", "-B", BRANCH, "FETCH_HEAD");
+    put(w.bo, files);
+    await git(w.bo, "add", "-A");
+    await git(w.bo, "commit", "-q", "-m", "fix");
+    await git(w.bo, "push", "-q", "origin", BRANCH);
+    await git(w.bo, "checkout", "-q", "main");
+  };
+  const boPushes = async (w: W, ...args: string[]) => {
+    await git(w.bo, ...args);
+    await git(w.bo, "commit", "-q", "-m", "Bo's change");
+    await git(w.bo, "push", "-q", "origin", "main");
+  };
+  const inside = (w: W) =>
+    w.work as unknown as {
+      writeHere: (p: string, ...a: unknown[]) => boolean;
+      move: (...a: unknown[]) => Promise<unknown>;
+      git: (...a: unknown[]) => Promise<unknown>;
+    };
+
+  it("a file named in .gitignore since the question, or edited by a task, stays off GitHub", async () => {
+    const w = await world({ folder: { "customers.csv": "private\n", "a.txt": "a\n" } });
+    expect((await w.ok({ dry: true })).up).toContain("customers.csv");
+    put(w.folder, { ".gitignore": "customers.csv\nlocal.json\n", "local.json": "ada's\n" });
+    await w.ok();
+    const steps = new FolderWriters();
+    const run_ = await w.work.startRun({ id: "t1", title: "T" }, steps);
+    const end = await steps.step(w.folder, ["local.json"]);
+    put(w.folder, { "local.json": "ada's\nport 3\n" });
+    await end();
+    await w.work.endRun(run_, steps, { reviewed: true });
+    await w.ok();
+    expect(Object.keys(await w.hub()).sort()).toEqual([".gitignore", "a.txt"]);
+    // On GitHub already, then ignored and removed there: Ada keeps hers.
+    put(w.folder, { "b.txt": "b\n" });
+    await w.ok();
+    await w.boDoes({ "b.txt": null, ".gitignore": "customers.csv\nlocal.json\nb.txt\n" });
+    await w.ok();
+    await w.ok();
+    expect(read(w.folder)["b.txt"]).toBe("b\n");
+    expect(Object.keys(await w.hub())).not.toContain("b.txt");
+  });
+
+  it("GitHub's own .gitignore counts from the first round", async () => {
+    const w = await world({
+      github: { ".gitignore": "private/\n" },
+      folder: { "private/x.txt": "secret\n", "a.txt": "a\n" },
+    });
+    expect((await w.ok()).up).toEqual(["a.txt"]);
+  });
+
+  it("a clone's files that are ignored or too big are not taken as removed", async () => {
+    const w = await world({ github: { "a.txt": "a\n", "film.bin": "x".repeat(51 << 20) } });
+    put(w.bo, { ".gitignore": "dist/\n", "dist/x.js": "1\n", "node_modules/v/i.js": "v\n" });
+    await boPushes(w, "add", "-f", "-A", ".");
+    const clone = join(w.root, "clone");
+    await run(["git", "clone", "-q", w.url, clone], { cwd: w.root });
+    keepHistoryOutside(clone, join(w.root, "data", "h2"));
+    const work = new FolderInStep({ cwd: clone, identity: { name: "F", email: "f@x.test" } });
+    await work.init("main");
+    prepareOutsideHistory(clone);
+    const req = { url: w.url, branch: "main", message: () => "m" };
+    const r = await work.round(req);
+    expect(r).toMatchObject({ up: [], down: [], removed: [], conflicts: [] });
+    expect(r).toMatchObject({ stays: [{ file: "film.bin", side: "folder", why: "big" }] });
+    // And they are kept in step like the others.
+    put(clone, { "dist/x.js": "2\n" });
+    expect(await work.round(req)).toMatchObject({ up: ["dist/x.js"] });
+  });
+
+  it("lines both sides added are put together once, whatever stops the round", async () => {
+    const both = async () => {
+      const w = await world({ github: { "a.txt": "1\n" } });
+      await w.ok();
+      put(w.folder, { "a.txt": "1\nada\n" });
+      await w.boDoes({ "a.txt": "1\nbo\n" });
+      return w;
+    };
+    const once = (text: string | undefined) =>
+      expect(text?.split("\n").filter(Boolean).sort()).toEqual(["1", "ada", "bo"]);
+
+    const locked = await both();
+    const write = inside(locked).writeHere.bind(locked.work);
+    inside(locked).writeHere = () => {
+      throw new Error("EBUSY");
+    };
+    for (let i = 0; i < 3; i++) expect((await locked.round()).result).toBe("stuck");
+    inside(locked).writeHere = write;
+    await locked.ok();
+    once((await locked.hub())["a.txt"]);
+    once(read(locked.folder)["a.txt"]);
+
+    const killed = await both();
+    const move = inside(killed).move.bind(killed.work);
+    inside(killed).move = async () => {
+      throw new Error("killed");
+    };
+    await expect(killed.round()).rejects.toThrow("killed");
+    inside(killed).move = move;
+    await killed.work.settle(undefined);
+    await killed.ok();
+    once((await killed.hub())["a.txt"]);
+    once(read(killed.folder)["a.txt"]);
+
+    const pull = await both();
+    for (let i = 0; i < 4; i++) await pull.ok(V);
+    once(read(pull.folder)["a.txt"]);
+    once((await pull.hub(BRANCH))["a.txt"]);
+  });
+
+  it("killed at any step around the push, nothing is doubled and both sides end the same", async () => {
+    for (let k = 1; k < 90; k += 2) {
+      const w = await world({ github: { a: "0\n", m: "1\n", d: "0\n" } });
+      await w.ok();
+      put(w.folder, { a: "ada\n", m: "1\nada\n", n: "new\n" });
+      await w.boDoes({ m: "1\nbo\n", d: null, e: "e\n" });
+      const real = inside(w).git;
+      let n = 0;
+      inside(w).git = async (...a) => {
+        if (++n === k) throw new Error("killed");
+        return real.apply(w.work, a);
+      };
+      await w.round().catch(() => undefined);
+      inside(w).git = real;
+      await w.work.settle(undefined);
+      await w.ok();
+      expect(read(w.folder), `killed at ${k}`).toEqual(await w.hub());
+      expect(read(w.folder)).toMatchObject({ a: "ada\n", n: "new\n", e: "e\n" });
+      expect(read(w.folder).m?.split("\n").filter(Boolean).sort()).toEqual(["1", "ada", "bo"]);
+      if (n < k) break;
+    }
+  }, 120_000);
+
+  it("names in other capitals on GitHub: renamed here too, and never two files as one", async () => {
+    useNameRulesOf("windows");
+    try {
+      const w = await world({ github: { "Readme.md": "hello\n", "Docs/a.md": "a\n", z: "z\n" } });
+      await w.ok();
+      await git(w.bo, "mv", "Readme.md", "README.md");
+      await boPushes(w, "mv", "Docs", "docs");
+      expect((await w.ok()).stays).toEqual([]);
+      expect(read(w.folder)).toEqual({ "README.md": "hello\n", "docs/a.md": "a\n", z: "z\n" });
+      // Ada has a file of that name in other capitals: hers is not written over.
+      put(w.folder, { "Local only/x": "x", Notes: "ada's\n" });
+      put(w.bo, { notes: "bo's\n" });
+      await boPushes(w, "add", "-A");
+      const r = await w.ok({ holdsKeys: (p) => p === "Notes" });
+      expect(r.stays).toContainEqual({ file: "notes", side: "github", why: "name" });
+      expect(read(w.folder).Notes).toBe("ada's\n");
+      expect(existsSync(join(w.folder, "notes"))).toBe(false);
+    } finally {
+      useNameRulesOf(null);
+    }
+  });
+
+  it("the person's own file under the name of a link or a big file on GitHub is left alone", async () => {
+    const w = await world({
+      github: { "a.txt": "a\n", "data.csv": "x".repeat(51 << 20) },
+      folder: { config: "ada's own\n", "data.csv": "sample\n" },
+    });
+    const to = (await git(w.bo, "hash-object", "-w", "a.txt")).trim();
+    await boPushes(w, "update-index", "--add", "--cacheinfo", `120000,${to},config`);
+    const stays = [
+      { file: "config", side: "github", why: "link" },
+      { file: "data.csv", side: "github", why: "big" },
+    ];
+    expect((await w.ok()).stays).toEqual(stays);
+    put(w.folder, { "data.csv": "sample 2\n" });
+    expect(await w.ok()).toMatchObject({ up: [], stays });
+    expect((await w.hub())["data.csv"]).toHaveLength(51 << 20);
+    await boPushes(w, "update-index", "--force-remove", "config");
+    await w.ok();
+    expect(read(w.folder).config).toBe("ada's own\n");
+  }, 60_000);
+
+  it("in a pull request an answer holds, and is not asked again", async () => {
+    const w = await world({ github: { "a.txt": "1\n", "b.txt": "1\n", "c.txt": "1\n" } });
+    await w.ok();
+    put(w.folder, { "a.txt": "ada\n", "b.txt": "ada\n", "c.txt": null });
+    await w.boDoes({ "a.txt": "bo\n", "b.txt": "bo\n", "c.txt": "bo\n" });
+    const asked = (await w.ok(V)).conflicts;
+    const choice = { "a.txt": "folder", "b.txt": "both", "c.txt": "folder" } as const;
+    const answers = asked.map((c) => ({ ...c, choice: choice[c.file as keyof typeof choice] }));
+    await w.ok({ ...V, answers });
+    const want = { "a.txt": "ada\n", "b.txt": "ada\n", "b (from GitHub).txt": "bo\n" };
+    for (let i = 0; i < 2; i++)
+      expect(await w.ok(V)).toMatchObject({ conflicts: [], pushed: false, pull: true });
+    expect(read(w.folder)).toEqual(want);
+    expect(await w.hub(BRANCH)).toEqual(want);
+    // The folder's version goes on, still without a question, also once GitHub merged it.
+    put(w.folder, { "a.txt": "ada 2\n" });
+    expect((await w.ok(V)).conflicts).toEqual([]);
+    await git(w.bo, "fetch", "-q", "origin", BRANCH);
+    await boPushes(w, "merge", "--squash", "-q", "FETCH_HEAD");
+    put(w.folder, { "a.txt": "ada 3\n" });
+    expect(await w.ok(V)).toMatchObject({ conflicts: [], up: ["a.txt"], down: [] });
+  });
+
+  it("what somebody else changes in the pull request stays in it", async () => {
+    const w = await world({ github: { "a.txt": "1\n" } });
+    await w.ok();
+    put(w.folder, { "b.txt": "typo\n", "t.txt": "1\n2\n3\n4\n5\n" });
+    await w.ok(V);
+    await boOnBranch(w, { "b.txt": "fixed\n", "bo.txt": "bo\n", "t.txt": "bo\n2\n3\n4\n5\n" });
+    const theirs = await w.hub(BRANCH);
+    expect(await w.ok(V)).toMatchObject({ pushed: false, others: true });
+    expect(await w.hub(BRANCH)).toEqual(theirs);
+    // Ada goes on: her new things go up, his stay.
+    put(w.folder, { "b.txt": "typos\n", "t.txt": "1\n2\n3\n4\nada\n", "n.txt": "n\n" });
+    for (let i = 0; i < 3; i++) await w.ok(V);
+    expect(await w.hub(BRANCH)).toEqual({
+      ...{ "a.txt": "1\n", "b.txt": "fixed\n", "bo.txt": "bo\n", "n.txt": "n\n" },
+      "t.txt": "bo\n2\n3\n4\nada\n",
+    });
+    // Merged: his version of the line both changed is asked about.
+    await git(w.bo, "merge", "-q", "--no-edit", "-m", "m", (await tipOf(w)) as string);
+    await git(w.bo, "push", "-q", "origin", "main");
+    expect((await w.ok(V)).conflicts.map((c) => c.file)).toEqual(["b.txt"]);
+  });
+  const tipOf = async (w: W) => {
+    await git(w.bo, "fetch", "-q", "origin", BRANCH);
+    return (await git(w.bo, "rev-parse", "FETCH_HEAD")).trim();
+  };
+
+  it("a pull request that was closed gets nothing until the folder has something new", async () => {
+    const w = await world({ github: { "a.txt": "1\n" } });
+    await w.ok();
+    put(w.folder, { "b.txt": "b\n" });
+    await w.ok(V);
+    await git(w.bo, "push", "-q", "origin", "--delete", BRANCH);
+    const closed = { ...V, pull: async () => "closed" as const };
+    expect(await w.ok(closed)).toMatchObject({ pushed: false });
+    expect(await git(w.bo, "ls-remote", w.url, BRANCH)).toBe("");
+    put(w.folder, { "b.txt": "b2\n" });
+    expect(await w.ok(closed)).toMatchObject({ pushed: true });
+    expect((await w.hub(BRANCH))["b.txt"]).toBe("b2\n");
+  });
+
+  it("a repository made anew is not taken as one whose files were removed", async () => {
+    const files = { "a.txt": "a\n", "b.txt": "b\n" };
+    const w = await world({ github: files });
+    await w.ok();
+    rmSync(w.url, { recursive: true });
+    await run(["git", "init", "-q", "--bare", "-b", "main", w.url], { cwd: w.root });
+    expect(await w.round()).toEqual({ result: "new_history" });
+    await git(w.bo, "checkout", "-q", "--orphan", "anew");
+    await git(w.bo, "rm", "-rfq", ".");
+    put(w.bo, { "README.md": "new\n" });
+    await git(w.bo, "add", "-A");
+    await git(w.bo, "commit", "-q", "-m", "anew");
+    await git(w.bo, "push", "-q", "origin", "HEAD:main");
+    await w.ok();
+    expect(read(w.folder)).toEqual({ ...files, "README.md": "new\n" });
+    await git(w.bo, "checkout", "-q", "--orphan", "again");
+    await git(w.bo, "commit", "-q", "-m", "again");
+    await git(w.bo, "push", "-q", "-f", "origin", "HEAD:main");
+    expect(await w.round()).toEqual({ result: "new_history" });
+    expect(Object.keys(read(w.folder))).toHaveLength(3);
+  });
+
+  it("names every file that is not in step, and why", async () => {
+    const w = await world({
+      github: { "a.txt": "a\n", cfg: "bo\n" },
+      folder: {
+        ...{ "film.bin": "x".repeat(51 << 20), "sub/x.txt": "x\n" },
+        ...{ ".gitignore": "cfg\n", cfg: "mine\n" },
+      },
+    });
+    await run(["git", "init", "-q", join(w.folder, "sub")], { cwd: w.root });
+    const r = await w.ok();
+    expect(r.stays).toEqual([
+      { file: "film.bin", side: "folder", why: "big" },
+      { file: "sub", side: "folder", why: "repository" },
+    ]);
+    expect(r.conflicts.map((c) => c.file)).toEqual(["cfg"]);
+  });
+
+  it("a yes to removing files does not cover those that went after it", async () => {
+    const many = Object.fromEntries([...Array(40)].map((_, i) => [`p${i}.txt`, `${i}\n`]));
+    const names = Object.keys(many);
+    const w = await world({ github: many });
+    await w.ok();
+    const none = (of: string[]) => Object.fromEntries(of.map((n) => [n, null]));
+    put(w.folder, none(names.slice(0, 21)));
+    const r = await w.round();
+    if (r.result !== "many_gone") throw new Error(r.result);
+    expect(r.files).toHaveLength(21);
+    const manyGone = { side: r.side, choice: "remove" as const, files: r.files };
+    put(w.folder, none(names.slice(21)));
+    expect(await w.round({ manyGone })).toMatchObject({ result: "many_gone" });
+    expect(Object.keys(await w.hub())).toHaveLength(40);
+  });
+
+  it.skipIf(process.platform === "win32")("carries a file being made a program", async () => {
+    const w = await world({ github: { "run.sh": "x\n" } });
+    await w.ok();
+    chmodSync(join(w.folder, "run.sh"), 0o755);
+    expect((await w.ok()).up).toEqual(["run.sh"]);
+    expect(await git(w.root, "--git-dir", w.url, "ls-tree", "main", "run.sh")).toMatch(/^100755/);
+  });
+
+  it("one Windows line end does not turn all the others", async () => {
+    const w = await world({ github: { "a.txt": "1\n2\n3\n4\n5\n" } });
+    await w.ok();
+    put(w.folder, { "a.txt": "1\n2\n3\n4\nada\r\n" });
+    await w.boDoes({ "a.txt": "bo\n2\n3\n4\n5\n" });
+    await w.ok();
+    expect(read(w.folder)["a.txt"]).toBe("bo\n2\n3\n4\nada\r\n");
+    expect((await w.hub())["a.txt"]).toBe("bo\n2\n3\n4\nada\r\n");
+  });
+
+  it("the lock of a git that was killed is cleared", async () => {
+    const w = await world({ github: { "a.txt": "a\n" } });
+    await w.ok();
+    const lock = join(w.root, "data", "history", "index.lock");
+    writeFileSync(lock, "");
+    const before = new Date(Date.now() - 120_000);
+    utimesSync(lock, before, before);
+    await w.work.settle(undefined);
+    await w.ok();
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it("writes on neither side once it is not wanted any more", async () => {
+    const w = await world({ github: { "a.txt": "a\n" } });
+    put(w.folder, { "b.txt": "b\n" });
+    expect(await w.round({ goOn: async () => false })).toEqual({ result: "held" });
+    expect(await w.hub()).toEqual({ "a.txt": "a\n" });
+    expect(read(w.folder)).toEqual({ "b.txt": "b\n" });
   });
 });

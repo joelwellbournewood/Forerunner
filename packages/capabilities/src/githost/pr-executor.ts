@@ -4517,6 +4517,7 @@ export class PrTaskExecutor implements TaskExecutor {
     // before git or Forerunner writes through it.
     refuseForeignGit(dir);
     if (!hasGitFolder(dir)) await git.init("main");
+    git.dropLeftLock();
     if (persons) prepareOutsideHistory(dir);
     else ensureWorkspaceGitignore(dir);
     // W6-26: a review's try folder a daemon that died mid-review left is never committed, nor a

@@ -39,15 +39,18 @@ GitHub may have moved because someone else works there too.
    (**Keep the folder's**, **Keep GitHub's**, **Keep both**). Everything else goes on meanwhile. An answer
    counts for the versions it was asked about.
 4. **Up is a commit on the default branch**, on top of what is there, never forced; GitHub moved meanwhile:
-   the round starts again. Where the branch's rules want a pull request, one pull request carries the
-   folder's changes and the project says that it waits for a merge on GitHub.
+   the round starts again. What is about to be pushed is noted before the push, so an app that dies
+   between the push and its record takes nothing twice. Where the branch's rules want a pull request, one pull
+   request carries the folder's changes and the project says that it waits for a merge on GitHub.
+   Commits somebody else put on it stay. One closed by hand is not opened again before the next change.
 5. **Down follows ADR 0127 item 5**: only while the file is as it was read, written beside it and put in place
    in one step, all or nothing, undone if the app dies in it.
 6. **Only accepted work goes up.** A task that runs, waits for its review or needs the person keeps its files
    out; what the person changed goes up without waiting for it. No round runs while a task works in
    the folder. Rounds happen before a task starts, when work was accepted, taken out or put back, and
    about once a minute when the folder is free, and on **Bring in step now**.
-7. **What never goes up:** what `.gitignore` names, a top folder `Local only`, files whose name says they hold
+7. **What never goes up:** what `.gitignore` names (a file GitHub has although it is named there is kept in
+   step as any other), a top folder `Local only`, files whose name says they hold
    passwords or keys, links, files above 50 MB, and folders with a git history of their own. The project
    says which stay and why.
 8. **What does not come down:** links, submodules, files above 50 MB and names this computer cannot hold; they
@@ -55,8 +58,11 @@ GitHub may have moved because someone else works there too.
 9. **The first time** nobody knows which version came first. Files on one side go to the other and equal ones
    agree; a different one is asked about like any conflict. If the folder is a clone, its own commit
    is the common version (the only thing ever read from the person's `.git`). The person is asked
-   before the first round only where it matters: files would go up to a public repository, or both
-   sides already hold files that have nothing in common.
+   before the first round where it matters: both sides already hold files that have nothing in common, or
+   nobody linked the two on purpose (a repository that an import added before this ADR).
+   They are also asked before the first file goes to a repository everyone can read, whenever that is:
+   it may be made public later. A repository made anew under the same name is a first time again,
+   and takes no file away.
 10. **Many files gone** (more than 10 and more than half) are never carried over without a yes, in either
     direction: an emptied folder is more often an accident than a wish.
 

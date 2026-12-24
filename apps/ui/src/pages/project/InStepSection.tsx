@@ -19,7 +19,10 @@ function named(files: readonly string[], max = 4): string {
 /** The one line that says how the two stand; `reason` is the daemon's sentence. */
 function headline(v: InStep): string {
   if (v.working) return "Bringing the folder and GitHub in step…";
-  if (v.state === "in_step") return `In step with GitHub, ${v.at ? relativeTime(v.at) : "now"}.`;
+  if (v.state === "in_step") {
+    const but = v.pull || v.asked.length > 0 ? " but for what is listed here" : "";
+    return `In step with GitHub${but}, ${v.at ? relativeTime(v.at) : "now"}.`;
+  }
   if (v.state === "starting")
     return "The folder and GitHub are brought in step for the first time.";
   if (v.state === "asks") return "Nothing is copied until you answer the question in the Inbox.";
@@ -84,6 +87,7 @@ export function InStepSection({
         {headline(v)}
         {troubled && v.at ? ` Last in step ${relativeTime(v.at)}.` : ""}
       </p>
+      {v.paused && !v.working ? <p data-testid="in-step-paused">{v.paused}</p> : null}
       {v.asked.length > 0 ? (
         <p data-testid="in-step-asked">
           Changed on both sides: {named(v.asked)}.{" "}

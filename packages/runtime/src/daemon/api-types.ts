@@ -268,6 +268,8 @@ export const ProjectCard = z.object({
       reason: z.string().nullable(),
       /** The last time both were the same but for what is listed here. */
       at: z.string().nullable(),
+      /** Nothing is copied for the moment, and why; it goes on by itself. */
+      paused: z.string().nullable(),
       working: z.boolean(),
       /** Files that stay on one side, and why. */
       stays: z.array(

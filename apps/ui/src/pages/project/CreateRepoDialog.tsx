@@ -153,8 +153,8 @@ export function CreateRepoDialog({
             <p className="text-xs text-neutral-600 dark:text-neutral-400">
               {projectName} stays in your folder and the agents go on working there. Work you
               accepted and files you save go to GitHub by themselves, and what is new on GitHub
-              comes into the folder. Files with passwords and what is in a folder named "Local only"
-              stay on this computer.
+              comes into the folder. Files whose name says they hold passwords or keys, what your
+              .gitignore names and what is in a folder named "Local only" stay on this computer.
             </p>
             {result === null || result.status === "refused" ? (
               <SegmentedControl

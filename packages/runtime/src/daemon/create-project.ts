@@ -1,6 +1,7 @@
 import { type Clock, errorMessage, ForerunnerError, log } from "@forerunner/platform";
 import type { JsonValue, ProjectRow, StateStore } from "@forerunner/state";
 import type { z } from "zod";
+import type { FolderGitHub } from "../loop/folder-github.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
 import { PROJECT_BRIEF_NOTE_PREFIX } from "../session/next-session.ts";
 import { linksInOrder, typedLink } from "../sources/locators.ts";
@@ -48,6 +49,8 @@ export interface CreateProjectDeps {
    * (`LinkRefusalDetails`). Absent (tests of other things), nothing is checked.
    */
   repositoryUse?: Pick<RepositoryUse, "check">;
+  /** ADR 0135: told that the person gave the folder and the repository together. */
+  folderGitHub?: Pick<FolderGitHub, "linked">;
 }
 
 /** What `POST /projects` answers for a name another project has (the handoff of wave 1). */
@@ -190,6 +193,7 @@ async function afterInsert(
       author_human: deps.human.id,
     });
   }
+  await deps.folderGitHub?.linked(p.id);
   deps.events.emit("project", { id: p.id });
   deps.conversation?.setActiveProject(deps.human.id, p.id);
   // The standard doc set (spec G.5): a pull request on the linked repository, or the

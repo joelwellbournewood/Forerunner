@@ -85,13 +85,18 @@ export function conflictCard(
   };
 }
 
+/**
+ * Why the person is asked before anything is copied: everyone could read it; the repository was
+ * made anew; the two have nothing in common; or nobody said that they belong together.
+ */
+export type FirstWhy = "public" | "remade" | "apart" | "found";
+
 export function firstCard(p: {
   repository: string;
-  isPublic: boolean;
+  why: FirstWhy;
   up: readonly string[];
   down: readonly string[];
   conflicts: number;
-  common: boolean;
 }): InStepCardWords {
   const parts = [
     p.up.length
@@ -104,13 +109,15 @@ export function firstCard(p: {
       ? `${filesCount(p.conflicts)} ${p.conflicts === 1 ? "differs" : "differ"}; you are asked which version counts.`
       : "",
   ].filter(Boolean);
-  const why =
-    p.isPublic && p.up.length
-      ? `${p.repository} is public: everyone can read what is put there.`
-      : `Your folder and ${p.repository} have no file in common yet. Check that they belong together.`;
+  const why = {
+    public: `${p.repository} is public: everyone can read what is put there.`,
+    remade: `${p.repository} was deleted and made again on GitHub, or its history was replaced.`,
+    apart: `Your folder and ${p.repository} have no file in common yet. Check that they belong together.`,
+    found: `${p.repository} is linked to this project. Forerunner can keep it and the project's folder the same.`,
+  }[p.why];
   return {
     title:
-      p.isPublic && p.up.length
+      p.why === "public"
         ? "Put this folder's files on GitHub, where everyone can read them?"
         : `Keep this folder and ${p.repository} in step?`,
     body: [why, ...parts].join(" "),
@@ -188,28 +195,35 @@ export function inStepCommitMessage(o: {
   return titles.length > 1 ? `${cut}\n\n${titles.map((t) => `- ${t}`).join("\n")}` : cut;
 }
 
-/** The change's sentence in the timeline and under Changes. */
+/** The change's sentence in the timeline and under Changes; `gone`: of the files, the removed ones. */
 export function carriedSentence(o: {
   up: readonly string[];
   down: readonly string[];
+  gone?: readonly string[];
   tasks: readonly string[];
   pull: number | null;
 }): string {
-  const what = o.tasks.length
-    ? `${o.tasks
-        .slice(0, 2)
-        .map((t) => `"${t.replace(/\s+/g, " ").trim()}"`)
-        .join(
-          ", ",
-        )}${o.tasks.length > 2 ? ` and ${o.tasks.length - 2} more` : ""} (${filesNamed(o.up)})`
-    : filesNamed(o.up);
+  const gone = new Set(o.gone);
+  const split = (files: readonly string[]) => [
+    files.filter((f) => !gone.has(f)),
+    files.filter((f) => gone.has(f)),
+  ];
+  const [sent = [], removedThere = []] = split(o.up);
+  const [brought = [], removedHere = []] = split(o.down);
+  const to = o.pull ? `in pull request #${o.pull} on GitHub` : "on GitHub";
+  const titles = o.tasks.slice(0, 2).map((t) => `"${t.replace(/\s+/g, " ").trim()}"`);
+  const more = o.tasks.length > 2 ? ` and ${o.tasks.length - 2} more` : "";
+  const named = o.up.length ? `${titles.join(", ")}${more} (${filesNamed(o.up)})` : "";
+  const put = (what: string) => (o.pull ? `Put ${what} ${to}.` : `Sent ${what} to GitHub.`);
   return [
-    o.up.length
-      ? o.pull
-        ? `Put ${what} in pull request #${o.pull} on GitHub.`
-        : `Sent ${what} to GitHub.`
-      : "",
-    o.down.length ? `Brought ${filesNamed(o.down)} from GitHub into the folder.` : "",
+    ...(titles.length && named
+      ? [put(named)]
+      : [
+          sent.length ? put(filesNamed(sent)) : "",
+          removedThere.length ? `Removed ${filesNamed(removedThere)} ${to}.` : "",
+        ]),
+    brought.length ? `Brought ${filesNamed(brought)} from GitHub into the folder.` : "",
+    removedHere.length ? `Removed ${filesNamed(removedHere)} from the folder, as on GitHub.` : "",
   ]
     .filter(Boolean)
     .join(" ");

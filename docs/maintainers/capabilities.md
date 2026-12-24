@@ -683,7 +683,9 @@ with their milestone.
   with the two trees kept from the last agreement (`refs/forerunner/in-step/folder` and `.../github`), moves
   what only one side changed, merges what both changed on different lines, and answers the conflicts. Files go
   into the folder only through `FolderWork`'s `move`; a commit goes up with a plain push, never forced, and
-  a refused one starts the round again. It asks nobody and knows no words: `FolderGitHub` in the
+  a refused one starts the round again. `refs/forerunner/in-step/pushing` and its two trees name a push before it is made,
+  so a crash after it is not taken for somebody else's change. A repository with no common commit any more is
+  `new_history`; `goOn` is asked before anything is moved (`held` when it says no). It asks nobody and knows no words: `FolderGitHub` in the
   runtime does. `PrTaskExecutor.withFolderInStep` holds the folder for it (null when a task works there), and
   `beforeFolderRun` is called before a task takes the folder. Tests: `folder-in-step.test.ts`.
 - **A pull request's preview and taking merged work out** (merged-actions, the owner's decisions
