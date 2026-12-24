@@ -300,7 +300,7 @@ export const HELPER_NO_CONTAINER_LINE =
 
 /** HL-7: the sentence when the subscription's parent may not run commands on this computer. */
 export const HELPER_NO_HOST_COMMANDS_LINE =
-  "You cannot run commands here: Claude Code may not run commands on this computer. Read, research and draft only.";
+  "You cannot run commands here: the Docker sandbox is not ready on this computer. Read, research and draft only.";
 
 /** HL-3: the helper's first message, the brief and its frame. */
 export function renderHelperBrief(b: HelperBrief, frame: HelperBriefFrame): string {

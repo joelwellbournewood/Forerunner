@@ -455,7 +455,7 @@ export interface SdkExecutorDeps {
    * `cc:Bash`, served by the SDK's tool server on the run's own container lease, as a helper's is.
    * Absent or false: the run has no commands, and its brief says so.
    */
-  sandboxCommands?: () => boolean;
+  sandboxCommands?: () => Promise<boolean>;
 }
 
 export interface LoopTaskExecutorDeps {
@@ -1648,12 +1648,13 @@ export class LoopTaskExecutor implements TaskExecutor {
     const wantsCommands =
       choice.driver === "sdk" &&
       !this.sdkDeps().hostCommands &&
-      spec.allowedTools.includes(`${CLAUDE_CODE_PREFIX}Bash`);
+      (spec.allowedTools.includes(`${CLAUDE_CODE_PREFIX}Bash`) ||
+        spec.allowedTools.includes(RUN_COMMAND_TOOL));
     const servedCommands =
       wantsCommands &&
       !!worktree &&
       !!this.deps.sandbox &&
-      this.sdkDeps().sandboxCommands?.() === true;
+      (await this.sdkDeps().sandboxCommands?.()) === true;
     if (wantsCommands) webLines.push(servedCommands ? SDK_COMMANDS_LINE : SDK_NO_COMMANDS_LINE);
     // U-022: every specialist on the loop driver may ask the person (`ask_person`, when the
     // composition registered it); the SDK path has no bridge for the runtime's own tools, so
@@ -3671,9 +3672,12 @@ export class LoopTaskExecutor implements TaskExecutor {
     humanId: string,
   ): Promise<string[]> {
     const bash = `${CLAUDE_CODE_PREFIX}Bash`;
-    if (this.sdkDeps().hostCommands || !spec.allowedTools.includes(bash)) return spec.allowedTools;
+    // `run_command` by its own name too: without a lease it would run on this computer.
+    const others = spec.allowedTools.filter((t) => t !== bash && t !== RUN_COMMAND_TOOL);
+    if (this.sdkDeps().hostCommands || others.length === spec.allowedTools.length)
+      return spec.allowedTools;
     // In the Docker sandbox the command tool is Forerunner's own; Claude Code's Bash stays off.
-    if (served) return spec.allowedTools.map((t) => (t === bash ? RUN_COMMAND_TOOL : t));
+    if (served) return [...others, RUN_COMMAND_TOOL];
     try {
       await this.deps.store.auditLog.append({
         session_id: sessionId,
@@ -3692,7 +3696,7 @@ export class LoopTaskExecutor implements TaskExecutor {
     } catch (e) {
       this.logger.warn("could not record the withheld tool", { runId, error: errorMessage(e) });
     }
-    return spec.allowedTools.filter((t) => t !== bash);
+    return others;
   }
 
   /**

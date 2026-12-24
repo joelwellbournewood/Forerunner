@@ -136,12 +136,12 @@ export const START_BY_ITSELF = [
 
 /**
  * "Code tasks that need commands" (U-078, the owner's decision of 2026-11-02): the first choice
- * anyway (the default; on a subscription their tests do not run) or the API key (money).
+ * anyway (the default; on a subscription their tests need Docker) or the API key (money).
  */
 export const CODE_COMMANDS = [
   {
     value: "first_choice",
-    label: "My first choice anyway (on a subscription their tests do not run)",
+    label: "My first choice anyway (on a subscription their tests need Docker)",
   },
   { value: "api_key", label: "The API key (runs their tests; costs money)" },
 ] as const;

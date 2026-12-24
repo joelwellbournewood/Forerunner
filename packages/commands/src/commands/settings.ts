@@ -590,7 +590,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     effect: (value) =>
       value === "api_key"
         ? "code tasks that need commands run on the API key, which costs money"
-        : "code tasks that need commands run on your first Claude credential; on a subscription their tests do not run",
+        : "code tasks that need commands run on your first Claude credential; on a subscription their tests run only while Docker is ready",
   },
   quiet_hours: {
     key: "quiet_hours",

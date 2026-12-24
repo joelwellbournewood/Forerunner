@@ -201,10 +201,10 @@ describe("every setting is visible in Settings (U-060)", () => {
       "Code tasks that need commands",
     );
     expect(within(row).getByTestId("setting-value-cell")).toHaveTextContent(
-      "My first choice anyway (on a subscription their tests do not run)",
+      "My first choice anyway (on a subscription their tests need Docker)",
     );
     // The row says what each value costs: no tests on a subscription, money on the key.
-    expect(row).toHaveTextContent("so their own tests do not run");
+    expect(row).toHaveTextContent("only while Docker is ready");
     expect(row).toHaveTextContent("costs money");
     await user.click(within(row).getByTestId("setting-change"));
     const dialog = await screen.findByTestId("setting-dialog");

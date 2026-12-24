@@ -23,6 +23,12 @@ that could not succeed either. About $0.50 was spent on it.
 3. The run's brief says which of the two holds, and never to ask the person for a shell.
 4. Where the credential tasks go to first can run no command, the planner is told to plan no tester's
    task and no criterion that needs one.
+5. Whether Docker is ready is asked again before a plan and before such a run: Docker Desktop often starts
+   after the app.
+6. A command that ends with an error is a result like any other: recorded for the critic, scrubbed of
+   secrets and marked as data. Claude Code reports an answer marked as an error to another hook, which
+   records none of its text, so the served command tool never marks one.
+7. "Code tasks that need commands: the API key" holds, Docker ready or not.
 
 ## Consequences
 

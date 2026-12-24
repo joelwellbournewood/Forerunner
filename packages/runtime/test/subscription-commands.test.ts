@@ -9,6 +9,8 @@ import type { QueryLike, SdkServerTool, SdkToolServerFactory } from "../src/agen
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { FakeSandbox } from "../src/sandbox/fake.ts";
+import type { SandboxReadiness } from "../src/sandbox/readiness.ts";
+import { needsOf } from "../src/session/credential-choice.ts";
 import {
   planItemFor,
   type RunSandboxPort,
@@ -16,7 +18,9 @@ import {
   SDK_NO_COMMANDS_LINE,
 } from "../src/session/executor.ts";
 import { NO_COMMANDS_RULE } from "../src/session/intake.ts";
+import { ranCommands } from "../src/session/ran-commands.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
+import { chooseAmong, DEFAULT_CHOOSER_FACTS } from "../src/wiring/billing-pick.ts";
 import { removeHomes, ScriptedProvider } from "./helpers.ts";
 
 /**
@@ -36,13 +40,21 @@ afterEach(async () => {
 });
 afterAll(() => removeHomes(homes));
 
-async function world(opts: { dockerReady: boolean; engine?: string }) {
+type Hook = (input: Record<string, unknown>) => Promise<Record<string, unknown>>;
+
+async function world(opts: {
+  /** null: as the readiness check says. */
+  dockerReady: boolean | null;
+  engine?: string;
+  /** How the command ends. */
+  code?: number;
+}) {
   const clock = new SimulatedClock("2026-12-24T09:00:00Z");
   const home = mkdtempSync(join(tmpdir(), "fr-sub-commands-"));
   homes.push(home);
   const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
   mkdirSync(dirs.config, { recursive: true });
-  const box = new FakeSandbox({ defaultResult: { stdout: "2 passing\n" } });
+  const box = new FakeSandbox({ defaultResult: { stdout: "2 passing\n", code: opts.code ?? 0 } });
   const opened: string[] = [];
   const sandbox: RunSandboxPort = {
     async open(req) {
@@ -53,6 +65,7 @@ async function world(opts: { dockerReady: boolean; engine?: string }) {
   const served: SdkServerTool[][] = [];
   const calls: { prompt: string; options: Record<string, unknown> }[] = [];
   const printed: string[] = [];
+  const shown: Record<string, unknown>[] = [];
   const toolServer: SdkToolServerFactory = async (name, tools) => {
     served.push(tools);
     return { name };
@@ -64,8 +77,23 @@ async function world(opts: { dockerReady: boolean; engine?: string }) {
       yield { type: "system", subtype: "init", session_id: "sdk-1" };
       const run = tools.find((t) => t.name === "run_command");
       if (run) {
+        // As Claude Code does it: the hooks around the call, and an answer marked as an error goes
+        // to PostToolUseFailure with none of its text recorded.
+        const hooks = options?.hooks as Record<string, { hooks: Hook[] }[]>;
+        const fire = (name: string, more: Record<string, unknown>) =>
+          hooks[name]?.[0]?.hooks[0]?.({
+            hook_event_name: name,
+            tool_name: "mcp__forerunner__run_command",
+            tool_use_id: "use-1",
+            tool_input: { argv: ["node", "--test"] },
+            ...more,
+          });
+        const pre = await fire("PreToolUse", {});
+        expect(JSON.stringify(pre)).toContain('"permissionDecision":"allow"');
         const out = await run.handler({ argv: ["node", "--test"] });
         printed.push(out.content[0]?.text ?? "");
+        if (out.isError) await fire("PostToolUseFailure", { error: "MCP tool returned error" });
+        else shown.push((await fire("PostToolUse", { tool_response: out.content })) ?? {});
       }
       yield {
         type: "assistant",
@@ -100,12 +128,12 @@ async function world(opts: { dockerReady: boolean; engine?: string }) {
     sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
     sandbox,
     startServices: false,
-    billing: { facts: { dockerReady: opts.dockerReady } },
+    ...(opts.dockerReady === null ? {} : { billing: { facts: { dockerReady: opts.dockerReady } } }),
     sdkQuery,
     sdkToolServer: toolServer,
   });
   runtimes.push(rt);
-  return { rt, clock, provider, box, opened, served, calls, printed };
+  return { rt, clock, provider, box, opened, served, calls, printed, shown };
 }
 
 type World = Awaited<ReturnType<typeof world>>;
@@ -164,7 +192,7 @@ async function runTester({ rt, clock }: World) {
     item: planItemFor(task, "tester"),
     signal: new AbortController().signal,
   });
-  return { project, result };
+  return { project, task, result };
 }
 
 describe("commands on a Claude subscription", () => {
@@ -180,6 +208,61 @@ describe("commands on a Claude subscription", () => {
     expect(w.box.calls.map((c) => c.argv)).toEqual([["node", "--test"]]);
     expect(w.printed[0]).toContain("2 passing");
     expect(w.box.destroyed).toBe(true);
+  });
+
+  it.each([0, 1])(
+    "a command that ends with exit %i is recorded for the critic, and its output is data to the model",
+    async (code) => {
+      const w = await world({ dockerReady: true, code });
+      const { task } = await runTester(w);
+      const runs = await w.rt.store.run.forTask(task.id);
+      const ran = await ranCommands(
+        w.rt.store,
+        runs.map((r) => r.id),
+      );
+      expect(ran).toEqual([
+        expect.objectContaining({
+          command: "node --test",
+          ended: `exit ${code}`,
+          output: "2 passing",
+        }),
+      ]);
+      const text = JSON.stringify(w.shown[0]);
+      expect(text).toContain("2 passing");
+      expect(text).toContain("tool_output");
+    },
+  );
+
+  it("the person's choice of the API key for code tasks holds, Docker ready or not", () => {
+    const needs = needsOf({ registryTools: ["cc:Bash"], codeCommands: "api_key" });
+    for (const dockerReady of [true, false])
+      expect(
+        chooseAmong(["subscription", "api_key"], needs, { ...DEFAULT_CHOOSER_FACTS, dockerReady })
+          ?.kind,
+      ).toBe("api_key");
+    const free = needsOf({ registryTools: ["cc:Bash"], codeCommands: "first_choice" });
+    expect(
+      chooseAmong(["subscription", "api_key"], free, {
+        ...DEFAULT_CHOOSER_FACTS,
+        dockerReady: true,
+      })?.kind,
+    ).toBe("subscription");
+  });
+
+  it("Docker that became ready after the app started is found before the next run and plan", async () => {
+    const w = await world({ dockerReady: null });
+    const checks: unknown[] = [];
+    const last = w.rt.sandbox.readiness.current() as SandboxReadiness;
+    let now: SandboxReadiness = last;
+    w.rt.sandbox.readiness.current = () => now;
+    w.rt.sandbox.readiness.check = async (o) => {
+      checks.push(o);
+      now = { ...last, state: "ready", engine: "docker" };
+      return now;
+    };
+    await runTester(w);
+    expect(checks[0]).toEqual({ force: true });
+    expect(w.calls.at(-1)?.options.allowedTools).toContain("mcp__forerunner__run_command");
   });
 
   it("without Docker no command is offered, and the run is told never to ask the person for one", async () => {

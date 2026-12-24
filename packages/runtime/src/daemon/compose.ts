@@ -2301,6 +2301,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     })(),
     ...(opts.billing?.facts ?? {}),
   });
+  /**
+   * Whether Docker is ready now, asked again: the last answer may be from before Docker Desktop
+   * had started (both start with Windows), or from before it was closed.
+   */
+  const dockerReadyNow = async (): Promise<boolean> => {
+    const known = chooserFacts().dockerReady === true;
+    await sandbox.readiness.check({ force: !known }).catch(() => null);
+    return chooserFacts().dockerReady === true;
+  };
   const taskBilling = new RouterTaskBilling({
     store,
     vault,
@@ -3339,7 +3348,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         workRoot: join(dirs.worktrees, "sdk-runs"),
         pricing: (modelId) => pricingFor(modelId, pricingTable),
         hostCommands: sdkHostCommands,
-        sandboxCommands: () => chooserFacts().dockerReady === true,
+        sandboxCommands: dockerReadyNow,
       },
       specialists,
       specialistNames: () => registry.runnableSpecialists().map((d) => d.name),
@@ -4497,6 +4506,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         codeCommandsOf(me?.notify_prefs?.[CODE_COMMANDS_SETTING]) === "api_key" &&
         kinds.includes("api_key");
       const first = keyFirst ? "api_key" : kinds[0];
+      await dockerReadyNow();
       return !first || capabilitiesOf(first, chooserFacts()).commands;
     },
     // w8-status-read (W8-read-3): GitHub's status read before the plan (inside the planning, so
@@ -5843,8 +5853,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // "Runs on your Claude subscription, where commands cannot run: ..." for a task that
         // waits for the key; the wait stays the line.
         const facts = chooserFacts();
-        const stoppedCan = capabilitiesOf(choice.kind as BillingSource["kind"], facts);
-        const nextCan = next ? capabilitiesOf(next.kind as BillingSource["kind"], facts) : null;
+        const stoppedCan = capabilitiesOf(choice.kind as BillingSource["kind"], facts, taskNeeds);
+        const nextCan = next
+          ? capabilitiesOf(next.kind as BillingSource["kind"], facts, taskNeeds)
+          : null;
         if (next && nextCan && taskNeeds.hard.every((n) => !stoppedCan[n] || nextCan[n]))
           return next;
       }
