@@ -2237,6 +2237,7 @@ export const CreateProjectBody = z.object({
   name: z.string().min(1),
   goal: z.string().min(1),
   brief: z.string().optional(),
+  /** A folder, a GitHub repository, or one of each (ADR 0135: the folder is kept in step with it). */
   repos: z.array(z.string()).optional(),
   autonomyLevel: z.number().int().min(0).max(4).optional(),
   budgetUsdMicro: BudgetUsdMicro.optional(),

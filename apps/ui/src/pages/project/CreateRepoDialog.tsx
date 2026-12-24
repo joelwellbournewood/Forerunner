@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from "react";
-import { type CommandResultJson, describeError } from "../../api/client.ts";
+import { type CommandResultJson, describeError, type ProjectCard } from "../../api/client.ts";
 import { CommandResult } from "../../components/ChangeCardDialog.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
-import { Button, ErrorBanner, Field, INPUT_CLASS } from "../../components/ui.tsx";
+import { Button, ErrorBanner, Field, INPUT_CLASS, SegmentedControl } from "../../components/ui.tsx";
 import { useClient, useUiState } from "../../store/context.tsx";
 
 /** A repository name from a project's name, as the daemon names it (`repoNameFor`). */
@@ -17,6 +17,11 @@ export function repoNameFor(projectName: string): string {
     .slice(0, 100);
 }
 
+/** ADR 0135: a project in the person's own folder that no repository is kept in step with. */
+export function ownFolderOnly(p: Pick<ProjectCard, "repos" | "repository" | "folder">): boolean {
+  return p.repos?.length === 1 && !p.repository && !!p.folder;
+}
+
 /**
  * Create a repository (U-037, ADR 0097): for a project without one, the `repo.create` command
  * that Chat ("create a repository") and the agent's proposal use. The form names the
@@ -24,18 +29,23 @@ export function repoNameFor(projectName: string): string {
  * account) and private or public; the daemon answers with the change card (the name, where,
  * private or public), and Yes creates it, pushes the project's folder as the first commit and
  * links it. A public repository is high risk: the card asks for this paired device.
+ *
+ * ADR 0135: a project in the person's own folder (`ownFolder`) can also take a repository that
+ * exists (`repo.link`); either way the folder and the repository are then kept in step.
  */
 export function CreateRepoDialog({
   open,
   onClose,
   projectId,
   projectName,
+  ownFolder = false,
   onCreated,
 }: {
   open: boolean;
   onClose: () => void;
   projectId: string;
   projectName: string;
+  ownFolder?: boolean;
   onCreated: () => void;
 }) {
   const client = useClient();
@@ -43,6 +53,8 @@ export function CreateRepoDialog({
   const [name, setName] = useState(() => repoNameFor(projectName));
   const [owner, setOwner] = useState("");
   const [isPrivate, setIsPrivate] = useState(true);
+  const [which, setWhich] = useState<"new" | "existing">("new");
+  const [existing, setExisting] = useState("");
   const [result, setResult] = useState<CommandResultJson | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +76,21 @@ export function CreateRepoDialog({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (which === "existing") {
+      // The press is the yes, as with Take it over; the first round asks where it matters.
+      void run(() =>
+        client.executeCommands({
+          commands: [
+            { name: "repo.link", params: { project: projectId, repository: existing.trim() } },
+          ],
+          wordsUsed: "Connect to GitHub (project page)",
+          source: "ui",
+          projectId,
+          confirm: "tap",
+        }),
+      );
+      return;
+    }
     void run(() =>
       client.executeCommands({
         commands: [
@@ -114,41 +141,87 @@ export function CreateRepoDialog({
   };
 
   return (
-    <Dialog open={open} onClose={finish} title="Create a repository" testId="create-repo-dialog">
+    <Dialog
+      open={open}
+      onClose={finish}
+      title={ownFolder ? "Connect to GitHub" : "Create a repository"}
+      testId="create-repo-dialog"
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-xs text-neutral-600 dark:text-neutral-400">
-          {projectName} has no repository: its tasks run in the project's folder on this computer,
-          without branches, pull requests or reviews on GitHub. This creates a GitHub repository
-          with your GitHub token, pushes the project's folder as the first commit and links it, so
-          later tasks run on branches with pull requests.
-        </p>
+        {ownFolder ? (
+          <>
+            <p className="text-xs text-neutral-600 dark:text-neutral-400">
+              {projectName} stays in your folder and the agents go on working there. Work you
+              accepted and files you save go to GitHub by themselves, and what is new on GitHub
+              comes into the folder. Files with passwords and what is in a folder named "Local only"
+              stay on this computer.
+            </p>
+            {result === null || result.status === "refused" ? (
+              <SegmentedControl
+                label="Repository"
+                value={which}
+                onChange={(v) => {
+                  setWhich(v);
+                  setResult(null);
+                  setError(null);
+                }}
+                options={[
+                  { value: "new", label: "Create a new one" },
+                  { value: "existing", label: "Use one I have" },
+                ]}
+              />
+            ) : null}
+          </>
+        ) : (
+          <p className="text-xs text-neutral-600 dark:text-neutral-400">
+            {projectName} has no repository: its tasks run in the project's folder on this computer,
+            without branches, pull requests or reviews on GitHub. This creates a GitHub repository
+            with your GitHub token, pushes the project's folder as the first commit and links it, so
+            later tasks run on branches with pull requests.
+          </p>
+        )}
         {result === null || result.status === "refused" ? (
           <form onSubmit={submit} className="space-y-2">
-            <Field label="Name">
-              <input
-                className={INPUT_CLASS}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                data-testid="create-repo-name"
-              />
-            </Field>
-            <Field label="Organization" hint="Leave empty for your own GitHub account.">
-              <input
-                className={INPUT_CLASS}
-                value={owner}
-                onChange={(e) => setOwner(e.target.value)}
-                data-testid="create-repo-owner"
-              />
-            </Field>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={isPrivate}
-                onChange={(e) => setIsPrivate(e.target.checked)}
-                data-testid="create-repo-private"
-              />
-              Private
-            </label>
+            {which === "existing" ? (
+              <Field label="GitHub repository" hint="Its link, or owner/name.">
+                <input
+                  className={INPUT_CLASS}
+                  value={existing}
+                  onChange={(e) => setExisting(e.target.value)}
+                  required
+                  placeholder="https://github.com/org/repo"
+                  data-testid="link-repo-name"
+                />
+              </Field>
+            ) : (
+              <>
+                <Field label="Name">
+                  <input
+                    className={INPUT_CLASS}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    data-testid="create-repo-name"
+                  />
+                </Field>
+                <Field label="Organization" hint="Leave empty for your own GitHub account.">
+                  <input
+                    className={INPUT_CLASS}
+                    value={owner}
+                    onChange={(e) => setOwner(e.target.value)}
+                    data-testid="create-repo-owner"
+                  />
+                </Field>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={isPrivate}
+                    onChange={(e) => setIsPrivate(e.target.checked)}
+                    data-testid="create-repo-private"
+                  />
+                  Private
+                </label>
+              </>
+            )}
             {result?.status === "refused" ? (
               <ErrorBanner message={result.reason ?? "Refused."} />
             ) : null}
@@ -160,7 +233,7 @@ export function CreateRepoDialog({
                 disabled={busy}
                 data-testid="create-repo-preview"
               >
-                Preview
+                {which === "existing" ? "Keep them in step" : "Preview"}
               </Button>
               <Button variant="ghost" onClick={finish}>
                 Cancel

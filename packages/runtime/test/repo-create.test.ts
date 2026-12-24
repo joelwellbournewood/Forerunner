@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { GitHubHost, GitOps, gitAuthFor } from "@forerunner/capabilities";
@@ -470,6 +478,48 @@ describe("a repository for a project without one (U-037)", () => {
     expect(line.text).toMatch(/^Done/);
     // The offer is still in the Inbox for the person to answer when they like.
     expect((await proposalCard(id))?.status).toBe("open");
+  });
+
+  it("a project in the person's own folder gets a repository its folder is kept in step with (ADR 0135)", async () => {
+    const folder = join(root, "Mein Laden");
+    mkdirSync(folder);
+    writeFileSync(join(folder, "index.html"), "hi\n");
+    writeFileSync(join(folder, ".env"), "KEY=1\n");
+    const made = await req("/projects", {
+      method: "POST",
+      body: JSON.stringify({ name: "Mein Laden", goal: "A page", repos: [folder] }),
+    });
+    const id = String((await json(made)).id);
+    const asked = await json(
+      await req("/commands/execute", {
+        method: "POST",
+        body: JSON.stringify({
+          commands: [{ name: "repo.create", params: { project: id, private: true } }],
+          wordsUsed: "Connect to GitHub",
+          source: "ui",
+          projectId: id,
+        }),
+      }),
+    );
+    expect(asked.status).toBe("pending");
+    const done = await json(
+      await req(`/commands/${asked.pendingId}/confirm`, {
+        method: "POST",
+        body: JSON.stringify({ answer: "tap" }),
+      }),
+    );
+    expect(done.sentence).toContain("it is kept in step with the project's folder.");
+    expect((await rt.store.project.mustGet(id)).repos).toEqual([folder, "alice/mein-laden"]);
+    const card = await json(await req(`/projects/${id}/in-step`, { method: "POST", body: "{}" }));
+    expect(card.inStep).toMatchObject({
+      state: "in_step",
+      stays: [{ file: ".env", side: "folder", why: "its name says it holds a password or a key" }],
+    });
+    const ref = { owner: "alice", name: "mein-laden" };
+    expect(await github.getFile(ref, "index.html")).toMatchObject({ content: "hi\n" });
+    expect(await github.getFile(ref, ".env")).toBeNull();
+    // The folder has no more than Ada put there.
+    expect(readdirSync(folder).sort()).toEqual([".env", "index.html"]);
   });
 
   it("a typed answer that is neither option is refused with the options; the card stays (U-034)", async () => {

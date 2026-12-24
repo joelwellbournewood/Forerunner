@@ -299,7 +299,7 @@ function createdOutcomeWords(
  * project's name, and the model offers it instead of a second project.
  */
 export const PROJECT_CREATE_DESCRIPTION =
-  "Create a project with a name, a goal and optional repositories (a GitHub repository or a folder). One repository or folder is one project: when another project already uses the link, this is refused with that project's name; then offer that project instead: the person can open it or add the new work to it, never a second project. To open it for the person, call project_switch. When the refusal says the repository is another Forerunner's project and the person asks to work on it together, call this again with the same repositories and together true.";
+  "Create a project with a name, a goal and optional repositories (a GitHub repository, a folder on this computer, or both: the work is then in the folder, which is kept in step with the repository). One repository or folder is one project: when another project already uses the link, this is refused with that project's name; then offer that project instead: the person can open it or add the new work to it, never a second project. To open it for the person, call project_switch. When the refusal says the repository is another Forerunner's project and the person asks to work on it together, call this again with the same repositories and together true.";
 
 /**
  * W8-join-4: Work together said in chat or voice. What it would join, read from GitHub now
@@ -377,8 +377,11 @@ export const projectCreate: CommandDef<ProjectCreateParams> = {
     // d1109-onerepo-link: checked again at the run (a read-back's yes may come later); the
     // dialog's own creation (`createProject`) checks it itself, before anything is written.
     // W8-join-4: Work together's creation reads the repository's project again itself.
-    if (!ctx.ports.createProject && !createTogether)
-      await ctx.ports.repositoryUse?.check(params.repos);
+    const checked =
+      ctx.ports.createProject || createTogether
+        ? null
+        : await ctx.ports.repositoryUse?.check(params.repos);
+    const repos = Array.isArray(checked) ? (checked as string[]) : params.repos;
     // A together project takes the repository's name (or the typed one when that is taken).
     const existing = createTogether ? null : await ctx.store.project.byName(params.name);
     if (existing) {
@@ -400,7 +403,7 @@ export const projectCreate: CommandDef<ProjectCreateParams> = {
         : await ctx.store.project.insert({
             name: params.name,
             goal: params.goal,
-            repos: params.repos,
+            repos,
             autonomy_level: human.default_autonomy,
             ...authorOf(ctx),
           });

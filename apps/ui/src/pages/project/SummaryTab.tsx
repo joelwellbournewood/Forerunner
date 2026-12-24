@@ -30,6 +30,7 @@ import {
 import { refreshProjects, useClient, useUiState, useUiStore } from "../../store/context.tsx";
 import { commandForSetting, SettingChangeDialog } from "../SettingsPage.tsx";
 import { DecisionsSection } from "./DecisionsSection.tsx";
+import { InStepSection } from "./InStepSection.tsx";
 import { JoinProjectsDialog } from "./JoinProjectsDialog.tsx";
 import { PeersSection } from "./PeersSection.tsx";
 import { QueueSection } from "./QueueSection.tsx";
@@ -544,6 +545,13 @@ function SummaryCard({
           </h2>
           <div className="mt-1 space-y-1 text-sm">
             <FolderPath path={project.folder} name={folderNameOf(project, project.folder)} />
+            {project.inStep ? (
+              <InStepSection
+                projectId={projectId}
+                inStep={project.inStep}
+                closed={project.status === "archived"}
+              />
+            ) : null}
             {changed.length > 0 ? (
               <p data-testid="changed-files">
                 Changed by the last session:{" "}

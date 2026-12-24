@@ -244,6 +244,14 @@ export function typedLink(text: string, home: string = homedir()): string {
   return under ? join(home, ...(under[1] ?? "").split(/[\\/]+/).filter(Boolean)) : t;
 }
 
+/**
+ * ADR 0135: a project's links in the order the app reads them, whatever order they were given in:
+ * the folder it works in, then the GitHub repository that folder is kept in step with.
+ */
+export function linksInOrder(links: readonly string[]): string[] {
+  return [...links.filter((l) => isFolderLink(l)), ...links.filter((l) => !isFolderLink(l))];
+}
+
 /** An absolute folder path, resolved and without a trailing separator. */
 export function normaliseFolder(path: string): string {
   return normalize(resolve(path.trim()));

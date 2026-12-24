@@ -10,7 +10,7 @@ import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState, useUiStore } from "../store/context.tsx";
 import { ChatTab } from "./project/ChatTab.tsx";
 import { CostsTab } from "./project/CostsTab.tsx";
-import { CreateRepoDialog } from "./project/CreateRepoDialog.tsx";
+import { CreateRepoDialog, ownFolderOnly } from "./project/CreateRepoDialog.tsx";
 import { DataTab } from "./project/DataTab.tsx";
 import { DocsTab } from "./project/DocsTab.tsx";
 import { FilesTab } from "./project/FilesTab.tsx";
@@ -224,14 +224,18 @@ export function ProjectPage() {
             <ProjectStatus project={view} testId="project-status" showAction={!view.working} />
           )}
           <div className="ml-auto flex gap-2">
-            {!closed && view.repos && view.repos.length === 0 ? (
+            {!closed && view.repos && (view.repos.length === 0 || ownFolderOnly(view)) ? (
               <Button
                 variant="ghost"
                 onClick={() => setRepoOpen(true)}
                 data-testid="create-repo"
-                title="The project has no repository: its tasks run in the project's folder on this computer"
+                title={
+                  ownFolderOnly(view)
+                    ? "The project is in your folder only. Connected, the folder and a GitHub repository are kept in step"
+                    : "The project has no repository: its tasks run in the project's folder on this computer"
+                }
               >
-                Create a repository
+                {ownFolderOnly(view) ? "Connect to GitHub" : "Create a repository"}
               </Button>
             ) : null}
             {/* l4-starts-sessions (L4-money-209): while a start of this project waits behind
@@ -326,6 +330,7 @@ export function ProjectPage() {
           onClose={() => setRepoOpen(false)}
           projectId={id}
           projectName={view.name}
+          ownFolder={ownFolderOnly(view)}
           onCreated={project.reload}
         />
       ) : null}

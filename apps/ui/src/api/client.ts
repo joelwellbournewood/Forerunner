@@ -693,6 +693,8 @@ export interface DaemonClient {
   takeOutLook(taskId: string, signal?: AbortSignal): Promise<TaskTakeOutLook>;
   /** "Put it back": of the project's folder at once, on GitHub by a pull request to merge. */
   putBackTask(taskId: string): Promise<TaskTakeOutAnswer>;
+  /** ADR 0135: bring the project's folder and its GitHub repository in step now. */
+  bringInStep(projectId: string): Promise<ProjectCard>;
   /** Edit: the fields that change, the version the drawer showed; the task and its Undo. */
   updateTask(taskId: string, body: UpdateTaskInput): Promise<TaskTransitionView>;
   /** The task drawer: what it asks, waits for, its runs, review and open cards. */
@@ -1251,6 +1253,8 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
       get(routePath("takeOutLook", { id: taskId }), TaskTakeOutLookSchema, undefined, signal),
     putBackTask: (taskId) =>
       post(routePath("putBackTask", { id: taskId }), TaskTakeOutAnswerSchema, {}),
+    bringInStep: (projectId) =>
+      post(routePath("bringInStep", { id: projectId }), ProjectCardSchema, {}),
     taskAction: (taskId, body) =>
       post(routePath("taskAction", { id: taskId }), TaskTransitionViewSchema, body),
     updateTask: (taskId, body) =>

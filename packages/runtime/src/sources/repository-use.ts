@@ -22,6 +22,7 @@ import { scanForInjection } from "../injection/scan.ts";
 import { parseWriterComment, readStatusIssueKey } from "../loop/status-board-words.ts";
 import {
   DEFAULT_REPO_HOSTS,
+  linksInOrder,
   normaliseFolder,
   parseRepoLocator,
   type RepoLocator,
@@ -791,9 +792,10 @@ export function isLinkRefusal(e: unknown): e is ForerunnerError & {
 export async function chatLinkCheck(
   use: Pick<RepositoryUse, "check">,
   repos: readonly string[],
-): Promise<void> {
+): Promise<string[]> {
   try {
     await use.check(repos);
+    return linksInOrder(repos.map((r) => typedLink(r)));
   } catch (e) {
     if (
       isLinkRefusal(e) &&
@@ -1092,6 +1094,14 @@ export class RepositoryUse {
       const why = unreadLinkSentence(entry, links);
       if (why) throw linkRefusal(why, { cause: "folder_refused" });
     }
+    // ADR 0135: one folder, one repository, or one of each.
+    if (links.filter((l) => l.kind === "folder").length > 1)
+      throw linkRefusal(
+        "A project works in one folder. Give one, and a GitHub repository if you want both.",
+        {
+          cause: "folder_refused",
+        },
+      );
     if (!links.length) {
       if (opts.together)
         throw linkRefusal(togetherFolderSentence(null), { cause: "together_refused" });

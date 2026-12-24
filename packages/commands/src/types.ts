@@ -430,7 +430,8 @@ export interface CommandPorts {
    * nothing is checked.
    */
   repositoryUse?: {
-    check(repos: readonly string[]): Promise<void>;
+    /** Answers the links as the project keeps them (ADR 0135: the folder, then its repository). */
+    check(repos: readonly string[]): Promise<unknown>;
     /**
      * w8-together (W8-join-4): chat's Work together. What `project.create` with `together: true`
      * would join, read from GitHub now (never from the model): the repository's one other

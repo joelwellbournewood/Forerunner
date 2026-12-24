@@ -7045,6 +7045,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       projectCreated: async (projectId) => {
         const project = await store.project.get(projectId);
         if (project) void scaffoldProjectDocs({ docs }, project);
+        folderGitHub.soon(projectId);
       },
       // w8-shared-repo (W8b-left-24): the status issue switch (Settings, chat, its Undo) brings
       // the guide's status fact up to date at once, the call the board's state change makes
@@ -7613,6 +7614,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // start says Claude is not connected, `startBlocked`); a line
   // only the model can answer is told the key is missing and where the setup assistant is.
   const conversation = new ConversationAgent({
+    inStep: (project) => folderGitHub.view(project),
     store,
     clock,
     tokens,

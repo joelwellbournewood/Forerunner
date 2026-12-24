@@ -101,6 +101,19 @@ const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim()}"`;
  * facts' past lines carry it so the answer can name when something happened: before, 7 of 10
  * right answers about the past had no day (live check on 7fd4024d, as in live check 4).
  */
+export function factMinute(iso: string, timeZone = "UTC"): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "";
+  const of = (zone: string) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" });
+  let fmt: Intl.DateTimeFormat;
+  try {
+    fmt = of(timeZone.trim() || "UTC");
+  } catch {
+    fmt = of("UTC");
+  }
+  return `${factDay(iso, timeZone)}, ${fmt.format(new Date(ms))}`;
+}
 export function factDay(iso: string | null | undefined, timeZone = "UTC"): string {
   const ms = Date.parse(iso ?? "");
   if (!Number.isFinite(ms)) return "";
@@ -1146,6 +1159,43 @@ export function docsLines(
   return { waiting, merged };
 }
 
+/** ADR 0135: how the folder and its GitHub repository stand (`FolderGitHub.view`). */
+export interface InStepFacts {
+  repository: { fullName: string };
+  state: string;
+  reason: string | null;
+  at: string | null;
+  stays: { file: string; side: "folder" | "github"; why: string }[];
+  waiting: string[];
+  asked: string[];
+  pull: { number: number; url: string; note: string | null } | null;
+}
+
+function inStepLines(v: InStepFacts | null | undefined, timeZone: string): string[] {
+  if (!v) return [];
+  const list = (files: readonly string[]) =>
+    `${files.slice(0, 8).join(", ")}${files.length > 8 ? ` and ${files.length - 8} more` : ""}`;
+  return [
+    `It is kept in step with ${v.repository.fullName} on GitHub: the work happens in the folder; accepted work and what the person saves go to GitHub by themselves, and what is new on GitHub comes into the folder. There is no pull request per task.`,
+    v.at
+      ? `Last in step: ${factMinute(v.at, timeZone)}.${v.reason ? ` Now: ${v.reason}` : ""}`
+      : `Not in step yet.${v.reason ? ` ${v.reason}` : ""}`,
+    v.waiting.length ? `Goes to GitHub once its task's work is accepted: ${list(v.waiting)}` : "",
+    v.asked.length
+      ? `Changed on both sides; the Inbox asks which version counts: ${list(v.asked)}`
+      : "",
+    v.pull
+      ? `The folder's changes wait in pull request #${v.pull.number} on GitHub: ${v.pull.url}${v.pull.note ? ` (${v.pull.note})` : ""}`
+      : "",
+    ...(["folder", "github"] as const).map((side) => {
+      const files = v.stays.filter((s) => s.side === side);
+      return files.length
+        ? `Stays ${side === "folder" ? "in the folder only" : "on GitHub only"}: ${list(files.map((f) => `${f.file} (${f.why})`))}`
+        : "";
+    }),
+  ].filter(Boolean);
+}
+
 /**
  * `# Your files`: where the project's files are. A folder project: its folder. A repository
  * project (ADR 0106): the repository, this computer's copy of the default branch, then where
@@ -1160,8 +1210,14 @@ export function filesBlock(
   folder: string | null,
   repository?: RepositoryFacts | null,
   timeZone = "UTC",
+  inStep?: InStepFacts | null,
 ): string {
-  if (!repository) return folder ? `# Your files\nThe project's folder: ${folder}` : "";
+  if (!repository)
+    return folder
+      ? [`# Your files\nThe project's folder: ${folder}`, ...inStepLines(inStep, timeZone)].join(
+          "\n",
+        )
+      : "";
   const lines = [
     "# Your files",
     `The repository: ${repository.fullName}. Each task's work is a pull request there; it is on the default branch once it is merged.`,

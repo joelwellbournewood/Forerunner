@@ -97,6 +97,7 @@ import {
   emptyTasksLine,
   factDay,
   filesBlock,
+  type InStepFacts,
   lastSessionNow,
   type PlanState,
   planBlock,
@@ -272,6 +273,8 @@ export interface ConversationDeps {
    * record keeps), as `ProjectPullRequests.docsFacts` keeps them; `# Your files` names them.
    * Absent: not named (before, a merged docs pull request was nowhere in the facts).
    */
+  /** ADR 0135: how a project's folder and its GitHub repository stand; null: in one place. */
+  inStep?: (project: ProjectRow) => InStepFacts | null;
   docsPullRequests?: (projectId: string) => {
     waiting: readonly { number: number; url: string; title: string }[];
     merged: readonly {
@@ -2694,7 +2697,12 @@ export class ConversationAgent {
               repository.docsWaiting = [...docs.waiting];
               repository.mergedAsIs = [...docs.merged];
             }
-            return filesBlock(await this.folderOf(project.id), repository, zone);
+            return filesBlock(
+              await this.folderOf(project.id),
+              repository,
+              zone,
+              this.deps.inStep?.(project),
+            );
           })
         : "",
       await read("other projects", async () =>

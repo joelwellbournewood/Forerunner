@@ -29,7 +29,7 @@ describe("d1109-onerepo-link, run C: the New project offer (OR-02, OR-15)", () =
     await user.type(within(dialog).getByLabelText("Name"), v.name);
     if (v.goal) await user.type(within(dialog).getByLabelText(/Goal/), v.goal);
     if (v.brief) await user.type(within(dialog).getByLabelText(/Brief/), v.brief);
-    await user.type(within(dialog).getByLabelText(/Folder or GitHub repository/), v.repo);
+    await user.type(within(dialog).getByLabelText(/^GitHub repository/), v.repo);
     await user.click(within(dialog).getByTestId("create-project"));
   };
   const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -455,7 +455,7 @@ describe("d1109-onerepo-link, run C: a plan-only plan promises no documents; the
     const dialog = await screen.findByTestId("new-project-dialog");
     await user.type(within(dialog).getByLabelText("Name"), "Shop");
     await user.type(within(dialog).getByLabelText(/Brief/), "Add a shop page.");
-    await user.type(within(dialog).getByLabelText(/Folder or GitHub repository/), "org/atlas");
+    await user.type(within(dialog).getByLabelText(/^GitHub repository/), "org/atlas");
     await user.click(within(dialog).getByTestId("create-project"));
     await user.click(await within(dialog).findByTestId("offer-add"));
     expect(await screen.findByTestId("project-header")).toHaveTextContent("Atlas");
@@ -532,7 +532,7 @@ describe("l4-github-link, run L4", () => {
     const dialog = await screen.findByTestId("new-project-dialog");
     await user.type(within(dialog).getByLabelText("Name"), "Kites");
     await user.type(within(dialog).getByLabelText(/Goal/), "Kites");
-    await user.type(within(dialog).getByLabelText(/Folder or GitHub repository/), "o/kite");
+    await user.type(within(dialog).getByLabelText(/^GitHub repository/), "o/kite");
     await user.click(within(dialog).getByTestId("create-project"));
     const offer = await within(dialog).findByTestId("link-offer");
     const lines = [...offer.querySelectorAll("p.text-xs")].map((p) => p.textContent ?? "");
@@ -572,7 +572,7 @@ describe("l4-github-link, run L4", () => {
     const dialog = await screen.findByTestId("new-project-dialog");
     await user.type(within(dialog).getByLabelText("Name"), "Kites");
     await user.type(within(dialog).getByLabelText(/Goal/), "Kites");
-    await user.type(within(dialog).getByLabelText(/Folder or GitHub repository/), "o/kite");
+    await user.type(within(dialog).getByLabelText(/^GitHub repository/), "o/kite");
     await user.click(within(dialog).getByTestId("create-project"));
     const offer = await within(dialog).findByTestId("link-offer");
     await user.click(within(offer).getByTestId("offer-together"));
@@ -669,7 +669,7 @@ describe("w8-status-read, wave 8: the offer reads the status issue's writers (W8
     const dialog = await screen.findByTestId("new-project-dialog");
     await user.type(within(dialog).getByLabelText("Name"), "Kites");
     await user.type(within(dialog).getByLabelText(/Goal/), "Kites");
-    await user.type(within(dialog).getByLabelText(/Folder or GitHub repository/), "o/kite");
+    await user.type(within(dialog).getByLabelText(/^GitHub repository/), "o/kite");
     await user.click(within(dialog).getByTestId("create-project"));
     const offer = await within(dialog).findByTestId("link-offer");
     expect(within(offer).getByTestId("link-offer-sentence")).toHaveTextContent(
@@ -728,7 +728,7 @@ describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)"
       const dialog = await screen.findByTestId("new-project-dialog");
       await user.type(within(dialog).getByLabelText("Name"), "Kites");
       await user.type(within(dialog).getByLabelText(/Goal/), "Kites");
-      await user.type(within(dialog).getByLabelText(/Folder or GitHub repository/), "o/kite");
+      await user.type(within(dialog).getByLabelText(/^GitHub repository/), "o/kite");
       await user.click(within(dialog).getByTestId("create-project"));
       const offer = await within(dialog).findByTestId("link-offer");
       await user.click(within(offer).getByTestId("offer-together"));

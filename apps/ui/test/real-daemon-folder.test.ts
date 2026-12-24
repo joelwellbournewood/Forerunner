@@ -15,6 +15,7 @@ import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { MemoryVault } from "@forerunner/vault";
 import { afterEach, describe, expect, it } from "vitest";
+import { MemoryGitHost } from "../../../packages/capabilities/src/index.ts";
 import {
   AcceptingCriticProvider,
   removeHomes,
@@ -64,7 +65,7 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
   });
 
   /** Forerunner on a home that stays, and Ada's folder beside it, under git of Ada's own. */
-  async function world() {
+  async function world(gitHost?: MemoryGitHost) {
     const root = mkdtempSync(join(tmpdir(), "fr-ui-real-folder-"));
     roots.push(root);
     const home = join(root, "home");
@@ -158,6 +159,7 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
         identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
         appVersion: "0.0.0-ui-contract",
         sandboxDetection: NO_ENGINE,
+        ...(gitHost ? { gitHost } : {}),
       });
       const { app, token } = createDaemonApp(rt);
       ui = createClient(
@@ -279,6 +281,147 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
     ]);
     expect((await taskOf(client, project.id, footer.id)).display?.takeOut?.state).toBe("offered");
     expect(readdirSync(w.folder).sort()).toEqual(before);
+  }, 120_000);
+
+  /** ADR 0135: `ada/shop` on GitHub: a bare repository Bo works in from another computer. */
+  async function shopOnGitHub(files: Record<string, string>) {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-hub-"));
+    roots.push(root);
+    const url = join(root, "hub.git");
+    const bo = join(root, "bo");
+    const git = async (cwd: string, ...args: string[]) =>
+      (
+        await run(["git", "-c", "user.name=Bo", "-c", "user.email=bo@example.test", ...args], {
+          cwd,
+        })
+      ).stdout.trim();
+    await git(root, "init", "-q", "--bare", "-b", "main", url);
+    await git(root, "clone", "-q", url, bo);
+    await git(bo, "checkout", "-q", "-B", "main");
+    const boDoes = async (change: Record<string, string>) => {
+      if (await git(bo, "ls-remote", "origin", "main"))
+        await git(bo, "pull", "-q", "origin", "main");
+      for (const [name, text] of Object.entries(change)) writeFileSync(join(bo, name), text);
+      await git(bo, "add", "-A");
+      await git(bo, "commit", "-q", "-m", "Bo's change");
+      await git(bo, "push", "-q", "origin", "main");
+    };
+    if (Object.keys(files).length) await boDoes(files);
+    const host = new MemoryGitHost("ada");
+    await host.createRepo({ name: "shop", private: true, cloneUrl: url });
+    const onGitHub = async (file: string) =>
+      git(root, "--git-dir", url, "show", `main:${file}`).catch(() => null);
+    const log = () => git(root, "--git-dir", url, "log", "--format=%s", "main");
+    return { host, boDoes, onGitHub, log };
+  }
+
+  it("a folder and a GitHub repository: the project starts from both, accepted work and Ada's own changes go up, Bo's come down, a take-out goes up too, and Stop and its Undo work (ADR 0135)", async () => {
+    const hub = await shopOnGitHub({ "index.html": PAGE, "about.html": "about\n" });
+    const w = await world(hub.host);
+    const client = await w.start();
+    const project = await client.createProject({
+      name: "Laden",
+      goal: "A page",
+      // Whatever order they are given in.
+      repos: ["https://github.com/ada/shop", w.folder],
+    });
+    expect(project.repos).toEqual([w.folder, "https://github.com/ada/shop"]);
+    const now = () => client.bringInStep(project.id);
+    expect((await now()).inStep).toMatchObject({
+      repository: { fullName: "ada/shop", url: "https://github.com/ada/shop" },
+      state: "in_step",
+      reason: null,
+      waiting: [],
+      asked: [],
+    });
+    expect(await hub.onGitHub("Preise für März.txt")).toBe("Seife 3");
+    expect(readFileSync(join(w.folder, "about.html"), "utf8")).toBe("about\n");
+
+    await hub.boDoes({ "about.html": "about Bo\n" });
+    const menu = await addTask(client, project.id, "Add a menu");
+    await startAndWait(client, project.id);
+    // Bo's page was there before the task began; the task's work is on GitHub without a press.
+    expect(readFileSync(join(w.folder, "about.html"), "utf8")).toBe("about Bo\n");
+    await eventually(
+      async () => (await hub.log()).startsWith("Add a menu"),
+      "the accepted work on GitHub",
+      () => hub.log(),
+    );
+    expect(`${await hub.onGitHub("index.html")}\n`).toBe(w.page());
+
+    expect(await client.takeOutTask(menu.id)).toMatchObject({ state: "taken_out" });
+    await eventually(
+      async () => (await hub.log()).startsWith("Take out: Add a menu"),
+      "the take-out on GitHub",
+      () => hub.log(),
+    );
+    expect(`${await hub.onGitHub("index.html")}\n`).toBe(PAGE);
+
+    // The same line on both sides: one question in the Inbox, and the answer counts.
+    writeFileSync(join(w.folder, "about.html"), "about Ada\n");
+    await hub.boDoes({ "about.html": "about us\n" });
+    expect((await now()).inStep?.asked).toEqual(["about.html"]);
+    const card = (await client.inbox(rt?.human.id ?? "")).requests.find((i) =>
+      i.title?.includes("about.html"),
+    );
+    expect(card).toMatchObject({ title: expect.stringContaining('Which "about.html" counts?') });
+    await client.answerRequest(card?.id ?? "", {
+      version: card?.version ?? 0,
+      answer: "Keep the folder's",
+    });
+    await eventually(
+      async () => (await hub.onGitHub("about.html")) === "about Ada",
+      "Ada's version on GitHub",
+      () => hub.log(),
+    );
+
+    const run = (name: string) =>
+      client.executeCommands({
+        commands: [{ name, params: { project: project.id } }],
+        wordsUsed: name,
+        source: "ui",
+        projectId: project.id,
+        confirm: "tap",
+      });
+    expect(await run("repo.unlink")).toMatchObject({
+      status: "done",
+      sentence: expect.stringContaining('"Laden" works in its folder alone'),
+    });
+    expect((await client.project(project.id)).inStep ?? null).toBeNull();
+    const [row] = await client.changes({ projectId: project.id });
+    expect(row?.undoable).toBe(true);
+    await client.undoChange(row?.id ?? "");
+    expect((await now()).inStep).toMatchObject({ state: "in_step" });
+    expect((await client.project(project.id)).inStep?.at).toBeTruthy();
+  }, 120_000);
+
+  it("a project in Ada's folder is connected to a repository that exists, and to a new one (ADR 0135)", async () => {
+    const hub = await shopOnGitHub({});
+    const w = await world(hub.host);
+    const client = await w.start();
+    const project = await client.createProject({ name: "Laden", goal: "x", repos: [w.folder] });
+    const link = (repository: string) =>
+      client.executeCommands({
+        commands: [{ name: "repo.link", params: { project: project.id, repository } }],
+        wordsUsed: "Connect to GitHub",
+        source: "ui",
+        projectId: project.id,
+        confirm: "tap",
+      });
+    expect(await link("C:\\shop")).toMatchObject({
+      status: "refused",
+      reason: expect.stringContaining("is not a GitHub repository"),
+    });
+    expect(await link("ada/shop")).toMatchObject({
+      status: "done",
+      sentence: 'The folder of "Laden" and ada/shop on GitHub are kept in step.',
+    });
+    await client.bringInStep(project.id);
+    expect(`${await hub.onGitHub("index.html")}\n`).toBe(PAGE);
+    expect(await link("ada/other")).toMatchObject({
+      status: "refused",
+      reason: 'The folder of "Laden" is already kept in step with ada/shop.',
+    });
   }, 120_000);
 
   it("taking out a task whose line a later one changed: the question says what stays and why, nothing is left beside the page, and once the later one is out the rest goes too", async () => {

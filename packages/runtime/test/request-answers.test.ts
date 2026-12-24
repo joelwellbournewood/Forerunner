@@ -11,6 +11,7 @@ import {
 } from "@forerunner/critic";
 import { describe, expect, it } from "vitest";
 import { EXTENSION_APPROVAL_OPTIONS } from "../src/extensions/approvals.ts";
+import { IN_STEP_KEYS } from "../src/loop/in-step-words.ts";
 import { MERGE_LEFT_OPEN_KEY, MERGE_LEFT_OPEN_OPTIONS } from "../src/loop/merge.ts";
 import { MODEL_WATCH_REQUEST_PREFIX } from "../src/models/watch.ts";
 import { SPECIALIST_KEY_PREFIX } from "../src/registry/approval.ts";
@@ -57,6 +58,8 @@ describe("acceptsAnswer: what a card can act on (U-034)", () => {
       SESSION_REVIEW_KEY,
       // d1109-selftasks-run: the agent's suggested task changes (ADR 0119).
       TASK_PROPOSAL_KEY,
+      // ADR 0135: a folder and GitHub kept in step.
+      ...IN_STEP_KEYS,
     ]);
   });
 
