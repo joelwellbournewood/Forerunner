@@ -3782,7 +3782,7 @@ export class LoopTaskExecutor implements TaskExecutor {
 
 /** What a subscription's run is told of its commands (its brief's rules). */
 export const SDK_COMMANDS_LINE =
-  'Commands: run them with the run_command tool (an argv array, no shell, for example ["node","--test"]); it runs in a Linux container that holds this project\'s folder. Bash and PowerShell are not offered and nobody can switch them on for you: never ask for them.';
+  'Commands: run them with the run_command tool (an argv array, no shell, for example ["node","--test"]); it runs in a Linux container that shows this project\'s folder as /work. Your file tools (Read, Write, Edit, Glob) use the folder\'s own path, never /work. Bash and PowerShell are not offered and nobody can switch them on for you: never ask for them.';
 export const SDK_NO_COMMANDS_LINE =
   "Commands: none can run here, and the person cannot switch them on for this task: never ask for Bash, PowerShell or any other tool. Check by reading the files, and say in your report which checks you made by reading and which could not run.";
 

@@ -19,6 +19,9 @@ Problems and their status, released or not, are tracked in
 - **Commands on a Claude subscription**: a task's tests and checks run in Docker there too while it is
   ready. Without Docker the plan asks for nothing that needs a command, and no agent asks you to
   allow one (U-125, ADR 0133).
+- **Pages opened in your own Edge or Chrome**: a review opens a finished page at computer and phone
+  width on every computer that has one of them, says whether it fits, and does so for a task that
+  only checks a page (U-126, ADR 0134).
 - **Agents work in a folder of yours**: link a project to a folder on this computer and the work
   appears right there, with nothing of Forerunner's left in it and git of your own untouched. What
   you change while a task runs stays yours. **Take this work out** and **Put it back** undo and
