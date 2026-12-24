@@ -1919,6 +1919,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   that could not succeed. About $0.50 went on it.
 - **Fix ([ADR 0133](../decisions/0133-a-subscriptions-commands-run-in-docker.md)):** on a subscription commands
   run in Docker while it is ready. Without it nothing is planned that needs one, and no agent asks for a shell.
+  An independent review found that a failing command's result reached neither the critic nor the secret scan,
+  that Docker started after the app was not seen, and that "commands: the API key" no longer held; all
+  fixed with a test. Tried with the real Claude and a real Docker: its test failed, it corrected the code, the
+  test passed, and both results stand in the record ($0.11).
 - **Check in the app:** with Docker running and your subscription first, make a project in a new folder: "A
   one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
   PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
