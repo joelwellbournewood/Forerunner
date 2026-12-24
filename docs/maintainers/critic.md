@@ -102,7 +102,7 @@ Verification (ADR 0104, `types.ts`):
 - **Tried.** `evidence.tried` (`TriedEvidence[]`: `kind` (ADR 0110: "page", "command" or
   "server"; absent on an older record, a page), what, target, ok, blocking, output, screenshots,
   `pageFiles`, `causedByTask`) is rendered under "Tried as a person would use it (by the runtime:
-  verified)" with `TRIED_TRUST_LINE` (it settles how a page looks, ADR 0134; a page opened, a command run with sample input, a server
+  verified)" with `TRIED_TRUST_LINE` (with `PAGE_TRIED_LINE` when a page was opened, ADR 0134: what that settles; a page opened, a command run with sample input, a server
   started and its routes called; judge the output against the criteria). A try that is not ok is a finding `Tried <page>: <first problem>`:
   high when `blocking` (the page did not open or threw an error), low otherwise (a linked file
   that did not load: the critic weighs it against the brief). `causedByTask: false` (the runtime

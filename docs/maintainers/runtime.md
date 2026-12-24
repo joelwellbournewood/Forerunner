@@ -3666,9 +3666,9 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
 - **Read access.** `readTools` (default: the runtime's `read_file` and `list_dir`) and the
   folder's file list (`projectFileList`, at most 200) go to the review; the critic's token
   confines them to the task's folder.
-- **Try it.** Where the change has no page, the pages the task is about are opened (`pagesNamed`, ADR 0134:
+- **Try it.** The pages the task is about are opened with the changed ones (`pagesOfTask`, ADR 0134:
   the ones its text names, else `index.html` when it speaks of how a page looks); such a task's brief carries
-  `PAGE_VIEW_LINE`, the planning request `PAGE_VIEW_RULE`, and a page no browser could open adds
+  `PAGE_VIEW_LINE`, the planning request `PAGE_VIEW_RULE`, and a look at a page nothing opened adds
   `PAGE_NOT_OPENED_LINE` to the evidence; tests: `page-view.test.ts`, `verification.test.ts`.
   `tryIt.tryPages` opens the pages the change made or styled (`pagesToTry`: at most
   three HTML pages, else `index.html` when a stylesheet or script changed) and the result is

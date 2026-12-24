@@ -61,7 +61,7 @@ else Playwright's pinned revision, else any `chromium-*` or `chromium_headless_s
 `PLAYWRIGHT_BROWSERS_PATH` (or Playwright's per-OS cache directory), newest first. `playwright
 install` is never run; a missing browser is `ForerunnerError("unavailable")` with the reason,
 and the integration test skips visibly with it. The critic's page try looks further
-(`resolveTryBrowser`, ADR 0134): the person's own Edge, Chrome or Chromium at its usual place
+(`tryBrowsers`, ADR 0134; the next one when one does not start): the person's own Edge, Chrome or Chromium at its usual place
 (`installedBrowserPaths`); agents' browsing does not.
 
 `HARDENING_ARGS` ends with one `--disable-features=` flag that carries
@@ -291,13 +291,13 @@ the manager and the presence switch; `rt.capabilities.refresh()` re-reads everyt
 
 `tryPages({ root, pages, outDir, filePrefix?, widths?, timeoutMs?, signal?, env? })` is the
 critic's try of a page a task made, not an agent tool: a fresh headless Chromium (found with
-`resolveTryBrowser`, never an agent's or the person's profile, never `playwright install`) opens each
+`tryBrowsers`, never an agent's or the person's profile, never `playwright install`) opens each
 page from a loopback server (`127.0.0.1`, a random port) that serves the task's folder read-only
 and nothing else (no dot files, nothing outside the folder; a missing file is a 404 with a body,
 so Chromium reports the status). Every other request is aborted (`blockedbyclient`): the network
 is off. At each width (1280 and 390 by default) it records whether the page opened, its title,
 the visible text (500 characters), linked files of the folder that did not load, uncaught
-errors, console errors (load failures excepted), whether the page fits or scrolls sideways (and a
+errors, console errors (load failures excepted), whether the page fits, scrolls sideways or is cut off (and a
 missing viewport tag; facts, not problems, ADR 0134) and a screenshot (`<page>-<width>.png` in
 `outDir`). The result (`PageTry`) has the shape of the critic's `TriedEvidence`: `ok` when
 nothing went wrong, `blocking` when the page did not open or threw an error that no blocked

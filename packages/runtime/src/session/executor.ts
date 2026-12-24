@@ -1657,10 +1657,14 @@ export class LoopTaskExecutor implements TaskExecutor {
       !!this.deps.sandbox &&
       (await this.sdkDeps().sandboxCommands?.()) === true;
     if (wantsCommands) webLines.push(servedCommands ? SDK_COMMANDS_LINE : SDK_NO_COMMANDS_LINE);
-    // ADR 0134: with host commands on, the person's own browser may be there.
+    // ADR 0134: with host commands on the person's own browser may be there, and a specialist
+    // of the loop driver may have the browser tools.
     const taskText = [task.title, task.outcome, ...task.acceptance_criteria].join("\n");
-    if (speaksOfPageView(taskText) && !(choice.driver === "sdk" && this.sdkDeps().hostCommands))
-      webLines.push(PAGE_VIEW_LINE);
+    const mayBrowse =
+      choice.driver === "sdk"
+        ? !!this.sdkDeps().hostCommands
+        : spec.allowedTools.some((t) => t.startsWith("browser_"));
+    if (speaksOfPageView(taskText) && !mayBrowse) webLines.push(PAGE_VIEW_LINE);
     // U-022: every specialist on the loop driver may ask the person (`ask_person`, when the
     // composition registered it); the SDK path has no bridge for the runtime's own tools, so
     // there the brief asks for a "Questions for the person:" list instead.

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "@forerunner/platform";
 import { afterAll, describe, expect, it } from "vitest";
-import { pagesNamed, speaksOfPageView } from "../src/loop/try-it.ts";
+import { pagesNamed, pagesOfTask, speaksOfPageView } from "../src/loop/try-it.ts";
 import { removeHomes } from "./helpers.ts";
 
 /**
@@ -33,14 +33,46 @@ describe("the pages a task is about though it changed none", () => {
     ]);
   });
 
+  it("names with a space (quoted) and with letters of any language", () => {
+    const root = folder("my page.html", "über-uns.html", "page.html", "ber-uns.html");
+    expect(pagesNamed('Check "my page.html"', root)).toEqual(["my page.html", "page.html"]);
+    expect(pagesNamed("Check über-uns.html", root)).toEqual(["über-uns.html"]);
+    const t0 = Date.now();
+    pagesNamed("a.".repeat(50_000), root);
+    expect(Date.now() - t0).toBeLessThan(2_000);
+  });
+
   it("index.html when it speaks of how a page looks; none for other work", () => {
     const root = folder("index.html");
-    expect(pagesNamed("Check the page against the notes and at phone width", root)).toEqual([
+    for (const text of [
+      "Check the page against the notes and at phone width",
+      "No sideways scrolling at 360 px",
+      "It fits a 390-pixel window",
+      "The site is easy to read on a smartphone",
+      "The page's layout holds when it is narrow",
+    ])
+      expect(pagesOfTask(text, ["report.md"], root), text).toEqual(["index.html"]);
+    expect(pagesOfTask("Check the page at phone width", [], folder("notes.txt"))).toEqual([]);
+    for (const text of [
+      "Write the README",
+      "Collect phonetic spellings",
+      "Collect the phone numbers of suppliers",
+      "Add phone field validation to the page",
+      "Rendering the invoice PDF",
+    ])
+      expect(speaksOfPageView(text), text).toBe(false);
+  });
+
+  it("the page a task is about, also when the task writes or changes another one", () => {
+    const root = folder("index.html", "report.html", "about.html");
+    expect(pagesOfTask("Check the page at phone width", ["report.html"], root)).toEqual([
       "index.html",
+      "report.html",
     ]);
-    expect(pagesNamed("No sideways scrolling at 360 px", root)).toEqual(["index.html"]);
-    expect(pagesNamed("Write the README", root)).toEqual([]);
-    expect(pagesNamed("Check the page at phone width", folder("notes.txt"))).toEqual([]);
-    expect(speaksOfPageView("Collect phonetic spellings")).toBe(false);
+    expect(pagesOfTask("index.html links to the new page", ["about.html"], root)).toEqual([
+      "index.html",
+      "about.html",
+    ]);
+    expect(pagesOfTask("Write the page on us", ["about.html"], root)).toEqual(["about.html"]);
   });
 });

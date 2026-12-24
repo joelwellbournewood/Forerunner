@@ -205,8 +205,15 @@ export const TRIED_TRUST_LINE =
   "task's sandbox, network off); this is verified evidence, not a claim of the worker. Judge " +
   "the output against the acceptance criteria. A problem here (a file that did not load, an " +
   "error on the page, a command that failed, a route that answered with an error) means the " +
-  "work does not work yet. A criterion on how a page looks or fits a screen is settled by this, " +
-  "also where the worker was asked to render it: the worker has no browser.";
+  "work does not work yet.";
+
+/** The line under it when a page was opened (ADR 0134): what the try settles and what not. */
+export const PAGE_TRIED_LINE =
+  "For the pages opened here, whether they open, their errors, the text seen and whether they " +
+  "scroll sideways at these widths are measured: a criterion on that is settled, also where the " +
+  "worker was asked to render the page. You do not see the picture: judge anything else about " +
+  "how a page looks (what covers what, order, size, contrast) from its files, and never send the " +
+  "work back only because nobody rendered it.";
 
 /** The line above the project's files the critic may read (ADR 0104). */
 export const PROJECT_FILES_LINE =
@@ -410,7 +417,7 @@ export function renderEvidence(
   if (e.tried?.length) {
     section(
       EVIDENCE_SECTIONS.tried,
-      `${TRIED_TRUST_LINE}\n${e.tried
+      `${TRIED_TRUST_LINE}${e.tried.some((t) => (t.kind ?? "page") === "page") ? ` ${PAGE_TRIED_LINE}` : ""}\n${e.tried
         .map(
           (t) =>
             `- [${t.ok ? "worked" : "PROBLEM"}] ${t.what}` +

@@ -21,20 +21,24 @@ page was ever opened, while the review said that no Edge or Chrome was found.
 ## Decision
 
 1. A page is opened in Playwright's browser when there is one, else in the person's own Edge, Chrome or
-   Chromium at its usual place, with an empty profile, the network off and its own sandbox, as before.
-2. A review whose task changed no page opens the pages its text names, else `index.html` where the text
-   speaks of how a page looks (a phone, a screen, pixels).
-3. The try says at each width whether the page fits or scrolls sideways, and whether the viewport tag is
-   missing. These are facts for the critic, not problems by themselves: a wide table may be meant.
+   Chromium at its usual place, with an empty profile, the network off and its own sandbox, as before. One
+   that does not start (a company rule) is followed by the next; the one that started is first next time.
+2. A review opens the pages the task's text names and those it changed; where the text speaks of how a page
+   looks (a phone, a screen, pixels) and names none, `index.html` too. At most three.
+3. The try says at each width whether the page fits, scrolls sideways or has content cut off at the side,
+   and whether the viewport tag is missing. These are facts for the critic, not problems by themselves: a
+   wide table or a closed side menu may be meant.
 4. The planner is told that the app does this and asks no specialist for a picture or a browser; a worker
    whose task speaks of how a page looks is told never to install one or ask for one; the critic, that the
-   try settles such a criterion.
-5. Where no browser opens the page, the critic judges from the files and does not send work back only
-   because nobody rendered it.
+   try settles what it measured (opens, errors, text, scrolling) and nothing else: it does not see the
+   picture, so what covers what is judged from the files.
+5. Where no page was opened (no browser, or a page only a server draws), the critic judges from the files
+   and does not send work back only because nobody rendered it.
 
 ## Consequences
 
 - "Reviewed and tried" now appears on ordinary computers, with the pictures.
+- Showing the critic the picture itself would settle more and cost more per review; not done here.
 - A review that opens a page takes a few seconds longer.
 
 ## Alternatives

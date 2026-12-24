@@ -113,8 +113,8 @@ import { linkedFolderOf } from "./project-folder.ts";
 import {
   MAX_PAGES_TRIED,
   PAGE_NOT_OPENED_LINE,
-  pagesNamed,
-  pagesToTry,
+  pagesOfTask,
+  speaksOfPageView,
   type TryItPort,
 } from "./try-it.ts";
 import { planTries, TRY_FOLDER, type TryPlan } from "./try-plan.ts";
@@ -775,16 +775,15 @@ export class CriticLoop implements CriticPort {
         : [],
     );
     // ADR 0134: a task that checks a page changes only its report; the page it is about is opened.
-    const changedPages = pagesToTry(changedFiles, root);
     const asked = [task.title, task.outcome, ...task.acceptance_criteria].join("\n");
     const pages = this.deps.tryIt
-      ? [
-          ...new Set([...again, ...(changedPages.length ? changedPages : pagesNamed(asked, root))]),
-        ].slice(0, MAX_PAGES_TRIED)
+      ? [...new Set([...again, ...pagesOfTask(asked, changedFiles, root)])].slice(
+          0,
+          MAX_PAGES_TRIED,
+        )
       : [];
     const notOpened = (why: string) => {
       evidence.notChecked?.push(`${pagesWords(pages)} not tried: ${why}`);
-      evidence.artifacts = [...(evidence.artifacts ?? []), PAGE_NOT_OPENED_LINE];
     };
     if (pages.length && root && this.deps.tryIt) {
       try {
@@ -804,6 +803,9 @@ export class CriticLoop implements CriticPort {
         notOpened(errorMessage(e).split("\n")[0]?.slice(0, 200) ?? "");
       }
     }
+    // Also where the project has no page a browser can open as it is (a server draws it).
+    if (!evidence.tried?.length && (pages.length || speaksOfPageView(asked)))
+      evidence.artifacts = [...(evidence.artifacts ?? []), PAGE_NOT_OPENED_LINE];
     // A review stopped while its page was opened (a Cancel in the first moment of "Being
     // reviewed", Stop now, Quit; L-8) goes no further: no lease, no checks, no critic run.
     if (req.signal?.aborted)

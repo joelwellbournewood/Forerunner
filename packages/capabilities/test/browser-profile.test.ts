@@ -15,8 +15,8 @@ import {
   launchAgentBrowser,
   PLAYWRIGHT_DISABLED_FEATURES,
   resolveChromiumExecutable,
-  resolveTryBrowser,
   sandboxRefusalOf,
+  tryBrowsers,
 } from "../src/browser/profile.ts";
 import { navigationInterruptedRetry } from "../src/browser/session.ts";
 
@@ -330,25 +330,17 @@ describe("the browser that opens a task's pages in its review (ADR 0134)", () =>
     );
   });
 
-  it("an executable the person named wins, also when it is not there", () => {
-    const named = resolveTryBrowser({ [BROWSER_EXECUTABLE_ENV]: join(nothing, "x") }, () => true);
-    expect(named.ok).toBe(false);
+  it("an executable the person named is the only one, also when it is not there", () => {
+    const env = { [BROWSER_EXECUTABLE_ENV]: join(nothing, "x") };
+    expect(tryBrowsers(env, () => true)).toEqual([]);
   });
 
-  it("without Playwright's own, the installed one is used; without any, none", () => {
-    const pinned = resolveChromiumExecutable({ PLAYWRIGHT_BROWSERS_PATH: nothing });
+  it("Playwright's own first where there is one, then every installed one, in order", () => {
     const env = { PLAYWRIGHT_BROWSERS_PATH: nothing };
-    const chrome = resolveTryBrowser(env, (x) => x === "/usr/bin/google-chrome", "linux");
-    // Where this computer has the revision Playwright pins, that one is taken.
-    expect(chrome).toEqual(
-      pinned.ok
-        ? pinned
-        : {
-            ok: true,
-            executablePath: "/usr/bin/google-chrome",
-            reason: "installed: /usr/bin/google-chrome",
-          },
-    );
-    expect(resolveTryBrowser(env, () => false).ok).toBe(pinned.ok);
+    const own = resolveChromiumExecutable(env).ok ? 1 : 0;
+    const there = ["/usr/bin/google-chrome", "/usr/bin/chromium"];
+    const found = tryBrowsers(env, (x) => there.includes(x), "linux");
+    expect(found.slice(own).map((b) => b.executablePath)).toEqual(there);
+    expect(tryBrowsers(env, () => false)).toHaveLength(own);
   });
 });

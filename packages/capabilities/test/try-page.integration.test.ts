@@ -69,6 +69,34 @@ describe.skipIf(!ready.ok)(`tryPages in a real browser (${ready.reason})`, () =>
     expect(existsSync(join(out, "index-390.png"))).toBe(true);
   }, 60_000);
 
+  it("content a person cannot scroll to is said to be cut off, not to scroll (ADR 0134)", async () => {
+    const page = (css: string, body: string) =>
+      `<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>T</title><style>${css}</style></head><body>${body}</body></html>`;
+    const wide = '<div style="width:700px">Wide</div>';
+    const files = {
+      "body.html": page("body{overflow-x:hidden}", wide),
+      "both.html": page("html,body{overflow-x:hidden}", wide),
+      "menu.html": page(
+        "body{overflow-x:hidden} nav{position:absolute;left:100%;width:250px}",
+        "<nav>Menu</nav><p>Hello</p>",
+      ),
+      "box.html": page("", `<main id="m" style="overflow:hidden">${wide}</main>`),
+      "inner.html": page("html{overflow-x:hidden} body{overflow-x:auto}", wide),
+    };
+    const { root, out } = folder(files);
+    dirs.push(out);
+    const r = await tryPages({ root, pages: Object.keys(files), outDir: out, widths: [390] });
+    if (!("tried" in r)) throw new Error(r.unavailable);
+    const [body, both, menu, box, inner] = r.tried.map((t) => t.output);
+    for (const o of [body, both, menu])
+      expect(o).toMatch(
+        /390 pixels wide: nothing scrolls sideways, but content reaches \d+ pixels/,
+      );
+    expect(box).toContain("the page fits, nothing scrolls sideways; <main#m> is ");
+    expect(box).toContain("cuts off its content of 700");
+    expect(inner).toMatch(/390 pixels wide: the page is \d+ pixels wide and scrolls sideways/);
+  }, 90_000);
+
   it("says at each width whether the page fits or scrolls sideways, and a missing viewport tag (ADR 0134)", async () => {
     const { root, out } = folder({
       "index.html":

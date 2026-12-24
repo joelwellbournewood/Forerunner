@@ -1,6 +1,11 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { NO_ACTION_GIVEN, SUBMIT_REVIEW_TOOL, type VerificationRecord } from "@forerunner/critic";
+import {
+  NO_ACTION_GIVEN,
+  PAGE_TRIED_LINE,
+  SUBMIT_REVIEW_TOOL,
+  type VerificationRecord,
+} from "@forerunner/critic";
 import { join, run } from "@forerunner/platform";
 import { toolReply } from "@forerunner/testenv";
 import { afterAll, describe, expect, it } from "vitest";
@@ -374,10 +379,32 @@ describe("verification: nothing is Done without the right check", () => {
       ],
     });
     expect(seen).toContain("390 pixels wide: the page fits, nothing scrolls sideways");
-    expect(seen).toContain("the worker has no browser");
+    expect(seen).toContain(PAGE_TRIED_LINE);
+    expect(seen).not.toContain(PAGE_NOT_OPENED_LINE);
     const none = await run({ unavailable: "no Chromium, Edge or Chrome was found" });
     expect(none).toContain(PAGE_NOT_OPENED_LINE);
+    expect(none).not.toContain(PAGE_TRIED_LINE);
     expect(asked).toEqual([["index.html"], ["index.html"]]);
+  });
+
+  it("a page only a server draws is not opened, and the critic is not told that its look is settled (ADR 0134)", async () => {
+    const root = taskFolder({ "app.py": "print('x')" });
+    const w = await loopWorld({
+      replies: [submitReply({ grade: 90 }), closingReply()],
+      critic: {
+        tryIt: {
+          tryPages: async () => {
+            throw new Error("no page to open");
+          },
+        },
+      },
+    });
+    await w.addTask("The page fits a phone screen");
+    await w.start(w.runner(doneExecutor(w, { worktree: root, changedFiles: ["app.py"] })));
+    const sent = JSON.stringify(reviewCalls(w)[0]?.request.messages);
+    await w.close();
+    expect(sent).toContain(PAGE_NOT_OPENED_LINE);
+    expect(sent).not.toContain(PAGE_TRIED_LINE);
   });
 
   it("a page that throws when it is opened is sent back whatever the model said; without a browser the review says the page was not tried", async () => {

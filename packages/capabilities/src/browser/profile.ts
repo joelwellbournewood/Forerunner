@@ -184,18 +184,24 @@ export function installedBrowserPaths(
 }
 
 /**
- * The browser that opens a task's pages in its review: the one Playwright knows, else the
- * person's own Edge, Chrome or Chromium, always with an empty profile of its own.
+ * The browsers that may open a task's pages in its review, in the order they are started: the one
+ * Playwright knows, then the person's own Edge, Chrome or Chromium, always with an empty profile
+ * of its own. The next one is for a browser that does not start (a company rule on Edge). Empty
+ * when there is none; an executable the person named is the only one.
  */
-export function resolveTryBrowser(
+export function tryBrowsers(
   env: NodeJS.ProcessEnv = process.env,
   exists: (path: string) => boolean = existsSync,
   platform?: ReturnType<typeof currentPlatform>,
-): ChromiumProbe {
+): ChromiumProbe[] {
   const known = resolveChromiumExecutable(env);
-  if (known.ok || env[BROWSER_EXECUTABLE_ENV]) return known;
-  const found = installedBrowserPaths(env, platform).find((p) => exists(p));
-  return found ? { ok: true, executablePath: found, reason: `installed: ${found}` } : known;
+  if (env[BROWSER_EXECUTABLE_ENV]) return known.ok ? [known] : [];
+  return [
+    ...(known.ok ? [known] : []),
+    ...installedBrowserPaths(env, platform)
+      .filter((p) => exists(p))
+      .map((p) => ({ ok: true, executablePath: p, reason: `installed: ${p}` })),
+  ];
 }
 
 export interface LaunchProfileOptions {
