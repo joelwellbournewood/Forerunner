@@ -499,7 +499,7 @@ faults (W7), the full Windows check) starts once the owner has tried Part 1.
 - The timeline's **screen** is built as in the mock-up the owner was
   given a link to; they have not said yet whether it is right, so it may still change.
 - The owner asked to be asked again when real-Claude testing of Part 1 reaches USD 25; it stood at about
-  USD 15.5 on 2026-12-24.
+  USD 15.8 on 2026-12-24.
 - Left for Part 2. W4b: Home shows a second person's project of a shared store that Chat does not read.
   W7: "add a task for later: ..." keeps "For later:" in the title; an agent is told of a decision record it
   cannot open (it is kept in the app, not in the folder); a question's **Cancel task** names "the plan's other

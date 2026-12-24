@@ -1936,7 +1936,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   but only pages the task changed; and it never looked for Edge or Chrome, though the review said that none was found.
 - **Fix ([ADR 0134](../decisions/0134-the-apps-own-browser-settles-how-a-page-looks.md)):** the review opens the page
   a checking task is about, in the person's own Edge or Chrome, and says whether it fits; planner, agents and critic
-  know it. The same project then finished in under two minutes, both tasks accepted, no question, $0.41. **Take this
+  know it. The same project then finished in under two minutes, both tasks accepted, no question, $0.41 (after the review's
+  points: under one minute, $0.22). **Take this
   work out** and **Put it back** gave the page back unchanged and kept a line added to the notes meanwhile.
 - **Check in the app:** the project of U-125. Open a done task: it says "Reviewed and tried" and shows the page at
   computer and phone width.
