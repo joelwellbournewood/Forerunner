@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { daemonUrl, nextChatTurn, recordedCalls, resetDaemon } from "./helpers.ts";
+import {
+  daemonUrl,
+  liveStream,
+  nextChatTurn,
+  recordedCalls,
+  resetDaemon,
+  stopService,
+} from "./helpers.ts";
 
 test.beforeEach(async ({ request }) => resetDaemon(request));
 
@@ -114,12 +121,12 @@ test("Talk opens on the newest line, and the message field stays in the window w
   await expect(talk.getByTestId("conversation-agent").last()).toBeInViewport();
   await expect(talk.getByTestId("conversation-human").first()).not.toBeInViewport();
 
+  const live = liveStream(page);
   await page.goto("/projects/proj_atlas/chat");
   const input = page.getByTestId("chat-input");
   await expect(input).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId("chat-agent").last()).toBeInViewport();
-  await page.route(`${daemonUrl()}/**`, (route) => route.abort("connectionrefused"));
-  await request.post(`${daemonUrl()}/__test/end-streams`, { headers });
+  await stopService(page, request, live);
   await expect(page.getByTestId("not-connected")).toBeVisible({ timeout: 10_000 });
   await expect(input).toBeInViewport({ ratio: 1 });
   await input.fill("what is left?");

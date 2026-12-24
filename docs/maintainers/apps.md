@@ -389,7 +389,7 @@ stream opening again, calls `onUp`. A probe that answers leaves the browser's ow
 it (one probe at a time). Tests: shell.test.tsx "w8j-carried-rest, wave 8: the connection pill
 follows the live stream" (a stream lost with the daemon down reads "not connected" and one
 /health read; with the daemon up, "connecting" then "connected" when the stream opens), and the
-browser test e2e/connection.spec.ts (it waits for its own window's `/events` response and for
+browser test e2e/connection.spec.ts (`stopService` in e2e/helpers.ts, which chat.spec.ts uses too: it waits for its own window's `/events` response and for
 the fake to count an open stream; the fake's `POST /__test/end-streams` then ends the open
 streams as a stopped daemon's process does while `page.route` refuses every request: "not
 connected" within 4 s, "connected" within 12 s of the service answering). The fake counts and
