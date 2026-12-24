@@ -16,6 +16,10 @@ Problems and their status, released or not, are tracked in
 
 ### Added
 
+- **A folder and GitHub together**: a project can be in a folder on this computer and in a GitHub
+  repository, and both are kept the same. Accepted work and what you save go to GitHub by themselves,
+  what is new there comes into the folder, and when both changed the same lines you choose. **Connect to
+  GitHub** does it for a project in a folder (U-127, ADR 0135).
 - **Commands on a Claude subscription**: a task's tests and checks run in Docker there too while it is
   ready. Without Docker the plan asks for nothing that needs a command, and no agent asks you to
   allow one (U-125, ADR 0133).

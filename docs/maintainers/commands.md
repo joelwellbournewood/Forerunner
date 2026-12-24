@@ -779,6 +779,14 @@ back until an agent has read it. Words the chat's model wrote are kept as the ag
   `tookOverNoPullRequestSentence` ('Took over o/kite from "Kite club" here, but the docs pull
   request that names this project could not be opened, so GitHub still names "Kite club".',
   C2-left-11).
+- **`repo.link` and `repo.unlink`** (`commands/repo.ts`, ADR 0135): keep the project's own folder in step with a
+  GitHub repository that exists, and stop it. `repo.link` is medium risk and read back in chat; its port
+  (`ports.folderGitHub.check`) refuses a project without a folder, one that has a repository, and a repository
+  another project uses. Both are undone by putting `project.repos` back; nothing is ever deleted on a side.
+  `repo.create` on such a project creates the repository, makes it the second link and leaves the first
+  commit to the round (`RepoPreview.ownFolder`). `project.create` takes the links in any order and keeps
+  what `repositoryUse.check` answers. Tests: `apps/ui/test/real-daemon-folder.test.ts`,
+  `packages/runtime/test/repo-create.test.ts`.
 - **Names**: a command name may join two words with an underscore inside a dotted part
   (`NAME_RE`, `repo.take_over`; tool name `repo_take_over`).
 

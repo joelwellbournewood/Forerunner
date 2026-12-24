@@ -68,4 +68,4 @@ GitHub may have moved because someone else works there too.
   says so.
 - **Take this work out** in the folder reaches GitHub with the next round, as a new commit.
 - A file with keys that is already on GitHub is not removed from there.
-- Two people with a folder each meet only on GitHub; announcing tasks to each other is ADR 0137's.
+- Two people with a folder each meet only on GitHub; announcing tasks to each other is a decision of its own, not taken yet.

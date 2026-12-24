@@ -678,6 +678,14 @@ with their milestone.
   paused task keeps its work and continues from it". `GitOps` gained `commitAll(message, { allowEmpty })`, `hasCommits`, `stageAll`, `stagedFiles`
   and `setRemote` for it and for the repository creation; `createRepo` takes `autoInit` (default
   true, the host's README commit; false: an empty repository for a first push).
+- **A folder kept in step with GitHub** ([ADR 0135](../decisions/0135-folder-and-github-in-step.md)). `FolderInStep`
+  (`githost/folder-in-step.ts`) extends `FolderWork`: `round` reads the folder and the branch, compares each file
+  with the two trees kept from the last agreement (`refs/forerunner/in-step/folder` and `.../github`), moves
+  what only one side changed, merges what both changed on different lines, and answers the conflicts. Files go
+  into the folder only through `FolderWork`'s `move`; a commit goes up with a plain push, never forced, and
+  a refused one starts the round again. It asks nobody and knows no words: `FolderGitHub` in the
+  runtime does. `PrTaskExecutor.withFolderInStep` holds the folder for it (null when a task works there), and
+  `beforeFolderRun` is called before a task takes the folder. Tests: `folder-in-step.test.ts`.
 - **A pull request's preview and taking merged work out** (merged-actions, the owner's decisions
   of 2026-11-02 "pr_preview" and "merging"). `GitOps.fetchRef(ref)` fetches one ref of the
   remote (GitHub's `refs/pull/<n>/head` for a pull request whose branch is gone; false when the

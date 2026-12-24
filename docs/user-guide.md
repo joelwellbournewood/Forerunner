@@ -911,9 +911,9 @@ running, or GitHub not answering) it is left to you with a card that says which.
 waits for you always says why.
 
 **A project in a folder of yours.** In New project press **Choose folder...**, or type the folder's
-full path under **Folder or GitHub repository** (such as `C:\Users\you\Documents\Bookshop`), and the
-agents work right in that folder: you see their changes there as they make them, and nothing goes to
-GitHub. The plan is made with what is already in the folder, so notes you keep there are read too. A file
+full path under **Folder on this computer** (such as `C:\Users\you\Documents\Bookshop`), and the
+agents work right in that folder: you see their changes there as they make them. Nothing goes to
+GitHub unless you connect the folder to a repository (below). The plan is made with what is already in the folder, so notes you keep there are read too. A file
 whose name says it holds passwords or keys, such as `My passwords.txt`, is not opened for the plan or in Chat; one
 whose name does not say it is read like any other. Still keep passwords out of this folder: an agent at work on
 a task can open any file in it, and the history behind **Take this work out** keeps a copy of every file up to
@@ -944,6 +944,30 @@ a task can open any file in it, and the history behind **Take this work out** ke
   is a file your `.gitignore` names when a command changed it. The task's report names both.
 - The review of a task is told the name of such a file, never what is in it.
 - If the folder is on a drive that is not connected, tasks wait and say so.
+
+**A folder and GitHub together.** Fill in both fields in New project, or press **Connect to GitHub** on
+the page of a project that is in a folder: create a new repository or use one you have. The agents go
+on working in your folder, and Forerunner keeps both the same:
+
+- Work goes to GitHub by itself once it is accepted, as one commit with the task's title. What you
+  save in the folder goes there too, within about a minute. What is new on GitHub (from another computer
+  or another person) comes into the folder before a task starts and about once a minute, never while a
+  task works there. Work that still waits for its review stays in the folder until then.
+- When the same lines of a file changed on both sides, nothing is overwritten. The Inbox shows both
+  versions and asks: **Keep the folder's**, **Keep GitHub's** or **Keep both**. Everything else goes on.
+- Some files stay in the folder: those whose name says they hold a password or a key, everything in a
+  folder named `Local only`, what your `.gitignore` names, links, and files above 50 MB. The Overview
+  lists them with the reason, except what `.gitignore` names. A key you wrote inside an ordinary file
+  is not noticed, so keep keys out of those.
+- Before the first copy you are asked when the repository is public, or when the folder and the
+  repository have nothing in common.
+- When many files are suddenly gone from one side, you are asked whether that was meant before
+  anything is removed on the other.
+- The Overview says when both were last the same and what waits. **Bring in step now** does it at once;
+  **Stop keeping in step** ends it, deletes nothing, and has its Undo under Changes.
+- If GitHub accepts changes only through a pull request, one pull request carries the folder's changes
+  and is merged by itself where the rules allow it. With **You press Merge** it waits for you there.
+- If you use git yourself in that folder, it shows Forerunner's commits only after you pull.
 
 **A project without a repository or a folder** works in its own folder on this computer (where its docs
 are): the agents read and write there, and the critic reviews what each task changed. At the

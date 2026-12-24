@@ -168,11 +168,14 @@ fixtures with both sides and compares key sets so drift fails before a screen do
 
 ### Commands from the UI
 
-The New project dialog's **Folder or GitHub repository** (until ADR 0132 "Repository link") takes a
-GitHub repository or a folder's full path on this computer (the daemon reads it by
-`repositoryOfLink`, U-115), and its hint says both. In the desktop app **Choose folder...**
+The New project dialog has two fields (ADR 0135; one until then): **Folder on this computer** and **GitHub
+repository**. What is filled in goes as `repos`; the daemon tells the two apart and puts the folder first
+(`linksInOrder`), whichever field it was typed in. With both, the folder is kept in step with the
+repository: `InStepSection` on the Overview shows `ProjectCard.inStep` (tests: `test/in-step.test.tsx`,
+`test/real-daemon-folder.test.ts`), and `CreateRepoDialog` is **Connect to GitHub** for a project in a
+folder only (`ownFolderOnly`): `repo.create`, or `repo.link` for a repository that exists. In the desktop app **Choose folder...**
 (`data-testid="choose-folder"`, `folderChooser()` in `components/FolderPath.tsx`, the shell's
-`choose_folder`) opens the system's folder window and puts the chosen path in the field; a browser has
+`choose_folder`) opens the system's folder window and puts the chosen path in the folder field; a browser has
 no such button (tests: `test/home.test.tsx`, `test/shell-commands.test.ts`).
 
 d1109-onerepo-link: the New project dialog (`NewProjectDialog.tsx`) reads a 409 with a link

@@ -16090,5 +16090,22 @@ are kept as a unit case in "an outer limit's start line is whole".
   only code that writes the person's files: change it with care, and read its comment first. The
   refs are listed in `githost/task-refs.ts`. The sentences are
   `daemon/take-out-words.ts`'s. Quit waits for one going on (`finishing: folder`).
+- *In step with GitHub* ([ADR 0135](../decisions/0135-folder-and-github-in-step.md)). `project.repos` is `[folder,
+  repository]`; `syncedRepositoryOf` (`loop/project-folder.ts`) is the second. Every other reader looks at
+  `repos[0]`, so such a project is a folder project everywhere else. `FolderGitHub` (`loop/folder-github.ts`)
+  runs the rounds of `FolderInStep` (capabilities.md): before a task starts (`beforeFolderRun`) and before a plan is drafted
+  (`beforeDraft`), waited for but never in the way; after a task, a review, a take-out or an answer
+  (`soon`); once a minute (`poll`); and on `POST /projects/:id/in-step`. One round per project at a time; no
+  round while a task works in the folder, while Stop all is on, or after `close()`. What it knows is in
+  `<projectsRoot>/<project id>/in-step.json`; another repository starts from nothing. It is written before an
+  answered card is marked, so a crash repeats an answer and never loses one.
+  - *Questions* are Inbox cards with the keys of `loop/in-step-words.ts` (`in_step:conflict`, `in_step:first`,
+    `in_step:many_gone`); a question nobody needs any more is closed. All words are in that file.
+  - *A pull request* (`IN_STEP_BRANCH`) carries the commit when the branch's rules ask for one
+    (`BranchRules.pullRequest`), when GitHub refused a direct commit, or with "You press Merge"; otherwise it is
+    merged through `mergeChecked`, as any other.
+  - *What is shown:* `view(project)` is `ProjectCard.inStep` and Chat's `# Your files`; what was carried is one
+    `folder.in_step` change-log row an hour.
+  - Tests: `packages/runtime/test/folder-github.test.ts`, `apps/ui/test/real-daemon-folder.test.ts`.
 - *The brief.* `OWN_FOLDER_BRIEF_LINES` (`session/executor.ts`). The review checks no standard
   documents in a person's folder.
