@@ -12,7 +12,7 @@ import {
   stripAnsi,
 } from "@forerunner/platform";
 import { type Browser, chromium, type LaunchOptions } from "playwright";
-import { resolveChromiumExecutable, sandboxRefusalOf } from "./profile.ts";
+import { resolveTryBrowser, sandboxRefusalOf } from "./profile.ts";
 
 /**
  * "Try it" for a page (ADR 0104, the owner's decision of 2026-11-01: work a person will use is
@@ -159,7 +159,7 @@ export async function tryPages(opts: TryPagesOptions): Promise<TryPagesOutcome> 
   const owned = !browser;
   let unsandboxed: string | null = null;
   if (!browser) {
-    const probe = resolveChromiumExecutable(opts.env ?? process.env);
+    const probe = resolveTryBrowser(opts.env ?? process.env);
     if (!probe.ok) return { unavailable: "no Chromium, Edge or Chrome was found on this computer" };
     const started = await launchBrowser(opts, probe.executablePath, logger);
     if ("unavailable" in started) return started;
@@ -348,7 +348,7 @@ async function tryOne(
           window: number;
           viewport: boolean;
         } | null;
-        if (fit)
+        if (typeof fit?.page === "number")
           fits.push(
             `${width} pixels wide: ${
               fit.page > fit.window + 1

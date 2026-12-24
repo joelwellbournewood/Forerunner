@@ -148,6 +148,56 @@ export function resolveChromiumExecutable(env: NodeJS.ProcessEnv = process.env):
   };
 }
 
+/**
+ * Where Edge, Chrome or Chromium is when the person installed it (ADR 0134). Until then only
+ * Playwright's own folder was looked at, which an ordinary computer does not have, so no page was
+ * ever opened in a review there while the review said that no Edge or Chrome was found.
+ */
+export function installedBrowserPaths(
+  env: NodeJS.ProcessEnv,
+  platform: ReturnType<typeof currentPlatform> = currentPlatform(),
+): string[] {
+  if (platform === "windows") {
+    const roots = [
+      env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)",
+      env.ProgramFiles ?? "C:\\Program Files",
+      ...(env.LOCALAPPDATA ? [env.LOCALAPPDATA] : []),
+    ];
+    return [
+      ["Microsoft", "Edge", "Application", "msedge.exe"],
+      ["Google", "Chrome", "Application", "chrome.exe"],
+      ["Chromium", "Application", "chrome.exe"],
+    ].flatMap((p) => roots.map((r) => [r, ...p].join("\\")));
+  }
+  if (platform === "macos")
+    return ["Google Chrome", "Microsoft Edge", "Chromium"].map(
+      (n) => `/Applications/${n}.app/Contents/MacOS/${n}`,
+    );
+  return [
+    "google-chrome-stable",
+    "google-chrome",
+    "microsoft-edge-stable",
+    "microsoft-edge",
+    "chromium",
+    "chromium-browser",
+  ].map((n) => `/usr/bin/${n}`);
+}
+
+/**
+ * The browser that opens a task's pages in its review: the one Playwright knows, else the
+ * person's own Edge, Chrome or Chromium, always with an empty profile of its own.
+ */
+export function resolveTryBrowser(
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (path: string) => boolean = existsSync,
+  platform?: ReturnType<typeof currentPlatform>,
+): ChromiumProbe {
+  const known = resolveChromiumExecutable(env);
+  if (known.ok || env[BROWSER_EXECUTABLE_ENV]) return known;
+  const found = installedBrowserPaths(env, platform).find((p) => exists(p));
+  return found ? { ok: true, executablePath: found, reason: `installed: ${found}` } : known;
+}
+
 export interface LaunchProfileOptions {
   agentId: string;
   /** Default true. Headed mode is for a human watching the agent, never the default. */

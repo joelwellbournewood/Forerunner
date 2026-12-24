@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { errorMessage, join } from "@forerunner/platform";
 import { chromium } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
-import { NO_BROWSER_SANDBOX, resolveChromiumExecutable, tryPages } from "../src/browser/index.ts";
+import {
+  installedBrowserPaths,
+  NO_BROWSER_SANDBOX,
+  resolveChromiumExecutable,
+  tryPages,
+} from "../src/browser/index.ts";
 
 /**
  * "Try it" in a real headless Chromium (ADR 0104): a page is opened from its folder as a person
@@ -154,4 +159,21 @@ describe.skipIf(!ready.ok)(`tryPages in a real browser (${ready.reason})`, () =>
       expect("tried" in full && full.tried[0]?.ok).toBe(true);
     }
   }, 60_000);
+});
+
+const installed = installedBrowserPaths(process.env).find((p) => existsSync(p));
+describe.skipIf(!installed)(`the person's own browser (${installed ?? "none installed"})`, () => {
+  it("opens a page at both widths (ADR 0134)", async () => {
+    const { root, out } = folder({
+      "index.html":
+        '<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Mine</title></head><body><p>Hello</p></body></html>',
+    });
+    dirs.push(out);
+    const env = { ...process.env, FORERUNNER_BROWSER_EXECUTABLE: installed };
+    const r = await tryPages({ root, pages: ["index.html"], outDir: out, env });
+    if (!("tried" in r)) throw new Error(r.unavailable);
+    expect(r.tried[0]).toMatchObject({ ok: true });
+    expect(r.tried[0]?.output).toContain("390 pixels wide: the page fits");
+    expect(existsSync(join(out, "index-390.png"))).toBe(true);
+  }, 90_000);
 });
