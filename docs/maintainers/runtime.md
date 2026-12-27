@@ -11898,6 +11898,14 @@ brief's GitHub sections as a separate figure (see the area's report).
 
 ## w8-l4-leftovers-chat (wave 8, 2026-11-29): the model's proposal, the person's notes, Claude Code's environment
 
+- **Planned and done work (ADR 0137).** `StatusBoard.tasksChanged` (after each command, undo and session, through the
+  executor's `onChanged` and the `project` and `session` events) looks at `facts`' `planned` and `done` and writes only when they
+  changed. `stampOwn` keeps in `announcedAt` since when GitHub shows each task; a planned task that starts keeps its time.
+  `readBoard` gives the other's lines `firstAt` from the comment's edit history (`stampedFirst`, planned or working).
+  `linesFor(lines, announcerOf(task))` drops the plans that came later than this install's own; the runner, `heldByOthersWhy` and
+  `facts` all use it. A Done lately line is a `MergedWork` with number 0. A project in a folder kept in step with GitHub counts as on
+  its repository here (`statusRepoOf`), and opens no issue while its person is `alone`. Its marker is written by `FolderGitHub.mark`.
+  Tests: `test/planned-next.test.ts`, `test/folder-github.test.ts`, `apps/ui/test/two-installs-folders.test.ts`.
 - **The fence's folded order (L4i-left-39, `session/task-check.ts`).** An order of a task an
   earlier add of the same reply makes is folded into that add (l4-selftasks-104). Each of its
   waits is now checked as an order of a stored task is: a name that is neither a task of the

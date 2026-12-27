@@ -59,5 +59,7 @@ export function foldAtWork(
 /** '"A"', '"A" and "B"', '"A", "B" and "C"'. */
 export function titlesWords(titles: readonly string[]): string {
   const said = titles.map((t) => `"${t}"`);
-  return said.length < 2 ? (said[0] ?? "") : `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`;
+  return said.length < 2
+    ? (said[0] ?? "")
+    : `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`;
 }

@@ -148,13 +148,17 @@ shared database or server. You meet on GitHub:
    that points to it. *Check in the app:* open the docs pull request from the Overview; it has no
    docs/status.md.
 2. The other links the same repository with **New project** and presses **Work together** (there
-   is no **Take it over** while the first person was active on GitHub in the last 14 days). The
-   press writes nothing to GitHub. *Check in the app:* the Overview says 'Shared on GitHub with
+   is no **Take it over** while the first person was active on GitHub in the last 14 days). Each of
+   you may have the project in a folder of your own as well: fill in both fields, and the files
+   arrive there (2026-12-27). *Check in the app:* the Overview says 'Shared on GitHub with
    another Forerunner: each keeps its own tasks.'
-3. Each of you plans and starts your own work. A task is announced in your Forerunner's comment on
-   the pinned status issue ("Working on now") when it starts; your planner is given what the other
-   Forerunner announced or merged as information and leaves it out, and a task whose files the
-   other announced first is left to it with one line in your session's log. *Check in the app:*
+3. Each of you plans and starts your own work. A task that names its files is announced in your
+   Forerunner's comment on the pinned status issue as soon as it is planned ("Planned next"), then
+   when it starts ("Working on now"), and work in a folder also when it is done ("Done lately").
+   Your planner is given what the other Forerunner announced, did or merged and leaves it out. **The
+   first to plan a task has it:** yours is left to the other with one line in your session's log, for
+   at most two days after they were last seen. When they did it already, yours says 'is done by ada's
+   Forerunner: mark it done in Tasks.' (2026-12-27). *Check in the app:*
    the Overview's **On GitHub** shows "ada's Forerunner" with what it works on, its pull requests
    waiting for its person's Merge (with **Open on GitHub**, never **Merge**) and its last session,
    read from GitHub about once a minute without a reload.
@@ -285,9 +289,9 @@ project "Kite club", which is not on this computer.') and offers **Work together
 'This project's tasks, plan and cards move into "Kite club"; both Forerunners work on it.' The
 dialog reads GitHub again and says what the press does ('"Site" becomes "Kite club", the project
 GitHub knows: its tasks, plan and cards move into it, and this Forerunner works on it together
-with the other one.') and its one write on GitHub: 'On GitHub only the old status pull request
-#4 of "Site" is closed, with one line saying why; nothing of the other Forerunner is
-touched.' (or 'Nothing on GitHub changes now.'). **Work together** moves everything in one step; Changes has its **Undo** ('"Site"
+with the other one.') and what changes on GitHub: 'On GitHub the old status pull request
+#4 of "Site" is closed, with one line saying why, and its planned tasks are listed for the other
+Forerunner; nothing of theirs is touched.' (or 'Nothing on GitHub changes now.'). **Work together** moves everything in one step; Changes has its **Undo** ('"Site"
 is its own project again.'), also after Forerunner starts again. When GitHub does not answer,
 the dialog and the press say 'GitHub did not answer, so the project cannot be checked. Try
 again.' and nothing moves. In chat, "work on o/kite together" is read back first: 'Work on "Kite

@@ -39,6 +39,15 @@ describe("two people, a folder each, one repository (ADR 0137)", () => {
     mkdirSync(dir, { recursive: true });
     return dir;
   };
+  /** What the app does by itself about once a minute. */
+  const look = async (h: Home, project: string) =>
+    h.rt.statusBoard.readBoard(await h.rt.store.project.mustGet(project));
+  const meet = async (joined: Home, first: Home, project: string) => {
+    for (const h of [joined, first]) {
+      await look(h, project);
+      await h.rt.statusBoard.settled();
+    }
+  };
   const round = (h: Home, project: string) => h.rt.folderGitHub.round(project);
 
   async function start() {
@@ -78,6 +87,22 @@ describe("two people, a folder each, one repository (ADR 0137)", () => {
   const state = async (h: Home, project: string) =>
     Object.fromEntries((await h.client.tasks(project)).map((t) => [t.title, t.status]));
 
+  it("alone, no issue is opened; once somebody joined, both have their comment on one", async () => {
+    const { ada, bob, dirs, project } = await start();
+    const issues = () =>
+      ["ada", "bob"].flatMap((w) => two?.writesBy(w) ?? []).filter((w) => /^issue/.test(w.action))
+        .length;
+    await add(ada, project, "Write the about page in about.md");
+    await run(ada, project);
+    expect(issues()).toBe(0);
+    await joins(bob, dirs.bob, project);
+    await meet(bob, ada, project);
+    expect(issues()).toBeGreaterThan(0);
+    const seen = (await look(bob, project)).read;
+    expect(seen?.writers.map((w) => w.login)).toEqual(["ada"]);
+    expect(seen?.merged.map((m) => m.title)).toContain("Write the about page in about.md");
+  });
+
   it("the second one is offered to work together, and gets the files in their own folder", async () => {
     const { ada, bob, dirs, project } = await start();
     const other = bob.client.createProject({
@@ -97,6 +122,7 @@ describe("two people, a folder each, one repository (ADR 0137)", () => {
   it("a planned task is announced: the first to plan it does it, the other one leaves it", async () => {
     const { ada, bob, dirs, project } = await start();
     await joins(bob, dirs.bob, project);
+    await meet(bob, ada, project);
     await round(bob, project);
     await add(ada, project, "Write the about page in about.md");
     await ada.rt.statusBoard.settled();
@@ -120,6 +146,7 @@ describe("two people, a folder each, one repository (ADR 0137)", () => {
   it("the same task planned by both is done once, and what was done is said", async () => {
     const { ada, bob, dirs, project } = await start();
     await joins(bob, dirs.bob, project);
+    await meet(bob, ada, project);
     const title = "Write the about page in about.md";
     await add(ada, project, title);
     await ada.rt.statusBoard.settled();

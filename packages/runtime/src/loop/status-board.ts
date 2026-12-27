@@ -504,6 +504,14 @@ export class StatusBoard implements StatusBoardPort {
     this.schedule(projectId, { create: planned.length > 0, body: true, force: false });
   }
 
+  /**
+   * ADR 0137: a folder kept in step with GitHub that nobody else works on, as far as is known:
+   * its person asked for their files there, not for an issue about their tasks.
+   */
+  private alone(project: ProjectRow): boolean {
+    return !!syncedRepositoryOf(project) && !isTogether(project);
+  }
+
   /** ADR 0137: this install as the announcer of a task, for `linesFor`. */
   announcerOf(projectId: string, taskId: string): Announcer {
     return announcerIn(this.read(projectId), this.ownKey(projectId), taskId);
@@ -874,6 +882,10 @@ export class StatusBoard implements StatusBoardPort {
         if (!s.login) s.login = login;
       });
       await this.tellFlagged(project.id, flags);
+      // ADR 0137: the one who joined opens the issue; the other one's comment joins it here.
+      const meets = syncedRepositoryOf(project) && (isTogether(project) || writers.length > 0);
+      if (meets && this.read(project.id).place === "not_yet")
+        this.schedule(project.id, { create: true, body: true, force: false });
       return { ok: true, reason: null, read: stored };
     } catch (e) {
       logger.info("status issue not read", { projectId: project.id, error: errorMessage(e) });
@@ -1709,7 +1721,13 @@ export class StatusBoard implements StatusBoardPort {
         return;
       }
       if (!before.oldPrChecked) await this.lookOldPullRequest(project);
-      const issue = await this.issueOf(project, repo, host, login, want.create);
+      const issue = await this.issueOf(
+        project,
+        repo,
+        host,
+        login,
+        want.create && !this.alone(project),
+      );
       if (!issue) {
         changeState("not_yet", { login });
         return;
