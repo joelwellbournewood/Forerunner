@@ -2375,6 +2375,12 @@ describe("w8f-feed-nc, wave 8: the same work and the files only another's pull r
     expect(
       sameWorkWaiting(["about.md"], [waiting()], now, "Add the team list to about.md"),
     ).toBeNull();
+    // ADR 0137: the same work in another person's words, and work that only sounds alike.
+    expect(
+      sameWorkWaiting(["about.md"], [waiting()], now, "Add an about page in about.md")?.number,
+    ).toBe(7);
+    for (const other of ["Remove the about page in about.md", "Write the price page in about.md"])
+      expect(sameWorkWaiting(["about.md"], [waiting()], now, other)).toBeNull();
     expect(sameWorkWaiting(["about.md", "team.md"], [waiting()], now, title)).toBeNull();
     expect(sameWorkWaiting([], [waiting()], now, title)).toBeNull();
     expect(

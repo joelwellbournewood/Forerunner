@@ -32,9 +32,10 @@ people could plan the same one, and the work of a folder project, which has no p
 4. **Who has a task.** Work somebody does now is theirs, as before. Of two plans for the same files, the one GitHub saw first
    has it; in the same second, the lower login and writer key. A plan holds as long as its Forerunner's comment changed within the last two days.
    Shared files of two different plans are no news: the check before each task sees them once one starts.
-5. **Done lately.** Accepted work of a folder in step, once it is on GitHub's default branch, is announced for 14 days, at most 15. The other
+5. **Done lately.** Accepted work of a folder in step, once it is on GitHub's default branch, is announced for 14 days, at most 15.
    Until it is there, the task stays announced as planned, so that the other one does not do it as well. The other
    Forerunner reads it as it reads a merged pull request: the same title and files are not done again, and the person marks it done.
+   "Add", "Write", "Create" and the like at a title's start count as one: two people seldom write one title.
 6. **Newer work on the same lines** in a project on GitHub only is asked about in plain words, with both
    versions: do the task again on top of it (first, since it needs nothing from the person), "I put them together", or cancel.
    What somebody pushed to the task's own branch is never thrown away by a redo: the agent goes on from it.

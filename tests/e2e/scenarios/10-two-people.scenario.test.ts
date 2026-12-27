@@ -349,7 +349,10 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
             l ===
               `${winner}'s Forerunner announced "${winnerTitle}" first; nothing was done here.` ||
             l ===
-              `"${laterTitle}" left to ${winner}'s Forerunner: announced on GitHub as "${winnerTitle}".`,
+              `"${laterTitle}" left to ${winner}'s Forerunner: announced on GitHub as "${winnerTitle}".` ||
+            // ADR 0137: the plan the other wrote first is read before the start.
+            l ===
+              `"${laterTitle}" left to ${winner}'s Forerunner: planned there first as "${winnerTitle}".`,
         ),
         laterLines.join("\n"),
       ).toHaveLength(1);

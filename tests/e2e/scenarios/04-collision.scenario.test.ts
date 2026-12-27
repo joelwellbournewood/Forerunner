@@ -132,7 +132,9 @@ describe("scenario 4: collision (two homes, D9)", () => {
           (l) =>
             l ===
               `${winner.login}'s Forerunner announced "${SAME}" first; nothing was done here.` ||
-            l === `"${SAME}" left to ${winner.login}'s Forerunner: announced on GitHub.`,
+            l === `"${SAME}" left to ${winner.login}'s Forerunner: announced on GitHub.` ||
+            // ADR 0137: the plan the other wrote first is read before the start.
+            l === `"${SAME}" left to ${winner.login}'s Forerunner: planned there first.`,
         ),
         lines.join("\n"),
       ).toHaveLength(1);

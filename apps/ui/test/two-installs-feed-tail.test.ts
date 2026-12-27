@@ -893,7 +893,7 @@ describe("w8f-feed-nc, wave 8: a kept push is brought up to date and never paid 
       const open = (await bob.client.inbox(r.me.id)).requests.filter(
         (q) => q.taskId === r.task.id && q.status === "open",
       );
-      expect(open.map((q) => q.title)).toEqual([`"${title}" conflicts with main`]);
+      expect(open.map((q) => q.title)).toEqual([`"${title}" and newer work change the same lines`]);
       expect((open[0]?.choices ?? []).map((c) => c.label)).toEqual(
         expect.arrayContaining(["I put them together"]),
       );

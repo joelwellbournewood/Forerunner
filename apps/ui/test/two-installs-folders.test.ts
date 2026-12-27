@@ -254,8 +254,12 @@ describe("two people, a folder each, one repository (ADR 0137)", { timeout: 120_
     for (const r of inbox)
       await bob.rt.store.humanRequest.answer(r.id, r.version, "Keep GitHub's", bob.rt.human.id);
     for (let i = 0; i < 3; i++) await round(bob, b.id);
-    const v = await bob.client.project(b.id);
-    if (v.repositoryElsewhere?.kind !== "elsewhere") throw new Error("no offer");
+    // GitHub is read behind the page, which looks again until the offer is there.
+    await expect
+      .poll(async () => (await bob.client.project(b.id)).repositoryElsewhere?.kind, {
+        ...{ timeout: 30_000, interval: 250 },
+      })
+      .toBe("elsewhere");
     await bob.client.executeCommands({
       commands: [{ name: "project.join", params: { keep: { together: true }, close: [b.id] } }],
       wordsUsed: "Work together (Overview)",
