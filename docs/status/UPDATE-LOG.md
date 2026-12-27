@@ -1927,6 +1927,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
   PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
 
+### U-129 Two people could not share a project that is in a folder
+
+- **Status:** open.
+- **Found:** 2026-12-27, by the agent, for the owner's "by myself or with other people": two installs, a folder each, one repository.
+- **Cause:** nothing in the repository said that it is a Forerunner project, so joining was refused. Tasks were announced only
+  when they started, and work without a pull request not at all.
+- **Fix ([ADR 0137](../decisions/0137-two-people-one-project.md)):** the second person is offered **Work together** with their
+  own folder. The first to plan a task has it, what one finished is not done again by the other, and when both
+  changed the same lines the Inbox shows both versions and asks in plain words.
+- **Check in the app:** a project in a folder and on GitHub. On a second computer (or account): New project with an empty
+  folder and the same repository, **Work together**. The files arrive in that folder. Plan a task there that the
+  first one has planned already: it is left to the first one, and the session says so.
+
 ### U-128 Agents worked one after the other, also where nothing kept them apart
 
 - **Status:** open.

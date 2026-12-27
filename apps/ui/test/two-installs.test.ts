@@ -24,6 +24,7 @@ import {
   type Home,
   holdClaimRace,
   MEMORY_ACTIONS,
+  plansUntold,
   seedBranch,
   type TwoHomes,
   writeOfRequest,
@@ -1458,7 +1459,7 @@ describe("w8-together, wave 8: join together", () => {
         name: "Kite club",
         sentence:
           '"Site" becomes "Kite club", the project GitHub knows: its tasks, plan and cards move into it, and this Forerunner works on it together with the other one.',
-        github: `On GitHub only the old status pull request #${pr.number} of "Site" is closed, with one line saying why; nothing of the other Forerunner is touched.`,
+        github: `On GitHub the old status pull request #${pr.number} of "Site" is closed, with one line saying why, and its planned tasks are listed for the other Forerunner; nothing of theirs is touched.`,
         stays: '"Site" keeps its sessions, changes and spending to read; no budget changes.',
         refusal: null,
       });
@@ -1478,12 +1479,12 @@ describe("w8-together, wave 8: join together", () => {
         tasks.map((t) => t.id).sort(),
       );
       expect((await bob.client.project(site.id)).joinedInto?.name).toBe("Kite club");
-      // The whole log: from Bob only the line on and the close of Site's own old status pull
-      // request; nothing on Ada's pull requests, comments or issue; Ada wrote nothing.
+      // The log: from Bob the line on and the close of Site's own old status pull request, then
+      // his own comment with the tasks he brought (ADR 0137); nothing on Ada's pull requests, comments or issue; Ada wrote nothing.
       expect(
         two
           .writesBy("bob")
-          .slice(setup.length)
+          .slice(setup.length, setup.length + 2)
           .map((w) => [w.action, w.number]),
       ).toEqual([
         ["comment", pr.number],
@@ -1500,6 +1501,8 @@ describe("w8-together, wave 8: join together", () => {
         (c) => (c.commands[0] as { name?: string } | undefined)?.name === "project.join",
       );
       expect(change?.sentence).toBe(done.sentence);
+      await bob.rt.statusBoard.settled();
+      const beforeUndo = two.writesBy("bob");
       const undone = await bob.client.undoChange(change?.id ?? "");
       expect(undone.status, undone.reason).toBe("done");
       // w8-shared-repo (W8b-left-26): the together project left this computer, as said.
@@ -1515,7 +1518,9 @@ describe("w8-together, wave 8: join together", () => {
       expect((await bob.client.projects()).some((p) => p.id === kite.id)).toBe(false);
       expect((await two.pullRequests()).find((p) => p.number === pr.number)?.state).toBe("closed");
       // The Undo wrote nothing on GitHub; Site's line offers Work together again.
-      expect(two.writesBy("bob").length).toBe(setup.length + 2);
+      expect(two.writesBy("bob").map((w) => [w.action, w.number])).toEqual(
+        beforeUndo.map((w) => [w.action, w.number]),
+      );
       expect((await bob.client.project(site.id)).repositoryElsewhere?.canWorkTogether).toBe(true);
     } finally {
       await two.close();
@@ -2295,8 +2300,11 @@ describe("w8-status-read, wave 8: what the other Forerunner announced or merged 
       const made = await teamSite(two);
       await adaWorksOn(two, made.id, "Write the menu in menu.html", "menu.html lists the pages.");
       const issue = await statusIssue(two);
-      expect((await memoryOf(two).getIssue(two.repo, issue?.number ?? 0)).body).toContain(
-        '- Working on now: "Write the menu in menu.html"',
+      const body = async () => (await memoryOf(two).getIssue(two.repo, issue?.number ?? 0)).body;
+      await until(
+        "the issue's own list to say it too",
+        async () => (await body()).includes('- Working on now: "Write the menu in menu.html"'),
+        body,
       );
       await ada.quit();
       expect((await memoryOf(two).getIssue(two.repo, issue?.number ?? 0)).body).not.toContain(
@@ -2433,6 +2441,7 @@ describe("w8-github-feed, wave 8: the same-files race through two homes (W8c-lef
     let release: () => void = () => undefined;
     try {
       const made = await teamSite(two);
+      plansUntold(two.ada, two.bob);
       if (opts.olderComments) {
         // Both comments exist from earlier sessions; Ada's is the older one.
         for (const home of [two.ada, two.bob]) {

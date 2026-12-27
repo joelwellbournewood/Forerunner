@@ -18,7 +18,7 @@ import {
   run,
 } from "@forerunner/platform";
 import { type FileChange, FolderWork, NotWritten, versionName } from "./folder-work.ts";
-import { HISTORY_MAX_FILE_BYTES, type StoredFile } from "./git.ts";
+import { HISTORY_MAX_FILE_BYTES, type StoredFile, shownDifference } from "./git.ts";
 import { NEVER_PUSHED, underNeverPushed } from "./local-only.ts";
 import { acceptedRef, didRefs, outRef } from "./task-refs.ts";
 
@@ -71,7 +71,16 @@ export interface InStepGoneAnswer {
 }
 
 /** Why a file of the folder does not go to GitHub, or one of GitHub's does not come here. */
-export type InStepStays = "keys" | "local_only" | "link" | "repository" | "big" | "name" | "clash";
+export type InStepStays =
+  | "keys"
+  | "local_only"
+  | "link"
+  | "repository"
+  | "big"
+  | "name"
+  | "clash"
+  /** Only said of `owner`'s file: ".gitignore" names it, so the others cannot find the project. */
+  | "ignored";
 export interface InStepStay {
   file: string;
   side: "folder" | "github";
@@ -91,6 +100,18 @@ export interface InStepRequest {
   answers?: readonly InStepAnswer[];
   /** The person's answer to `many_gone`: remove the files on the other side too, or put them back. */
   manyGone?: InStepGoneAnswer;
+  /**
+   * The file that says whose project this is (ADR 0137). One of another project, left in the folder
+   * from before, never goes up; where both sides have one, GitHub's counts, and nobody is asked.
+   */
+  owner?: {
+    file: string;
+    ours: (text: string) => boolean;
+    /** GitHub's is one this project took over from: the folder's replaces it. */
+    replaces: (text: string) => boolean;
+  };
+  /** Files the person did not make: not among the ones `many_gone` counts. */
+  notCounted?: readonly string[];
   /** What the commit on GitHub says. */
   message: (files: readonly string[]) => string;
   /** Only say what it would do. */
@@ -104,6 +125,8 @@ export interface InStepRequest {
 export type InStepRound =
   | {
       result: "done";
+      /** `owner`'s file in the folder names another project, and GitHub has none: it stayed. */
+      strayOwner?: true;
       up: string[];
       down: string[];
       /** Of these: the ones that are removed there, or here. */
@@ -222,15 +245,7 @@ export class FolderInStep extends FolderWork {
     const r = await this.git(["diff", "--no-color", "--unified=1", c.folder, c.github], {
       maxOutputBytes: 256 * 1024,
     });
-    if (r.code !== 0 || /^Binary files /m.test(r.stdout)) return [];
-    const lines = r.stdout
-      .split("\n")
-      .filter((l) => /^[-+ ]/.test(l) && !/^(?:---|\+\+\+) /.test(l));
-    const shown = lines
-      .slice(0, max)
-      .map((l) => redact(l.replace(/\r$/, "")))
-      .map((l) => (l.length > 160 ? `${l.slice(0, 159)}…` : l));
-    return lines.length > max ? [...shown, `… and ${lines.length - max} more lines`] : shown;
+    return r.code === 0 ? shownDifference(r.stdout, max) : [];
   }
 
   /** Whether both sides ever agreed. */
@@ -516,8 +531,9 @@ export class FolderInStep extends FolderWork {
 
     const cannotHold = new Set(pathsThisComputerCannotHold([...g.keys()]));
     const ours = new Set(underNeverPushed(names, NEVER_PUSHED));
+    const owner = req.owner?.file;
     const ignored = await this.ignored(
-      [...f.keys()].filter((p) => !g.has(p) && !ours.has(p)),
+      [...f.keys(), ...(owner ? [owner] : [])].filter((p) => !g.has(p) && !ours.has(p)),
       g,
     );
     const size = await this.sizes(
@@ -540,6 +556,9 @@ export class FolderInStep extends FolderWork {
     const conflicts: InStepConflict[] = [];
     const stays: InStepStay[] = [];
     const waiting = new Set<string>();
+    let stray = false;
+    if (owner && ignored.has(owner) && existsSync(join(this.opts.cwd, ...owner.split("/"))))
+      stays.push({ file: owner, side: "folder", why: "ignored" });
     const agree = (p: string, onF: StoredFile | null, onG: StoredFile | null) => {
       settledF.set(p, onF);
       settledG.set(p, onG);
@@ -601,6 +620,20 @@ export class FolderInStep extends FolderWork {
         continue;
       }
       if (mixed.has(p)) continue;
+      if (p === req.owner?.file && mine && isText(mine) && !waiting.has(p)) {
+        const text = async (x: StoredFile) => (await this.bytes(p, x)).toString("utf8");
+        const ours = req.owner.ours(await text(mine));
+        if (!theirs && !ours) {
+          stray = true;
+          continue;
+        }
+        if (theirs && isText(theirs) && !same(mine, theirs)) {
+          const mineCounts = ours && req.owner.replaces(await text(theirs));
+          if (mineCounts) agree(p, mine, mine);
+          else agree(p, theirs, theirs);
+          continue;
+        }
+      }
       const oneMode = mine && theirs && mine.sha === theirs.sha && byF === byG;
       if (same(mine, theirs) || oneMode) {
         settledF.set(p, mine);
@@ -705,11 +738,15 @@ export class FolderInStep extends FolderWork {
         gone?.choice === "remove" && gone.side === side && goneFiles.has(p);
       const open = files.filter((p) => !said(p));
       if (open.length > 10 && open.length * 2 > was.size - (files.length - open.length))
-        return { result: "many_gone", side, files, of: was.size };
+        return {
+          ...{ result: "many_gone", side, files },
+          of: was.size - (req.notCounted ?? []).filter((p) => was.has(p)).length,
+        };
     }
 
     const done = {
       result: "done" as const,
+      ...(stray ? { strayOwner: true as const } : {}),
       up: [...up.keys()].sort(),
       down: [...down.keys()].sort(),
       removed: [...up, ...down].filter(([, v]) => v === null).map(([p]) => p),

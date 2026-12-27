@@ -6,6 +6,7 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import {
+  doneThereWords,
   OTHER_COMPUTER,
   sameWorkMergedLine,
   sameWorkWaitsLine,
@@ -616,8 +617,8 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
         kind: "ready",
         text: fitStatus(
           logins.length === 1 && prs.length === 1
-            ? `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done in ${logins[0] ? `${logins[0]}'s` : "another Forerunner's"} merged pull request #${prs[0]}: mark ${one ? "it" : "them"} done`
-            : `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done in merged pull requests: mark ${one ? "it" : "them"} done`,
+            ? `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done ${doneThereWords({ ...(why[0] as HeldByOther), number: prs[0] ?? 0 })}: mark ${one ? "it" : "them"} done`
+            : `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done ${prs.every(Boolean) ? "in merged pull requests" : "on another computer"}: mark ${one ? "it" : "them"} done`,
         ),
         action: null,
       };
@@ -640,6 +641,14 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
               : `Ready: ${waits} for ${logins.length === 1 && logins[0] ? holderForerunner(logins[0]) : "other Forerunners"}`,
         ),
         action: null,
+      };
+    }
+    if (why.length === readyAll.length && why.some((h) => h.planned)) {
+      const by = logins.length === 1 ? holderForerunner(logins[0] ?? "") : "other Forerunners";
+      const left = plural(readyAll.length, "task is left", "tasks are left");
+      return {
+        ...{ kind: "ready", action: null },
+        text: fitStatus(`Ready: ${left} to ${by}, planned there first`),
       };
     }
     const who =
@@ -1002,7 +1011,7 @@ export function overviewNext(
               ? sameWorkWaitsLine(task.title, heldWhy)
               : waitsForMergeLine(task.title, heldWhy)
           : heldBy && (display.key === "ready" || display.key === "held")
-            ? heldWords(task.title, heldBy, heldWhy?.yours === true)
+            ? heldWords(task.title, heldBy, heldWhy?.yours === true, heldWhy?.planned)
             : // w8h-github-words (W8g-ghw2-nextclause): a done task's review that waits for
               // room has a sentence of its own (before: '"X": Review waits for room in its
               // budget', the row's label as a clause).
@@ -1018,7 +1027,10 @@ export function overviewNext(
  * fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer's work (`yours`):
  * '"X" waits while your other computer works on it.'
  */
-export function heldWords(title: string, login: string, yours = false): string {
+export function heldWords(title: string, login: string, yours = false, planned = false): string {
+  // ADR 0137: nobody works on it yet, but the other one planned it before this one did.
+  if (planned)
+    return `"${shortTitle(title, 60)}" is left to ${yours ? OTHER_COMPUTER : `${login}'s Forerunner`}, which planned it first.`;
   return `"${shortTitle(title, 60)}" waits while ${yours ? OTHER_COMPUTER : `${login}'s Forerunner`} works on it.`;
 }
 

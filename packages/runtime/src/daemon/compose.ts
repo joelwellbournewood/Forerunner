@@ -168,6 +168,7 @@ import {
   linkedFolderHold,
   linkedFolderOf,
   projectFolderOf,
+  syncedRepositoryOf,
 } from "../loop/project-folder.ts";
 import { RepoCreator, RepoProposals } from "../loop/repo-create.ts";
 import { StatusBoard } from "../loop/status-board.ts";
@@ -427,6 +428,7 @@ import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../skills
 import { workSkillTexts } from "../skills/work.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
 import { repoHostsFor, repositoryOfLink, typedLink } from "../sources/locators.ts";
+import { markerIn } from "../sources/marker.ts";
 import { chatLinkCheck, chatTogetherOffer, RepositoryUse } from "../sources/repository-use.ts";
 import { composeUpdateManager } from "../update/compose.ts";
 import { type UpdateConfig, updateConfigOrClosed } from "../update/config.ts";
@@ -3106,7 +3108,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     }),
     timezone: async () => (await store.human.get(human.id))?.timezone ?? null,
     // OR-07: the Overview reads this computer's copy of the repository (made further down).
-    copyMarker: (projectId) => docs.copyMarker(projectId),
+    // ADR 0137: a project in a folder kept in step with GitHub has its marker in the folder.
+    copyMarker: (project) =>
+      syncedRepositoryOf(project)
+        ? markerIn(projectFolderOf(dataAssets.projectsRoot, project))
+        : docs.copyMarker(project.id),
     folderRefusal: (folder) => folderLinkRefusal(folder, { data: dirs.data }),
     ...(opts.githubReadWaitMs !== undefined ? { readWaitMs: opts.githubReadWaitMs } : {}),
   });
@@ -3614,6 +3620,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     host: async () =>
       statusBoardWired && (opts.gitHost || (await githubTokenNow())) ? gitHost : null,
     writerId: () => remoteDevice?.id ?? null,
+    onGitHub: (project, taskId, files) => folderGitHub.has(project, taskId, files),
     agentName: async () => (await store.agent.get(principal.id))?.name ?? principal.name,
     projectsRoot: dataAssets.projectsRoot,
     // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts.
@@ -5052,6 +5059,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (e.type === "task.finished" || e.type === "session.ended" || e.type === "critic.verdict")
       folderGitHub.soon(e.projectId);
   });
+  // ADR 0137: what is planned here, for the other person's Forerunner (an approved plan too).
+  if (statusBoardWired) {
+    events.on("project", (e: { id?: string }) => e.id && statusBoard.tasksChanged(e.id));
+    events.on("session", (e: SessionBusEvent) => {
+      if (e.projectId && e.type === "session.ended") statusBoard.tasksChanged(e.projectId);
+    });
+  }
   // Prompt injection seen and ignored (spec S.2, S.25; ADR 0047): every `injection_flagged`
   // run event of either driver (the hooks scanned an untrusted tool result and wrapped it as
   // data) is one audit row and one urgent notification, once per run and tool. The report's
@@ -5359,6 +5373,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             // w8h-github-work-rest (W8f-left-2): the same work merged by another Forerunner.
             merged: board.lastRead?.merged ?? [],
             // fixup-w8h-github-work-rest: a task the person redid here is never held by it.
+            mine: (task) => statusBoard.announcerOf(id, task),
             redone: new Set(board.redone ?? []),
           });
         },
@@ -6843,6 +6858,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // fixup-l4-starts-carried: the Undo of a start kept from chat is refused once that start ran
     // at the reset or was cancelled (before, it said "Undone" and dropped any later wait).
     keptStartWaits: (projectId, keptId) => keptStartWaits(store, projectId, keptId),
+    ...(statusBoardWired ? { onChanged: (id) => statusBoard.tasksChanged(id) } : {}),
     // l4-selftasks-carried (L4f-left-1): every card that leaves the executor (a yes, a no, a Yes
     // refused because what it named changed, a lapse), whatever route answered it (chat, the
     // Inbox, Changes, a settings screen, the phone, an email), is told once: the Inbox count,
@@ -6918,6 +6934,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         const board = statusBoard.read(task.project_id);
         const why = heldByOthersWhy(tasks, board.lastRead?.announced ?? [], clock.now(), {
           readFailed: !!board.lastReadFailed,
+          mine: (id) => statusBoard.announcerOf(task.project_id, id),
           merged: board.lastRead?.merged ?? [],
           redone: new Set(board.redone ?? []),
         }).get(task.id);
@@ -7100,6 +7117,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       repositoryTakeOver: {
         check: (projectId) => repositoryUse.takeOverFacts(projectId),
         writeMarker: async (projectId) => {
+          if (syncedRepositoryOf(await store.project.mustGet(projectId))) {
+            folderGitHub.soon(projectId);
+            return { prUrl: null };
+          }
           try {
             const out = await docs.scaffoldProject(await store.project.mustGet(projectId));
             // L4-github-102: the take-over landed only when a docs pull request of this project

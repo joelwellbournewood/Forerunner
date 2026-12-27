@@ -15,7 +15,7 @@ import type { TaskExecutor } from "../src/session/runner.ts";
 
 /**
  * U-028: Inbox cards whose buttons did nothing. A rebase conflict the agent cannot resolve
- * asks "I resolved it" / "Drop the branch and retry from scratch" / "Cancel the task", and a
+ * asks "I put them together" / "Do the task again" / "Cancel the task", and a
  * reviewed pull request the merge step left open asks "I merged it" / "Leave it open"; no
  * code read either answer. These tests make the conflict with real git (a local bare
  * repository as the host), open the Inbox, click the option the Inbox shows through the
@@ -255,11 +255,7 @@ describe("rebase conflict card: every option does what it says (U-028)", {
   it("shows the three options and pushes the branch, so the person can resolve it", async () => {
     const w = await world();
     const { task, card } = await conflicted(w);
-    expect(card.options).toEqual([
-      "I resolved it",
-      "Drop the branch and retry from scratch",
-      "Cancel the task",
-    ]);
+    expect(card.options).toEqual(["Do the task again", "I put them together", "Cancel the task"]);
     expect(card.blocking).toBe(true);
     expect(card.why).toContain("README.md");
     expect(card.steps.join(" ")).toContain(task.branch ?? "?");
@@ -267,7 +263,7 @@ describe("rebase conflict card: every option does what it says (U-028)", {
     expect(await branchFile(w, task.branch ?? "")).toBe("# sample\nby agent\n");
   });
 
-  it('"I resolved it": the task is ready, and after a restart its next run opens the PR from the person\'s branch without redoing the work', async () => {
+  it('"I put them together": the task is ready, and after a restart its next run opens the PR from the person\'s branch without redoing the work', async () => {
     const w = await world();
     const { task, card } = await conflicted(w);
     const branch = task.branch ?? "";
@@ -289,7 +285,7 @@ describe("rebase conflict card: every option does what it says (U-028)", {
     await person.commitAll("resolve the readme conflict");
     await person.push(branch);
 
-    await click(w, card, card.options[0] as string);
+    await click(w, card, card.options[1] as string);
     const ready = await w.rt.store.task.mustGet(task.id);
     expect(ready.status).toBe("ready");
     expect(ready.reason).toContain("resolved the rebase conflict");
@@ -318,10 +314,10 @@ describe("rebase conflict card: every option does what it says (U-028)", {
     expect((row.change_card as { consumed_at?: string }).consumed_at).toBeTruthy();
   });
 
-  it('"I resolved it" while the branch still conflicts: the next run checks it and asks again, the work is not redone', async () => {
+  it('"I put them together" while the branch still conflicts: the next run checks it and asks again, the work is not redone', async () => {
     const w = await world();
     const { task, card } = await conflicted(w);
-    await click(w, card, card.options[0] as string);
+    await click(w, card, card.options[1] as string);
     const { inner, calls } = writer("never written");
     const res = await executor(w, inner).execute(ctxFor(w, await claimed(w, task.id)));
     expect(res.outcome).toBe("needs_human");
@@ -337,7 +333,7 @@ describe("rebase conflict card: every option does what it says (U-028)", {
     expect(await w.host.listPullRequests(REPO)).toHaveLength(0);
   });
 
-  it('"I resolved it" with a Local only file forced into the branch: the next run\'s push is refused in the guard\'s own words, never as "git said" (merged-copy, ADR 0113)', async () => {
+  it('"I put them together" with a Local only file forced into the branch: the next run\'s push is refused in the guard\'s own words, never as "git said" (merged-copy, ADR 0113)', async () => {
     const w = await world();
     const { task, card } = await conflicted(w);
     const branch = task.branch ?? "";
@@ -355,7 +351,7 @@ describe("rebase conflict card: every option does what it says (U-028)", {
     await run(["git", "add", "-f", "Local only/notes.txt"], { cwd: mine });
     await run(["git", ...author, "commit", "-m", "resolve the readme conflict"], { cwd: mine });
     await run(["git", "push", "--force", "origin", branch], { cwd: mine });
-    await click(w, card, card.options[0] as string);
+    await click(w, card, card.options[1] as string);
     // main moves on again (another file), so the next run rebases the branch and pushes it.
     const other = new GitOps({ cwd: join(w.root, "other-again"), identity });
     await other.clone(w.bare);
@@ -375,11 +371,11 @@ describe("rebase conflict card: every option does what it says (U-028)", {
     expect(await w.host.listPullRequests(REPO)).toHaveLength(0);
   });
 
-  it('"Drop the branch and retry from scratch": the task is ready and its next run redoes it from the current base, replacing the branch', async () => {
+  it('"Do the task again": the task is ready and its next run redoes it from the current base, replacing the branch', async () => {
     const w = await world();
     const { task, card } = await conflicted(w);
     const branch = task.branch ?? "";
-    await click(w, card, card.options[1] as string);
+    await click(w, card, card.options[0] as string);
     const ready = await w.rt.store.task.mustGet(task.id);
     expect(ready.status).toBe("ready");
     expect(ready.reason).toContain("dropped");

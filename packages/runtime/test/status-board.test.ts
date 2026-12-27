@@ -2296,7 +2296,7 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
       ANNOUNCED_BRIEF_RULE,
     ]);
     expect(ANNOUNCED_BRIEF_RULE).toBe(
-      "Leave work another Forerunner says it works on, or paused, to it; a line marked not seen since blocks nothing; a line that waits for Merge holds no files, so a task that shares them goes on, with care for them.",
+      "Leave work another Forerunner says it works on, planned, or paused, to it; a line marked not seen since blocks nothing; a line that waits for Merge holds no files, so a task that shares them goes on, with care for them.",
     );
     expect(brief[2]).toContain(
       `- ada's Forerunner: "Write the about page in index.html" (files index.html; waits for Merge; holds no files)`,
@@ -2375,6 +2375,12 @@ describe("w8f-feed-nc, wave 8: the same work and the files only another's pull r
     expect(
       sameWorkWaiting(["about.md"], [waiting()], now, "Add the team list to about.md"),
     ).toBeNull();
+    // ADR 0137: the same work in another person's words, and work that only sounds alike.
+    expect(
+      sameWorkWaiting(["about.md"], [waiting()], now, "Add an about page in about.md")?.number,
+    ).toBe(7);
+    for (const other of ["Remove the about page in about.md", "Write the price page in about.md"])
+      expect(sameWorkWaiting(["about.md"], [waiting()], now, other)).toBeNull();
     expect(sameWorkWaiting(["about.md", "team.md"], [waiting()], now, title)).toBeNull();
     expect(sameWorkWaiting([], [waiting()], now, title)).toBeNull();
     expect(

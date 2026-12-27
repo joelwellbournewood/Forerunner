@@ -16,6 +16,9 @@ Problems and their status, released or not, are tracked in
 
 ### Added
 
+- **Two people, a folder each**: a second person joins a project that is in a folder and on GitHub, and
+  works in their own folder. The first to plan a task has it, and finished work is not done twice
+  (U-129, ADR 0137).
 - **Agents side by side**: tasks that do not need each other and change different files are done at the
   same time, under the session's one budget. The plan says which, and **Agents at once** in Settings
   sets how many at most (U-128, ADR 0136).

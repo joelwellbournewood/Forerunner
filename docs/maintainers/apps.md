@@ -5020,3 +5020,9 @@ Tests: `tasks.test.tsx` "U-116: ready tasks wait past 80% of a limit" (the row, 
 first and its explanation, the drawer's detail, the project's status line without "Start" or
 "Ready", the click to Settings, the filter) and `real-daemon-budgets.test.ts` "at 80% of the
 monthly cap or the project's budget no new task starts (U-116)".
+
+## Work another person's Forerunner did (U-129, ADR 0137)
+
+A task the other Forerunner's "Done lately" line covers has the same row as one its merged pull request covers: "Mark done"
+closes it ("the other Forerunner did this work, so nothing runs"), and Redo does it here. Nothing else changed in the UI: the
+words "planned there first" come from the daemon. Tests: `merged-elsewhere.test.tsx`, `two-installs-folders.test.ts`.

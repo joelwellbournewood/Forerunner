@@ -21,6 +21,8 @@
 import type { TaskRow } from "@forerunner/state";
 import {
   type AnnouncedWork,
+  type Announcer,
+  linesFor,
   type MergedWork,
   matchAnnounced,
   needsFilesOf,
@@ -47,6 +49,8 @@ export interface HeldByOther {
    * computer", never "ada's" on Ada's own screen. Absent: another person's Forerunner.
    */
   yours?: boolean;
+  /** ADR 0137: "working", but only planned there, before it was here. */
+  planned?: boolean;
 }
 
 type HeldTask = Pick<
@@ -61,6 +65,8 @@ export interface HeldOpts {
   merged?: readonly MergedWork[];
   /** fixup-w8h-github-work-rest: the tasks the person redid here (`StatusBoard.redoneTasks`). */
   redone?: ReadonlySet<string>;
+  /** ADR 0137: since when this install announces a task (`StatusBoard.announcerOf`). */
+  mine?: (taskId: string) => Announcer;
 }
 
 /**
@@ -104,9 +110,13 @@ export function heldByOthersWhy(
       });
       continue;
     }
-    const match = matchAnnounced(files, announced, nowMs, t.title);
+    const lines = linesFor(announced, opts.mine?.(t.id));
+    const match = matchAnnounced(files, lines, nowMs, t.title);
     if (match?.kind === "all") {
-      held.set(t.id, { login: match.line.login, why: "working", ...yoursOf(match.line) });
+      held.set(t.id, {
+        ...{ login: match.line.login, why: "working", ...yoursOf(match.line) },
+        ...(match.line.kind === "planned" ? { planned: true } : {}),
+      });
       continue;
     }
     const same = sameWorkWaiting(files, announced, nowMs, t.title);

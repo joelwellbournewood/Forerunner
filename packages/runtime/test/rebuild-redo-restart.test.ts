@@ -193,7 +193,7 @@ describe("a rebuild card's Redo across a restart (R-rebuildcard fix-up)", {
     };
     const conflictCards = async (rt: RuntimeApp, taskId: string) =>
       (await rt.store.humanRequest.list({ task_id: taskId, status: "open" } as never)).filter((r) =>
-        r.options.includes("Drop the branch and retry from scratch"),
+        r.options.includes("Do the task again"),
       );
 
     // ---- the first daemon: A writes page.html; B, built on it, rewrites page.html -----------

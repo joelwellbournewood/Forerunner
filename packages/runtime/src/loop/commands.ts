@@ -89,6 +89,7 @@ export interface CommandLoopDeps {
    * lapse), whatever route answered it. The daemon tells the open screens once.
    */
   onClosed?: ExecutorOptions["onClosed"];
+  onChanged?: ExecutorOptions["onChanged"];
 }
 
 /**
@@ -145,6 +146,7 @@ export class CommandLoop implements ConversationCommands {
         clock: deps.clock,
         ...(deps.onExpired ? { onExpired: deps.onExpired } : {}),
         ...(deps.onClosed ? { onClosed: deps.onClosed } : {}),
+        ...(deps.onChanged ? { onChanged: deps.onChanged } : {}),
       });
     this.parser = new IntentParser(this.registry, deps.model ? { model: deps.model } : {});
   }

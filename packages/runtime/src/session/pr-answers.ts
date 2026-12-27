@@ -27,7 +27,7 @@ import { dropKeptForRedo } from "./review-pending.ts";
  * daemon's answer route, `request.answer`, the approvals poll, compose):
  *
  * - a rebase conflict (`PrTaskExecutor`, `@forerunner/capabilities`; the task is
- *   `needs_human`): "I resolved it" and "Drop the branch and retry from scratch" put the task
+ *   `needs_human`): "I put them together" and "Do the task again" put the task
  *   back to `ready` (the next session plans it; its run reads the outcome on the card and
  *   continues from the person's branch, or starts the branch again from the base), "Cancel the
  *   task" cancels it. A task that is no longer `needs_human` is left alone (`task_moved_on`).
@@ -38,7 +38,7 @@ import { dropKeptForRedo } from "./review-pending.ts";
  *   Merge does (the person's approval, through the merge step: merged now, or by the watcher's
  *   retry once it can), "Redo" makes the done task ready again and starts a session for it, as
  *   every answer that makes a task runnable does (design 3.8), and its next run starts the
- *   branch again from main (`REDO_FROM_BASE_FIELD`, as "Drop the branch and retry from scratch"
+ *   branch again from main (`REDO_FROM_BASE_FIELD`, as "Do the task again"
  *   does; the open pull request gets the new work); "Leave it open" as above.
  *
  * Each answer is applied once: the card records `applied_at` and the `outcome`, in the same
@@ -351,7 +351,7 @@ async function applyRebaseAnswer(deps: PrAnswersDeps, row: HumanRequestRow): Pro
     return outcome;
   });
   // W15-06 (design §3.8): an answer that makes the task runnable starts (or queues) a session,
-  // as every Inbox answer does; before, "I resolved it" and "Drop the branch" left the task
+  // as every Inbox answer does; before, "I put them together" and "Drop the branch" left the task
   // Ready with no session (live check 2, F11). Cancel starts nothing.
   if (outcome === "resolved" || outcome === "dropped")
     await recordStart(

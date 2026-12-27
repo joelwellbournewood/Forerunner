@@ -506,7 +506,7 @@ with their milestone.
   two places, the resume of a branch whose pull request is open (no work in progress: the
   branch as GitHub has it) and the start from the base, which runs over a local branch of the
   same name whenever the name is kept: the redo from the base while the pull request is open (a
-  Redo that closed a merge card, "Drop the branch and retry from scratch"), and since the review
+  Redo that closed a merge card, "Do the task again"), and since the review
   of fix/w15-tail every Try again or Redo of a task whose earlier run opened no pull request (it
   failed, timed out, changed nothing or its push was refused; GitHub may have no branch of it).
   Before each, `personsCommitAtRisk(git, branch)` reads whether the reset would leave a commit
@@ -567,7 +567,7 @@ with their milestone.
   way; git's messages are never parsed), then takes the person's branch: the folder's when a
   step was just finished there, or when it holds the base and the host's does not (committed
   here, not pushed), else the host's, else the folder's (`GitOps.hasRef`). The run reads the
-  answer before its start's clean-up, which skips `cleanAfterCutShortRun` while "I resolved it"
+  answer before its start's clean-up, which skips `cleanAfterCutShortRun` while "I put them together"
   waits (TM-2, leftovers7-tailmerge: before, the clean-up aborted the person's half-done
   rebase, the resolution was lost and the same conflict came back as a second card). It then
   checks the base is in it (rebasing when not; a conflict that is still there files a new
@@ -647,7 +647,7 @@ with their milestone.
   next run checks out that branch when `workInProgress` finds the marker in it (never `checkout
   -B` from the host), merges in what a person pushed to the host's copy and the base when it
   moved (`Bring in main`; never a rebase, ADR 0111), and a conflict goes to `conflict` (the
-  rebase-conflict card); "Drop the branch and retry from scratch" and the fresh path drop the
+  rebase-conflict card); "Do the task again" and the fresh path drop the
   marker, and a run that went to review removes it. A run after the drop that pauses before
   review marks its work in progress as made from the base (`wipFromBaseRef`, beside `wipRef`):
   the next run continues it while the drop is still unused (`workInProgressFromBase`), never
@@ -660,7 +660,7 @@ with their milestone.
   returns): the next run first ends a git step left half done (`GitOps.abortUnfinished`: a
   rebase, merge, revert or cherry-pick) and sets uncommitted leftovers aside under the same ref
   (`cleanAfterCutShortRun`, R-dirtyworktree, leftovers7-merge), before any checkout; while the
-  task's "I resolved it" waits, a step under way is the person's and is finished instead (TM-2,
+  task's "I put them together" waits, a step under way is the person's and is finished instead (TM-2,
   above). Before, it
   carried them into its own work, git refused its `checkout -B` ("untracked working tree files
   would be overwritten"), or a half-done rebase made the next conflict card name no file. In a

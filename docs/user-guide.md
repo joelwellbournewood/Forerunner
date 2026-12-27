@@ -148,13 +148,17 @@ shared database or server. You meet on GitHub:
    that points to it. *Check in the app:* open the docs pull request from the Overview; it has no
    docs/status.md.
 2. The other links the same repository with **New project** and presses **Work together** (there
-   is no **Take it over** while the first person was active on GitHub in the last 14 days). The
-   press writes nothing to GitHub. *Check in the app:* the Overview says 'Shared on GitHub with
+   is no **Take it over** while the first person was active on GitHub in the last 14 days). Each of
+   you may have the project in a folder of your own as well: fill in both fields, and the files
+   arrive there (2026-12-27). *Check in the app:* the Overview says 'Shared on GitHub with
    another Forerunner: each keeps its own tasks.'
-3. Each of you plans and starts your own work. A task is announced in your Forerunner's comment on
-   the pinned status issue ("Working on now") when it starts; your planner is given what the other
-   Forerunner announced or merged as information and leaves it out, and a task whose files the
-   other announced first is left to it with one line in your session's log. *Check in the app:*
+3. Each of you plans and starts your own work. A task that names its files is announced in your
+   Forerunner's comment on the pinned status issue as soon as it is planned ("Planned next"), then
+   when it starts ("Working on now"), and work in a folder also when it is done ("Done lately").
+   Your planner is given what the other Forerunner announced, did or merged and leaves it out. **The
+   first to plan a task has it:** yours is left to the other with one line in your session's log, as
+   long as they were active in the last two days. When they did it already, yours says 'is done by ada's
+   Forerunner: mark it done in Tasks.' (2026-12-27). *Check in the app:*
    the Overview's **On GitHub** shows "ada's Forerunner" with what it works on, its pull requests
    waiting for its person's Merge (with **Open on GitHub**, never **Merge**) and its last session,
    read from GitHub about once a minute without a reload.
@@ -285,9 +289,9 @@ project "Kite club", which is not on this computer.') and offers **Work together
 'This project's tasks, plan and cards move into "Kite club"; both Forerunners work on it.' The
 dialog reads GitHub again and says what the press does ('"Site" becomes "Kite club", the project
 GitHub knows: its tasks, plan and cards move into it, and this Forerunner works on it together
-with the other one.') and its one write on GitHub: 'On GitHub only the old status pull request
-#4 of "Site" is closed, with one line saying why; nothing of the other Forerunner is
-touched.' (or 'Nothing on GitHub changes now.'). **Work together** moves everything in one step; Changes has its **Undo** ('"Site"
+with the other one.') and what changes on GitHub: 'On GitHub the old status pull request
+#4 of "Site" is closed, with one line saying why, and its planned tasks are listed for the other
+Forerunner; nothing of theirs is touched.' (or 'Nothing on GitHub changes now.'). **Work together** moves everything in one step; Changes has its **Undo** ('"Site"
 is its own project again.'), also after Forerunner starts again. When GitHub does not answer,
 the dialog and the press say 'GitHub did not answer, so the project cannot be checked. Try
 again.' and nothing moves. In chat, "work on o/kite together" is read back first: 'Work on "Kite
@@ -771,22 +775,24 @@ commit of your own, that commit is not what the critic reviewed: the row then sa
 after the review: look at the new commits, then merge it yourself on GitHub, or redo the task from its row in Tasks." and offers no
 Merge, and the card says the same; merge it on GitHub, or press **Redo**.
 
-**A conflict the agent cannot resolve while it works.** Its card offers **I resolved it**, **Drop
-the branch and retry from scratch** and **Cancel the task**. If you resolve it in the task's
-folder the card names, you may answer **I resolved it** before git's last step (the rebase's
+**Newer work on the same lines.** When somebody changed the same lines on GitHub while the agent
+worked and it could not put the two together, nothing is overwritten: a card in the Inbox shows
+both versions and offers **Do the task again** (the agent does it on top of the newer work), **I
+put them together** (you did it yourself) and **Cancel the task**. If you resolve it in the task's
+folder the card names, you may answer **I put them together** before git's last step (the rebase's
 continue, or the merge's commit): Forerunner finishes that step with your resolution and opens or
 updates the pull request. A file that still holds conflict markers brings the card back, with
 your rebase or merge left as it was. A resolution that keeps only main's side leaves nothing to
 merge: the task fails ("#8 no longer changes anything on main, so it was closed.") and #8 is
-closed with its branch kept, instead of going to review empty. **I resolved it** and **Drop the
-branch and retry from scratch** each start a session for the task (or queue one behind the
+closed with its branch kept, instead of going to review empty. **Do the task again** and **I put
+them together** each start a session for the task (or queue one behind the
 session that runs), and the card's Done line says so; **Cancel the task** starts nothing.
 
 **Redo** of a task whose pull request was already merged or closed opens a new pull request from
 a new branch (the old name with "-r2"), so a branch GitHub kept after the merge never gets in
 the way; the old pull request stays as it was. **Redo** on a rebuild's card (either card above)
 does the task again from the default branch: its next run starts the branch afresh from there
-(as "Drop the branch and retry from scratch" does), and #8 gets the new work, with only the
+(as "Do the task again" does), and #8 gets the new work, with only the
 task's own commit on top of the default branch. If that redo pauses before its review (a budget,
 a question), its next run continues the work done since the redo, never the old branch. If that
 redo changes nothing (the default

@@ -36,6 +36,8 @@ export function heldLabel(why: HeldByOther): string {
     return sameWorkMergedLabel({ ...why, number: why.number });
   const login = shortTitle(why.login, 40);
   if (why.why === "working") {
+    if (login && why.planned)
+      return `Planned first by ${why.yours ? OTHER_COMPUTER : `${login}'s Forerunner`}`;
     if (login && why.yours) return `Waits while ${OTHER_COMPUTER} works on it`;
     return login ? `Waits while ${login}'s Forerunner works on it` : "Waits for another Forerunner";
   }
@@ -48,7 +50,7 @@ export function heldLabel(why: HeldByOther): string {
 
 /** The drawer's line: Next's sentence for the task (exact text). */
 export function heldSentence(title: string, why: HeldByOther): string {
-  if (why.why === "working") return heldWords(title, why.login, why.yours === true);
+  if (why.why === "working") return heldWords(title, why.login, why.yours === true, why.planned);
   if (why.why === "same_work_merged" && why.number !== undefined)
     return sameWorkMergedLine(title, { ...why, number: why.number });
   return why.why === "same_work" ? sameWorkWaitsLine(title, why) : waitsForMergeLine(title, why);

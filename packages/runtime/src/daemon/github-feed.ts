@@ -45,6 +45,7 @@ import {
   notSeenSinceWords,
   parseLastSessionLine,
 } from "../loop/status-read.ts";
+import { titlesWords } from "../session/at-work.ts";
 import { clockTime } from "../session/credential-wait.ts";
 
 /** The feed's record beside the status board's (one file per project). */
@@ -65,7 +66,7 @@ export const FEED_START_WAIT_MS = 5_000;
 
 /** One line of the block. */
 export interface OnGitHubLine {
-  kind: "working" | "waiting" | "paused" | "claude" | "last" | "merged";
+  kind: "working" | "planned" | "waiting" | "paused" | "claude" | "last" | "merged";
   text: string;
   /** The pull request's page on GitHub (Open on GitHub), when the line has one. */
   url: string | null;
@@ -322,6 +323,13 @@ export function writerLines(
         : `Worked on "${a.title}"${filesPart(a.files)}, ${notSeenSinceInZone(a.seenAt, timezone, nowMs)}.`,
       url: null,
     });
+  const plans = announced.filter((x) => x.kind === "planned" && isFresh(x, nowMs));
+  if (plans.length)
+    lines.push({
+      kind: "planned",
+      text: `Plans ${titlesWords(plans.map((p) => p.title))}.`,
+      url: null,
+    });
   for (const a of announced.filter((x) => x.kind === "waiting"))
     lines.push({
       kind: "waiting",
@@ -347,7 +355,7 @@ export function writerLines(
       .slice(0, 3))
       lines.push({
         kind: "merged",
-        text: `Merged #${m.number} "${m.title}" ${ageWords(m.mergedAt, nowMs)}.`,
+        text: `${m.number ? `Merged #${m.number}` : "Finished"} "${m.title}" ${ageWords(m.mergedAt, nowMs)}.`,
         url: null,
       });
   const last = parseLastSessionLine(w.lastSession);
@@ -399,7 +407,7 @@ function digestOf(read: StoredStatusRead): string {
   const facts = {
     w: read.writers.map((w) => [w.login, w.writer, w.lastSession, w.waitsForClaude]),
     a: read.announced.map((a) => [a.login, a.kind, a.title, a.files, a.number, a.until, a.url]),
-    m: read.merged.map((m) => m.number),
+    m: read.merged.map((m) => m.number || m.title),
   };
   return createHash("sha256").update(JSON.stringify(facts)).digest("hex").slice(0, 16);
 }

@@ -26,6 +26,7 @@ import {
   pathsThisComputerCannotHold,
   type RunOptions,
   type RunResult,
+  redact,
   run,
 } from "@forerunner/platform";
 import {
@@ -374,6 +375,45 @@ export interface RebaseResult {
 export interface StoredFile {
   mode: string;
   sha: string;
+}
+
+const KEY_EDGE = /-----(BEGIN|END) [A-Z ]*(?:KEY|CERTIFICATE)[A-Z ]*-----/;
+
+/**
+ * A key's lines, which one line at a time do not look like one: all between its first and last
+ * line, also where the diff shows only a part, and any line that is nothing but a long code.
+ */
+function hideKeys(diff: string): string {
+  const lines = diff.split("\n");
+  const hide = new Set<number>();
+  let open = -1;
+  let hunk = 0;
+  lines.forEach((l, i) => {
+    if (l.startsWith("@@") || l.startsWith("diff --git ")) [open, hunk] = [-1, i + 1];
+    const edge = KEY_EDGE.exec(l)?.[1];
+    if (edge === "BEGIN") open = i;
+    if (edge === "END" && open < 0) for (let k = hunk; k < i; k++) hide.add(k);
+    if (open >= 0 || edge || /^[-+ ]\s*[A-Za-z0-9+/=_-]{48,}\s*$/.test(l)) hide.add(i);
+    if (edge === "END") open = -1;
+  });
+  return lines.map((l, i) => (hide.has(i) ? `${l.slice(0, 1)}[a key, not shown]` : l)).join("\n");
+}
+
+/** A diff's lines as a card shows them: no headers, no secrets, `max` at most; [] for a binary file. */
+export function shownDifference(diff: string, max = 40): string[] {
+  // Each file's part from its first "@@" on: "--- a/x" above it is a header, below it a line.
+  let inside = false;
+  const lines: string[] = [];
+  for (const l of hideKeys(diff).split("\n")) {
+    if (l.startsWith("diff --git ")) inside = false;
+    else if (l.startsWith("@@")) inside = true;
+    else if (inside && /^[-+ ]/.test(l)) lines.push(l);
+  }
+  const shown = lines
+    .slice(0, max)
+    .map((l) => redact(l.replace(/\r$/, "")))
+    .map((l) => (l.length > 160 ? `${l.slice(0, 159)}…` : l));
+  return lines.length > max ? [...shown, `… and ${lines.length - max} more lines`] : shown;
 }
 
 /** A file above this size stays out of the history of the person's own folder (`tooBig`). */
@@ -836,7 +876,7 @@ export class GitOps {
 
   /**
    * TM-2 (leftovers7-tailmerge): finishes a rebase or a merge a person left under way in this
-   * folder after resolving its conflicts (a conflict card's steps, answered "I resolved it"
+   * folder after resolving its conflicts (a conflict card's steps, answered "I put them together"
    * before `git rebase --continue` or the merge's commit). A file still holding conflict
    * markers is not resolved: the step stays under way and `conflicts` names it. A resolved file
    * not staged yet is staged; a commit the resolution left empty is skipped; a rebase that stops
@@ -1725,6 +1765,14 @@ export class GitOps {
     return this.must(await this.git(["diff", "--name-only", ...how, `${base}...${head}`]), "diff")
       .stdout.split(/\r?\n/)
       .filter(Boolean);
+  }
+
+  /** How `files` differ from `a` to `b`, as a person is shown it (`shownDifference`). */
+  async linesThatDiffer(a: string, b: string, files: readonly string[]): Promise<string[]> {
+    if (!files.length) return [];
+    const args = ["diff", "--no-color", "--unified=1", a, b, "--", ...files];
+    const r = await this.git(args);
+    return r.code === 0 ? shownDifference(r.stdout) : [];
   }
 
   /** The last commit's subject line. */

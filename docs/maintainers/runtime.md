@@ -6197,9 +6197,9 @@ requests had options no code read. `syncPrAnswers` (a step of `syncApprovals()`,
 `REBASE_CONFLICT_KEY` (`PrTaskExecutor`, capabilities.md) or `MERGE_LEFT_OPEN_KEY` (the merge
 step, above), or that carry those options without a key (filed before it), and applies each
 once, the task move and the card's `applied_at`/`outcome` in one transaction. A rebase
-conflict (task `needs_human`): "I resolved it" moves it to `ready` (`resolved`; the task's
+conflict (task `needs_human`): "I put them together" moves it to `ready` (`resolved`; the task's
 next run takes the person's branch, checks it against the base and opens the PR without
-running the specialist again), "Drop the branch and retry from scratch" moves it to `ready`
+running the specialist again), "Do the task again" moves it to `ready`
 (`dropped`; the next run starts the branch again from the base and replaces it on the host),
 "Cancel the task" cancels it; a task no longer `needs_human` is `task_moved_on`. A PR left
 open (task `done`): "I merged it" writes `merged by you: <PR> (request <id>)` on the task's
@@ -6226,7 +6226,7 @@ run; one own commit on main, the same pull request, no conflict card), and
 `rebuild-redo-restart.test.ts` (validation rule 4: the Redo answered, the daemon composed again
 on the same home before the run, and the run still starts from main). A left-open card already
 open for the task takes the rebuild's options with its sentence. **The rebase-conflict card's
-answers** (W15-06, design §3.8; live check 2 F11): "I resolved it" and "Drop the branch and retry
+answers** (W15-06, design §3.8; live check 2 F11): "I put them together" and "Drop the branch and retry
 from scratch" make the task ready and start (or queue) a session through `resumeWork`, recorded
 on the card (`recordStart`, `change_card.start`), as every Inbox answer that makes a task runnable
 does; before, both left it Ready with no session. Cancel starts nothing. Its words are
@@ -11898,6 +11898,14 @@ brief's GitHub sections as a separate figure (see the area's report).
 
 ## w8-l4-leftovers-chat (wave 8, 2026-11-29): the model's proposal, the person's notes, Claude Code's environment
 
+- **Planned and done work (ADR 0137).** `StatusBoard.tasksChanged` (after each command, undo and session, through the
+  executor's `onChanged` and the `project` and `session` events) looks at `facts`' `planned` and `done` and writes only when they
+  changed. `stampOwn` keeps in `announcedAt` since when GitHub shows each task; a planned task that starts keeps its time.
+  `readBoard` gives the other's lines `firstAt` from the comment's edit history (`stampedFirst`, planned or working).
+  `linesFor(lines, announcerOf(task))` drops the plans that came later than this install's own; the runner, `heldByOthersWhy` and
+  `facts` all use it. A Done lately line is a `MergedWork` with number 0. A project in a folder kept in step with GitHub counts as on
+  its repository here (`statusRepoOf`), and opens no issue while its person is `alone`. Its marker is written by `FolderGitHub.mark`.
+  Tests: `test/planned-next.test.ts`, `test/folder-github.test.ts`, `apps/ui/test/two-installs-folders.test.ts`.
 - **The fence's folded order (L4i-left-39, `session/task-check.ts`).** An order of a task an
   earlier add of the same reply makes is folded into that add (l4-selftasks-104). Each of its
   waits is now checked as an order of a stored task is: a name that is neither a task of the
@@ -13264,7 +13272,7 @@ waiting line was gone from the read, `keptSameWork` cleared `SAME_WORK_REASON`, 
 Ready and the next Start paid its specialist for work already in main.
 
 - `loop/status-read.ts` `sameWorkMerged(files, merged, title, reason)`: the rule of
-  `sameWorkWaiting` (every file the task names, the same title, case and spaces ignored) over the
+  `sameWorkWaiting` (every file the task names, the same title, case, spaces and an opening "Add", "Write", "Create" and the like ignored: `workOf`, ADR 0137) over the
   read's `merged` list (`StoredStatusRead.merged`, kept in status-issue.json, so it holds across a
   restart and while GitHub cannot be read), the newest merge first. `askedToRedo(reason)`: a task
   whose reason is the Redo's ('Redo asked by you', `task.reopen`) is never matched: the person

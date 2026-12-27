@@ -2029,7 +2029,7 @@ export const OnGitHubView = z.object({
       lapsed: z.string().nullable(),
       lines: z.array(
         z.object({
-          kind: z.enum(["working", "waiting", "paused", "claude", "last", "merged"]),
+          kind: z.enum(["working", "planned", "waiting", "paused", "claude", "last", "merged"]),
           text: z.string(),
           url: z.string().nullable(),
         }),

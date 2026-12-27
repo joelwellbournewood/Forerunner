@@ -225,8 +225,15 @@ export function mergedPrWords(line: {
   number: number;
   yours?: boolean;
 }): string {
-  return `${mergedOwnerWords(line)} merged pull request #${line.number}`;
+  if (line.number) return `${mergedOwnerWords(line)} merged pull request #${line.number}`;
+  // ADR 0137: in a folder kept in step with GitHub, work joins without a pull request.
+  if (line.yours) return OTHER_COMPUTER;
+  return holderKnown(line) ? `${prOwnerWords(line)} Forerunner` : "another Forerunner";
 }
+
+/** "in bob's merged pull request #7", or "by bob's Forerunner" for work without one. */
+export const doneThereWords = (line: Parameters<typeof mergedPrWords>[0]) =>
+  `${line.number ? "in" : "by"} ${mergedPrWords(line)}`;
 
 /**
  * W8f-left-2: the Tasks row's label of a ready task whose same work another Forerunner's pull
@@ -237,7 +244,7 @@ export function sameWorkMergedLabel(line: {
   number: number;
   yours?: boolean;
 }): string {
-  return `Done in ${mergedPrWords(line)}`;
+  return `Done ${doneThereWords(line)}`;
 }
 
 /**
@@ -249,7 +256,7 @@ export function sameWorkMergedLine(
   title: string,
   line: { login?: string | null; number: number; yours?: boolean },
 ): string {
-  return `"${oneLine(title, 60)}" is done in ${mergedOwnerWords(line)} merged pull request #${line.number}: mark it done in Tasks.`;
+  return `"${oneLine(title, 60)}" is done ${doneThereWords(line)}: mark it done in Tasks.`;
 }
 
 /** One task held by another Forerunner's pull request, as the session result's grouped line takes it. */
@@ -311,6 +318,11 @@ export function heldByPullRequestsLine(
         : "another Forerunner's"
     : "other Forerunners'";
   const prs = single ? `pull request #${first.number}` : "pull requests";
+  // ADR 0137: work of a folder joins without a pull request, so there is no number to name.
+  if (kind === "same_work_merged" && tasks.some((t) => !t.number)) {
+    const by = one && first.number === 0 ? doneThereWords({ ...one, number: 0 }) : "elsewhere";
+    return `${list} are done ${by}: mark them done in Tasks.`;
+  }
   if (kind === "same_work_merged")
     return `${list} are done in ${whose} merged ${prs}: mark them done in Tasks.`;
   if (kind === "same_work")
@@ -373,9 +385,10 @@ export function doneElsewhereReason(line: {
 
 /** The row's label of a task closed so (`doneElsewhereReason`), or null for any other reason. */
 export function doneElsewhereLabel(reason: string | null | undefined): string | null {
-  const m = /^(Done in .{1,80} merged pull request #\d{1,9}); you marked it done\.$/.exec(
-    (reason ?? "").trim(),
-  );
+  const m =
+    /^(Done (?:in .{1,80} merged pull request #\d{1,9}|by .{1,80})); you marked it done\.$/.exec(
+      (reason ?? "").trim(),
+    );
   return m?.[1] ?? null;
 }
 
@@ -490,6 +503,18 @@ export interface WorkingLine {
   until: string;
 }
 
+/** ADR 0137: a task this writer has planned and not started. */
+export interface PlannedLine {
+  title: string;
+  files: string[];
+}
+
+/** ADR 0137: accepted work that is in the project without a pull request of its own. */
+export interface DoneLine extends PlannedLine {
+  /** When (ISO). */
+  at: string;
+}
+
 /** One accepted task whose pull request waits for its person's Merge. */
 export interface WaitingLine {
   number: number;
@@ -539,6 +564,8 @@ export interface WriterCommentFacts {
    * announcement; its own section, which no reader takes for an announcement.
    */
   headsUp?: { title: string; login: string; files: string[] }[];
+  planned?: PlannedLine[];
+  done?: DoneLine[];
   lastSession: LastSessionLine | null;
 }
 
@@ -573,6 +600,21 @@ function titlesWords(titles: readonly string[]): string {
 export function workingLineText(w: WorkingLine): string {
   const files = filesWords(w.files);
   return `- ${quotedTitle(w.title)}${files ? ` · files ${files}` : ""} · since ${utcClock(w.since)} · until ${utcClock(w.until)} UTC`;
+}
+
+const filesPart = (files: string[]) => {
+  const words = filesWords(files);
+  return words ? ` · files ${words}` : "";
+};
+
+/** A Planned next line. */
+export function plannedLineText(p: PlannedLine): string {
+  return `- ${quotedTitle(p.title)}${filesPart(p.files)}`;
+}
+
+/** A Done lately line; its time is this writer's own clock, to the minute, in UTC. */
+export function doneLineText(d: DoneLine): string {
+  return `- ${quotedTitle(d.title)}${filesPart(d.files)} · on ${d.at.slice(0, 16).replace("T", " ")} UTC`;
 }
 
 /** A Waiting for Merge line. */
@@ -629,9 +671,11 @@ export function lastSessionText(s: LastSessionLine): string {
 /** The section headings, in order. */
 export const SECTION_HEADINGS = {
   working: "Working on now",
+  planned: "Planned next",
   waiting: "Waiting for Merge",
   paused: "Paused",
   claude: "Waiting for Claude",
+  done: "Done lately",
 } as const;
 
 /**
@@ -651,12 +695,14 @@ export function renderWriterComment(f: WriterCommentFacts): string {
   };
   section(SECTION_HEADINGS.working, f.working.map(workingLineText));
   section(HEADS_UP_HEADING, (f.headsUp ?? []).map(headsUpLineText));
+  section(SECTION_HEADINGS.planned, (f.planned ?? []).map(plannedLineText));
   section(SECTION_HEADINGS.waiting, f.waiting.map(waitingLineText));
   section(SECTION_HEADINGS.paused, f.paused.map(pausedLineText));
   const claude = claudeWaitLineText(f.claudeWait);
   section(SECTION_HEADINGS.claude, claude ? [claude] : []);
-  if (!f.working.length && !f.waiting.length && !f.paused.length && !claude)
+  if (!f.working.length && !f.planned?.length && !f.waiting.length && !f.paused.length && !claude)
     lines.push("Nothing in progress.", "");
+  section(SECTION_HEADINGS.done, (f.done ?? []).map(doneLineText));
   if (f.lastSession) lines.push(lastSessionText(f.lastSession), "");
   return `${lines.join("\n").trimEnd()}\n`;
 }
@@ -672,6 +718,8 @@ export interface ParsedWriterComment {
   waiting: string[];
   paused: string[];
   claude: string[];
+  planned: string[];
+  done: string[];
   lastSession: string | null;
 }
 
@@ -698,9 +746,11 @@ export function parseWriterComment(body: string | null | undefined): ParsedWrite
     waiting: [],
     paused: [],
     claude: [],
+    planned: [],
+    done: [],
     lastSession: null,
   };
-  let at: "working" | "waiting" | "paused" | "claude" | null = null;
+  let at: keyof typeof SECTION_HEADINGS | null = null;
   for (const raw of lines.slice(0, 200)) {
     const line = raw.trimEnd();
     if (!header) {
@@ -749,6 +799,7 @@ export interface BodyWriter {
   agentName: string;
   updated: string;
   working: string[];
+  planned?: string[];
   waiting: string[];
   paused: string[];
   lastSession: string | null;
@@ -768,6 +819,7 @@ export function renderIssueBody(key: string, writers: readonly BodyWriter[]): st
       `**${quotedText(w.login, 40)}'s Forerunner** (${quotedText(w.agentName, 60)}), updated ${quotedText(w.updated, 40)}`,
       QUOTE_OPEN,
       ...items(SECTION_HEADINGS.working, w.working),
+      ...items(SECTION_HEADINGS.planned, w.planned ?? []),
       ...items(SECTION_HEADINGS.waiting, w.waiting),
       ...items(SECTION_HEADINGS.paused, w.paused),
       ...(w.lastSession ? [`- ${safeLine(w.lastSession, 300)}`] : []),
@@ -805,7 +857,11 @@ export type StatusPlace =
         use?: "reads" | "changes" | null;
       } | null;
     }
-  | { kind: "not_yet" }
+  | {
+      kind: "not_yet";
+      /** ADR 0137: a folder kept in step, and nobody else works on the project. */
+      alone?: boolean;
+    }
   | { kind: "on"; issue: number; pinned: boolean | null; lastAt: string | null };
 
 /** Issues turned off on the repository. */
@@ -874,6 +930,8 @@ export function statusOnGitHubSentence(issue: number, pinned: boolean | null): s
 }
 
 /** Before the first task starts or session ends: nothing is on GitHub yet. */
+export const STATUS_ALONE_SENTENCE =
+  "Only in the app: nobody else works on this project. Its status issue opens once somebody joins.";
 export const STATUS_NOT_YET_SENTENCE =
   "Status on GitHub: the status issue is written when a task starts or a session ends.";
 
@@ -905,7 +963,7 @@ export function statusPlaceSentence(
     case "waiting":
       return statusWaitsForGitHubSentence(lastClock, limit);
     case "not_yet":
-      return STATUS_NOT_YET_SENTENCE;
+      return place.alone ? STATUS_ALONE_SENTENCE : STATUS_NOT_YET_SENTENCE;
     case "on":
       return statusOnGitHubSentence(place.issue, place.pinned);
   }

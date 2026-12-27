@@ -8,10 +8,10 @@ acceptance in section 7).
 |---|---|---|
 | 1. A folder and GitHub kept in step (U-127, ADR 0135) | Done: reviewed twice, full suite green, tried with the real model on forerunner-sandbox (2026-12-27): finished work and a person's own edit went up, the public-repository question was asked first. A change made on GitHub coming down is proven with real git in tests only; the trial of it comes with piece 3. | The work branch |
 | 2. Agents side by side (D8, ADR 0136) | Done: reviewed twice, full suite run and its leftovers fixed, tried with the real model (2026-12-27): two pages made at the same time, reviewed and in the folder in 38 seconds, $0.16. | The work branch |
-| 3. Two people on one project (U-129, ADR 0137) | Built with its docs. Two reviews, the full suite and the trial with two real setups are to do. | `claude/nifty-knuth-f9udt0-backup/part2-two-people` |
-| 4. Cloud with the PC off (test outside the app first, at most USD 5) | Not started | |
+| 3. Two people on one project (U-129, ADR 0137) | Done: reviewed twice, full suite run and its leftovers fixed (one was a real fault: a page planned in other words was done twice), tried with the real model by three setups on one repository (2026-12-27, $0.15). | The work branch |
+| 4. Cloud with the PC off (ADR 0138) | The test outside the app passed (2026-12-27, $0.21). The app's side is being built. | `claude/nifty-knuth-f9udt0-backup/part2-cloud` |
 | 5. Smaller faults | Not started | |
 | 6. Full check on Linux and the owner's PC | Not started | |
 
-Testing with the real model has cost about USD 17.1 so far. The owner's line to pause and ask is
+Testing with the real model has cost about USD 17.5 so far. The owner's line to pause and ask is
 USD 25.

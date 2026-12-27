@@ -2056,16 +2056,18 @@ function rebaseConflictCard(
   ctx: RequestWordsContext,
 ): RequestWords {
   const task = q(ctx.taskTitle ?? str(card.task_title) ?? "The task");
-  const base = str(card.base) ?? "main";
   const files = Array.isArray(card.conflicts)
     ? card.conflicts.filter((f): f is string => typeof f === "string")
     : [];
   const where = files.length ? ` in ${fileWords(files)}` : "";
+  const lines = Array.isArray(card.lines)
+    ? card.lines.filter((l): l is string => typeof l === "string")
+    : [];
   const pr = typeof card.pr_number === "number" ? `#${card.pr_number}` : null;
   const choices: RequestChoiceWords[] = r.options.map(optionLabel).map((label) => {
-    const what = /^i resolved/i.test(label)
+    const what = /^i (?:resolved|put)/i.test(label)
       ? "resolved"
-      : /^drop/i.test(label)
+      : /^(?:drop|do the task again)/i.test(label)
         ? "drop"
         : /^cancel/i.test(label)
           ? "cancel"
@@ -2074,13 +2076,13 @@ function rebaseConflictCard(
       label,
       explain:
         what === "resolved"
-          ? `Checks your resolution and ${pr ? `updates ${pr}` : "opens the pull request"}; ${preparedExplain(ctx)}.`
+          ? `For when you brought both versions together on GitHub or in the task's folder (Details say how). Checks it and ${pr ? `updates ${pr}` : "opens the pull request"}; ${preparedExplain(ctx)}.`
           : what === "drop"
-            ? `The task is done again from ${base}; ${preparedExplain(ctx)}.`
+            ? `The agent does it again on top of the newer work, which stays as it is; ${preparedExplain(ctx)}.`
             : what === "cancel"
               ? "Cancels the task; nothing more runs for it."
               : null,
-      tone: what === "resolved" ? "primary" : what === "cancel" ? "danger" : "secondary",
+      tone: what === "drop" ? "primary" : what === "cancel" ? "danger" : "secondary",
       confirm:
         what === "cancel"
           ? cancelConfirm(ctx.taskTitle ?? str(card.task_title) ?? "the task", ctx.waiting ?? [])
@@ -2089,12 +2091,24 @@ function rebaseConflictCard(
     };
   });
   return {
-    title: `${task} ${card.again === true ? "still conflicts" : "conflicts"} with ${base}`,
-    body: `Its branch conflicts with ${base}${where}, and the agent could not resolve it.`,
+    title:
+      card.rebuild === true
+        ? `${task} does not fit without the work it was built on`
+        : `${task} and newer work ${card.again === true ? "still " : ""}change the same lines`,
+    body: `${
+      card.rebuild === true
+        ? `Work this task was built on was taken away, and what is left does not fit${where}`
+        : card.pushed_meanwhile === true
+          ? `Somebody pushed other changes to the same lines${where} of this task's branch on GitHub, and the agent could not put the two together`
+          : `The same lines${where} were changed since this task began, and the agent could not put the two together`
+    }. Nothing was overwritten.`,
     choices,
     links: [],
     reply: "none",
-    details: [...r.steps],
+    details: [
+      ...(lines.length ? ['"-" is the version on GitHub, "+" is this task\'s:', ...lines] : []),
+      ...r.steps,
+    ],
     outcome: null,
   };
 }
@@ -2102,11 +2116,11 @@ function rebaseConflictCard(
 /** What came of a rebase-conflict card's answer, with the session it started (W15-06). */
 function rebaseConflictOutcome(card: JsonObject, ctx: RequestWordsContext): string | null {
   const task = q(ctx.taskTitle ?? str(card.task_title) ?? "The task");
-  const base = str(card.base) ?? "main";
   const started =
     startWords(card.start, card.start_by, card.start_refused) ?? "the next session runs it";
-  if (card.outcome === "resolved") return `${task} goes on with your resolution: ${started}.`;
-  if (card.outcome === "dropped") return `${task} is done again from ${base}: ${started}.`;
+  if (card.outcome === "resolved") return `${task} goes on with what you put together: ${started}.`;
+  if (card.outcome === "dropped")
+    return `${task} is done again on top of the newer work: ${started}.`;
   if (card.outcome === "cancelled") return `${task} was cancelled.`;
   return null;
 }

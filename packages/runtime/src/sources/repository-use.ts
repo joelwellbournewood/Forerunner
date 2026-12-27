@@ -895,7 +895,7 @@ export interface RepositoryUseDeps {
    * OR-07: this computer's copy of a project's repository, its marker file's text (the default
    * branch, read as a file: `ProjectDocs.copyMarker`); null without one.
    */
-  copyMarker?: (projectId: string) => string | null;
+  copyMarker?: (project: ProjectRow) => string | null;
   /** W1 (ADR 0127): why no project may work in this folder, in one sentence (`folderLinkRefusal`). */
   folderRefusal?: (folder: string) => Promise<string | null>;
   /**
@@ -1320,7 +1320,7 @@ export class RepositoryUse {
       };
     const repo = this.repositoryOf(project);
     if (!repo) return null;
-    const text = this.deps.copyMarker?.(project.id) ?? null;
+    const text = this.deps.copyMarker?.(project) ?? null;
     const parsed = text ? parseInstallMarker(text) : null;
     const id = parsed && PROJECT_ID.test(parsed.project) ? parsed.project.toLowerCase() : null;
     if (!id) return null;

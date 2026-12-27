@@ -39,7 +39,7 @@ import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { ApiError, type DaemonClient } from "../src/api/client.ts";
 import { youPressMerge } from "./real-daemon-harness.ts";
-import { composeTwo, type Home, type TwoHomes } from "./two-installs.ts";
+import { composeTwo, type Home, plansUntold, type TwoHomes } from "./two-installs.ts";
 
 /**
  * A specialist's model call for this task. Its run names it: the brief of a later task lists the
@@ -893,9 +893,9 @@ describe("w8f-feed-nc, wave 8: a kept push is brought up to date and never paid 
       const open = (await bob.client.inbox(r.me.id)).requests.filter(
         (q) => q.taskId === r.task.id && q.status === "open",
       );
-      expect(open.map((q) => q.title)).toEqual([`"${title}" conflicts with main`]);
+      expect(open.map((q) => q.title)).toEqual([`"${title}" and newer work change the same lines`]);
       expect((open[0]?.choices ?? []).map((c) => c.label)).toEqual(
-        expect.arrayContaining(["I resolved it"]),
+        expect.arrayContaining(["I put them together"]),
       );
     } finally {
       await settleSessions(two.ada.rt);
@@ -3014,6 +3014,7 @@ describe("w8f-feed-tail, wave 8: the other's pull request is named before anythi
     const { ada, bob } = two;
     try {
       const made = await teamSite(two);
+      plansUntold(ada);
       const intervalPassed = intervalPasses();
       const title = "Write the about page in about.md";
       const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
@@ -4726,6 +4727,7 @@ describe("w8h-github-words, wave 8: the Start dialog reads GitHub again before i
     const { ada, bob } = two;
     try {
       const made = await teamSite(two);
+      plansUntold(ada);
       const title = "Write the office hours in hours.md";
       const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
       const task = await ada.client.createTask(made.id, spec);

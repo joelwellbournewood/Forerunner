@@ -377,6 +377,8 @@ export interface ExecutorOptions {
    * change to confirm" until a reload.
    */
   onClosed?: (card: ClosedConfirmation) => void | Promise<void>;
+  /** ADR 0137: a command, an undo or a revert was recorded; its project, when it has one. */
+  onChanged?: (projectId: string) => void;
 }
 
 const NO_RE = /^\s*(no|nope|cancel|stop|nein|non|abbrechen)\b/i;
@@ -401,6 +403,7 @@ export class CommandExecutor {
   private readonly ttlMs: number;
   private readonly onExpired: ExecutorOptions["onExpired"];
   private readonly onClosed: ExecutorOptions["onClosed"];
+  private readonly onChanged: ExecutorOptions["onChanged"];
   private readonly logger = log("commands");
   private readonly pendings = new Map<string, PendingEntry>();
   /** The undo of a change made in this process; it returns the sentences its steps added. */
@@ -416,6 +419,7 @@ export class CommandExecutor {
     this.ttlMs = opts.pendingTtlMs ?? PENDING_TTL_MS;
     this.onExpired = opts.onExpired;
     this.onClosed = opts.onClosed;
+    this.onChanged = opts.onChanged;
   }
 
   // -------------------------------------------------------------------------------------
@@ -1117,6 +1121,7 @@ export class CommandExecutor {
       author_agent: ctx.actor.kind === "agent" ? ctx.actor.id : null,
     });
     this.cards.set(row.id, card);
+    if (row.project_id) this.onChanged?.(row.project_id);
     if (reversible) {
       const snapshot = [...done];
       this.undoClosures.set(row.id, async () => {
@@ -1792,6 +1797,7 @@ export class CommandExecutor {
       sentence,
       author_human: ctx.actor.id,
     });
+    if (undoRow.project_id) this.onChanged?.(undoRow.project_id);
     await this.post(ctx, sentence, {
       changeLogId: undoRow.id,
       commands: ["undo"],
@@ -1886,6 +1892,7 @@ export class CommandExecutor {
       sentence,
       author_agent: ctx.agentId,
     });
+    if (revertRow.project_id) this.onChanged?.(revertRow.project_id);
     await this.post(ctx, sentence, {
       changeLogId: revertRow.id,
       commands: commands.map((c) => c.name),

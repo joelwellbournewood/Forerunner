@@ -19,6 +19,7 @@ import { DEFAULT_CALIBRATION_RUN_USD, jobRunUsd } from "../jobs/calibration.ts";
 import { DEFAULT_HANDOVER_RUN_USD } from "../jobs/handover.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import { syncedRepositoryOf } from "../loop/project-folder.ts";
+import { statusRepoOf } from "../loop/status-board.ts";
 import {
   STATUS_ISSUE_SETTING,
   statusIssuePolicy,
@@ -296,7 +297,7 @@ export function settingsView(input: SettingsViewInput): Row[] {
         // w8-status-write (W8-write-10): the status issue's switch with where the status is now,
         // in one sentence, on every project on a host repository, a together one too (it writes
         // its own comment on the shared issue; amendment 1). It replaces the Status pull request.
-        ...(onHostRepository(p)
+        ...(statusRepoOf(p)
           ? [
               project({
                 key: `project.${STATUS_ISSUE_SETTING}`,
