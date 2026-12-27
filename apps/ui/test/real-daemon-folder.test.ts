@@ -142,6 +142,14 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
         if (last?.name === "read_file") return write("<h1>Neu</h1>\n");
         return { ttftMs: 3_600_000, text: "never sent" };
       }
+      for (const file of ["prices.txt", "hours.txt"])
+        if (isRun(req, `Write ${file}`))
+          return past.length
+            ? { text: `Wrote ${file}.\n\nLeft to do: nothing` }
+            : {
+                text: "Writing.",
+                tools: [{ name: "write_file", input: { path: file, content: `${file}\n` } }],
+              };
       return { text: "Done." };
     };
     const provider = new ScriptedProvider(script, clock);
@@ -394,6 +402,70 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
     expect((await now()).inStep).toMatchObject({ state: "in_step" });
     expect((await client.project(project.id)).inStep?.at).toBeTruthy();
   }, 120_000);
+
+  it.each(["the folder", "the folder and GitHub", "GitHub"])(
+    "two tasks that change different files work at the same time in %s, unless Ada wants one at a time (ADR 0136)",
+    async (where) => {
+      const hub = await shopOnGitHub({ "index.html": PAGE });
+      const w = await world(hub.host);
+      const client = await w.start();
+      const repos = [
+        ...(where.includes("folder") ? [w.folder] : []),
+        ...(where.includes("GitHub") ? ["https://github.com/ada/shop"] : []),
+      ];
+      const project = await client.createProject({ name: "Laden", goal: "x", repos });
+      const files = ["prices.txt", "hours.txt"];
+      const twoTasks = async () => {
+        const ids: string[] = [];
+        for (const file of files) {
+          const t = await addTask(client, project.id, `Write ${file}`);
+          await rt?.store.task.patch(t.id, { files: [file] });
+          ids.push(t.id);
+        }
+        return ids;
+      };
+      /** The session's starts and ends of work, in the order they happened. */
+      const work = async () => {
+        const id = await startAndWait(client, project.id);
+        const all = await client.sessionEvents(id);
+        return all.filter((e) => /^task\.(started|finished)$/.test(e.type)).map((e) => e.type);
+      };
+      const ids = await twoTasks();
+      expect((await client.timeline(project.id)).tasks.map((t) => t.order)).toEqual([1, 1]);
+      expect((await work()).slice(0, 2)).toEqual(["task.started", "task.started"]);
+      for (const id of ids)
+        expect((await taskOf(client, project.id, id)).display).toMatchObject({ key: "done" });
+      for (const file of files) {
+        if (where.includes("folder"))
+          expect(readFileSync(join(w.folder, file), "utf8")).toBe(`${file}\n`);
+        if (where.includes("folder and"))
+          await eventually(
+            async () => (await hub.onGitHub(file)) === file,
+            `${file} on GitHub`,
+            () => hub.log(),
+          );
+      }
+      // Each on its own branch, in its own pull request.
+      if (where === "GitHub") {
+        const rows = await Promise.all(ids.map((id) => rt?.store.task.mustGet(id)));
+        expect(new Set(rows.map((t) => t?.branch)).size).toBe(2);
+        expect(new Set(rows.map((t) => t?.pr_url)).size).toBe(2);
+      }
+      // Her number is 1: one after the other.
+      await client.executeCommands({
+        commands: [
+          { name: "settings.set", params: { key: "side_by_side", value: 1, project: project.id } },
+        ],
+        wordsUsed: "Settings",
+        source: "ui",
+        projectId: project.id,
+        confirm: "tap",
+      });
+      await twoTasks();
+      expect((await work()).slice(0, 2)).toEqual(["task.started", "task.finished"]);
+    },
+    120_000,
+  );
 
   it("a project in Ada's folder is connected to a repository that exists, and to a new one (ADR 0135)", async () => {
     const hub = await shopOnGitHub({});

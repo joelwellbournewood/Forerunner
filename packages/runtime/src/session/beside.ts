@@ -141,7 +141,9 @@ export function plannedTogether(tasks: readonly BesideTask[], max: number): stri
   const groupOf = new Map<string, number>();
   for (const t of tasks) {
     const after = Math.max(-1, ...t.depends_on.map((d) => groupOf.get(d) ?? -1));
-    let at = groups.findIndex((g, i) => i > after && g.length < max && mayWorkBeside(t, g, all));
+    let at = t.files?.length
+      ? groups.findIndex((g, i) => i > after && g.length < max && mayWorkBeside(t, g, all))
+      : -1;
     if (at < 0) at = groups.push([]) - 1;
     groups[at]?.push(t);
     groupOf.set(t.id, at);

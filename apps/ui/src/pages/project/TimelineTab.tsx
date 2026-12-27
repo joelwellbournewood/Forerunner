@@ -279,7 +279,14 @@ function Story({
           view={view}
           entries={storyOf(view, { filter, taskId: task?.id ?? null, stage })}
           wanted={wanted}
-          empty={emptyWords(filter, task, stage)}
+          empty={emptyWords(
+            filter,
+            task,
+            stage,
+            view.tasks
+              .filter((t) => t.order !== null && t.order === task?.order && t.id !== task.id)
+              .map((t) => t.title),
+          )}
         />
       </section>
     </>
@@ -301,9 +308,11 @@ function emptyWords(
   filter: TimelineFilter,
   task: TimelineTaskView | null,
   stage: TimelineStageView | null,
+  /** The tasks planned to run at the same time (they share its number). */
+  together: readonly string[],
 ): string {
   if (task?.order && !task.spans.length)
-    return `Not started. It is number ${task.order} in the order. It has no date, because none was set for it.`;
+    return `Not started. It is number ${task.order} in the order${together.length ? `, at the same time as ${together.map((t) => `"${t}"`).join(" and ")}` : ""}. It has no date, because none was set for it.`;
   const what =
     filter === "decisions"
       ? "No decision"

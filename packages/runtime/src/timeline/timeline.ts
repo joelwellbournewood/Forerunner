@@ -34,6 +34,7 @@ import {
 } from "../daemon/task-display.ts";
 import { POINTS_SHOWN, type TaskDisplayContext, withoutIds } from "../daemon/task-words.ts";
 import { isExecutorAnswer } from "../loop/answered-cards.ts";
+import { plannedTogether, sideBySideOf, TASK_CLASH_EVENT } from "../session/beside.ts";
 import { messageWords } from "../session/person-messages.ts";
 import { isIntakeSession } from "../session/recovery.ts";
 import { isChatOnlyCard, isPendingChange } from "../wiring/request-answers.ts";
@@ -197,6 +198,30 @@ function endOfTry(
     : { look: "done", words: "finished" };
 }
 
+/** Work that met another task's on the same lines and was done once more (ADR 0136). */
+async function clashesOf(
+  store: StateStore,
+  tries: ReadonlyMap<string, readonly RunRow[]>,
+): Promise<{ id: string; at: string; taskId: string; sessionId: string; text: string }[]> {
+  const sessions = new Set([...tries.values()].flat().map((r) => r.session_id));
+  const lists = await Promise.all(
+    [...sessions].map((id) =>
+      store.event.ofTypes(id, [TASK_CLASH_EVENT], { limit: 50 }).catch(() => []),
+    ),
+  );
+  return lists.flat().flatMap((e) => {
+    const p = e.payload as { taskId?: unknown; text?: unknown } | null;
+    return typeof p?.taskId === "string" && typeof p.text === "string" && tries.has(p.taskId)
+      ? [
+          {
+            ...{ id: e.id, at: e.created_at, taskId: p.taskId },
+            ...{ sessionId: e.session_id, text: p.text },
+          },
+        ]
+      : [];
+  });
+}
+
 /** What a task's bar says now, from the Tasks tab's own state of it. */
 function lookOf(status: string, shown: string): TimelineTask["look"] {
   if (status === "done") return "done";
@@ -351,6 +376,7 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
     worked.add(`${r.session_id}|${id}`);
     triesOf.set(id, [...(triesOf.get(id) ?? []), r]);
   }
+  const clashes = await clashesOf(store, triesOf);
   for (const [id, tries] of triesOf) {
     const title = quote(titleOf.get(id) ?? "");
     for (const [i, r] of tries.entries()) {
@@ -358,7 +384,12 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
       const review = (reviewsOf.get(id) ?? []).find(
         (v) => v.created_at >= r.created_at && (!next || v.created_at < next),
       );
-      const end = endOfTry(r, review, !next && looks.get(id) === "waiting");
+      const clash = clashes.find(
+        (c) => c.taskId === id && c.at >= r.created_at && (!next || c.at <= next),
+      );
+      const end = clash
+        ? { look: "plain" as const, words: "finished a try of" }
+        : endOfTry(r, review, !next && looks.get(id) === "waiting");
       const to =
         r.outcome === "running"
           ? null
@@ -381,6 +412,11 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
       });
     }
   }
+  for (const c of clashes)
+    add({
+      ...{ id: `clash:${c.id}`, at: c.at, kind: "work", look: "plain", text: c.text },
+      ...{ taskId: c.taskId, sessionId: c.sessionId, link: taskLink(c.taskId) },
+    });
   for (const list of reviewsOf.values())
     for (const r of list) {
       const title = quote(titleOf.get(r.task_id as string) ?? "");
@@ -505,7 +541,12 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
 
   // The plan: stages in their order, and what the next sessions take in the order it runs.
   const waiting = runOrder(tasks).filter((t) => ["draft", "ready"].includes(t.status));
-  const orderOf = new Map(waiting.map((t, i) => [t.id, i + 1]));
+  // Tasks that run at the same time have one number (ADR 0136).
+  const orderOf = new Map(
+    plannedTogether(waiting, sideBySideOf(project.settings)).flatMap((ids, i) =>
+      ids.map((id) => [id, i + 1] as const),
+    ),
+  );
   // The work of a stage that was taken off the plan stays in the story, under "Other work".
   const kept = milestones.filter((m) => m.status !== "cancelled");
   const stageIds = new Set(kept.map((m) => m.id));

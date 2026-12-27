@@ -9,6 +9,7 @@ import {
   type RecallHomeStore,
   seedRecallHome,
 } from "../../../testenv/src/bench/recall-home.ts";
+import { clashLine } from "../src/session/beside.ts";
 import { type ProjectTimeline, projectTimeline, timelineSlice } from "../src/timeline/timeline.ts";
 import { timelineText } from "../src/timeline/words.ts";
 
@@ -458,6 +459,28 @@ describe("the story tells what the records say, also when it went wrong", () => 
     ).toEqual([again, fresh].sort());
     await store.task.transition(again, 1, "cancelled", "over", { humanId: human });
     await store.task.transition(fresh, 1, "cancelled", "over", { humanId: human });
+  });
+
+  it("tasks planned to run together share their number; a clash is told, and its try is no failure (ADR 0136)", async () => {
+    const [page, menu] = [await task("Side page"), await task("Side menu")];
+    await store.task.patch(page, { files: ["page.html"] });
+    await store.task.patch(menu, { files: ["menu.html"] });
+    expect([(await looks(page)).order, (await looks(menu)).order]).toEqual([1, 1]);
+    const { tasksBlock } = await import("../src/conversation/project-facts.ts");
+    expect(await tasksBlock(store, project)).toMatch(
+      /Planned to run at the same time \(Up to 2 agents at once\): "Side (page|menu)" and "Side (page|menu)"\./,
+    );
+    await run({ task: page, outcome: "completed", ms: 0 });
+    const text = clashLine("Side page", ["page.html"], "now");
+    await store.event.append(session, "task.clash", { taskId: page, title: "Side page", text });
+    expect((await looks(page)).spans).toEqual(["plain"]);
+    const told = textOf(await build(project), { taskId: page });
+    expect(told).toContain(text);
+    expect(told).toContain('The coder finished a try of "Side page"');
+    for (const id of [page, menu]) {
+      const t = await store.task.mustGet(id);
+      await store.task.transition(id, t.version, "cancelled", "over", { humanId: human });
+    }
   });
 
   it("a budget that ran out is no failure; a try that broke is one", async () => {
