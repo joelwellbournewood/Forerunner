@@ -462,10 +462,24 @@ export function headsUpLine(
 }
 
 /**
+ * ADR 0137: a title as the work it names. Two people seldom write one title: "Add the contact page
+ * in contact.md" is the same work as "Write the contact page in contact.md". Only an opening word
+ * for making something is left out, so "the header" is never taken for "the footer", nor
+ * "Remove" for "Add".
+ */
+function workOf(title: string): string {
+  return title
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^(add|build|create|draft|make|write) (?:(?:a|an|the) )?(?=\S)/, "");
+}
+
+/**
  * w8f-feed-nc (W8e-left-6): another Forerunner's open pull request that waits for its Merge and
  * is this same work: every file the task names is in its fresh Waiting for Merge line, under the
- * same title. A Waiting for Merge line holds no files (D-W8-38: a task that only shares them goes
- * on, with the heads-up), but the same work is not done twice: the task waits for that pull
+ * same title (`workOf`). A Waiting for Merge line holds no files (D-W8-38: a task that only
+ * shares them goes on, with the heads-up), but the same work is not done twice: the task waits for that pull
  * request. A task that names no file is never matched by code; a stale line matches nothing.
  */
 export function sameWorkWaiting(
@@ -475,14 +489,14 @@ export function sameWorkWaiting(
   title: string,
 ): AnnouncedWork | null {
   const mine = files.filter((f) => norm(f));
-  const named = title.trim().toLowerCase();
+  const named = workOf(title);
   if (!mine.length || !named) return null;
   const same = lines.filter(
     (line) =>
       line.kind === "waiting" &&
       line.number !== undefined &&
       isFresh(line, nowMs) &&
-      line.title.trim().toLowerCase() === named &&
+      workOf(line.title) === named &&
       mine.every((f) => line.files.some((g) => overlaps(f, g))),
   );
   return [...same].sort((a, b) => Date.parse(b.seenAt) - Date.parse(a.seenAt))[0] ?? null;
@@ -510,13 +524,13 @@ export function sameWorkMerged(
   redone = false,
 ): MergedWork | null {
   const mine = files.filter((f) => norm(f));
-  const named = title.trim().toLowerCase();
+  const named = workOf(title);
   if (!mine.length || !named || redone || askedToRedo(reason)) return null;
   // A Done lately line has the title as a comment shows it: cut, its quotes and prices changed.
-  const shown = cleanTitle(quotedText(title, 100)).trim().toLowerCase();
+  const shown = workOf(cleanTitle(quotedText(title, 100)));
   const same = merged.filter(
     (m) =>
-      m.title.trim().toLowerCase() === (m.number ? named : shown) &&
+      workOf(m.title) === (m.number ? named : shown) &&
       mine.every((f) => m.files.some((g) => overlaps(f, g))),
   );
   return [...same].sort((a, b) => b.mergedAt.localeCompare(a.mergedAt))[0] ?? null;

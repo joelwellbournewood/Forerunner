@@ -13272,7 +13272,7 @@ waiting line was gone from the read, `keptSameWork` cleared `SAME_WORK_REASON`, 
 Ready and the next Start paid its specialist for work already in main.
 
 - `loop/status-read.ts` `sameWorkMerged(files, merged, title, reason)`: the rule of
-  `sameWorkWaiting` (every file the task names, the same title, case and spaces ignored) over the
+  `sameWorkWaiting` (every file the task names, the same title, case, spaces and an opening "Add", "Write", "Create" and the like ignored: `workOf`, ADR 0137) over the
   read's `merged` list (`StoredStatusRead.merged`, kept in status-issue.json, so it holds across a
   restart and while GitHub cannot be read), the newest merge first. `askedToRedo(reason)`: a task
   whose reason is the Redo's ('Redo asked by you', `task.reopen`) is never matched: the person
