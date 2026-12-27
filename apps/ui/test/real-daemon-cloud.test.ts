@@ -331,6 +331,75 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
     expect((await w.statuses())["Write teas.txt"]).toBe("ready");
   }, 120_000);
 
+  it("Redo of a task the cloud did is done here, with the note, not filled with the cloud's old work again", async () => {
+    const w = await world(writes);
+    const t = await w.add("teas.txt");
+    const status = async () => (await w.statuses())["Write teas.txt"];
+    await w.client.startCloud(w.project.id, 2_000_000);
+    await w.lookUntil(
+      async () =>
+        (await status()) === "done" && !(await w.card())?.sentence.includes("adds them now"),
+      "the task and its session to end",
+    );
+    const row = await rt?.store.task.mustGet(t.id);
+    await w.client.taskAction(t.id, {
+      action: "redo",
+      version: row?.version ?? 0,
+      note: "List twelve teas, not one line.",
+    });
+    const agentId = (await w.client.agents())[0]?.id ?? "";
+    await w.client.startSession({ agentId, projectId: w.project.id });
+    await w.lookUntil(async () => w.ranHere.length > 0 && (await status()) === "done", "the redo");
+    expect(w.ranHere).toEqual(["teas.txt"]);
+  }, 120_000);
+
+  it("finished work that no session here has added yet is not sent out, and paid, a second time", async () => {
+    const w = await world(writes);
+    await w.add("teas.txt");
+    await w.client.startCloud(w.project.id, 2_000_000);
+    // Not looked at meanwhile, else its files would be here already.
+    await eventually(
+      async () => far?.sessions[0]?.status === "idle",
+      "the end there",
+      async () => "",
+      30_000,
+    );
+    const me = { kind: "agent", agentId: rt?.agent.id ?? "" } as const;
+    await rt?.kill.stop(me, "Stop all", { by: "stop_all" });
+    await w.lookUntil(async () => !(await w.card())?.live, "its files here");
+    rt?.kill.resume();
+    const check = await w.client.cloudCheck(w.project.id);
+    expect(check.tasks).toEqual([]);
+    expect(check.leftOut).toEqual([
+      '"Write teas.txt" stays here: it is finished and waits to be added here.',
+    ]);
+  }, 120_000);
+
+  it("two starts at once on two projects stay within the month's cap together", async () => {
+    const w = await world(writes);
+    await w.add("teas.txt");
+    const other = await w.client.createProject({ name: "Kuchen", goal: "Cakes" });
+    await w.client.createTask(other.id, {
+      title: "Write cakes.txt",
+      outcome: "cakes.txt is there",
+      acceptanceCriteria: ["it is there"],
+      priority: "high",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 1_000_000,
+      specialist: "coder",
+      riskTier: 0,
+    });
+    const id = (await w.client.me()).id;
+    const row = await rt?.store.human.get(id);
+    await rt?.store.human.update(id, row?.version ?? 0, { monthly_cap_usd_micro: 5_000_000 });
+    const two = await Promise.allSettled([
+      rt?.cloud.start(w.project.id, 5_000_000),
+      rt?.cloud.start(other.id, 5_000_000),
+    ]);
+    expect(two.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
+  }, 120_000);
+
   it("without an API key it cannot be chosen, and says that the subscription does not cover it", async () => {
     const w = await world(writes, false);
     await w.add("teas.txt");
