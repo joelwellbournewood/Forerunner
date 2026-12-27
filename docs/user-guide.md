@@ -1300,6 +1300,8 @@ Anthropic, and your PC can be off.
 - **When it is done** your PC fetches the work, checks and reviews it like its own, and adds it. If the app was
   closed, this happens when you open it. If you changed the same lines meanwhile, yours stays and the task is done
   here again. A task you changed meanwhile is done here too.
+- **If it cannot go on**, for example because the API key was removed, the project's page says so. Put the key back, or press
+  **Give up this work**: nothing of it comes in, and the project can be worked on here again.
 - **In Chat** say "start in the cloud" or "start with $2 in the cloud"; it asks before it starts. "Stop the cloud" ends it.
 
 ## Inbox

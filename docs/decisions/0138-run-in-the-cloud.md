@@ -38,6 +38,11 @@ key. A test on 2026-12-27 (USD 0.21) showed that skills, a second agent as revie
    holds the whole limit back from the month's cap until the end, then books what Anthropic reports.
 8. **Stop** interrupts, then takes in what was finished. The session and the uploaded copy are deleted at Anthropic once the work is
    saved here. Work that could not be fetched is kept there and tried again.
+9. **Never stuck:** when the API key is gone or another account's, or the work cannot be fetched, the person can **give it up**.
+   Nothing of it comes in, the project is free, and what is left of its limit counts as spent for that month, because the true
+   cost is not known. If the key comes back, the session is stopped there and its real cost booked.
+10. **Not twice:** finished work that waits to be added here is not sent out again, and a task the person redoes never gets the
+   cloud's old work again.
 
 ## Consequences
 
