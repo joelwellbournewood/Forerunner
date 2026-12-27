@@ -1775,6 +1775,7 @@ export class ConversationAgent {
         // confirmation policy guards the rest by risk.
         autonomy: 4,
         planApproved: true,
+        pastProjectBudget: true,
         expiresAt: new Date(startedMs + deadline).toISOString(),
       }),
       budget,

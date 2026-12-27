@@ -299,7 +299,7 @@ export class CloudWork {
       const row = await this.deps.task(t.id);
       if (!row || row.status === "cancelled")
         out.set(t.id, "You cancelled it, so it is not added.");
-      else if (["draft", "ready"].includes(row.status) && t.print !== taskPrint(row))
+      else if (t.print !== taskPrint(row))
         out.set(t.id, "You changed this task meanwhile, so it is not added: it is done here.");
     }
     return out;

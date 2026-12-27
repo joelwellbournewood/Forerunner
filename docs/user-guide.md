@@ -1888,6 +1888,9 @@ step's worst case), so one Continue is enough. A task the critic sent back whose
 says so ("The critic sent it back, and its budget of $0.20 is spent ($0.20 so far):
 Continue in the Inbox gives it more for the changes the critic asked for.").
 
+**Chat still answers when a project's budget is used up**, so you can ask why the work stopped or raise the budget there.
+What it costs counts for the project. At this month's cap Chat stops too, with a link to Settings.
+
 **At 80% of the monthly cap or a project's budget** no new task starts. The task that runs when
 this month's spending (or the project's) passes 80% of the limit finishes, with its review; the
 tasks after it wait. The session ends **Stopped at 80% of this month's cap** (or "of the

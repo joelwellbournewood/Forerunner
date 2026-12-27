@@ -48,7 +48,7 @@ describe("l4-cred-engine, run L4 (L4-creds-4): a chat answer that did not comple
     [{ code: "timeout" }, TIMEOUT_REPLY, true],
     [
       { code: "budget_exceeded", level: "month" },
-      "This month's cap is reached, so I have not answered.",
+      "This month's cap is reached, so I have not answered. Raise it in Settings, or ask again next month.",
       false,
     ],
     [
@@ -110,6 +110,9 @@ describe("l4-cred-engine, run L4 (L4-creds-4): a chat answer that did not comple
       askAgain,
       ...(settingsLink.has(error?.code ?? "")
         ? { link: { label: "Open Settings", to: "/settings#accounts" } }
+        : {}),
+      ...((error as { level?: string } | null)?.level === "month"
+        ? { link: { label: "Open Settings", to: "/settings" } }
         : {}),
     });
   });

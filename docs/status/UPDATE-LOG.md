@@ -1927,6 +1927,18 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
   PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
 
+### U-132 Chat fell silent at a project's budget, and took a crash for a money stop
+
+- **Status:** open.
+- **Found:** 2026-12-27, by the agent, in the full check of the installed app: a project's budget lowered to $0.20 in mid-work.
+- **Cause:** the project's budget stopped Chat's answers too, also "raise the budget". The timeline said "A session ran and
+  finished no task" where Forerunner had closed, and stood at the session's start, so Chat named the nearest reason it could find.
+- **Fix:** a project's budget holds the agents' work; your own questions are answered and still counted. The month's cap stops
+  both, with **Open Settings**. The timeline names a crash, your Stop, Stop all and Quit, where the session ended. Asked from
+  another project, Chat says whether the cloud works now.
+- **Check in the app:** while a task runs, say "set this project's budget to $0.10" in Chat. The work stops. Ask "why did it
+  stop?": it says so with the amounts. "Raise it to $3", **Yes**, and Start goes on.
+
 ### U-131 Eight smaller faults found while the app was tried
 
 - **Status:** open.

@@ -1151,6 +1151,24 @@ describe("a reply cut off at max_tokens", () => {
     await w.store.close();
   });
 
+  it("a project's budget that is used up stops the agents, not the person's questions about it", async () => {
+    const asked: (string | undefined)[] = [];
+    const w = await setup([textReply("It stopped at the budget of $0.20.", { ttftMs: 0 })], {
+      caps: {
+        check: (scope) => {
+          asked.push(scope.projectId);
+          return scope.projectId
+            ? { decision: "stop", level: "project", message: "project budget reached" }
+            : { decision: "allow" };
+        },
+      },
+    });
+    const res = await w.chat("why did the work stop?");
+    expect(res.reply).toBe("It stopped at the budget of $0.20.");
+    expect(asked.length).toBeGreaterThan(0);
+    await w.store.close();
+  });
+
   it("an outer cap refusing the first call keeps the cap's own message, not the turn budget's advice", async () => {
     // The month cap refuses: shortening the question would not help, and the turn's own budget
     // (USD 0.05 here) was never the limit.
@@ -1163,7 +1181,9 @@ describe("a reply cut off at max_tokens", () => {
     expect(w.provider.calls).toHaveLength(0);
     // l4-cred-engine L4-creds-4: the cap names itself in one sentence (before, "I could not
     // answer (month cap reached)." quoted the error's message).
-    expect(res.reply).toBe("This month's cap is reached, so I have not answered.");
+    expect(res.reply).toBe(
+      "This month's cap is reached, so I have not answered. Raise it in Settings, or ask again next month.",
+    );
     expect(res.reply).not.toMatch(/pasted|cheaper model|USD 0\.05/);
     const reply = (await w.log()).find((e) => e.type === "chat.reply");
     expect(reply?.payload).toMatchObject({ outcome: "budget_exceeded" });

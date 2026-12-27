@@ -52,6 +52,12 @@ export interface CapabilityClaims {
   autonomy: 0 | 1 | 2 | 3 | 4;
   /** True once the human approved the session plan (autonomy level 1). */
   planApproved: boolean;
+  /**
+   * A person's own line in Chat: the project's budget, which holds the agents' work, does not
+   * stop its answer (else nobody could ask why the work stopped, or raise the budget there).
+   * The month's cap does, and the cost still counts for the project.
+   */
+  pastProjectBudget?: boolean;
   issuedAt: string;
   expiresAt: string;
 }

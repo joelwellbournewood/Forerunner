@@ -5467,6 +5467,10 @@ again, and the lines that stood in place of an answer. Tests: `chat-one-loop.tes
 `yes-no.test.ts` (what a review and a person's walk found), `agent-messages.test.ts`, `timeline.test.ts`; with the real
 model the exam (`tests/live`, testing.md).
 
+**A project's budget and Chat (U-132).** The chat run's token carries `pastProjectBudget`, and `capScope` in `hooks.ts` then
+leaves the project out of the caps check: the month's cap, the turn's own budget and the plan's share still hold, and the ledger
+row still names the project. In the timeline a session stands where it ended, and `cutOff` names what ended it (`handoff.stop_reason`).
+
 **The timeline (`src/timeline/timeline.ts`, ADR 0129).** `projectTimeline` builds one dated list from
 the records: each try of a task, its review, its merge, decisions, answers, changes, messages,
 sessions, each with its kind (`TIMELINE_KINDS`), its look and the record it came from, and the tasks
@@ -5961,7 +5965,7 @@ of the 400 tokens were left for the visible text. Three changes:
   `LOCAL_BUDGET_SOURCE` (`src/enforcement/budget.ts`), which the loop copies to
   `RunResult.error.source`; an outer cap (project, month: `CapsPort`, whose `level` can also
   read "run" or "session") names itself in the reply (`failureReply`, l4-cred-engine
-  L4-creds-4: "This month's cap is reached, so I have not answered."; before, "I could not
+  L4-creds-4: "This month's cap is reached, so I have not answered. Raise it in Settings, or ask again next month."; before, "I could not
   answer (month cap reached)."). Every `chat.reply` row carries
   `turnBudgetUsdMicro`. A configured turn budget is used as given.
 - Tests: `conversation.test.ts` ("a reply cut off at max_tokens": spoken and typed turns, no

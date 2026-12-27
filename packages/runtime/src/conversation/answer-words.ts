@@ -119,7 +119,11 @@ export function failureReply(
       return { text: TIMEOUT_REPLY, askAgain: true };
     case "budget_exceeded":
       if (error?.level === "month")
-        return { text: "This month's cap is reached, so I have not answered.", askAgain: false };
+        return {
+          text: "This month's cap is reached, so I have not answered. Raise it in Settings, or ask again next month.",
+          askAgain: false,
+          link: { label: "Open Settings", to: "/settings" },
+        };
       if (error?.level === "project")
         return {
           text: "This project's budget is reached, so I have not answered.",

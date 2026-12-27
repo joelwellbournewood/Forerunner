@@ -36,7 +36,7 @@ import { POINTS_SHOWN, type TaskDisplayContext, withoutIds } from "../daemon/tas
 import { isExecutorAnswer } from "../loop/answered-cards.ts";
 import { plannedTogether, sideBySideOf, TASK_CLASH_EVENT } from "../session/beside.ts";
 import { messageWords } from "../session/person-messages.ts";
-import { isIntakeSession } from "../session/recovery.ts";
+import { INTERRUPTED_STOP_REASON, isIntakeSession } from "../session/recovery.ts";
 import { isChatOnlyCard, isPendingChange } from "../wiring/request-answers.ts";
 import { cardQuestion } from "../wiring/state-ports.ts";
 
@@ -253,6 +253,22 @@ async function lastSign(
     .reduce((last, e) => (e.created_at > last ? e.created_at : last), run.created_at);
 }
 
+/** What cut a session off, when that was not its own work: else Chat guesses the nearest reason. */
+function cutOff(s: SessionRow | undefined): { run: string; session: string } | null {
+  switch ((s?.handoff as { stop_reason?: unknown } | null | undefined)?.stop_reason) {
+    case INTERRUPTED_STOP_REASON:
+      return { run: "Forerunner closed", session: "Forerunner closed while a session ran" };
+    case "you":
+      return { run: "you stopped the session", session: "You stopped a session" };
+    case "quit":
+      return { run: "you quit Forerunner", session: "You quit Forerunner while a session ran" };
+    case "stop_all":
+      return { run: "you pressed Stop all", session: "Stop all ended a session" };
+    default:
+      return null;
+  }
+}
+
 /** What a session came to, in one sentence without its full stop. */
 async function sessionWords(store: StateStore, s: SessionRow): Promise<string> {
   if (!s.ended_at) return "A session is running";
@@ -268,6 +284,8 @@ async function sessionWords(store: StateStore, s: SessionRow): Promise<string> {
     done.length ? `did ${listOf(done)}` : "",
     failed.length ? `${listOf(failed)} failed` : "",
   ].filter(Boolean);
+  const cut = cutOff(s);
+  if (cut) return `${cut.session}; it ${did.length ? did.join("; ") : "finished no task"}`;
   if (did.length) return `A session ${did.join("; ")}`;
   const gist = withoutIds(sessionGist(await sessionRecord(store, s))).replace(/[.\s]+$/, "");
   return gist === "Nothing finished" ? "A session ran and finished no task" : `A session: ${gist}`;
@@ -379,6 +397,7 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
     triesOf.set(id, [...(triesOf.get(id) ?? []), r]);
   }
   const clashes = await clashesOf(store, triesOf);
+  const sessionOf = new Map(sessions.map((s) => [s.id, s]));
   for (const [id, tries] of triesOf) {
     const title = quote(titleOf.get(id) ?? "");
     for (const [i, r] of tries.entries()) {
@@ -399,13 +418,14 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
             ? await lastSign(store, r, next)
             : new Date(Date.parse(r.created_at) + r.duration_ms).toISOString();
       span(id, { from: r.created_at, to, look: end.look });
+      const cut = r.outcome === "killed" ? cutOff(sessionOf.get(r.session_id)) : null;
       const nth = tries.length > 1 ? ` (try ${i + 1})` : "";
       add({
         id: `run:${r.id}`,
         at: to ?? r.created_at,
         kind: "work",
         look: end.look,
-        text: `${agentWords(r.specialist).replace(/^t/, "T")} ${end.words} ${title}${nth}`,
+        text: `${agentWords(r.specialist).replace(/^t/, "T")} ${end.words} ${title}${nth}${cut ? `: ${cut.run}` : ""}`,
         who: agentWords(r.specialist),
         taskId: id,
         sessionId: r.session_id,
@@ -470,7 +490,8 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
     const outcome = outcomeOfHandoff(s.handoff);
     add({
       id: `session:${s.id}`,
-      at,
+      // Its words say what it came to, so it stands where it ended, after what it did.
+      at: s.ended_at ?? at,
       kind: "sessions",
       look: s.ended_at ? "plain" : "running",
       text: await sessionWords(store, s),

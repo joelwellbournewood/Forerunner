@@ -147,7 +147,7 @@ describe("work in the cloud", () => {
     expect([cloud.sessions, cloud.uploads()]).toEqual([[], []]);
     expect(view(work)).toBe("The cloud finished 2 of 2 tasks.");
     expect(cloudEndedUpdate(work, "Tea room", { waiting: 2, adding: false, comes: true })).toBe(
-      "Tea room: The cloud finished 2 of 2 tasks. Your PC checks and adds them next, after what runs now. It cost $0.20 on your API key.",
+      "Tea room: The cloud finished 2 of 2 tasks. Your PC checks and adds them next. It cost $0.20 on your API key.",
     );
   });
 

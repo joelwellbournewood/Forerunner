@@ -87,7 +87,7 @@ describe("the story of a project, from its records", () => {
     });
     expect(day).toContain("Tue 3 Nov");
     expect(day).toContain(
-      '- 10:00 A session did "Write the guide" and "Write the FAQ" ($0.40 in all)',
+      '- 10:40 A session did "Write the guide" and "Write the FAQ" ($0.40 in all)',
     );
     expect(day).toContain('"Write the FAQ" is done');
     // The guide's merge is on its own day, by the person, never by the agent that wrote it.
@@ -376,11 +376,12 @@ describe("the story tells what the records say, also when it went wrong", () => 
     ms: number | null;
     cost?: number;
     specialist?: string;
+    session?: string;
   }) =>
     (
       await store.run.insert({
         task_id: o.task,
-        session_id: session,
+        session_id: o.session ?? session,
         specialist: o.specialist ?? "coder",
         model: "fake",
         provider: "fake",
@@ -520,6 +521,39 @@ describe("the story tells what the records say, also when it went wrong", () => 
     // The bar the map calls "being worked on" is one the Tasks tab calls so too.
     const t = await build(project);
     expect(t.tasks.filter((x) => x.look === "running")).toEqual([]);
+  });
+
+  it("a crash, a Stop and a Quit are named, and a session stands where it ended", async () => {
+    await at("2026-11-16T09:00:00.000Z");
+    const id = await task("Named");
+    const cut = async (stop: string, minute: number) => {
+      const s = await newSession({
+        ...{ plan: {}, author_human: human, status: "stopped", handoff: { stop_reason: stop } },
+        started_at: `2026-11-16T09:0${minute}:00.000Z`,
+        ended_at: `2026-11-16T09:0${minute + 1}:00.000Z`,
+      });
+      await at(`2026-11-16T09:0${minute}:00.000Z`);
+      const r = await run({ task: id, session: s, outcome: "killed", ms: 30_000 });
+      return [`run:${r}`, `session:${s}`];
+    };
+    const ids = [await cut("interrupted", 1), await cut("you", 3), await cut("quit", 5)];
+    const t = await build(project);
+    const entry = (e: string) => t.entries.find((x) => x.id === e);
+    expect(ids.map((pair) => pair.map((e) => entry(e)?.text))).toEqual([
+      [
+        'The coder was stopped on "Named" (try 1): Forerunner closed',
+        "Forerunner closed while a session ran; it finished no task",
+      ],
+      [
+        'The coder was stopped on "Named" (try 2): you stopped the session',
+        "You stopped a session; it finished no task",
+      ],
+      [
+        'The coder was stopped on "Named" (try 3): you quit Forerunner',
+        "You quit Forerunner while a session ran; it finished no task",
+      ],
+    ]);
+    expect(entry(ids[0]?.[1] ?? "")?.at).toBe("2026-11-16T09:02:00.000Z");
   });
 
   it("a try a crash cut off ended at the last sign of it, not when the app came back", async () => {
