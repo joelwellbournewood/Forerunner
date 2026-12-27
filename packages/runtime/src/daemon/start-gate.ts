@@ -116,6 +116,10 @@ export interface StartGateDeps {
       opts: { budgetUsdMicro?: number; continues?: string; note?: string; id?: string },
     ): Promise<string | null>;
   };
+  /** ADR 0138: what the cloud's running work may still cost: held from the month and the project. */
+  cloudHeldUsdMicro?: (projectId?: string) => number;
+  /** Why no session starts here while the cloud works on the project, or null. */
+  cloudHolds?: (projectId: string) => string | null;
   /** The credential waits' wake: a stop that has ended lets a waiting session go on now. */
   wakeCredentialWaits: () => Promise<unknown>;
   frozen: () => boolean;
@@ -232,14 +236,16 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       humanId: deps.humanId,
       ...monthWindow(deps.clock.now()),
     });
-    return leftMoney(cap, bookedUsdOf(spent, spent.usd_micro));
+    const held = deps.cloudHeldUsdMicro?.() ?? 0;
+    return leftMoney(cap, bookedUsdOf(spent, spent.usd_micro) + held);
   };
   const monthLeftUsdMicro = async () => (await monthLeftMoney())?.usdMicro ?? null;
   const projectLeftMoney = async (projectId: string) => {
     const budget = (await deps.store.project.get(projectId))?.budget_usd_micro ?? 0;
     if (!(budget > 0)) return null;
     const spent = await deps.store.costLedger.sum({ projectId });
-    return leftMoney(budget, bookedUsdOf(spent, spent.usd_micro));
+    const held = deps.cloudHeldUsdMicro?.(projectId) ?? 0;
+    return leftMoney(budget, bookedUsdOf(spent, spent.usd_micro) + held);
   };
   /** What is left of the month in words, the figure the start check's "Left this month" shows. */
   const leftWords = async (leftUsd: number) =>
@@ -375,6 +381,11 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     return req;
   };
   const refusals: StartGate["refusals"] = async (req, opts = {}) => {
+    const cloud = req.projectId ? deps.cloudHolds?.(req.projectId) : null;
+    if (cloud)
+      throw new ForerunnerError("validation", cloud, {
+        details: { cause: "cloud_works", reason: START_REFUSED },
+      });
     // w8f-own-devices (W8e-left-33): lapsed claims first, so the ready count sees their tasks.
     await lapseClaims();
     // l4-cred-screens (L4a-left-1), l4-starts-carried (L4d-left-2): a refused credential the

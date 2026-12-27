@@ -6,6 +6,7 @@ import {
   cannotHoldSentence,
   errorMessage,
   ForerunnerError,
+  gitFolderOf,
   hasGitFolder,
   historyOutside,
   join,
@@ -4711,6 +4712,15 @@ export class PrTaskExecutor implements TaskExecutor {
       this.liveCopies.delete(place);
       if (!keep) rmSync(place, { recursive: true, force: true });
     }
+  }
+
+  /** ADR 0138: a project's folder as it is now, as the copy for the cloud is made of it. */
+  async folderNow(dir: string): Promise<{ gitDir: string; rev: string }> {
+    const work = this.folderAt(dir);
+    return inWorktree(dir, async () => {
+      await this.prepareWorkspace(work, dir);
+      return { gitDir: gitFolderOf(dir), rev: await work.tree() };
+    });
   }
 
   private folderAt(dir: string): FolderWork {

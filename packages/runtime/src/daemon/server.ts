@@ -199,6 +199,7 @@ import {
   SpeakBody,
   type SpeakStartedView,
   type StartCheckView,
+  StartCloudBody,
   StartSessionBody,
   type StartSessionView,
   StartVoiceSessionBody,
@@ -2271,6 +2272,27 @@ export function createDaemonApp(
       ...(opts.held !== undefined ? { held: opts.held } : {}),
     });
 
+  // ADR 0138: a project's work in Anthropic's cloud.
+  app.get("/projects/:id/cloud", async (c) =>
+    c.json({ work: await rt.cloud.view(c.req.param("id")) }),
+  );
+  app.get("/projects/:id/cloud-check", async (c) => {
+    await rt.store.project.mustGet(c.req.param("id"));
+    await rt.wakeLimitWaits();
+    await refreshEstimates();
+    return c.json(await rt.cloud.check(c.req.param("id")));
+  });
+  app.post("/projects/:id/cloud", async (c) => {
+    const id = c.req.param("id");
+    await rt.cloud.start(id, (await parse(c, StartCloudBody)).limitUsdMicro);
+    return c.json({ work: await rt.cloud.view(id) });
+  });
+  app.post("/projects/:id/cloud/stop", async (c) => {
+    const id = c.req.param("id");
+    await rt.cloud.stop(id);
+    return c.json({ work: await rt.cloud.view(id) });
+  });
+
   app.get("/projects/:id/start-check", async (c) => {
     const budget = intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER) ?? 0;
     // L4-money-204: a task paused at a limit the person raised is ready before the check reads
@@ -3253,6 +3275,7 @@ export function createDaemonApp(
     });
     // S-10 (ADR 0118): Stop all drops every session kept to go on after its credential wait.
     await rt.continuations.dropAll().catch(() => undefined);
+    await rt.cloud.stopAll();
     const killActive = rt.kill.isFrozen({ agentId: rt.agent.id });
     // The sessions it ended go with the request, so Continue where it stopped starts those
     // again after a restart too (later #60).

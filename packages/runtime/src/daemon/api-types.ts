@@ -1777,6 +1777,56 @@ export const BudgetUsdMicro = z
   .nonnegative()
   .refine(isWholeCents, { message: TWO_DECIMALS });
 
+/** Work in the cloud (ADR 0138): what Start offers beside "On this PC". */
+export const CloudCheckView = z.object({
+  /** A start in the cloud would do something now; else `why` says what stands in the way. */
+  available: z.boolean(),
+  needsKey: z.boolean(),
+  why: z.string().nullable(),
+  /** Which money pays: shown beside the choice, always. */
+  paysLine: z.string(),
+  tasks: z.array(z.object({ taskId: z.string(), title: z.string() })),
+  /** A line for each reason tasks stay here. */
+  leftOut: z.array(z.string()),
+  suggestedLimit: Money,
+});
+export type CloudCheckView = z.infer<typeof CloudCheckView>;
+
+export const StartCloudBody = z.object({
+  limitUsdMicro: BudgetUsdMicro.refine((n) => n > 0),
+});
+export type StartCloudBody = z.infer<typeof StartCloudBody>;
+
+/** One piece of a project's work in the cloud, as its card shows it. */
+export const CloudWorkView = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  /** The cloud has the project now: no session starts here meanwhile. */
+  live: z.boolean(),
+  state: z.enum(["sending", "working", "fetching", "here", "failed"]),
+  sentence: z.string(),
+  problem: z.string().nullable(),
+  /** "$0.42 of $4.00". */
+  money: z.string(),
+  source: z.string(),
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+  canStop: z.boolean(),
+  tasks: z.array(
+    z.object({
+      taskId: z.string(),
+      title: z.string(),
+      done: z.boolean(),
+      note: z.string().nullable(),
+    }),
+  ),
+  notes: z.array(z.string()),
+  lastMessage: z.string().nullable(),
+});
+export type CloudWorkView = z.infer<typeof CloudWorkView>;
+export const CloudWorkAnswer = z.object({ work: CloudWorkView.nullable() });
+export type CloudWorkAnswer = z.infer<typeof CloudWorkAnswer>;
+
 export const StartSessionBody = z.object({
   agentId: z.string(),
   projectId: z.string().optional(),
