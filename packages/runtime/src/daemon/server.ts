@@ -1476,6 +1476,17 @@ export function createDaemonApp(
   app.post("/projects", async (c) => {
     const body = await parse(c, CreateProjectBody);
     try {
+      if (!body.goal.trim()) {
+        // W7: the second person's repository is offered to them before a goal is asked for.
+        if (body.repos?.length)
+          await rt.repositoryUse.check(body.repos, { together: body.together, withBrief: false });
+        if (!body.together)
+          throw new ForerunnerError(
+            "validation",
+            "Give a goal or a brief: the agent plans from them.",
+          );
+        body.goal = `Work on ${body.name} together.`;
+      }
       return await createProjectRoute(c, body);
     } catch (e) {
       // d1109-onerepo-link (ADR 0117): the offer of a link another project uses, a URL on another

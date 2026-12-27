@@ -676,7 +676,7 @@ function questionsCard(card: JsonObject, ctx: RequestWordsContext): RequestWords
   const last = owedQuestions(card, ctx).length === 1 && !ctx.startsByItself;
   choices.push({
     label: "Cancel task",
-    explain: `${cancelExplain(waiting)}${last ? " Starts nothing: the plan's other work runs at your next Start." : ""}`,
+    explain: `${cancelExplain(waiting)}${last ? " Starts nothing: what is left of the plan runs at your next Start." : ""}`,
     tone: "danger",
     confirm: cancelConfirm(task, waiting),
     input: null,

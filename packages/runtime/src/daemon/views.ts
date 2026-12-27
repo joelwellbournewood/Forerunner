@@ -20,6 +20,7 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
+import { NO_SAMPLE_CALL_OUTCOMES } from "../estimates/model.ts";
 import { mergeModeOf } from "../loop/merge-mode.ts";
 import {
   capEffort,
@@ -1817,6 +1818,12 @@ export async function costView(
   };
 }
 
+/**
+ * Runs that ended before their work did: a pause, a limit, a stop by the person, a crash (W7: a
+ * task a crash cut and the next run finished read "1 / 2 accepted"). With a later run they are one
+ * try; before it the try waits to go on.
+ */
+const STOPPED_SHORT: readonly string[] = NO_SAMPLE_CALL_OUTCOMES;
 /** A helper's specialist key (`<asker>-helper`, helpers-core HL-9). */
 const HELPER_KEY = /-helper$/;
 
@@ -1824,7 +1831,7 @@ const HELPER_KEY = /-helper$/;
  * L4-github-116 with L4-money-301: one task-run helper. For each task, its own work runs in the
  * period (`store.run.forTask` without the critic's, whatever project their ledger rows name),
  * the accepted ones (the last work run before each accepting review) and its tries: a work run
- * that paused (its budget, the session's wrap-up) and that a later work run of the same task
+ * that stopped short (`STOPPED_SHORT`: its budget, the session's wrap-up, a crash) and that a later work run of the same task
  * continued is one try with that run (ADR 0112 point 5: a paused run is no failed try).
  *
  * W8b-left-23 (the session lead's rule of 2026-11-24, one rule for GET /costs): a run counts in
@@ -1877,7 +1884,7 @@ export async function taskRunFacts(
       (await store.task.get(id))?.status ?? "",
     );
     all.forEach((r, i) => {
-      if (r.outcome !== "paused") return;
+      if (!STOPPED_SHORT.includes(r.outcome ?? "")) return;
       const next = all[i + 1];
       if (next && (!f.to || next.created_at < f.to)) continued.add(r.id);
       // Continued only after the period's end: in the period, the try still waited to go on.

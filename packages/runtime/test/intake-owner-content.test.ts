@@ -429,7 +429,7 @@ describe("the bakery brief through the daemon: the plan card asks for the conten
         (c) => c.label === "Cancel task",
       );
       expect(cancel?.explain).toContain(
-        "Starts nothing: the plan's other work runs at your next Start.",
+        "Starts nothing: what is left of the plan runs at your next Start.",
       );
       const sent = await req(`/requests/${card?.id}/answer`, {
         method: "POST",

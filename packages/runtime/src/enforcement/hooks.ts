@@ -571,9 +571,39 @@ export class EnforcementHooks {
 
   /**
    * A tool call `beforeToolCall` allowed ended with no result (W1): the tool failed, or the driver
-   * did not run it. Nothing to redact or to book; the daemon's hooks end the step here.
+   * did not run it. The daemon's hooks end the step here. A command that ran and failed is
+   * recorded as a passed one is (W7): the review reads what the commands said, and saw only the
+   * check that had passed before, never the one that failed after it. `error` is Claude Code's
+   * text, "Exit code 1" and what the command printed.
    */
-  async toolCallFailed(_ctx: RunContext, _tool: ToolSpec, _input: unknown): Promise<void> {}
+  async toolCallFailed(
+    ctx: RunContext,
+    tool: ToolSpec,
+    input: unknown,
+    error?: string,
+  ): Promise<void> {
+    if (!error || !COMMAND_TOOLS.has(tool.name)) return;
+    const claims = this.deps.tokens.authentic(ctx.token);
+    const exit = /^(?:Error: )?Exit code (\d+)\n?/.exec(error);
+    const said = exit ? `exit ${exit[1]}\n--- stdout ---\n${error.slice(exit[0].length)}` : error;
+    await this.deps.audit.append({
+      sessionId: claims.sessionId,
+      runId: claims.runId,
+      agentId: claims.agentId,
+      humanId: claims.ownerHumanId,
+      tool: tool.name,
+      inputSummary: this.summary(redactForDisplay(input)),
+      resultSummary: bothEnds(
+        scrubSummary(this.deps.secrets, this.deps.secrets.redact(said)),
+        200,
+        600,
+      ),
+      allowed: true,
+      costUsdMicro: 0,
+      occurredAt: this.deps.clock.nowIso(),
+      tokenId: claims.id,
+    });
+  }
 
   /**
    * After a tool call: redact secrets, wrap untrusted output, audit.
@@ -841,7 +871,7 @@ function summarize(s: string, max = 300): string {
 }
 
 /** The tools of both drivers that run a command. */
-const COMMAND_TOOLS = new Set([RUN_COMMAND_TOOL, "Bash"]);
+const COMMAND_TOOLS = new Set([RUN_COMMAND_TOOL, "Bash", "cc:Bash"]);
 
 /** A long text's first `head` and last `tail` characters. */
 function bothEnds(s: string, head: number, tail: number): string {

@@ -233,6 +233,8 @@ describe("where things stand on the map", () => {
     ]);
     const today = mapLayout(SHOP, "day");
     expect(today.days.map((d) => d.day)).toEqual(["2026-12-18"]);
+    // One day alone says its hours: its map has no other measure (W7).
+    expect(today.days[0]?.label).toMatch(/^Today, \d\d:\d\d to \d\d:\d\d$/);
     expect(today.bars(SHOP.tasks[1] as Task)).toEqual([]);
     const waits = today.bars(SHOP.tasks[2] as Task);
     expect(waits).toHaveLength(1);

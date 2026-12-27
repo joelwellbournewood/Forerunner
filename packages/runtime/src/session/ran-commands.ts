@@ -18,7 +18,7 @@ export const MAX_RAN = 12;
 const COMMAND_CHARS = 200;
 const OUTPUT_CHARS = 800;
 
-const COMMAND_TOOLS = /(?:^|__)(?:run_command|Bash)$/;
+const COMMAND_TOOLS = /(?:^|__|:)(?:run_command|Bash)$/;
 
 /** Reads a file or a folder and proves nothing by itself: left out where only results count. */
 const LOOKUP =
@@ -57,7 +57,7 @@ function resultOf(text: string): { ended: string; output: string } {
       ended: own[1] as string,
       output: (own[2] as string).replace(/\n?--- stderr ---\n/, "\n").trim(),
     };
-  // Claude Code's own Bash: a JSON answer, recorded only when the command succeeded.
+  // Claude Code's own Bash: a JSON answer when it succeeded; a failure is recorded as above.
   const parts = ["stdout", "stderr"].flatMap((k) => {
     const m = new RegExp(`"${k}":"((?:[^"\\\\]|\\\\.)*)`).exec(text);
     if (!m?.[1]) return [];

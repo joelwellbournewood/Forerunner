@@ -151,6 +151,8 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- A new project's first estimates were almost four times too high; a command that failed was not shown to
+  the review; joining a project on GitHub no longer asks for a goal first; and five smaller faults (U-131).
 - An amount reads the same on every screen: a review was $0.11 in the session's log and $0.10 on its
   task. A limit that was passed says what is spent of it, the Start dialog names the limit that ends the
   session first, a paused task given more budget is no longer promised at "about $0.01", and a stopped

@@ -147,6 +147,10 @@ describe("w8-two-homes, wave 8: harness", () => {
         // Bob's New project on the same repository is the offer; Work together makes the
         // same project, with its id, and writes nothing to GitHub.
         const body = { name: "Bob's site", goal: "The team's site", repos: ["team/shared"] };
+        // W7: also before Bob wrote a goal, which joining does not need.
+        expect(
+          (await refusalOf(bob.client.createProject({ ...body, goal: "" }))).details,
+        ).toMatchObject({ cause: "repository_used_elsewhere", canWorkTogether: true });
         const offer = await refusalOf(bob.client.createProject(body));
         expect(offer.status).toBe(409);
         expect(offer.details).toMatchObject({
@@ -159,6 +163,7 @@ describe("w8-two-homes, wave 8: harness", () => {
           bob.rt,
           await bob.client.createProject({
             ...body,
+            goal: "",
             switch: true,
             together: { project: made.id },
           }),

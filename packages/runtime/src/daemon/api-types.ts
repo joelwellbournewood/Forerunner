@@ -2303,7 +2303,11 @@ export type KillStateView = z.infer<typeof KillStateView>;
 
 export const CreateProjectBody = z.object({
   name: z.string().min(1),
-  goal: z.string().min(1),
+  /**
+   * W7: may be empty with a repository in `repos`: one that is a Forerunner project already is
+   * offered (Work together) before a goal is asked for, and joining it needs none.
+   */
+  goal: z.string(),
   brief: z.string().optional(),
   /** A folder, a GitHub repository, or one of each (ADR 0135: the folder is kept in step with it). */
   repos: z.array(z.string()).optional(),

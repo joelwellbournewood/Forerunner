@@ -1927,6 +1927,23 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
   PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
 
+### U-131 Eight smaller faults found while the app was tried
+
+- **Status:** open.
+- **Found:** 2026-12-23 to 27, by the agent, in the trials with the real Claude.
+- **Fix:**
+  - The first plan of a new project was estimated almost four times too high: files a page only names count little now.
+  - A command that failed in Claude Code's own shell was not on record, and one that passed was not given to the review.
+  - "Add a task for later: ..." kept "For later:" in the title.
+  - A suggestion about a task stayed in the Inbox after that task was cancelled.
+  - Work a crash or a limit cut, and the next run finished, counted in Costs as "not accepted".
+  - A project of one day showed no hours on its Timeline.
+  - Joining a project that is on GitHub already asked for a goal first.
+  - **Cancel task** on a question named "the plan's other work", also when there was none.
+- **Check in the app:** New project with a repository another Forerunner works in and no goal: **Work together** is offered. In
+  Chat, "add a task for later: write the FAQ" makes "Write the FAQ". The Timeline of a project made today says
+  "Today, 09:10 to 11:40".
+
 ### U-130 Agents could work only while the PC was on
 
 - **Status:** open.
