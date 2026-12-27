@@ -108,9 +108,10 @@ export function NewProjectDialog({
   /** What the dialog sends for a new project (the offer's buttons add to it). */
   const bodyNow = (): CreateProjectBody | null => {
     const goalText = goal.trim() || goalFromBrief(brief);
-    if (!goalText) return null;
     // ADR 0135: a folder, a repository, or both: the folder is then kept in step with it.
     const links = [folder.trim(), repo.trim()].filter(Boolean);
+    // W7: a repository someone's Forerunner works in is offered before a goal is asked for.
+    if (!goalText && !repo.trim()) return null;
     const repos = links.length ? links : undefined;
     // A brief asks for the PM intake (spec A.2): the proposal lands in the inbox.
     // The new project is the active one for chat, voice and the phone too (U-056), in the

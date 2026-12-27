@@ -1074,7 +1074,10 @@ export class IntentParser {
   private addTaskOf(words: string, project: string | null): Match | null {
     // "…, priority high", "… (high priority)", "…, Priorität hoch" (U-041): the level is a
     // parameter, not part of the title.
-    const { text, priority } = priorityPhrase(words);
+    const said = priorityPhrase(words);
+    const { priority } = said;
+    // "add a task for later: …" (W7): an added task starts nothing anyway; the title keeps the work.
+    const text = said.text.replace(/^(?:for\s+later|für\s+später|later|später)\s*[:,–—-]\s*/i, "");
     if (saysTaskSettings(text)) return null;
     const title = taskTitleOf(text);
     if (title.length < 3) return null;

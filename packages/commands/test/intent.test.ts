@@ -286,6 +286,7 @@ describe("IntentParser: English and German phrases", () => {
     for (const [line, expected] of [
       ["add a task: please write the FAQ", "Write the FAQ"],
       ["add a task: can you write the FAQ?", "Write the FAQ"],
+      ["add a task for later: write the FAQ", "Write the FAQ"],
       [
         // Live walk 2 #8: the title was this sentence cut at 80 characters mid-word.
         "Please add a task: make a 404.html 'page not found' page in the same style as the others, with a link home",
