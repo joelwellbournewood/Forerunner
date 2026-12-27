@@ -324,7 +324,8 @@ export const PLAN_ESTIMATE_BOUND = 1.5;
  * the task's outcome and criteria, deterministically and without a model call, and scales the
  * starting figure (and the band a plan's guess is kept in) by it: each file the task names
  * beyond the first, tests to write (not for the tester, whose starting figure is test work),
- * "at least N cases" beyond three, and each criterion beyond three. It stays between 1 and
+ * "at least N cases" beyond three, and each criterion beyond three; without tests to write, files
+ * and criteria count a quarter (`SIZE_WITHOUT_TESTS`). It stays between 1 and
  * `SIZE_FACTOR_MAX`; the learner then learns its ratio per unit of size (`sampleForTask`), so
  * a large task's sample does not lift the figure of a small one.
  */
@@ -335,6 +336,12 @@ const SIZE_PER_CASE = 0.05;
 const SIZE_CASES_MAX = 1;
 const SIZE_PER_CRITERION = 0.1;
 const SIZE_FREE_CRITERIA = 3;
+/**
+ * W7: what files and criteria count for when the task writes no tests. On 33 real finished tasks
+ * a page that names eight files (the pages it links to) cost what a one-line page cost, so a new
+ * project's first plan read 3.9 times too high; with a quarter it reads 1.7.
+ */
+const SIZE_WITHOUT_TESTS = 0.25;
 /** A file name or path: `src/elo.js`, `README.md`, `data/sales.csv`. */
 const FILE_NAME =
   /(?:^|[\s"'`([,;:])((?:[\w.-]+\/)*[\w-]+(?:\.[\w-]+)*\.(?:js|mjs|cjs|jsx|ts|tsx|py|rb|go|rs|java|kt|swift|c|h|cpp|cs|php|html?|css|scss|md|txt|json|ya?ml|toml|csv|sql|sh|svg|xml))(?=$|[\s"'`)\],;:!?]|\.(?:\s|$))/gi;
@@ -384,12 +391,12 @@ export function taskSizeFactor(task: {
     cases += Math.max(0, n - 3) * SIZE_PER_CASE;
   }
   const tests = task.specialist !== "tester" && TESTS_TO_WRITE.test(text);
-  const size =
-    1 +
+  const parts =
     SIZE_PER_FILE * Math.max(0, files.size - 1) +
-    (tests ? SIZE_FOR_TESTS : 0) +
-    Math.min(SIZE_CASES_MAX, cases) +
     SIZE_PER_CRITERION * Math.max(0, criteria.length - SIZE_FREE_CRITERIA);
+  const size = tests
+    ? 1 + parts + SIZE_FOR_TESTS + Math.min(SIZE_CASES_MAX, cases)
+    : 1 + parts * SIZE_WITHOUT_TESTS;
   return Math.round(clamp(size, 1, SIZE_FACTOR_MAX) * 100) / 100;
 }
 

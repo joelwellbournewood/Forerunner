@@ -1004,6 +1004,22 @@ describe("w15-run, wave 15: an estimate grows with the task's size (W15-18)", ()
     expect(workOf(m.estimate({ ...swiss, est_cost_usd_micro: 90_000 }))).toBe(90_000);
   });
 
+  it("a page that only names other files is priced as a page, not as the files (W7: a first plan read 3.9 times too high)", () => {
+    const page = {
+      outcome: "about.html says who cares for the shelf",
+      acceptance_criteria: [
+        "about.html links to index.html, books.html and how.html",
+        "it uses style.css",
+        "the menu is the same",
+        "it reads well on a phone",
+        "no link is broken",
+      ],
+    };
+    expect(taskSizeFactor(page)).toBe(1.45);
+    // The same page with tests to write is a larger task.
+    expect(taskSizeFactor({ ...page, outcome: `${page.outcome}, with tests` })).toBe(3.2);
+  });
+
   it("the plan's guess is kept in the band of the sized starting figure, and the task row it writes is priced the same", () => {
     const size = taskSizeFactor(swiss);
     const base = STARTING_ESTIMATES_USD_MICRO.coder ?? 0;
