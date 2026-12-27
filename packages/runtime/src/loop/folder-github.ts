@@ -177,7 +177,6 @@ export class FolderGitHub {
 
   constructor(private readonly deps: FolderGitHubDeps) {}
 
-  /** What the project's page shows; null for a project that is not in both places. */
   /** Whether an accepted task's work is on GitHub's default branch: nothing of it is held back. */
   has(project: ProjectRow, taskId: string, files: readonly string[]): boolean {
     const ref = syncedRepositoryOf(project);
@@ -187,6 +186,7 @@ export class FolderGitHub {
     return kept.sent.includes(taskId) && !kept.pull && !files.some((f) => held.has(f));
   }
 
+  /** What the project's page shows; null for a project that is not in both places. */
   view(project: ProjectRow): InStepView | null {
     const ref = syncedRepositoryOf(project);
     if (!ref) return null;
