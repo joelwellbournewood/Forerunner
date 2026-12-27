@@ -1597,7 +1597,7 @@ started before a frame or a later read is dropped) and maps a panel revoke to `r
 false`. `sse` also parses `desktop.indicator` (on with names, off, a malformed one
 dropped).
 
-Playwright (`e2e/*.spec.ts`, one worker, 6-minute global budget): home shows two projects and
+Playwright (`e2e/*.spec.ts`, one worker, 6-minute global budget, 10 s for what a page must show): home shows two projects and
 connects; kill switch; nav collapse under 768 px; project tabs, task transition, plan timeline
 and graph, costs, reviews; Start session dialog and the live view over real SSE; Stop; inbox
 answer flow; chat confirmation and make-this-a-task; palette and shortcuts; extensions add → confirm
