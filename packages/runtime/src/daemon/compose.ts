@@ -13,12 +13,12 @@ import {
   credentialPolicyOf,
   DEFAULT_MONTHLY_CAP_USD,
   defaultSessionCapUsdMicro,
-  formatUsd,
   grantOf,
   loadPricing,
   PRICING_FILE_NAME,
   type PricingTable,
   usdMicro,
+  usdWords,
   WEB_SEARCH_RESULT_TOKENS,
   WEB_SEARCH_USD_MICRO,
 } from "@forerunner/billing";

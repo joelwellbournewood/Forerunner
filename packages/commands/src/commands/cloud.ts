@@ -1,5 +1,5 @@
 import { usdMicro } from "@forerunner/billing";
-import { formatUsd } from "@forerunner/billing/cents";
+import { usdWords } from "@forerunner/billing/cents";
 import { ForerunnerError } from "@forerunner/platform";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
@@ -48,7 +48,7 @@ export const cloudStart: CommandDef<CloudStartParams> = {
   actionClass: "non_routine",
   async plan(p, ctx) {
     const { project, usedActive, look } = await wanted(p, ctx);
-    const up = formatUsd(look.limitUsdMicro);
+    const up = usdWords(look.limitUsdMicro);
     return buildCard({
       command: "cloud.start",
       what: `work on ${project.name} in the cloud`,
@@ -75,7 +75,7 @@ export const cloudStart: CommandDef<CloudStartParams> = {
     return {
       before: { cloud: false },
       after: { cloud: true, project_id: project.id, budget_usd_micro: look.limitUsdMicro },
-      sentence: `Sent ${project.name} to the cloud, up to ${formatUsd(look.limitUsdMicro)} on your API key. Its page shows how far it is.`,
+      sentence: `Sent ${project.name} to the cloud, up to ${usdWords(look.limitUsdMicro)} on your API key. Its page shows how far it is.`,
       projectId: project.id,
     };
   },
