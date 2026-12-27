@@ -1927,6 +1927,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
   PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
 
+### U-128 Agents worked one after the other, also where nothing kept them apart
+
+- **Status:** open.
+- **Found:** 2026-12-22, by the owner: "sometimes parallel steps could also be done".
+- **Cause:** a session ran one task after another.
+- **Fix ([ADR 0136](../decisions/0136-agents-side-by-side.md)):** the app starts two tasks together when neither needs
+  the other's result and each changes different files. In a folder each works in a temporary copy, and its result goes
+  in when it is done. If both changed the same lines after all, the later one is done once more; nothing is
+  overwritten. They share the session's one budget.
+- **Check in the app:** a new project whose brief asks for two separate pages. The plan says "at the same time as".
+  Start: the session's page shows two current tasks, and both pages are in the folder at the end. In Settings set
+  **Agents at once** to "One at a time": the next two tasks run one after the other.
+
 ### U-127 A project could be in a folder or on GitHub, never both
 
 - **Status:** open.

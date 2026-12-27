@@ -979,7 +979,8 @@ only if its budget has room (`start-session-join`). The Tasks tab's Make ready a
 "Ready to run: the running session takes it if it fits, else your next Start." and "It is ready
 again: ..." (`lib/task-actions.ts`), and every action's line comes from the daemon. Settings has
 the project's "When work is ready" (`start_by_itself`: "Wait for my Start" or "Start a session by
-itself", `SettingsFields.tsx`). The client's `cancelContinuation(projectId)` is `POST
+itself", `SettingsFields.tsx`). "Agents at once" (`side_by_side`, ADR 0136) is beside it; the plan card's "at the same
+time as" is the daemon's `planTasks[].beside`, and the session pages show each of `currentTasks`. The client's `cancelContinuation(projectId)` is `POST
 /projects/:id/continuation/cancel`, and `startSession` takes `continues`. While the work's
 Claude credential rests and nothing is kept, the Start button reads the check's `startLabel`
 ("Start at 15:40"); a Start then answers `kept` and the dialog's notice is the daemon's sentence

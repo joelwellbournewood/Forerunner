@@ -16090,6 +16090,13 @@ are kept as a unit case in "an outer limit's start line is whole".
   only code that writes the person's files: change it with care, and read its comment first. The
   refs are listed in `githost/task-refs.ts`. The sentences are
   `daemon/take-out-words.ts`'s. Quit waits for one going on (`finishing: folder`).
+- *Side by side* ([ADR 0136](../decisions/0136-agents-side-by-side.md)). `session/beside.ts` holds the rules (`mayWorkBeside`,
+  `plannedTogether`) and imports nothing. `SessionRunner.start` runs `lane()`s: `Floor` (`session/floor.ts`) lets one lane move at a time,
+  and a lane gives the floor away only while its specialist works, so everything else reads and writes as it did with one
+  task. Never `await` a long call with the floor held. `budget.shareCap(true)` makes each call reserve its cap. `task.clash` puts
+  a task in `alone` and back at the head of the queue. Every reader of "the task at work" takes several: `foldAtWork`
+  (`session/at-work.ts`), `SessionView.currentTasks` (only when there is more than one). Tests: `session-beside.test.ts`, `beside.test.ts`,
+  and `apps/ui/test/real-daemon-folder.test.ts` for a folder, a folder with GitHub, and GitHub alone.
 - *In step with GitHub* ([ADR 0135](../decisions/0135-folder-and-github-in-step.md)). `project.repos` is `[folder,
   repository]`; `syncedRepositoryOf` (`loop/project-folder.ts`) is the second. Every other reader looks at
   `repos[0]`, so such a project is a folder project everywhere else. `FolderGitHub` (`loop/folder-github.ts`)

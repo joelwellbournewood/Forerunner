@@ -1062,6 +1062,16 @@ or the project's spending 80% of its budget (the same: the task that runs finish
 starts; see "At 80% of the monthly cap or a project's budget" below), when its wall clock runs
 out, or when you stop it.
 
+**Two agents at once.** When two tasks do not need each other's result and change different files,
+Forerunner does them at the same time. You do not have to arrange anything: the plan says "at the same
+time as", such tasks have the same number on the Timeline, and the session's page shows each of them with
+its own steps. Each works in a temporary copy, and its result goes into your folder when it is done.
+If both changed the same lines after all, nothing is overwritten: the later one is done once more, and
+the log says so with what the first try cost. Together they never spend more than the session's
+budget. **Agents at once** (Settings, Other settings) sets how many may work at the same time: one, up
+to 2 (as it starts) or up to 3. In a folder with more than 20,000 files or 500 MB, and for tasks that
+name no files, the work is done one after the other.
+
 A start while your agent is in another session waits its turn: waiting starts (yours, an
 approved plan's, a CI or pull request trigger) run one after the other in the order they came,
 and none replaces another. **Start session** says how many wait before yours. A project with

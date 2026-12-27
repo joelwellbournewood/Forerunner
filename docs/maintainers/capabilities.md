@@ -678,6 +678,12 @@ with their milestone.
   paused task keeps its work and continues from it". `GitOps` gained `commitAll(message, { allowEmpty })`, `hasCommits`, `stageAll`, `stagedFiles`
   and `setRemote` for it and for the repository creation; `createRepo` takes `autoInit` (default
   true, the host's README commit; false: an empty repository for a first push).
+- **A task in a copy of the folder** ([ADR 0136](../decisions/0136-agents-side-by-side.md)). `PrTaskExecutor.canWorkBeside`
+  says whether a task may run beside others (a repository project: always, each task has its own worktree; a folder: only when
+  `copyFits`, 20,000 files and 500 MB, and the task has not worked in the folder before). `inCopy` copies the folder
+  (`githost/folder-copy.ts`) to `<worktree root>/beside/<task id>/`, runs there, and `FolderWork.bringIn` puts the result
+  into the folder or answers `clash` with the files. `settleCopiesOf` brings in what a crash left. Tests:
+  `packages/runtime/test/folder-beside.test.ts`.
 - **A folder kept in step with GitHub** ([ADR 0135](../decisions/0135-folder-and-github-in-step.md)). `FolderInStep`
   (`githost/folder-in-step.ts`) extends `FolderWork`: `round` reads the folder and the branch, compares each file
   with the two trees kept from the last agreement (`refs/forerunner/in-step/folder` and `.../github`), moves

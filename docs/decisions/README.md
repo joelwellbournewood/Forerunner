@@ -144,3 +144,4 @@ Status: accepted | superseded by NNNN
 | 0133 | On a Claude subscription a task's commands run in the Docker sandbox while it is ready, never on the computer itself; without it nothing is planned that needs one, and no run asks the person for a shell |
 | 0134 | How a page looks is settled by the app's own try in the review, in the person's Edge or Chrome when there is no other browser, also for a task that only checks a page; no specialist is asked for a picture or a browser |
 | 0135 | A project in a folder and in a GitHub repository: three versions of every file are compared, each side's changes go to the other, only accepted work goes up, and the person is asked where both changed the same lines |
+| 0136 | Tasks run side by side when fixed rules allow it: neither needs the other's result and each names different files; each works in its own copy, a clash is done once more, one limit for all; the person sets only how many at most; amends 0127 |
