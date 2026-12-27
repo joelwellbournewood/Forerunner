@@ -336,6 +336,8 @@ export function daemonFor(
     // The Inbox says what waits for the person's Merge (ADR 0131): the week's projects open no
     // docs pull request of Forerunner's own, so the last listing's count of them is 0.
     pullRequests: { docsWaiting: () => 0 } as unknown as RuntimeApp["pullRequests"],
+    // This week has no API key, so nothing of it is in the cloud.
+    cloud: { view: async () => null, stopAll: async () => {} } as unknown as RuntimeApp["cloud"],
     // skills-run (SK-10, ADR 0124): the scenario world's runner has no skills port, so its runs
     // load no skill and its start line prices a listing at 0; the plan card, priced through
     // these two, names the same figure. The Skills group's routes (the catalog and the
