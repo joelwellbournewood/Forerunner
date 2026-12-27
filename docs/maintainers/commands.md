@@ -1607,3 +1607,10 @@ reason). The question names them (`mergeModeEffect(mode, waiting)`: "..., starti
 wait for your Merge"), and after the change, or an Undo that comes to the same, `mergeWhatWaited` queues
 them for the watcher's retry pass. A failed check, a conflict or a commit after the review keeps its
 pull request with the person. Tests: `polish-screens.test.ts`, `apps/ui/test/real-daemon-merge.test.ts`.
+
+## The cloud in Chat (U-130, ADR 0138)
+
+`cloud.start` (medium risk, always read back from Chat, with the limit, the API key and what stays here) and `cloud.stop`, through the
+port `CommandPorts.cloud`. "Start in the cloud", "run it in the cloud" and "send it to the cloud" are understood without a
+model. `session.start` no longer takes the cloud on the PC; from a phone `runner: "cloud"` still means the
+[cloud runner](cloud-runner.md). A "stop" with nothing running here stops the cloud's work on the project.

@@ -1283,6 +1283,25 @@ work as Stop now does: the next session reviews it without running the specialis
 work is paid for once (unless its files changed meanwhile; then it runs again), and the Start
 dialog prices only its review.
 
+## In the cloud, with your PC off
+
+**Start session** asks where the agents work: **On this PC** or **In the cloud**. In the cloud they work at
+Anthropic, and your PC can be off.
+
+- **It costs extra.** The cloud uses your Anthropic API key. Your Claude subscription does not cover it. Without
+  a key the choice is grey, with a link to add one. You set a limit in dollars before it starts, and the button
+  names it. The cloud stops there; it can go over by a little, because an answer under way is still paid.
+- **What goes there:** a copy of the project's files. Files in "Local only", ignored files and files that hold
+  keys or passwords stay here, and so does your GitHub key. Your trusted skills go along.
+- **Which tasks:** the ready ones, and those that only wait for them. The window lists them, and says which stay
+  here and why (for example tasks for you, or research that needs the web).
+- **While it works** the project's page says how far it is, what it cost so far and for how long. No session
+  starts on this project here meanwhile; other projects are free. **Stop** keeps what is finished.
+- **When it is done** your PC fetches the work, checks and reviews it like its own, and adds it. If the app was
+  closed, this happens when you open it. If you changed the same lines meanwhile, yours stays and the task is done
+  here again. A task you changed meanwhile is done here too.
+- **In Chat** say "start in the cloud" or "start with $2 in the cloud"; it asks before it starts. "Stop the cloud" ends it.
+
 ## Inbox
 
 Everything that waits on you, and short news. Two lists:

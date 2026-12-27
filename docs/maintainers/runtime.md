@@ -16128,3 +16128,9 @@ are kept as a unit case in "an outer limit's start line is whole".
   - Tests: `packages/runtime/test/folder-github.test.ts`, `apps/ui/test/real-daemon-folder.test.ts`.
 - *The brief.* `OWN_FOLDER_BRIEF_LINES` (`session/executor.ts`). The review checks no standard
   documents in a person's folder.
+
+## Work in the cloud (U-130, ADR 0138)
+
+`packages/runtime/src/cloud/` is described in [cloud.md](cloud.md). In this package `compose.ts` wires it (`rt.cloud`), the start
+gate counts its limit as spent and refuses starts on its project, `project-status.ts` says "In the cloud: 1 of 3 tasks done", and Chat's
+facts have a "# In the cloud" part (`cloudFacts`).

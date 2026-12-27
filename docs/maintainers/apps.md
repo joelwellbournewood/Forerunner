@@ -5020,3 +5020,9 @@ Tests: `tasks.test.tsx` "U-116: ready tasks wait past 80% of a limit" (the row, 
 first and its explanation, the drawer's detail, the project's status line without "Start" or
 "Ready", the click to Settings, the filter) and `real-daemon-budgets.test.ts` "at 80% of the
 monthly cap or the project's budget no new task starts (U-116)".
+
+## Work in the cloud (U-130, ADR 0138)
+
+`pages/project/CloudWork.tsx`: the choice in the Start dialog (`WhereChoice`), its form (`CloudStartForm`; the button names the limit and is
+the yes) and the card above the project's tabs (`CloudWorkCard`), drawn from `ProjectCard.cloud`, so it follows `project.changed`.
+All sentences come from the daemon. Tests: `cloud-work.test.tsx`, `real-daemon-cloud.test.ts`; see [cloud.md](cloud.md).

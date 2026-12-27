@@ -1892,3 +1892,8 @@ under the checkout's environment, what git-lfs runs) and checks that every
 exactly our header (red at fea0761d on every run: `<repo>` held only the empty entry); it needs
 no git-lfs. `git.test.ts` checks the same for the entries of a clone, a fetch and a push
 (`lfsPicks`).
+
+## The copy for the cloud (U-130, ADR 0138)
+
+`githost/cloud-copy.ts` (`CloudCopy`) packs a project for the cloud and puts what comes back into a folder. See [cloud.md](cloud.md).
+`PrTaskExecutor.folderNow(dir)` gives the snapshot a folder project is packed from.

@@ -146,3 +146,4 @@ Status: accepted | superseded by NNNN
 | 0135 | A project in a folder and in a GitHub repository: three versions of every file are compared, each side's changes go to the other, only accepted work goes up, and the person is asked where both changed the same lines |
 | 0136 | Tasks run side by side when fixed rules allow it: neither needs the other's result and each names different files; each works in its own copy, a clash is done once more, one limit for all; the person sets only how many at most; amends 0127 |
 | 0137 | Two people on one project: a planned task is announced and the first to plan it has it; work done in a folder is announced too; the one who joins opens the issue; amends 0122 and 0135 |
+| 0138 | Work in the cloud with the PC off: the project's copy goes to Claude Managed Agents, paid by the API key with a limit and always a yes; finished work comes back as a file, and the app checks and joins it as its own; replaces 0033's runner for this |

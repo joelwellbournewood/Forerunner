@@ -1927,6 +1927,20 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
   PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
 
+### U-130 Agents could work only while the PC was on
+
+- **Status:** open.
+- **Found:** 2026-12-22, by the owner: the cloud is part of the app, without a server of one's own, with skills and helpers.
+- **Cause:** a session needed this computer; the only other way was a server the person sets up (ADR 0033).
+- **Fix ([ADR 0138](../decisions/0138-run-in-the-cloud.md)):** **Start** offers "On this PC" or "In the cloud". The cloud gets a
+  copy of the project, does the ready tasks in order with a reviewer beside it, and the app fetches, checks and adds them
+  once the PC is on. It is paid with the API key, up to a limit; the screens say each time that the subscription
+  does not cover it.
+- **Check in the app:** a project with two ready tasks and an API key in Settings. **Start session**, **In the cloud**, limit $1.00.
+  The project's page shows how far it is and what it cost; close the app and open it ten minutes later. The files are in the
+  folder and the tasks are Done. Costs shows "Cloud (your API key)". Without an API key the choice is grey and says why.
+  In Chat, "start in the cloud" asks first.
+
 ### U-129 Two people could not share a project that is in a folder
 
 - **Status:** open.

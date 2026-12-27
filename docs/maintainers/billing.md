@@ -466,3 +466,8 @@ defaults. All time comes from `SimulatedClock`. The runtime's `views.test.ts` an
   error, shown to the person, and nothing rests.
 
 l4-money-pause, run L4 (2026-11-22, L4-money-109): the session level's note at the work line says "review reserve 20% of the session cap is kept for the critic's reviews" (before: "for review and fixes"; a fix after a send-back is work and stops below it). L4-money-103 reads what the month's cap and the project's budget still allow through `check` (`EnforcementHooks.outerRemainder` in the runtime); no check changed.
+
+## Money spent in the cloud (U-130, ADR 0138)
+
+`CostLedger.record` takes an `id`: the cloud's cost is booked under an id made from the piece of work and the amount so far, so a
+crash between booking and noting it never books twice. The rows have specialist `cloud`.
