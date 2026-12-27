@@ -95,21 +95,27 @@ import { inWorktree, tryWorktree } from "./worktree-lock.ts";
  * The conflict request's options each lead somewhere (the runtime's `syncPrAnswers` applies
  * the answer, the next run of the task reads it from the request's card):
  *
- *   "I resolved it" -> the task goes back to `ready`; its next run takes the branch the person
+ *   "I put them together" -> the task goes back to `ready`; its next run takes the branch the person
  *       pushed (else the worktree's), checks it against the base (rebasing when the base is not
  *       in it yet; a conflict that is still there files a new request), pushes it and opens the
  *       pull request. The inner executor is not run again: the work is done.
- *   "Drop the branch and retry from scratch" -> the task goes back to `ready`; its next run
+ *   "Do the task again" -> the task goes back to `ready`; its next run
  *       starts the branch again from the current base, runs the inner executor and replaces
  *       the old branch on the host.
  *   "Cancel the task" -> the task is cancelled.
  */
 export const REBASE_CONFLICT_KEY = "githost:rebase_conflict";
 export const REBASE_CONFLICT_OPTIONS = [
+  "Do the task again",
+  "I put them together",
+  "Cancel the task",
+] as const;
+/** The words a card filed before ADR 0137 offers; its answers mean the same. */
+const EARLIER_CONFLICT_OPTIONS = [
   "I resolved it",
   "Drop the branch and retry from scratch",
   "Cancel the task",
-] as const;
+];
 export type RebaseConflictAnswer = "resolved" | "drop" | "cancel";
 /** The card's `outcome` once the runtime applied the answer; the next run reads the first two. */
 export type RebaseConflictOutcome = "resolved" | "dropped" | "cancelled";
@@ -129,7 +135,7 @@ export function conflictCardSteps(c: {
   dir: string;
   after: string;
 }): string[] {
-  const answer = `Answer "I resolved it": ${c.after}`;
+  const answer = `Answer "I put them together": ${c.after}`;
   if (c.pushed)
     return [
       `Fetch ${c.branch} from ${c.repo} and bring ${c.base} into it (rebase onto ${c.base} or merge ${c.base}), resolving ${c.files}`,
@@ -165,9 +171,15 @@ export const REDO_FROM_BASE_FIELD = "redo_from_base";
 export function rebaseConflictAnswer(answer: JsonValue | null): RebaseConflictAnswer | null {
   const v = answerText(answer);
   if (v === null) return null;
-  const [resolved, drop, cancel] = REBASE_CONFLICT_OPTIONS.map((o) => o.toLowerCase());
+  const [drop, resolved, cancel] = REBASE_CONFLICT_OPTIONS.map((o) => o.toLowerCase());
   if (v === resolved || /^(resolved|i resolved|fixed|i fixed it)$/.test(v)) return "resolved";
-  if (v === drop || /^(drop|drop the branch|retry|retry from scratch)$/.test(v)) return "drop";
+  if (
+    v === drop ||
+    /^(drop|drop the branch|retry|retry from scratch|drop the branch and retry from scratch)$/.test(
+      v,
+    )
+  )
+    return "drop";
   if (v === cancel || /^(cancel|cancelled|canceled)$/.test(v)) return "cancel";
   return null;
 }
@@ -180,8 +192,8 @@ export function isRebaseConflictRequest(
   const key = (row.change_card as JsonObject | null)?.key;
   if (typeof key === "string") return key === REBASE_CONFLICT_KEY;
   return (
-    row.options.length === REBASE_CONFLICT_OPTIONS.length &&
-    REBASE_CONFLICT_OPTIONS.every((o, i) => row.options[i] === o)
+    row.options.length === EARLIER_CONFLICT_OPTIONS.length &&
+    EARLIER_CONFLICT_OPTIONS.every((o, i) => row.options[i] === o)
   );
 }
 
@@ -5066,6 +5078,8 @@ export class PrTaskExecutor implements TaskExecutor {
     if (pushed) await c.git.setRef(RUN_UNPUSHED_REF, null);
     if (c.superseded) await this.consume(c.superseded);
     const files = conflicts.length ? conflicts.join(", ") : "the conflicting files";
+    const theirs = `origin/${c.pushedMeanwhile ? branch : target.base}`;
+    const lines = await c.git.linesThatDiffer(theirs, branch, conflicts).catch(() => []);
     // W15-06: with a pull request open on the branch, the last step updates it (before, it
     // promised to open one that already existed, live check 2 F6).
     const openPr = (
@@ -5082,7 +5096,7 @@ export class PrTaskExecutor implements TaskExecutor {
       task_id: task.id,
       session_id: ctx.session.id,
       kind: "decision",
-      why: `${what} in ${files}; the agent could not resolve it. Resolve it yourself, let the agent redo the task from ${target.base}, or cancel the task.`,
+      why: `${what} in ${files}; the agent could not resolve it. Let the agent do the task again on top of the newer work, put the two together yourself, or cancel the task.`,
       steps: conflictCardSteps({
         pushed,
         pushedMeanwhile: !!c.pushedMeanwhile,
@@ -5103,6 +5117,7 @@ export class PrTaskExecutor implements TaskExecutor {
         base: target.base,
         repo: repoName,
         conflicts,
+        lines,
         pushed,
         ...(openPr ? { pr_number: openPr.number } : {}),
         task_title: task.title,

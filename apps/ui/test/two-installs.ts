@@ -1032,3 +1032,17 @@ export function holdClaimRace(
     },
   };
 }
+
+/**
+ * These homes' plans have not reached GitHub (it was away, or a version before ADR 0137): only
+ * what they start is announced, so two may still begin the same work at the same time.
+ */
+export function plansUntold(...homes: Home[]): void {
+  for (const home of homes) {
+    const board = home.rt.statusBoard as unknown as {
+      facts(...a: unknown[]): Promise<{ planned: unknown[] }>;
+    };
+    const facts = board.facts.bind(board);
+    board.facts = async (...a) => ({ ...(await facts(...a)), planned: [] });
+  }
+}

@@ -735,7 +735,7 @@ describe("dependent branches stay true, composed (ADR 0111)", { timeout: 240_000
     const after = await m.w.store.task.mustGet(b.id);
     // Before: the run resumed the open pull request's branch, its rebase onto main conflicted in
     // index.html, and the task stopped with a second card in git words ("Rebase of fr/... onto
-    // main conflicts in ...", I resolved it / Drop the branch / Cancel the task).
+    // main conflicts in ...", I put them together / Drop the branch / Cancel the task).
     expect([after.status, /conflict/i.test(after.reason ?? "")]).toEqual(["done", false]);
     expect(
       (await m.cards(b.id)).filter((c) => /conflict|rebase/i.test(`${c.title} ${c.body}`)),
@@ -1021,7 +1021,7 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 240_000 }, () => {
     expect((await m.record(b.id)).last_outcome).toBe("rebuilt_without");
   });
 
-  it("'Drop the branch and retry from scratch' whose run changes nothing: the same, one sentence and a closed pull request (TM-1)", async () => {
+  it("'Do the task again' whose run changes nothing: the same, one sentence and a closed pull request (TM-1)", async () => {
     const { m, b, prB } = await conflictingPair();
     // The Tasks tab's Redo: the run resumes the open pull request's branch, and its rebase onto
     // main conflicts: the person's conflict card.
@@ -1032,7 +1032,7 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 240_000 }, () => {
     expect((await m.w.store.task.mustGet(b.id)).status).toBe("needs_human");
     const rows = await m.w.store.humanRequest.list({ task_id: b.id, status: "open" } as never);
     const [view] = await requestViews(m.w.store, rows);
-    const drop = view?.choices?.find((c) => c.label === "Drop the branch and retry from scratch");
+    const drop = view?.choices?.find((c) => c.label === "Do the task again");
     if (!rows[0] || !drop) throw new Error("no rebase conflict card");
     expect((await answer(m, rows[0], drop.label)).dropped).toBe(1);
     const after = await redoChangingNothing(m, b.id);

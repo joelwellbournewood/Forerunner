@@ -6197,9 +6197,9 @@ requests had options no code read. `syncPrAnswers` (a step of `syncApprovals()`,
 `REBASE_CONFLICT_KEY` (`PrTaskExecutor`, capabilities.md) or `MERGE_LEFT_OPEN_KEY` (the merge
 step, above), or that carry those options without a key (filed before it), and applies each
 once, the task move and the card's `applied_at`/`outcome` in one transaction. A rebase
-conflict (task `needs_human`): "I resolved it" moves it to `ready` (`resolved`; the task's
+conflict (task `needs_human`): "I put them together" moves it to `ready` (`resolved`; the task's
 next run takes the person's branch, checks it against the base and opens the PR without
-running the specialist again), "Drop the branch and retry from scratch" moves it to `ready`
+running the specialist again), "Do the task again" moves it to `ready`
 (`dropped`; the next run starts the branch again from the base and replaces it on the host),
 "Cancel the task" cancels it; a task no longer `needs_human` is `task_moved_on`. A PR left
 open (task `done`): "I merged it" writes `merged by you: <PR> (request <id>)` on the task's
@@ -6226,7 +6226,7 @@ run; one own commit on main, the same pull request, no conflict card), and
 `rebuild-redo-restart.test.ts` (validation rule 4: the Redo answered, the daemon composed again
 on the same home before the run, and the run still starts from main). A left-open card already
 open for the task takes the rebuild's options with its sentence. **The rebase-conflict card's
-answers** (W15-06, design §3.8; live check 2 F11): "I resolved it" and "Drop the branch and retry
+answers** (W15-06, design §3.8; live check 2 F11): "I put them together" and "Drop the branch and retry
 from scratch" make the task ready and start (or queue) a session through `resumeWork`, recorded
 on the card (`recordStart`, `change_card.start`), as every Inbox answer that makes a task runnable
 does; before, both left it Ready with no session. Cancel starts nothing. Its words are

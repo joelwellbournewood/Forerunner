@@ -771,22 +771,24 @@ commit of your own, that commit is not what the critic reviewed: the row then sa
 after the review: look at the new commits, then merge it yourself on GitHub, or redo the task from its row in Tasks." and offers no
 Merge, and the card says the same; merge it on GitHub, or press **Redo**.
 
-**A conflict the agent cannot resolve while it works.** Its card offers **I resolved it**, **Drop
-the branch and retry from scratch** and **Cancel the task**. If you resolve it in the task's
-folder the card names, you may answer **I resolved it** before git's last step (the rebase's
+**Newer work on the same lines.** When somebody changed the same lines on GitHub while the agent
+worked and it could not put the two together, nothing is overwritten: a card in the Inbox shows
+both versions and offers **Do the task again** (the agent does it on top of the newer work), **I
+put them together** (you did it yourself) and **Cancel the task**. If you resolve it in the task's
+folder the card names, you may answer **I put them together** before git's last step (the rebase's
 continue, or the merge's commit): Forerunner finishes that step with your resolution and opens or
 updates the pull request. A file that still holds conflict markers brings the card back, with
 your rebase or merge left as it was. A resolution that keeps only main's side leaves nothing to
 merge: the task fails ("#8 no longer changes anything on main, so it was closed.") and #8 is
-closed with its branch kept, instead of going to review empty. **I resolved it** and **Drop the
-branch and retry from scratch** each start a session for the task (or queue one behind the
+closed with its branch kept, instead of going to review empty. **Do the task again** and **I put
+them together** each start a session for the task (or queue one behind the
 session that runs), and the card's Done line says so; **Cancel the task** starts nothing.
 
 **Redo** of a task whose pull request was already merged or closed opens a new pull request from
 a new branch (the old name with "-r2"), so a branch GitHub kept after the merge never gets in
 the way; the old pull request stays as it was. **Redo** on a rebuild's card (either card above)
 does the task again from the default branch: its next run starts the branch afresh from there
-(as "Drop the branch and retry from scratch" does), and #8 gets the new work, with only the
+(as "Do the task again" does), and #8 gets the new work, with only the
 task's own commit on top of the default branch. If that redo pauses before its review (a budget,
 a question), its next run continues the work done since the redo, never the old branch. If that
 redo changes nothing (the default

@@ -18,7 +18,7 @@ import {
   run,
 } from "@forerunner/platform";
 import { type FileChange, FolderWork, NotWritten, versionName } from "./folder-work.ts";
-import { HISTORY_MAX_FILE_BYTES, type StoredFile } from "./git.ts";
+import { HISTORY_MAX_FILE_BYTES, type StoredFile, shownDifference } from "./git.ts";
 import { NEVER_PUSHED, underNeverPushed } from "./local-only.ts";
 import { acceptedRef, didRefs, outRef } from "./task-refs.ts";
 
@@ -224,15 +224,7 @@ export class FolderInStep extends FolderWork {
     const r = await this.git(["diff", "--no-color", "--unified=1", c.folder, c.github], {
       maxOutputBytes: 256 * 1024,
     });
-    if (r.code !== 0 || /^Binary files /m.test(r.stdout)) return [];
-    const lines = r.stdout
-      .split("\n")
-      .filter((l) => /^[-+ ]/.test(l) && !/^(?:---|\+\+\+) /.test(l));
-    const shown = lines
-      .slice(0, max)
-      .map((l) => redact(l.replace(/\r$/, "")))
-      .map((l) => (l.length > 160 ? `${l.slice(0, 159)}…` : l));
-    return lines.length > max ? [...shown, `… and ${lines.length - max} more lines`] : shown;
+    return r.code === 0 ? shownDifference(r.stdout, max) : [];
   }
 
   /** Whether both sides ever agreed. */

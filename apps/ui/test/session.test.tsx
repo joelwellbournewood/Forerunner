@@ -174,9 +174,11 @@ describe("Live session view", () => {
     });
     if (!session) throw new Error("the fake daemon started no session");
     renderApp(`/sessions/${session.id}`, harness, { pollIntervalMs: 30 });
-    const current = await screen.findByTestId("current-task");
+    // Asked for anew each time: what stands there before a task runs is another element.
     await waitFor(() =>
-      expect(current).toHaveTextContent('"Decide the versioning scheme" · researcher'),
+      expect(screen.getByTestId("current-task")).toHaveTextContent(
+        '"Decide the versioning scheme" · researcher',
+      ),
     );
     expect(await screen.findByTestId("current-steps")).toHaveTextContent("read docs/versioning.md");
     // At the end the session is done and its stop buttons go.

@@ -2482,8 +2482,7 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 120_000 }, () => {
     /** The person's answer as the runtime applies it (`syncPrAnswers`). */
     const answer = async (card: { id: string }, outcome: "resolved" | "dropped") => {
       const open = await w.store.humanRequest.mustGet(card.id);
-      const label =
-        outcome === "resolved" ? "I resolved it" : "Drop the branch and retry from scratch";
+      const label = outcome === "resolved" ? "I put them together" : "Do the task again";
       expect(open.options).toContain(label);
       const row = await w.store.humanRequest.answer(open.id, open.version, label, w.human);
       await w.store.humanRequest.patch(row.id, {
@@ -2497,7 +2496,7 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 120_000 }, () => {
     return { w, repo, task, exec, ctx, lines, wt, gitIn, conflicted, answer, mainChangesReadme };
   }
 
-  it("'Drop the branch and retry from scratch' whose run changes nothing: the task fails as a fresh one with no change does, and its pull request is closed, never emptied to main's head (TM-1)", async () => {
+  it("'Do the task again' whose run changes nothing: the task fails as a fresh one with no change does, and its pull request is closed, never emptied to main's head (TM-1)", async () => {
     const s = await setup();
     const { branch, card, pr } = await s.conflicted();
     const held = await s.lines(["log", "--format=%s", `main..${branch}`]);
@@ -2524,11 +2523,11 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 120_000 }, () => {
     await s.w.store.close();
   });
 
-  it("'I resolved it' with the rebase still in progress in the task's folder (the card's steps): the person's resolution is kept and goes on to the pull request, never aborted (TM-2)", async () => {
+  it("'I put them together' with the rebase still in progress in the task's folder (the card's steps): the person's resolution is kept and goes on to the pull request, never aborted (TM-2)", async () => {
     const s = await setup();
     const { branch, card, pr } = await s.conflicted();
     // The person follows the card in the task's folder: rebases onto main, resolves README.md
-    // (and stages it), and answers "I resolved it" before `git rebase --continue`.
+    // (and stages it), and answers "I put them together" before `git rebase --continue`.
     await s.gitIn(["fetch", "-q", "origin"]);
     await s.gitIn(["rebase", "origin/main"]);
     expect(await s.gitIn(["status"])).toContain("rebase in progress");
@@ -2554,7 +2553,7 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 120_000 }, () => {
     await s.w.store.close();
   });
 
-  it("'I resolved it' with the resolution not staged yet, or with conflict markers still in a file: the first goes on, the second asks again and keeps the rebase under way (TM-2)", async () => {
+  it("'I put them together' with the resolution not staged yet, or with conflict markers still in a file: the first goes on, the second asks again and keeps the rebase under way (TM-2)", async () => {
     const s = await setup();
     const { card } = await s.conflicted();
     await s.gitIn(["fetch", "-q", "origin"]);
@@ -2722,7 +2721,7 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 120_000 }, () => {
     await s.w.store.close();
   });
 
-  it("'I resolved it' after a resolution that keeps main's side only: the task fails in one sentence and the pull request is closed, never emptied to main's head (TM-1's sibling in TM-2's path, fix-up)", async () => {
+  it("'I put them together' after a resolution that keeps main's side only: the task fails in one sentence and the pull request is closed, never emptied to main's head (TM-1's sibling in TM-2's path, fix-up)", async () => {
     const s = await setup();
     const first = await s
       .exec(agent((dir) => writeFileSync(join(dir, "README.md"), "# sample by the task\n")))
@@ -2844,23 +2843,28 @@ describe("w15-merge, wave 15", { timeout: 120_000 }, () => {
     const { w, task, card, pr } = await conflictWithOpenPr();
     // Before: "… and opens the pull request" for one that was open (live check 2, F6).
     expect(card.steps.at(-1)).toBe(
-      `Answer "I resolved it": the agent checks the branch against main and updates #${pr.number}`,
+      `Answer "I put them together": the agent checks the branch against main and updates #${pr.number}`,
     );
     const [view] = await requestViews(w.store, [card]);
-    expect(view?.title).toBe(`"${task.title}" conflicts with main`);
+    expect(view?.title).toBe(`"${task.title}" and newer work change the same lines`);
     expect((view?.title ?? "").length).toBeLessThanOrEqual(80);
     expect(view?.body).toBe(
-      "Its branch conflicts with main in README.md, and the agent could not resolve it.",
+      "Somebody changed the same lines in README.md on GitHub meanwhile, and the agent could not put the two together. Nothing was overwritten.",
     );
+    // Both versions are shown, before the steps (ADR 0137).
+    const details = view?.details ?? [];
+    expect(details[0]).toBe('"-" is the version on GitHub, "+" is this task\'s:');
+    expect(details.some((l) => /^-\S/.test(l)) && details.some((l) => /^\+\S/.test(l))).toBe(true);
+    expect(details.slice(-card.steps.length)).toEqual(card.steps);
     expect(view?.choices?.map((c) => [c.label, c.explain])).toEqual([
       // d1109-starts-engine (S-9): an answer prepares the task and says what happens next.
       [
-        "I resolved it",
-        `Checks your resolution and updates #${pr.number}; it runs at your next Start.`,
+        "Do the task again",
+        "The agent does it again on top of the newer work, which stays as it is; it runs at your next Start.",
       ],
       [
-        "Drop the branch and retry from scratch",
-        "The task is done again from main; it runs at your next Start.",
+        "I put them together",
+        `For when you brought both versions together on GitHub or in the task's folder (Details say how). Checks it and updates #${pr.number}; it runs at your next Start.`,
       ],
       ["Cancel the task", "Cancels the task; nothing more runs for it."],
     ]);
@@ -2869,19 +2873,19 @@ describe("w15-merge, wave 15", { timeout: 120_000 }, () => {
 
   // d1109-starts-engine (S-2, ADR 0118): each prepares the task (the next Start runs it) and says
   // so on the card's Done line; Cancel prepares nothing.
-  it("'I resolved it' and 'Drop the branch and retry from scratch' each prepare the task and say so on the card's Done line; Cancel prepares nothing (W15-06)", async () => {
+  it("'I put them together' and 'Do the task again' each prepare the task and say so on the card's Done line; Cancel prepares nothing (W15-06)", async () => {
     for (const [index, label, outcome, done] of [
       [
-        0,
-        "I resolved it",
+        1,
+        "I put them together",
         "resolved",
-        '"Edit the readme" goes on with your resolution: it runs at your next Start.',
+        '"Edit the readme" goes on with what you put together: it runs at your next Start.',
       ],
       [
-        1,
-        "Drop the branch and retry from scratch",
+        0,
+        "Do the task again",
         "dropped",
-        '"Edit the readme" is done again from main: it runs at your next Start.',
+        '"Edit the readme" is done again on top of the newer work: it runs at your next Start.',
       ],
       [2, "Cancel the task", "cancelled", '"Edit the readme" was cancelled.'],
     ] as const) {
@@ -2913,7 +2917,7 @@ describe("w15-merge, wave 15", { timeout: 120_000 }, () => {
       if (outcome !== "cancelled")
         expect((row.change_card as { start?: string }).start, label).toBe("waits_start");
       const [view] = await requestViews(w.store, [row]);
-      // Before: the bare echo, 'You answered "I resolved it".'
+      // Before: the bare echo, 'You answered "I put them together".'
       expect(view?.outcome, label).toBe(done);
       await w.store.close();
     }
@@ -3452,17 +3456,17 @@ describe("w8h-words-redo, wave 8: the conflict card's steps in the person's word
     expect(conflictCardSteps({ ...facts, pushed: false, pushedMeanwhile: true })).toEqual([
       "The work is only on this computer, in C:\\Users\\Ada\\Forerunner\\worktrees\\0a1b2c3d: merge what was pushed to fr/0a1b2c3d-write-the-about-page on GitHub into it there, resolving about.md, and commit",
       "Push fr/0a1b2c3d-write-the-about-page to o/site",
-      'Answer "I resolved it": the agent checks the branch against main and updates #4',
+      'Answer "I put them together": the agent checks the branch against main and updates #4',
     ]);
     expect(conflictCardSteps({ ...facts, pushed: false, pushedMeanwhile: false })).toEqual([
       "The branch fr/0a1b2c3d-write-the-about-page is only on this computer, in C:\\Users\\Ada\\Forerunner\\worktrees\\0a1b2c3d: bring in the latest main from GitHub there (rebase onto it or merge it), resolving about.md, and commit",
       "Push fr/0a1b2c3d-write-the-about-page to o/site if you can",
-      'Answer "I resolved it": the agent checks the branch against main and updates #4',
+      'Answer "I put them together": the agent checks the branch against main and updates #4',
     ]);
     expect(conflictCardSteps({ ...facts, pushed: true, pushedMeanwhile: false })).toEqual([
       "Fetch fr/0a1b2c3d-write-the-about-page from o/site and bring main into it (rebase onto main or merge main), resolving about.md",
       "Push fr/0a1b2c3d-write-the-about-page to o/site",
-      'Answer "I resolved it": the agent checks the branch against main and updates #4',
+      'Answer "I put them together": the agent checks the branch against main and updates #4',
     ]);
     for (const pushed of [true, false])
       for (const pushedMeanwhile of [true, false])

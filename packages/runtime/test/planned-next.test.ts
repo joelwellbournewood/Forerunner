@@ -53,7 +53,12 @@ describe("what is planned next, told to the other person's Forerunner (ADR 0137)
 
   it("both sections are read back as they were written", () => {
     const text = renderWriterComment({
-      ...{ key: "a".repeat(16), writer: "b".repeat(16), agentName: "Ada's agent", claudeWait: null },
+      ...{
+        key: "a".repeat(16),
+        writer: "b".repeat(16),
+        agentName: "Ada's agent",
+        claudeWait: null,
+      },
       ...{ login: "ada", updatedAt: at(0), working: [], waiting: [], paused: [] },
       planned: [{ title: "Make about.md", files: ["about.md"] }],
       done: [{ title: 'The "big" page', files: ["index.html"], at: at(2) }],

@@ -28,6 +28,8 @@ afterEach(async () => {
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 });
 
+/** Git on Windows writes its own line ends into a new clone: these show what GitHub holds. */
+const CLONE = ["git", "clone", "-q", "--config", "core.autocrlf=false"];
 const git = async (cwd: string, ...args: string[]) =>
   (
     await run(["git", "-c", "user.name=Bo", "-c", "user.email=bo@x.test", ...args], { cwd })
@@ -57,7 +59,7 @@ async function world(o: { folder?: Files; github?: Files; isPublic?: boolean } =
   const url = join(root, "hub.git");
   await run(["git", "init", "-q", "--bare", "-b", "main", url], { cwd: root });
   const bo = join(root, "bo");
-  await run(["git", "clone", "-q", url, bo], { cwd: root });
+  await run([...CLONE, url, bo], { cwd: root });
   await git(bo, "checkout", "-q", "-B", "main");
   const boDoes = async (files: Files) => {
     if (await git(bo, "ls-remote", "origin", "main")) await git(bo, "pull", "-q", "origin", "main");
@@ -149,7 +151,7 @@ async function world(o: { folder?: Files; github?: Files; isPublic?: boolean } =
   };
   const hub = async (branch = "main") => {
     const dir = mkdtempSync(join(root, "look-"));
-    await run(["git", "clone", "-q", "-b", branch, url, dir], { cwd: root });
+    await run([...CLONE, "-b", branch, url, dir], { cwd: root });
     return read(dir);
   };
   const log = async () =>
@@ -170,7 +172,9 @@ async function world(o: { folder?: Files; github?: Files; isPublic?: boolean } =
 }
 const words = (r: HumanRequestRow) => requestWords(r, { projectName: "Shop" });
 
-describe("a project's folder and its GitHub repository, brought in step (ADR 0135)", () => {
+describe("a project's folder and its GitHub repository, brought in step (ADR 0135)", {
+  timeout: 120_000,
+}, () => {
   it("sends accepted work as a commit with its task's title, never work that waits for its review", async () => {
     const w = await world({ github: { "index.html": "1\n2\n3\n" } });
     expect(await w.round()).toMatchObject({ state: "in_step", reason: null });
