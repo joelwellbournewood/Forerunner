@@ -41,6 +41,8 @@ describe("work in the cloud (ADR 0138)", () => {
     expect(card).toHaveTextContent(
       "Cloud · API key: $0.00 of $1.50. Just started. Your PC can be off.",
     );
+    // An empty bar at the start: the browser's own looked full (seen in the real app).
+    expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
     // No second start beside it; Stop is there.
     expect(screen.queryByTestId("start-session")).toBeNull();
     await user.click(within(card).getByTestId("cloud-stop"));

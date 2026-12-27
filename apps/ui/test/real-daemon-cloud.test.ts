@@ -190,6 +190,14 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
     });
     await w.client.startCloud(w.project.id, 2_000_000);
     expect(await w.card()).toMatchObject({ live: true, source: "Cloud · API key" });
+    // Its tasks do not say "Ready", which invites a Start that is refused.
+    expect((await w.client.tasks(w.project.id)).map((t) => t.display?.label)).toEqual([
+      expect.stringMatching(/cloud/),
+      "Waits for its turn in the cloud",
+    ]);
+    expect(JSON.stringify((await w.client.projectSummary(w.project.id)).next)).toContain(
+      "Waits for its turn in the cloud",
+    );
     // Nothing starts here meanwhile.
     const agentId = (await w.client.agents())[0]?.id ?? "";
     await expect(w.client.startSession({ agentId, projectId: w.project.id })).rejects.toThrow(

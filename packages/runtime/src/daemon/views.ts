@@ -228,6 +228,8 @@ export interface ProjectCardFacts {
    * so. Absent or null: none.
    */
   moneyLine?: (projectId: string) => Promise<TaskDisplayContext["moneyLine"]>;
+  /** ADR 0138: what the tasks the cloud works on say (`cloudTaskLabels`). */
+  cloudTasks?: (projectId: string) => Promise<Map<string, string>>;
   /**
    * W15-67: why no ready task of the project can run now, when its credential rests or was
    * refused (`RuntimeApp.billing.waits.now`, read only; the Start check's words), recorded or
@@ -304,6 +306,7 @@ export async function projectCard(
     ...(await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null)),
     // R0-16 (U-116): ready tasks past an 80% line wait, as their rows say.
     moneyLine: (await facts?.moneyLine?.(p.id).catch(() => null)) ?? null,
+    cloud: await facts?.cloudTasks?.(p.id),
   };
   const displays = new Map(tasks.map((t) => [t.id, taskDisplay(t, ctx)]));
   // The open cards as the Inbox shows them: the chat's read-back of an answer to a card is the
@@ -542,7 +545,10 @@ export function withoutReadyClause(text: string): string {
 export async function projectSummary(
   store: StateStore,
   projectId: string,
-  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers" | "heldWhy" | "moneyLine"> & {
+  facts?: Pick<
+    ProjectCardFacts,
+    "sandboxReady" | "heldByOthers" | "heldWhy" | "moneyLine" | "cloudTasks"
+  > & {
     /**
      * w8f-start-money (W8e-left-9), fixup: a kept start the month's cap refused at its time, in
      * words computed when shown (server.ts `missedWordsOf`); said first in Next.
@@ -596,6 +602,7 @@ export async function projectSummary(
     ...(await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null, facts?.here)),
     // R0-16 (U-116): ready tasks past an 80% line wait, as their rows say.
     moneyLine: (await facts?.moneyLine?.(p.id).catch(() => null)) ?? null,
+    cloud: await facts?.cloudTasks?.(p.id),
   };
   const held = facts?.heldByOthers?.(p.id, tasks) ?? new Map<string, string>();
   const heldWhy = facts?.heldWhy?.(p.id, tasks) ?? new Map<string, HeldByOther>();

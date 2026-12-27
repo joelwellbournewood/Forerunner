@@ -32,6 +32,7 @@ import { cors } from "hono/cors";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ZodType, z } from "zod";
+import { cloudTaskLabels } from "../cloud/view.ts";
 import { agentLines, agentMessages, messageOf } from "../conversation/agent-messages.ts";
 import { NOT_DONE_LEAD, WRAP_UP_STEP } from "../conversation/answer-words.ts";
 import { cardFate } from "../conversation/card-fate.ts";
@@ -1386,6 +1387,7 @@ export function createDaemonApp(
       // OJ-01 (d1109-onerepo-join): other projects here on the same repository or folder.
       sharesRepositoryWith: (project) => sharesRepositoryWith(rt.joinDeps, project),
       cloud: (projectId) => rt.cloud.view(projectId),
+      cloudTasks: async (projectId) => cloudTaskLabels(await rt.cloud.view(projectId)),
       // d1109-run-visible (V-3): what waits to start, said with when.
       startsWait: startsWaitOf,
       // l4-starts-sessions (L4-money-208): the working line in the run indicator's words.
@@ -1658,6 +1660,7 @@ export function createDaemonApp(
         here: hereNow(),
         // R0-16 (U-116): Next says a ready task waits at an 80% line, as its row does.
         moneyLine: (projectId) => moneyLineOf(projectId),
+        cloudTasks: async (projectId) => cloudTaskLabels(await rt.cloud.view(projectId)),
       }),
     );
   });
@@ -1708,6 +1711,7 @@ export function createDaemonApp(
       live: (taskId: string) => rt.kill.hasTask(taskId),
       // R0-16 (U-116): past 80% of this month's cap or the project's budget a ready task waits.
       moneyLine: await moneyLineOf(projectId),
+      cloud: cloudTaskLabels(await rt.cloud.view(projectId)),
     };
     // W15-20: what each task cost, its reviews included, as Costs > By task reads the ledger.
     // d1116-budget-all (BA-9): every row of each task now in the project, whatever project the

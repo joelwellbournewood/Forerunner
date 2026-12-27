@@ -146,6 +146,8 @@ export interface TaskDisplayContext {
    * or null where the caller does not read it, or while both are under their lines.
    */
   moneyLine?: { level: Exclude<OuterLineLevel, "plan">; capUsdMicro?: number } | null;
+  /** ADR 0138: what a task the cloud works on now says (`cloudTaskLabels`), by task id. */
+  cloud?: ReadonlyMap<string, string>;
   /**
    * The latest run of each task: when it began, who runs it and whether it still runs (the
    * executor writes its row with `outcome` "running"; a run that ended has its result).
@@ -917,6 +919,8 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
 
 function statusDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay {
   const card = ctx.cards.get(task.id);
+  const inCloud = ctx.cloud?.get(task.id);
+  if (inCloud && task.status === "ready") return display("held", inCloud, "neutral");
   switch (task.status) {
     case "draft":
       return display("draft", "Draft", "neutral", {

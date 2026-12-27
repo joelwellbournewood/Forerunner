@@ -505,7 +505,7 @@ export const TASK_DISPLAY_FILTERS: ReadonlyArray<{ key: TaskDisplayKey; label: s
   { key: "done", label: "Done" },
   { key: "cancelled", label: "Cancelled" },
   // w8g-github-work (W8f-left-4, appended).
-  { key: "held", label: "Waiting for another Forerunner" },
+  { key: "held", label: "In the cloud or with another Forerunner" },
   // w8h-github-words (W8g-ghw2-filter, appended).
   { key: "github", label: "Waiting for GitHub" },
   // w8f-words-fake (W8h-od3-taskrunning, appended): the heading Home and the Overview give such

@@ -12766,7 +12766,7 @@ its row and in Next" (with a restart).
 `server.ts` `projectTaskViews` (GET /projects/:id/tasks, GET /tasks/:id and every action's
 answer) reads `heldWhyNow` (the status board's last good read, no GitHub call; a world without a
 board holds nothing) and gives a ready task another Forerunner's work holds the display key
-`held` (appended to `TASK_DISPLAY_KEYS`, filter 'Waiting for another Forerunner', Next's rank of
+`held` (appended to `TASK_DISPLAY_KEYS`, filter 'In the cloud or with another Forerunner', Next's rank of
 a ready task) through `daemon/held-display.ts` `heldDisplay`: label 'Waits for bob's pull
 request #7', 'Waits while ada's Forerunner works on it' or 'Waits for another Forerunner's pull
 request'; detail Next's own sentence (`heldSentence`: `sameWorkWaitsLine`, `waitsForMergeLine`,

@@ -245,12 +245,21 @@ export function CloudWorkCard({ work }: { work: CloudWorkView }) {
         ) : null}
       </div>
       {work.live ? (
-        <progress
-          className="h-1.5 w-full"
-          max={work.tasks.length}
-          value={work.state === "sending" ? undefined : done}
+        <div
+          className={`h-1.5 w-full overflow-hidden rounded bg-blue-200 dark:bg-blue-900 ${
+            work.state === "sending" ? "animate-pulse" : ""
+          }`}
+          role="progressbar"
           aria-label="Tasks done in the cloud"
-        />
+          aria-valuemin={0}
+          aria-valuemax={work.tasks.length}
+          aria-valuenow={done}
+        >
+          <div
+            className="h-full bg-blue-600 dark:bg-blue-400"
+            style={{ width: `${(100 * done) / Math.max(1, work.tasks.length)}%` }}
+          />
+        </div>
       ) : null}
       <p className="text-xs" data-testid="cloud-money">
         {work.source}: {work.money}

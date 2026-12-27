@@ -51,6 +51,22 @@ export interface CloudHereNow {
   adding: boolean;
 }
 
+/** What its tasks' rows say meanwhile, by id: "Ready" invited a Start that is refused. */
+export function cloudTaskLabels(work: CloudWorkView | null): Map<string, string> {
+  if (!work?.live) return new Map();
+  const first = work.tasks.find((t) => !t.done);
+  return new Map(
+    work.tasks.map((t) => [
+      t.taskId,
+      t.done
+        ? "Done in the cloud, not added here yet"
+        : t === first && work.state === "working"
+          ? "In the cloud now"
+          : "Waits for its turn in the cloud",
+    ]),
+  );
+}
+
 /** The one sentence for the state it is in. */
 export function cloudSentence(w: CloudWorkRecord, here: CloudHereNow): string {
   const saved = w.tasks.filter((t) => t.saved);
@@ -62,7 +78,7 @@ export function cloudSentence(w: CloudWorkRecord, here: CloudHereNow): string {
     const next = w.tasks.find((t) => !t.saved);
     return `Working in the cloud${next ? ` on "${next.title}"` : ""}: ${of} done.`;
   }
-  if (w.state === "fetching") return `The cloud has ended: its work is fetched (${of} done).`;
+  if (w.state === "fetching") return "The cloud has ended. Your PC fetches its work now."; // How much is known once it is here.
   if (w.state === "failed")
     return w.stopAsked ? "Stopped before the cloud began." : "The cloud did not start.";
   if (w.gaveUp !== undefined)
@@ -88,7 +104,7 @@ function shortSentence(w: CloudWorkRecord): string {
   if (w.stopAsked && isLive(w)) return "Stopping in the cloud";
   if (w.state === "sending") return "Sending to the cloud";
   const done = `${w.tasks.filter((t) => t.saved).length} of ${tasks(w.tasks.length)} done`;
-  return w.state === "fetching" ? `Back from the cloud: ${done}` : `In the cloud: ${done}`;
+  return w.state === "fetching" ? "Fetching the work from the cloud" : `In the cloud: ${done}`;
 }
 
 export function cloudWorkView(w: CloudWorkRecord, here: CloudHereNow): CloudWorkView {

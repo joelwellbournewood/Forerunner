@@ -31,6 +31,8 @@ record is written before and after every call that makes something, and a sessio
 - **Faults.** A fault of this computer (a full disk, a lost line) is tried again in the next round; only what the cloud handed back
   wrong marks a task `bad`. `keyPrint` tells whether a 404 means "deleted" or "another account's key". `canGiveUp` says when the
   person may let the work go; `gaveUp` then keeps the rest of its limit counted for the month.
+- **A task's row** says where it is meanwhile (`cloudTaskLabels`, display key `held`): "In the cloud now", "Waits for its turn in the
+  cloud", "Done in the cloud, not added here yet".
 - **Not twice.** `waitsHere` keeps finished work out of the next start, `redone` keeps old work out of a Redo, and starts run one
   after the other so that two never pass the month's cap together.
 - **`save.sh` refuses** a repository made inside the project and more than 190 MB, while the lead can still put it right.
