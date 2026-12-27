@@ -22,6 +22,7 @@ import { scanForInjection } from "../injection/scan.ts";
 import { parseWriterComment, readStatusIssueKey } from "../loop/status-board-words.ts";
 import {
   DEFAULT_REPO_HOSTS,
+  linksInOrder,
   normaliseFolder,
   parseRepoLocator,
   type RepoLocator,
@@ -791,9 +792,10 @@ export function isLinkRefusal(e: unknown): e is ForerunnerError & {
 export async function chatLinkCheck(
   use: Pick<RepositoryUse, "check">,
   repos: readonly string[],
-): Promise<void> {
+): Promise<string[]> {
   try {
     await use.check(repos);
+    return linksInOrder(repos.map((r) => typedLink(r)));
   } catch (e) {
     if (
       isLinkRefusal(e) &&
@@ -1085,6 +1087,16 @@ export class RepositoryUse {
     }
   }
 
+  /** The name of another project on this computer that uses the link; GitHub is not asked. */
+  async usedBy(projectId: string, link: string): Promise<string | null> {
+    const index = await this.index();
+    for (const l of this.identities([typedLink(link)])) {
+      const use = index.projectsUsing(l, projectId)[0];
+      if (use) return use.project.name;
+    }
+    return null;
+  }
+
   async check(typed: readonly string[], opts: LinkCheckOptions = {}): Promise<LinkCheck> {
     const repos = typed.map((r) => typedLink(r));
     const links = this.identities(repos);
@@ -1092,6 +1104,18 @@ export class RepositoryUse {
       const why = unreadLinkSentence(entry, links);
       if (why) throw linkRefusal(why, { cause: "folder_refused" });
     }
+    // ADR 0135: one folder, one repository, or one of each.
+    if (links.filter((l) => l.kind === "folder").length > 1)
+      throw linkRefusal(
+        "A project works in one folder. Give one, and a GitHub repository if you want both.",
+        {
+          cause: "folder_refused",
+        },
+      );
+    if (links.some((l) => l.kind === "folder") && links.length > 2)
+      throw linkRefusal("A folder is kept in step with one GitHub repository. Give one.", {
+        cause: "folder_refused",
+      });
     if (!links.length) {
       if (opts.together)
         throw linkRefusal(togetherFolderSentence(null), { cause: "together_refused" });

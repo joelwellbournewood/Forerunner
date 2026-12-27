@@ -27,7 +27,7 @@ describe("w8f-journey, wave 8: Add to it with nothing new to plan (W8e-left-42)"
     const dialog = await screen.findByTestId("new-project-dialog");
     await user.type(within(dialog).getByLabelText("Name"), "Shop");
     await user.type(within(dialog).getByLabelText(/Brief/), "Add a shop page.");
-    await user.type(within(dialog).getByLabelText(/Folder or GitHub repository/), "org/atlas");
+    await user.type(within(dialog).getByLabelText(/^GitHub repository/), "org/atlas");
     await user.click(within(dialog).getByTestId("create-project"));
     await user.click(await within(dialog).findByTestId("offer-add"));
     // What the button sent: Add to it's brief, drafted in the background.

@@ -97,6 +97,7 @@ import {
   emptyTasksLine,
   factDay,
   filesBlock,
+  type InStepFacts,
   lastSessionNow,
   type PlanState,
   planBlock,
@@ -259,6 +260,8 @@ export interface ConversationDeps {
    * readable. Absent: the kind finds nothing.
    */
   githubStatus?: (projectId: string) => Promise<StoredStatusRead | null>;
+  /** ADR 0135: how a project's folder and its GitHub repository stand; null: in one place. */
+  inStep?: (project: ProjectRow) => InStepFacts | null;
   /**
    * The addresses of a repository project's pull requests that are open on the host now (L-17),
    * asked only when the model calls files_list (d1109-chat-guard: no turn waits on GitHub; the
@@ -2694,7 +2697,12 @@ export class ConversationAgent {
               repository.docsWaiting = [...docs.waiting];
               repository.mergedAsIs = [...docs.merged];
             }
-            return filesBlock(await this.folderOf(project.id), repository, zone);
+            return filesBlock(
+              await this.folderOf(project.id),
+              repository,
+              zone,
+              this.deps.inStep?.(project),
+            );
           })
         : "",
       await read("other projects", async () =>

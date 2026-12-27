@@ -713,6 +713,11 @@ export interface IntakeDeps {
    */
   onDrafted?: (projectId: string) => void;
   /**
+   * ADR 0135: before a plan is drafted, what GitHub holds comes into the folder of a project that
+   * is in both places, so the plan is made from it. A failure never holds the draft.
+   */
+  beforeDraft?: (projectId: string) => Promise<unknown>;
+  /**
    * U-105 with U-107: a docs pull request this service closed ("Replaced by #N"), by address;
    * the header and the chat stop counting it as waiting at once
    * (`ProjectPullRequests.docsClosedHere`).
@@ -1698,6 +1703,7 @@ export class IntakeService {
     // it keeps running once the job is done; a failure is logged and the plan goes on.
     const copy = recorded.then(() => this.copyWhileDrafting(projectId));
     const job = recorded
+      .then(() => this.deps.beforeDraft?.(projectId).catch(() => undefined))
       .then(() => this.propose(projectId, opts))
       .then(async (outcome) => {
         // A card was filed, or an open one is the plan: nothing was lost.

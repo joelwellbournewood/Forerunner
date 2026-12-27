@@ -144,7 +144,7 @@ describe("Home", () => {
     await user.type(within(dialog).getByLabelText(/Goal/), "Ship the thing");
     await user.type(within(dialog).getByLabelText(/Brief/), "A longer brief");
     await user.type(
-      within(dialog).getByLabelText(/Folder or GitHub repository/),
+      within(dialog).getByLabelText(/^GitHub repository/),
       // d1109-onerepo-link (OR-11): only a GitHub repository or a folder is a link.
       "https://github.com/org/gamma",
     );
@@ -173,9 +173,9 @@ describe("Home", () => {
     await screen.findAllByTestId("project-card");
     await user.click(screen.getByTestId("new-project"));
     const dialog = await screen.findByTestId("new-project-dialog");
-    const link = within(dialog).getByLabelText(/Folder or GitHub repository/);
+    const link = within(dialog).getByLabelText(/^Folder on this computer/);
     expect(link.closest("label")).toHaveTextContent(
-      "Optional. A folder's full path on this computer: the agent works right in it. Or the link of a GitHub repository. Left empty, Forerunner makes a new folder.",
+      "Optional. Its full path. The agent works right in it.",
     );
     await user.type(within(dialog).getByLabelText("Name"), "Site");
     await user.type(
@@ -188,6 +188,25 @@ describe("Home", () => {
     expect(postedCalls(harness, "/projects")[0]?.body).toMatchObject({
       name: "Site",
       repos: ["/home/you/octocat/Hello-World"],
+    });
+  });
+
+  // ADR 0135: one project in both places.
+  it("a folder and a repository both go with the new project, the folder first", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/", harness);
+    await screen.findAllByTestId("project-card");
+    await user.click(screen.getByTestId("new-project"));
+    const dialog = await screen.findByTestId("new-project-dialog");
+    await user.type(within(dialog).getByLabelText("Name"), "Site");
+    await user.type(within(dialog).getByLabelText(/Goal/), "A shop site");
+    await user.type(within(dialog).getByLabelText(/^GitHub repository/), "ada/shop");
+    await user.type(within(dialog).getByLabelText(/^Folder on this computer/), "/home/ada/shop");
+    await user.click(within(dialog).getByTestId("create-project"));
+    await waitFor(() => expect(postedCalls(harness, "/projects")).toHaveLength(1));
+    expect(postedCalls(harness, "/projects")[0]?.body).toMatchObject({
+      repos: ["/home/ada/shop", "ada/shop"],
     });
   });
 
@@ -214,7 +233,7 @@ describe("Home", () => {
       const dialog = await screen.findByTestId("new-project-dialog");
       await user.type(within(dialog).getByLabelText("Name"), "Bookshop");
       await user.type(within(dialog).getByLabelText(/Brief/), "An opening hours page");
-      const field = within(dialog).getByLabelText(/Folder or GitHub repository/);
+      const field = within(dialog).getByLabelText(/^Folder on this computer/);
       await user.click(within(dialog).getByTestId("choose-folder"));
       await waitFor(() => expect(field).toHaveValue("/home/you/Bookshop"));
       await user.click(within(dialog).getByTestId("choose-folder"));
@@ -349,7 +368,7 @@ describe("Home", () => {
     expect(dialog).toHaveTextContent(
       "Without a repository, a sentence or two gets a small plan (up to three tasks); a list of features gets a full one.",
     );
-    expect(within(dialog).getAllByLabelText(/Folder or GitHub repository/)).toHaveLength(1);
+    expect(within(dialog).getAllByLabelText(/^GitHub repository/)).toHaveLength(1);
     await user.type(within(dialog).getByLabelText("Name"), "Quote page");
     await user.type(
       within(dialog).getByLabelText(/Brief/),

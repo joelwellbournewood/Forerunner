@@ -1,5 +1,6 @@
 export * from "./base-branch.ts";
 export * from "./branch-rules.ts";
+export * from "./folder-in-step.ts";
 export * from "./folder-work.ts";
 export * from "./git.ts";
 export * from "./github.ts";

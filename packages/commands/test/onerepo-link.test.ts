@@ -78,7 +78,7 @@ describe("d1109-onerepo-link, run C: project.create on a link another project us
     const w = await world();
     const def = w.registry.get("project.create");
     expect(def?.description).toBe(
-      "Create a project with a name, a goal and optional repositories (a GitHub repository or a folder). One repository or folder is one project: when another project already uses the link, this is refused with that project's name; then offer that project instead: the person can open it or add the new work to it, never a second project. To open it for the person, call project_switch. When the refusal says the repository is another Forerunner's project and the person asks to work on it together, call this again with the same repositories and together true.",
+      "Create a project with a name, a goal and optional repositories (a GitHub repository, a folder on this computer, or both: the work is then in the folder, which is kept in step with the repository). One repository or folder is one project: when another project already uses the link, this is refused with that project's name; then offer that project instead: the person can open it or add the new work to it, never a second project. To open it for the person, call project_switch. When the refusal says the repository is another Forerunner's project and the person asks to work on it together, call this again with the same repositories and together true.",
     );
     expect(def?.description).toBe(PROJECT_CREATE_DESCRIPTION);
     const spec = toToolSpecs(w.registry, {

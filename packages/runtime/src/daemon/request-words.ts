@@ -1,4 +1,5 @@
 import type { HumanRequestRow, JsonObject } from "@forerunner/state";
+import { IN_STEP_KEYS, inStepOutcome } from "../loop/in-step-words.ts";
 import {
   askCardWords,
   askClosedLine,
@@ -1889,6 +1890,35 @@ function automaticMergingCard(card: JsonObject): RequestWords {
   };
 }
 
+/**
+ * ADR 0135: a question about a folder and its GitHub repository (a file both sides changed, the
+ * first time, many files gone): its own words, with what each answer does.
+ */
+function inStepCard(
+  r: Pick<HumanRequestRow, "why" | "steps" | "options">,
+  card: JsonObject,
+  ctx: RequestWordsContext,
+): RequestWords {
+  const explain = (card.explain as Record<string, string> | undefined) ?? {};
+  const project = ctx.projectName?.replace(/\s+/g, " ").trim();
+  const title = str(card.title) ?? firstSentence(r.why);
+  return {
+    title: project ? `${project}: ${title}` : title,
+    body: str(card.body),
+    choices: r.options.map(optionLabel).map((label) => ({
+      label,
+      explain: explain[label] ?? null,
+      tone: label === "Yes, keep them in step" ? "primary" : "secondary",
+      confirm: null,
+      input: null,
+    })),
+    links: [],
+    reply: "none",
+    details: r.steps,
+    outcome: null,
+  };
+}
+
 /** Any other card: its own words, its options with the reject-like ones secondary. */
 function genericCard(
   r: Pick<HumanRequestRow, "kind" | "why" | "steps" | "options" | "change_card">,
@@ -2173,6 +2203,9 @@ export function requestWords(
       words.outcome = outcome;
       return words;
     }
+  } else if ((IN_STEP_KEYS as readonly (string | null)[]).includes(key ?? null)) {
+    words = inStepCard(r, card, ctx);
+    outcome = inStepOutcome(card);
   } else if (key === DOLLARS_NOTICE_KEY) {
     words = dollarsNoticeCard(card);
     outcome = "Your limits are in dollars.";

@@ -1500,7 +1500,7 @@ describe("d1109-onerepo-link, run C", () => {
         // The tool's definition as the model received it.
         const def = chatCalls[0]?.tools?.find((t) => t.name === "project_create");
         expect(def?.description).toBe(
-          "Create a project with a name, a goal and optional repositories (a GitHub repository or a folder). One repository or folder is one project: when another project already uses the link, this is refused with that project's name; then offer that project instead: the person can open it or add the new work to it, never a second project. To open it for the person, call project_switch. When the refusal says the repository is another Forerunner's project and the person asks to work on it together, call this again with the same repositories and together true.",
+          "Create a project with a name, a goal and optional repositories (a GitHub repository, a folder on this computer, or both: the work is then in the folder, which is kept in step with the repository). One repository or folder is one project: when another project already uses the link, this is refused with that project's name; then offer that project instead: the person can open it or add the new work to it, never a second project. To open it for the person, call project_switch. When the refusal says the repository is another Forerunner's project and the person asks to work on it together, call this again with the same repositories and together true.",
         );
         const answer = JSON.stringify(chatCalls[1]?.messages.at(-1)?.content ?? "");
         return { reply, answer };
@@ -3971,7 +3971,7 @@ describe("w8-together, wave 8: chat's Work together (W8-join-4)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
   const DEFINITION =
-    "Create a project with a name, a goal and optional repositories (a GitHub repository or a folder). One repository or folder is one project: when another project already uses the link, this is refused with that project's name; then offer that project instead: the person can open it or add the new work to it, never a second project. To open it for the person, call project_switch. When the refusal says the repository is another Forerunner's project and the person asks to work on it together, call this again with the same repositories and together true.";
+    "Create a project with a name, a goal and optional repositories (a GitHub repository, a folder on this computer, or both: the work is then in the folder, which is kept in step with the repository). One repository or folder is one project: when another project already uses the link, this is refused with that project's name; then offer that project instead: the person can open it or add the new work to it, never a second project. To open it for the person, call project_switch. When the refusal says the repository is another Forerunner's project and the person asks to work on it together, call this again with the same repositories and together true.";
   const TOGETHER_PARAM =
     "true to work on the repository together with the other Forerunner project it names, as the same project; only when the person asked to work on it together. Never a project id: the app reads the project from the repository.";
 

@@ -403,10 +403,10 @@ function listWords(items: readonly string[]): string {
     : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-async function mergeChecked(
+export async function mergeChecked(
   deps: MergePrToolDeps,
   input: MergePrInput,
-  ctx: ToolExecutionContext,
+  ctx: Pick<ToolExecutionContext, "signal">,
 ): Promise<MergePrArtifacts> {
   const { host, clock } = deps;
   const ref = parsePullUrl(input.pr_url);

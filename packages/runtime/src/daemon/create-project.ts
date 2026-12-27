@@ -1,9 +1,10 @@
 import { type Clock, errorMessage, ForerunnerError, log } from "@forerunner/platform";
 import type { JsonValue, ProjectRow, StateStore } from "@forerunner/state";
 import type { z } from "zod";
+import type { FolderGitHub } from "../loop/folder-github.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
 import { PROJECT_BRIEF_NOTE_PREFIX } from "../session/next-session.ts";
-import { typedLink } from "../sources/locators.ts";
+import { linksInOrder, typedLink } from "../sources/locators.ts";
 import type { LinkCheck, RepositoryUse } from "../sources/repository-use.ts";
 import { TOGETHER_KEY, TOOK_OVER_KEY, togetherOf } from "../sources/repository-words.ts";
 import type { CreateProjectBody } from "./api-types.ts";
@@ -48,6 +49,8 @@ export interface CreateProjectDeps {
    * (`LinkRefusalDetails`). Absent (tests of other things), nothing is checked.
    */
   repositoryUse?: Pick<RepositoryUse, "check">;
+  /** ADR 0135: told that the person gave the folder and the repository together. */
+  folderGitHub?: Pick<FolderGitHub, "linked">;
 }
 
 /** What `POST /projects` answers for a name another project has (the handoff of wave 1). */
@@ -60,7 +63,9 @@ export async function createProjectRecord(
   typed: z.infer<typeof CreateProjectBody>,
 ): Promise<ProjectRow> {
   // W1: every spelling of a link is kept as the one the rest of the app reads.
-  const body = typed.repos ? { ...typed, repos: typed.repos.map((r) => typedLink(r)) } : typed;
+  const body = typed.repos
+    ? { ...typed, repos: linksInOrder(typed.repos.map((r) => typedLink(r))) }
+    : typed;
   // d1109-onerepo-link: the link first, before anything is written (no row, no change-log row,
   // no docs pull request for a refused link): the offer is more use than a name clash.
   const linked = deps.repositoryUse
@@ -188,6 +193,7 @@ async function afterInsert(
       author_human: deps.human.id,
     });
   }
+  await deps.folderGitHub?.linked(p.id);
   deps.events.emit("project", { id: p.id });
   deps.conversation?.setActiveProject(deps.human.id, p.id);
   // The standard doc set (spec G.5): a pull request on the linked repository, or the

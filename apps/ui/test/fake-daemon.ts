@@ -4803,6 +4803,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       });
     return movedInFolder(c, task, "in");
   });
+  // ADR 0135: a round now; the project's card as the daemon answers it.
+  app.post("/projects/:id/in-step", (c) => {
+    const project = state.projects.find((p) => p.id === c.req.param("id"));
+    if (!project) return c.json({ code: "not_found", message: "no such project" }, 404);
+    if (project.inStep)
+      Object.assign(project.inStep, {
+        state: "in_step",
+        reason: null,
+        at: new Date().toISOString(),
+      });
+    return c.json(projectCardOf(project));
+  });
   // What it would do (`TaskTakeOut.look`); `state.takeOutLook` set by a test answers instead.
   app.get("/tasks/:id/take-out", (c) => {
     const task = state.tasks.find((t) => t.id === c.req.param("id"));

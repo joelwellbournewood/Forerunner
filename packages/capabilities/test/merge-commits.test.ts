@@ -142,6 +142,8 @@ describe("merge commits and the branch's rules on the git host (ADR 0111)", {
       const rules = await gh.getBranchRules(REPO, "main");
       expect(rules).toMatchObject({
         requiredApprovals: 1,
+        // ADR 0135: a direct commit is refused there, so the folder's changes take a pull request.
+        pullRequest: true,
         codeOwnerReview: true,
         upToDate: true,
         requiredChecks: ["ci/test"],

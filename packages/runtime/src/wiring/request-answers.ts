@@ -104,6 +104,10 @@ export const ANSWER_CARD_KEYS = {
     "critic:session_review",
     // d1109-selftasks-run: the agent's suggested task changes (Make these changes, Keep the tasks).
     "task_proposal",
+    // ADR 0135: a project's folder and its GitHub repository (`loop/in-step-words.ts`).
+    "in_step:conflict",
+    "in_step:first",
+    "in_step:many_gone",
   ],
 } as const;
 

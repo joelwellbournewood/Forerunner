@@ -1927,6 +1927,22 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
   PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
 
+### U-127 A project could be in a folder or on GitHub, never both
+
+- **Status:** open.
+- **Found:** 2026-12-22, by the owner: "I can use GitHub, local, or both to do a project by myself or with
+  other people."
+- **Cause:** a project had one link. With a folder nothing reached GitHub; with a repository the person
+  saw the work only as pull requests and in a copy that belongs to the app.
+- **Fix ([ADR 0135](../decisions/0135-folder-and-github-in-step.md)):** the agents work in the folder, and the
+  folder and the repository are kept in step file by file. Accepted work goes up as one commit per task,
+  what the person saves goes up too, what is new on GitHub comes down, nothing is overwritten where both
+  changed the same lines, and many files gone from one side are never removed on the other without a yes.
+- **Check in the app:** New project with a folder and a GitHub repository (or **Connect to GitHub** on a project in
+  a folder). The Overview says "In step with GitHub". Save a file in the folder: within a minute it is
+  on GitHub. Change a file on GitHub: it comes into the folder. Change the same line on both sides: the
+  Inbox asks which version counts.
+
 ### U-126 A task that checks a page at phone width could not succeed
 
 - **Status:** open.

@@ -33,6 +33,7 @@ import {
 import type { AuditLogRepo, DataAssetRepo, ProjectRepo } from "@forerunner/state";
 import { parseSecretRef, resolveSecretRefs, type Vault } from "@forerunner/vault";
 import AdmZip from "adm-zip";
+import { linkedFolderOf } from "../loop/project-folder.ts";
 import type { DataAssets } from "./assets.ts";
 import {
   type DataActor,
@@ -692,7 +693,9 @@ export class DataImporter {
       }
     }
     const project = await this.deps.store.project.mustGet(projectId);
-    if (!project.repos.includes(target.slug)) {
+    // ADR 0135: beside a folder of the person's, a repository in the project's links is the one the
+    // folder is kept in step with. Data that was imported is not that.
+    if (!project.repos.includes(target.slug) && !linkedFolderOf(project)) {
       await this.deps.store.project.patch(projectId, { repos: [...project.repos, target.slug] });
     }
     await this.audit(

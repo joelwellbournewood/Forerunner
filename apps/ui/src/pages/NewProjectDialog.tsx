@@ -89,6 +89,7 @@ export function NewProjectDialog({
   const [name, setName] = useState("");
   const [goal, setGoal] = useState("");
   const [brief, setBrief] = useState("");
+  const [folder, setFolder] = useState("");
   const [repo, setRepo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +99,7 @@ export function NewProjectDialog({
     setName("");
     setGoal("");
     setBrief("");
+    setFolder("");
     setRepo("");
     setError(null);
     setOffer(null);
@@ -107,7 +109,9 @@ export function NewProjectDialog({
   const bodyNow = (): CreateProjectBody | null => {
     const goalText = goal.trim() || goalFromBrief(brief);
     if (!goalText) return null;
-    const repos = repo.trim() ? [repo.trim()] : undefined;
+    // ADR 0135: a folder, a repository, or both: the folder is then kept in step with it.
+    const links = [folder.trim(), repo.trim()].filter(Boolean);
+    const repos = links.length ? links : undefined;
     // A brief asks for the PM intake (spec A.2): the proposal lands in the inbox.
     // The new project is the active one for chat, voice and the phone too (U-056), in the
     // same change as the creation (W15-36: one Changes row, whose Undo removes the project
@@ -129,7 +133,7 @@ export function NewProjectDialog({
     try {
       const path = await choose();
       if (!path) return;
-      setRepo(path);
+      setFolder(path);
       setOffer(null);
     } catch (err) {
       setError(`The folder was not chosen: ${typeof err === "string" ? err : describeError(err)}`);
@@ -306,22 +310,17 @@ export function NewProjectDialog({
         </Field>
         <div className="space-y-2">
           <Field
-            label="Folder or GitHub repository"
-            hint={
-              choose
-                ? "Optional. A folder on this computer: the agent works right in it. Or the link of a GitHub repository. Left empty, Forerunner makes a new folder."
-                : "Optional. A folder's full path on this computer: the agent works right in it. Or the link of a GitHub repository. Left empty, Forerunner makes a new folder."
-            }
+            label="Folder on this computer"
+            hint={`Optional. ${choose ? "" : "Its full path. "}The agent works right in it.`}
           >
             <input
               className={INPUT_CLASS}
-              value={repo}
+              value={folder}
               onChange={(e) => {
-                setRepo(e.target.value);
+                setFolder(e.target.value);
                 setOffer(null);
               }}
-              placeholder="https://github.com/org/repo"
-              name="repo"
+              name="folder"
             />
           </Field>
           {choose ? (
@@ -330,6 +329,21 @@ export function NewProjectDialog({
             </Button>
           ) : null}
         </div>
+        <Field
+          label="GitHub repository"
+          hint="Optional. With a folder too, the work happens in the folder and both are kept in step. Without a folder, the work happens on GitHub. With neither, Forerunner makes a new folder."
+        >
+          <input
+            className={INPUT_CLASS}
+            value={repo}
+            onChange={(e) => {
+              setRepo(e.target.value);
+              setOffer(null);
+            }}
+            placeholder="https://github.com/org/repo"
+            name="repo"
+          />
+        </Field>
         {offerView}
         {error ? <ErrorBanner message={error} /> : null}
         {offer ? null : (

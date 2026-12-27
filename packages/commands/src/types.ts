@@ -60,6 +60,8 @@ export const COMMAND_NAMES = [
   "specialist.propose",
   "repo.create",
   "repo.take_over",
+  "repo.link",
+  "repo.unlink",
   "project.join",
   "task.split",
   "task.mark_done",
@@ -177,6 +179,8 @@ export interface RepoPreview {
   fullName: string;
   private: boolean;
   accountKind: "account" | "organization";
+  /** ADR 0135: the project works in the person's own folder, which is kept in step with it. */
+  ownFolder?: boolean;
 }
 
 /**
@@ -401,6 +405,17 @@ export interface CommandPorts {
   /** Creates a project's repository (`repo.create`, U-037); absent, the command is unavailable. */
   repos?: RepoCommandPort;
   /**
+   * ADR 0135: a project's folder kept in step with a GitHub repository (`repo.link`,
+   * `repo.unlink`). `check`: the link as a project keeps it; it throws the refusal in words.
+   */
+  folderGitHub?: {
+    check(projectId: string, repository: string): Promise<{ link: string; fullName: string }>;
+    /** The name of another project that uses the repository; null: it is free. */
+    usedBy(projectId: string, repository: string): Promise<string | null>;
+    linked(projectId: string): Promise<void>;
+    unlinked(projectId: string): Promise<void>;
+  };
+  /**
    * D4 (d1109-oversize-start): the warning of a session started now on the project that would
    * take a task larger than its work budget ('"Build the shop" needs more than its work budget of
    * $4.00: it pauses with its work kept and asks you to continue.'), the Start check's own
@@ -417,7 +432,8 @@ export interface CommandPorts {
    * nothing is checked.
    */
   repositoryUse?: {
-    check(repos: readonly string[]): Promise<void>;
+    /** Answers the links as the project keeps them (ADR 0135: the folder, then its repository). */
+    check(repos: readonly string[]): Promise<unknown>;
     /**
      * w8-together (W8-join-4): chat's Work together. What `project.create` with `together: true`
      * would join, read from GitHub now (never from the model): the repository's one other
