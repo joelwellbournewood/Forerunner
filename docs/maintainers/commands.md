@@ -461,7 +461,7 @@ after this task") still act at once (`stopsAtOnceAfterRecords`), and so does a c
 changes nothing (`CHANGES_NOTHING`: `summary.speak`, which reads the person's own project out
 and speaks only when the person's own words ask; both in `actsAtOnceAfterRecords`); `session.stop` with scope
 `all` (Stop all) is read back with the header's own question, "Stop every running session now?
-No session starts until you allow it again.", so a record cannot stop all work by itself. The
+No session starts until you allow it again." (naming any work in the cloud, which it stops too), so a record cannot stop all work by itself. The
 person's own commands through the parser carry no flag and are unchanged. `task.create`
 ('Add "X" to Quote Page?'), `note.add` ('Leave this note for the next session on Quote Page:
 "..."?') and `memory.record` ('Record this lesson in Alice's memory for Quote Page: "..."?')

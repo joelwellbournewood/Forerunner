@@ -188,7 +188,12 @@ export function createCloudWork(o: CloudWiring): CloudWork {
         to_human_id: o.humanId,
         project_id: w.projectId,
         type: w.state === "failed" || w.end === "broke" ? "warning" : "info",
-        body: cloudEndedUpdate(w, name),
+        body: cloudEndedUpdate(w, name, {
+          waiting: (await work.waitingHere(w)).length,
+          adding: false,
+          comes: true,
+          left: await work.leftOutHere(w),
+        }),
         requires_ack: false,
         author_agent: o.agentId,
       });

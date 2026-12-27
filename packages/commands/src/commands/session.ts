@@ -414,6 +414,10 @@ async function stoppedSentence(ctx: CommandContext, rows: readonly SessionRow[])
   return `Stopped ${names.join(" and ")}. What it wrote stays; the task it was on is ready again.`;
 }
 
+/** The projects the cloud works on now, for Stop all's words; "" for none. */
+const cloudNames = async (ctx: CommandContext): Promise<string> =>
+  ((await ctx.ports.cloud?.live()) ?? []).map((p) => p.name).join(" and ");
+
 /**
  * ADR 0138: a "stop" with nothing running here stops the cloud: the active project's work there,
  * or the only one. With a session here, that one stops and the cloud's is named.
@@ -444,7 +448,8 @@ export const sessionStop: CommandDef<SessionStopParams> = {
   reversible: false,
   undoStrategy: "start a new session; a stopped session does not resume",
   actionClass: "routine_reversible",
-  async plan(p) {
+  async plan(p, ctx) {
+    const inCloud = p.scope === "all" ? await cloudNames(ctx) : "";
     return buildCard({
       command: "session.stop",
       what: stopWhat(p),
@@ -456,7 +461,7 @@ export const sessionStop: CommandDef<SessionStopParams> = {
       reversible: false,
       ask:
         p.scope === "all"
-          ? "Stop every running session now? No session starts until you allow it again."
+          ? `Stop every running session now? ${inCloud ? `The work on ${inCloud} in the cloud stops too. ` : ""}No session starts until you allow it again.`
           : "Stop the running session now?",
     });
   },
@@ -483,6 +488,7 @@ export const sessionStop: CommandDef<SessionStopParams> = {
     }
     if (p.scope === "all") {
       // Stop all (design §4.9): every run stops and nothing starts until allowed again.
+      const inCloud = await cloudNames(ctx);
       const report = await ctx.ports.kill("all", reason);
       return {
         before: { running: true },
@@ -491,8 +497,7 @@ export const sessionStop: CommandDef<SessionStopParams> = {
           stoppedRuns: report?.stoppedRuns ?? null,
           killedProcesses: report?.killedProcesses ?? null,
         },
-        sentence:
-          'Stopped every running session. No session starts until you say "resume" or press Allow sessions again.',
+        sentence: `Stopped every running session. ${inCloud ? `The work on ${inCloud} in the cloud stops too: what is finished there is kept. ` : ""}No session starts until you say "resume" or press Allow sessions again.`,
       };
     }
     // Stop now (design §3.7, §4.9): the running session, or the one named, stops at once

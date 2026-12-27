@@ -1296,10 +1296,12 @@ Anthropic, and your PC can be off.
 - **Which tasks:** the ready ones, and those that only wait for them. The window lists them, and says which stay
   here and why (for example tasks for you, or research that needs the web).
 - **While it works** the project's page says how far it is, what it cost so far and for how long. No session
-  starts on this project here meanwhile; other projects are free. **Stop** keeps what is finished.
+  starts on this project here meanwhile; other projects are free. **Stop** keeps what is finished. Keep Forerunner
+  open until everything is sent. The bar at the top names the project on every page, and **Stop all** stops the cloud too.
 - **When it is done** your PC fetches the work, checks and reviews it like its own, and adds it. If the app was
   closed, this happens when you open it. If you changed the same lines meanwhile, yours stays and the task is done
-  here again. A task you changed meanwhile is done here too.
+  here again. A task you changed meanwhile is done here too. The page says for each task when that is so, and shows the
+  cloud's own report when it left something undone.
 - **If it cannot go on**, for example because the API key was removed, the project's page says so. Put the key back, or press
   **Give up this work** and confirm it: nothing of it comes in, and the project can be worked on here again.
 - **In Chat** say "start in the cloud" or "start with $2 in the cloud"; it asks before it starts. "Stop the cloud" ends it.

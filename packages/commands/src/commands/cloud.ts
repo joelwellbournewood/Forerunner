@@ -81,9 +81,29 @@ export const cloudStart: CommandDef<CloudStartParams> = {
   },
   async undo(_p, _before, after, ctx) {
     const id = asObject(after).project_id;
-    if (typeof id === "string") await port(ctx).stop(id);
+    if (typeof id === "string" && !(await port(ctx).stop(id)))
+      throw new ForerunnerError(
+        "validation",
+        "The cloud has ended already, so there is nothing to stop. What it finished can be taken out task by task, in Tasks.",
+      );
   },
 };
+
+/** The project named, else the open one if the cloud works on it, else the only one it works on. */
+async function toStop(ctx: CommandContext, named: string | undefined) {
+  if (!named) {
+    const live = await port(ctx).live();
+    const one =
+      live.find((p) => p.id === ctx.activeProjectId) ?? (live.length === 1 ? live[0] : undefined);
+    if (one) return one;
+    if (live.length)
+      throw new ForerunnerError(
+        "validation",
+        `The cloud works on ${live.map((p) => p.name).join(" and ")}: say which one to stop.`,
+      );
+  }
+  return (await resolveProject(ctx, named)).project;
+}
 
 const stopParams = z.object({ project: z.string().optional() });
 export type CloudStopParams = z.infer<typeof stopParams>;
@@ -99,7 +119,7 @@ export const cloudStop: CommandDef<CloudStopParams> = {
   undoStrategy: "start in the cloud again",
   actionClass: "routine_reversible",
   async plan(p, ctx) {
-    const { project } = await resolveProject(ctx, p.project);
+    const project = await toStop(ctx, p.project);
     return buildCard({
       command: "cloud.stop",
       what: `the work on ${project.name} in the cloud`,
@@ -115,7 +135,7 @@ export const cloudStop: CommandDef<CloudStopParams> = {
     });
   },
   async run(p, ctx) {
-    const { project } = await resolveProject(ctx, p.project);
+    const project = await toStop(ctx, p.project);
     const stopped = await port(ctx).stop(project.id);
     return {
       before: { cloud: stopped },

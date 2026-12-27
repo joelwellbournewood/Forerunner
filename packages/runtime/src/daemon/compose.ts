@@ -5804,6 +5804,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    */
   const preparedReadDeps: PreparedContextDeps = {
     ...prepareDeps,
+    cloudHolds,
     runningOther: (agentId, id) => {
       const active = scheduler.activeStart(agentId)?.req.projectId;
       return (!!active && active !== id) || liveSessions.all().some((h) => h.projectId !== id);
@@ -7728,6 +7729,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const conversation = new ConversationAgent({
     inStep: (project) => folderGitHub.view(project),
     cloud: async (project) => cloudFacts(await cloudPort().view(project.id)),
+    cloudShort: async (projectId) => {
+      const v = await cloudPort().view(projectId);
+      return v?.live ? `${v.short} (${v.money} on the API key)` : null;
+    },
     store,
     clock,
     tokens,
@@ -8366,6 +8371,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         adding:
           busyHere(scheduler.activeStart(agent.id), projectId) &&
           (await cloudService.stillComing(w)),
+        // Behind another project's session it starts by itself once that one has ended.
+        comes: w.handedOver && !!scheduler.activeStart(agent.id),
+        left: await cloudService.leftOutHere(w),
       });
     },
     check: async (projectId) => {

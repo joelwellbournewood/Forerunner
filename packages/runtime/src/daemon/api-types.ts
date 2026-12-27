@@ -147,6 +147,8 @@ export const CloudWorkView = z.object({
   startedAt: z.string(),
   endedAt: z.string().nullable(),
   canStop: z.boolean(),
+  /** The API key is missing, refused or another account's. */
+  keyTrouble: z.boolean().optional(),
   /** Set when it cannot go on without the person: what letting it go means. */
   giveUp: z.string().nullable(),
   tasks: z.array(

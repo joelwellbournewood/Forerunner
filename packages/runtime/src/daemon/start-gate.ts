@@ -292,6 +292,17 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     return project ? deps.sessionCapOf(project) : undefined;
   };
   const blocked: StartGate["blocked"] = async (check, projectId, agentId, opts = {}) => {
+    const cloud = deps.cloudHolds?.(projectId);
+    if (cloud)
+      return {
+        kind: "nothing_runnable",
+        sentence: cloud,
+        action: {
+          kind: "link",
+          label: "Open the project",
+          to: `/projects/${encodeURIComponent(projectId)}`,
+        },
+      };
     // No task yet because the plan from the brief waits for approval (or is being drafted):
     // the button is the plan card, not the Tasks tab (design §3.3, §3.6).
     const intake = check.ready === 0 ? await deps.intakeStatus(projectId).catch(() => null) : null;

@@ -7,8 +7,7 @@ import type { CloudWorkRecord } from "./work.ts";
  * its project would be held for good.
  */
 export function canGiveUp(w: CloudWorkRecord): boolean {
-  if (!isLive(w) || !w.problem) return false;
-  return w.state === "fetching" || (w.stopAsked && !!w.keyTrouble);
+  return isLive(w) && !!w.problem && (w.state === "fetching" || !!w.keyTrouble);
 }
 
 export const isLive = (w: Pick<CloudWorkRecord, "state">) =>
@@ -45,24 +44,40 @@ export function leftOutLines(leftOut: CloudPick["leftOut"]): string[] {
   );
 }
 
-/** What of the finished tasks is still to be added here, and whether a session does it now. */
+/** What of the finished tasks is still to be added here, and when. */
 export interface CloudHereNow {
   waiting: number;
+  /** A session here does it now. */
   adding: boolean;
+  /** Its session is asked for and comes by itself, after another project's or in a moment. */
+  comes?: boolean;
+  /** Why finished work is not added, by task id. */
+  left?: ReadonlyMap<string, string>;
+}
+
+/**
+ * The task the cloud is probably on: the first one after the last it saved. One it passed over
+ * is not it (it may have given that one up).
+ */
+function atWorkOn<T>(all: readonly T[], done: (t: T) => boolean): T | undefined {
+  return all.slice(all.findLastIndex(done) + 1)[0];
 }
 
 /** What its tasks' rows say meanwhile, by id: "Ready" invited a Start that is refused. */
 export function cloudTaskLabels(work: CloudWorkView | null): Map<string, string> {
   if (!work?.live) return new Map();
-  const first = work.tasks.find((t) => !t.done);
+  const first = atWorkOn(work.tasks, (t) => t.done);
+  const at = first ? work.tasks.indexOf(first) : work.tasks.length;
   return new Map(
-    work.tasks.map((t) => [
+    work.tasks.map((t, i) => [
       t.taskId,
       t.done
         ? "Done in the cloud, not added here yet"
         : t === first && work.state === "working"
           ? "In the cloud now"
-          : "Waits for its turn in the cloud",
+          : i < at && work.state !== "sending"
+            ? "Not done in the cloud so far"
+            : "Waits for its turn in the cloud",
     ]),
   );
 }
@@ -70,12 +85,12 @@ export function cloudTaskLabels(work: CloudWorkView | null): Map<string, string>
 /** The one sentence for the state it is in. */
 export function cloudSentence(w: CloudWorkRecord, here: CloudHereNow): string {
   const saved = w.tasks.filter((t) => t.saved);
-  const used = saved.filter((t) => !t.bad);
+  const used = saved.filter((t) => !t.bad && !here.left?.has(t.id));
   const of = `${saved.length} of ${tasks(w.tasks.length)}`;
   if (w.state === "sending") return w.stopAsked ? "Stopping." : "Sending the project to the cloud.";
   if (w.state === "working") {
     if (w.stopAsked) return "Stopping in the cloud: what is finished is kept.";
-    const next = w.tasks.find((t) => !t.saved);
+    const next = atWorkOn(w.tasks, (t) => !!t.saved);
     return `Working in the cloud${next ? ` on "${next.title}"` : ""}: ${of} done.`;
   }
   if (w.state === "fetching") return "The cloud has ended. Your PC fetches its work now."; // How much is known once it is here.
@@ -94,7 +109,10 @@ export function cloudSentence(w: CloudWorkRecord, here: CloudHereNow): string {
           ? `ended early with ${of} done`
           : `finished ${of}`;
   if (!used.length) return `The cloud ${how}.`;
-  if (here.adding) return `The cloud ${how}. Your PC checks and adds them now.`;
+  const them = (n: number) => (n === 1 ? "it" : "them");
+  if (here.adding) return `The cloud ${how}. Your PC checks and adds ${them(used.length)} now.`;
+  if (here.waiting && here.comes)
+    return `The cloud ${how}. Your PC checks and adds ${them(here.waiting)} next, after what runs now.`;
   if (here.waiting)
     return `The cloud ${how}. ${here.waiting === 1 ? "One is" : `${here.waiting} are`} added at the next start on this PC.`;
   return `The cloud ${how}.`;
@@ -121,7 +139,8 @@ export function cloudWorkView(w: CloudWorkRecord, here: CloudHereNow): CloudWork
     source: "Cloud · API key",
     startedAt: w.startedAt,
     endedAt: w.endedAt,
-    canStop: live && w.state !== "fetching" && !w.stopAsked,
+    canStop: live && w.state !== "fetching" && !w.stopAsked && !w.keyTrouble,
+    keyTrouble: live && !!w.keyTrouble,
     giveUp: canGiveUp(w)
       ? `Nothing of it comes into the project, and its tasks are done here instead. Up to ${usd(Math.max(0, w.limitCents - w.bookedCents))} more may be charged for it.`
       : null,
@@ -131,9 +150,11 @@ export function cloudWorkView(w: CloudWorkRecord, here: CloudHereNow): CloudWork
       done: !!t.saved,
       note: t.bad
         ? "Its work could not be used: it is done here."
-        : !live && !t.saved && w.state === "here"
-          ? "Not done."
-          : null,
+        : here.left?.has(t.id)
+          ? (here.left.get(t.id) as string)
+          : !live && !t.saved && w.state === "here"
+            ? "Not done."
+            : null,
     })),
     notes: [...leftOutLines(w.leftOut), ...w.notes],
     lastMessage: live ? null : w.lastMessage,
@@ -153,21 +174,28 @@ export function cloudFacts(v: CloudWorkView | null): string {
     ),
     ...(v.problem ? [v.problem] : []),
     ...v.notes,
+    ...(v.lastMessage ? [`Its report at the end: ${v.lastMessage.slice(0, 1_500)}`] : []),
     ...(v.live ? ["No session starts here on this project until it ends or is stopped."] : []),
   ].join("\n");
 }
 
 /** The Update when it ended. */
-export function cloudEndedUpdate(w: CloudWorkRecord, projectName: string): string {
+export function cloudEndedUpdate(
+  w: CloudWorkRecord,
+  projectName: string,
+  here: CloudHereNow,
+): string {
   if (w.state === "failed")
     return `${projectName}: the cloud did not start, and nothing was spent there. ${w.problem ?? ""}`.trim();
   const bad = w.tasks.filter((t) => t.bad);
-  const waiting = w.tasks.filter((t) => t.saved && !t.bad).length;
+  const left = w.tasks.filter((t) => here.left?.has(t.id));
+  const short = w.tasks.some((t) => !t.saved);
   return [
-    `${projectName}: ${cloudSentence(w, { waiting: 0, adding: waiting > 0 })} It cost ${usd(w.costCents)} on your API key.`,
+    `${projectName}: ${cloudSentence(w, here)} It cost ${usd(w.costCents)} on your API key.`,
     ...(bad.length ? [`${quoted(bad)} could not be used and is done here.`] : []),
+    ...left.map((t) => `"${t.title}": ${here.left?.get(t.id)}`),
     ...(w.problem ? [w.problem] : []),
-    ...(w.lastMessage && w.end !== "finished" ? [w.lastMessage.slice(0, 600)] : []),
+    ...(w.lastMessage && short ? [w.lastMessage.slice(0, 600)] : []),
   ].join(" ");
 }
 
@@ -179,7 +207,7 @@ export function cloudCheckView(o: {
   estimateUsdMicro: number;
   leftUsdMicro: number | null;
 }): CloudCheckView {
-  const why = !o.hasKey
+  const stands = !o.hasKey
     ? CLOUD_NEEDS_KEY_LINE
     : o.live
       ? "The cloud already works on this project."
@@ -188,6 +216,12 @@ export function cloudCheckView(o: {
         : o.pick.tasks.length
           ? null
           : "There is no task now that the cloud can do.";
+  const spent = o.leftUsdMicro !== null && o.leftUsdMicro < 10_000;
+  const why =
+    stands ??
+    (spent
+      ? "Nothing is left of this month's cap or of the project's budget: raise it first."
+      : null);
   // The review there and the lead come on top of what the tasks cost here; a round figure.
   const wanted = Math.max(1_000_000, Math.ceil((o.estimateUsdMicro * 1.5) / 1_000_000) * 1_000_000);
   const cents = (n: number) => Math.floor(n / 10_000) * 10_000;

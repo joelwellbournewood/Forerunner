@@ -89,3 +89,67 @@ it("the words for it are understood without a model", async () => {
   expect(await parsed("stop the cloud")).toEqual([["cloud.stop", undefined]]);
   expect(await parsed("start a session")).toEqual([["session.start", undefined]]);
 });
+
+it("said in another project, 'stop the cloud' stops the one it works on, and asks which of two", async () => {
+  const { w, live } = await clouded();
+  const other = await w.store.project.insert({
+    ...w.pharma,
+    id: undefined,
+    name: "Other",
+  } as never);
+  const names = new Map([
+    [w.pharma.id, w.pharma.name],
+    [other.id, "Other"],
+  ]);
+  if (w.ports.cloud)
+    w.ports.cloud.live = async () => [...live].map((id) => ({ id, name: names.get(id) ?? "" }));
+  const say = async (name: string, params: Record<string, unknown> = {}) =>
+    JSON.stringify(
+      await w.executor.execute({
+        ...{ name, params, ctx: { ...w.ctx({ source: "ui" }), activeProjectId: other.id } },
+        confirmation: { kind: "tap", by: { kind: "human", id: w.human.id } },
+      } as never),
+    );
+  live.add(w.pharma.id);
+  expect(await say("cloud.stop")).toContain(`Stopping the work on ${w.pharma.name} in the cloud`);
+  expect(live.size).toBe(0);
+  // Two at once: the open one; from a third, it asks.
+  live.add(w.pharma.id).add(other.id);
+  await say("cloud.stop");
+  expect([...live]).toEqual([w.pharma.id]);
+  // Stop all names what it stops there.
+  expect(await say("session.stop", { scope: "all" })).toContain(
+    `Stopped every running session. The work on ${w.pharma.name} in the cloud stops too`,
+  );
+  await w.store.close();
+});
+
+it("two in the cloud and neither open: it asks which one to stop", async () => {
+  const { w, live } = await clouded();
+  live.add("a").add("b");
+  if (w.ports.cloud)
+    w.ports.cloud.live = async () => ["Tea", "Kites"].map((name) => ({ id: name, name }));
+  expect(
+    await w.executor.execute({
+      ...{ name: "cloud.stop", params: {}, ctx: w.ctx({ source: "ui" }) },
+    } as never),
+  ).toMatchObject({
+    status: "refused",
+    reason: "The cloud works on Tea and Kites: say which one to stop.",
+  });
+  await w.store.close();
+});
+
+it("Undo once the cloud has ended says so, and is not booked as undone", async () => {
+  const { w, live } = await clouded();
+  const r = (await w.executor.execute({
+    ...{ name: "cloud.start", params: { project: w.pharma.id }, ctx: w.ctx({ source: "ui" }) },
+    confirmation: { kind: "tap", by: { kind: "human", id: w.human.id } },
+  } as never)) as { changeLogId?: string };
+  live.clear();
+  expect(await w.executor.undo(r.changeLogId as string, w.ctx({ source: "ui" }))).toMatchObject({
+    status: "refused",
+    reason: expect.stringContaining("The cloud has ended already"),
+  });
+  await w.store.close();
+});

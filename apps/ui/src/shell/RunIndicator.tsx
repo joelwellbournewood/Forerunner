@@ -2,6 +2,7 @@ import { CANCEL_WAIT_EXPLAIN } from "@forerunner/runtime/daemon/run-wait-words";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { describeError, NOT_REACHABLE, type RunningView } from "../api/client.ts";
+import { Dialog } from "../components/Dialog.tsx";
 import { Button } from "../components/ui.tsx";
 import { useRunKnown } from "../lib/run-known.ts";
 import { refreshProjects, useClient, useUiState, useUiStore } from "../store/context.tsx";
@@ -54,6 +55,10 @@ const STOP_ALL = {
  */
 const STOP_ALL_HERE =
   "Stops every session running on this computer now. No session starts here until you allow it again.";
+
+/** ADR 0138: Stop all stops the work in the cloud too, and says so while there is any. */
+const CLOUD_STOPS_TOO = " The work in the cloud stops too: what is finished there is kept.";
+const useInCloud = () => useUiState((s) => s.projects).filter((p) => p.cloud?.live);
 
 /** Cancel on a session that waits to go on (V-2): what pressing it does, the daemon's words. */
 export { CANCEL_WAIT_EXPLAIN };
@@ -128,7 +133,9 @@ export function RunIndicator({
   const running = useRunning(form === "block" ? projectId : null);
   const known = useRunKnown();
   const now = useNow();
-  if (running.length === 0) return null;
+  const cloud = useInCloud();
+  const inCloud = form === "bar" ? cloud : [];
+  if (running.length + inCloud.length === 0) return null;
   const wrap =
     form === "bar"
       ? "w-full border-b border-blue-200 bg-blue-50 px-3 py-1 text-sm text-blue-950 md:px-4 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-50"
@@ -158,7 +165,57 @@ export function RunIndicator({
           onAskStopAllDone={onAskStopAllDone}
         />
       ))}
+      {inCloud.map((p) => (
+        <p key={p.id} data-testid="run-cloud">
+          <Link
+            to={`/projects/${encodeURIComponent(p.id)}`}
+            className="font-medium hover:underline"
+            title="Open the project"
+          >
+            {p.name} · {p.cloud?.short}
+          </Link>
+        </p>
+      ))}
+      {inCloud.length && known && !running.some((r) => r.stop.includes("all")) ? (
+        <StopAllDialog open={askStopAll} onClose={() => onAskStopAllDone?.()} />
+      ) : null}
     </div>
+  );
+}
+
+/** The palette's Stop all while only the cloud works: no entry's Stop menu is there to ask in. */
+function StopAllDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const client = useClient();
+  const store = useUiStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const stop = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await client.kill({ scope: "all", reason: "stop all from the UI" });
+      store.dispatch({ type: "killActive", active: r.killActive });
+      onClose();
+      void refreshProjects(client, store).catch(() => {});
+    } catch (e) {
+      setError(describeError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open={open} onClose={onClose} title="Stop all?" testId="stop-all-dialog">
+      <Question
+        text={`${STOP_ALL.explain}${CLOUD_STOPS_TOO}`}
+        confirm="Stop all"
+        busy={busy}
+        testId="kill-confirm"
+        confirmTestId="kill-confirm-stop"
+        onConfirm={() => void stop()}
+        onKeep={onClose}
+      />
+      {error ? <p className="mt-2 text-xs text-red-700 dark:text-red-300">{error}</p> : null}
+    </Dialog>
   );
 }
 
@@ -332,9 +389,9 @@ function StopMenu({
   const store = useUiStore();
   // w8g-own-devices (W8f-left-8): another device's session listed: Stop all says it stops this
   // computer's sessions.
-  const stopAllExplain = useUiState((s) => s.running).some((r) => r.elsewhere)
-    ? STOP_ALL_HERE
-    : STOP_ALL.explain;
+  const elsewhere = useUiState((s) => s.running).some((r) => r.elsewhere);
+  const inCloud = useInCloud().length > 0;
+  const stopAllExplain = `${elsewhere ? STOP_ALL_HERE : STOP_ALL.explain}${inCloud ? CLOUD_STOPS_TOO : ""}`;
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<Asking>(null);
   const [busy, setBusy] = useState(false);

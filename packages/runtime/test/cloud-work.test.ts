@@ -146,8 +146,8 @@ describe("work in the cloud", () => {
     expect(readFileSync(join(now, "page-2.md"), "utf8")).toBe("Write the prices\n");
     expect([cloud.sessions, cloud.uploads()]).toEqual([[], []]);
     expect(view(work)).toBe("The cloud finished 2 of 2 tasks.");
-    expect(cloudEndedUpdate(work, "Tea room")).toBe(
-      "Tea room: The cloud finished 2 of 2 tasks. Your PC checks and adds them now. It cost $0.20 on your API key.",
+    expect(cloudEndedUpdate(work, "Tea room", { waiting: 2, adding: false, comes: true })).toBe(
+      "Tea room: The cloud finished 2 of 2 tasks. Your PC checks and adds them next, after what runs now. It cost $0.20 on your API key.",
     );
   });
 
@@ -271,7 +271,9 @@ describe("work in the cloud", () => {
     expect(work).toMatchObject({ state: "failed", problem: "Anthropic refused it: Not now." });
     expect(cloud.uploads()).toEqual([]);
     expect([spent(), w.heldUsdMicro(), started]).toEqual([0, 0, []]);
-    expect(cloudEndedUpdate(told[0] as CloudWorkRecord, "Tea room")).toBe(
+    expect(
+      cloudEndedUpdate(told[0] as CloudWorkRecord, "Tea room", { waiting: 0, adding: false }),
+    ).toBe(
       "Tea room: the cloud did not start, and nothing was spent there. Anthropic refused it: Not now.",
     );
   });

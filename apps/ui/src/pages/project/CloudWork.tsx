@@ -18,10 +18,15 @@ export function WhereChoice({
   where,
   onChange,
   check,
+  failed = null,
+  onRetry,
 }: {
   where: Where;
   onChange: (w: Where) => void;
   check: CloudCheckView | null;
+  /** The look at what the cloud can do did not work, and why. */
+  failed?: string | null;
+  onRetry?: () => void;
 }) {
   const option = (value: Where, label: string, explain: string, disabled = false) => (
     <label
@@ -67,6 +72,13 @@ export function WhereChoice({
             >
               Add an API key
             </Link>
+          </div>
+        ) : failed && !check ? (
+          <div className="flex flex-1 flex-col gap-1" data-testid="start-cloud-failed">
+            {option("cloud", "In the cloud", `Could not be checked. ${failed}`, true)}
+            <button type="button" className={`self-start text-xs ${LINK}`} onClick={onRetry}>
+              Try again
+            </button>
           </div>
         ) : (
           option(
@@ -264,12 +276,26 @@ export function CloudWorkCard({ work }: { work: CloudWorkView }) {
       <p className="text-xs" data-testid="cloud-money">
         {work.source}: {work.money}
         {work.live
-          ? `. ${minutes < 1 ? "Just started" : minutes === 1 ? "1 minute so far" : `${minutes} minutes so far`}. Your PC can be off.`
+          ? `. ${minutes < 1 ? "Just started" : minutes === 1 ? "1 minute so far" : `${minutes} minutes so far`}. ${
+              work.state === "sending"
+                ? "Keep Forerunner open until it is sent."
+                : work.state === "working"
+                  ? "Your PC can be off."
+                  : "Keep Forerunner open until it is here."
+            }`
           : "."}
       </p>
       {work.problem ? (
         <p className="text-amber-800 dark:text-amber-300" data-testid="cloud-problem">
           {work.problem}
+          {work.keyTrouble ? (
+            <>
+              {" "}
+              <Link to="/settings#accounts" className={LINK} data-testid="cloud-key">
+                Open Settings
+              </Link>
+            </>
+          ) : null}
         </p>
       ) : null}
       {work.giveUp ? (
@@ -301,15 +327,16 @@ export function CloudWorkCard({ work }: { work: CloudWorkView }) {
           </Button>
         </div>
       </Dialog>
-      <details>
+      {/* Open by itself when something was not done or not added: the reason is in it. */}
+      <details open={work.tasks.some((t) => t.note)}>
         <summary className="cursor-pointer text-xs">
           {work.tasks.length === 1 ? "1 task" : `${work.tasks.length} tasks`}
         </summary>
         <ul className="mt-1 space-y-0.5" data-testid="cloud-tasks">
           {work.tasks.map((t) => (
             <li key={t.taskId}>
-              <span aria-hidden="true">{t.done ? "✓" : "·"}</span> {t.title}
-              {t.done ? <span className="sr-only"> (done)</span> : null}
+              <span aria-hidden="true">{t.done && !t.note ? "✓" : "·"}</span> {t.title}
+              {t.done && !t.note ? <span className="sr-only"> (done)</span> : null}
               {t.note ? ` (${t.note.replace(/\.$/, "")})` : ""}
             </li>
           ))}

@@ -24,6 +24,7 @@ import {
   type CloudSessionState,
   isGone,
   keyRefused,
+  wasCloudsFault,
   wasRefused,
 } from "./api.ts";
 import {
@@ -84,6 +85,8 @@ export interface CloudWorkTask {
   bad?: string;
   /** The task's attempt its work was put into the project for. */
   usedFor?: number;
+  /** Why its work was left out, for the person (`usedFor` -1). */
+  leftWhy?: string;
 }
 
 export interface CloudWorkRecord {
@@ -184,6 +187,8 @@ function writeWhole(file: string, text: string): void {
 /** What went wrong, for the person. */
 function problemOf(e: unknown): string {
   if (e instanceof ForerunnerError) return e.message;
+  if ((e as { code?: unknown } | null)?.code === "ENOSPC") return "This PC's disk is full.";
+  if (!wasCloudsFault(e)) return "Something went wrong on this PC with the project's files.";
   if (!wasRefused(e)) return "Anthropic's cloud cannot be reached now.";
   const said = /"message":\s*"([^"]{3,200})"/.exec(errorMessage(e))?.[1] ?? errorMessage(e);
   return `Anthropic refused it: ${said.slice(0, 200)}`;
@@ -267,7 +272,8 @@ export class CloudWork {
   /** The person redoes the task: what the cloud made of it is not put in again. */
   redone(taskId: string): void {
     for (const w of this.works.values())
-      if (w.tasks.some((t) => t.id === taskId && t.saved)) this.noteUsed(w, taskId, -1);
+      if (w.tasks.some((t) => t.id === taskId && t.saved))
+        this.noteUsed(w, taskId, -1, "You had it done again here.");
   }
 
   /** Its finished tasks that no session here has taken up yet. */
@@ -278,6 +284,23 @@ export class CloudWork {
       const row = await this.deps.task(t.id);
       if (row && ["draft", "ready"].includes(row.status) && t.print === taskPrint(row))
         out.push(row);
+    }
+    return out;
+  }
+
+  /** Its finished work that does not come into the project, and why, by task id. */
+  async leftOutHere(w: CloudWorkRecord): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    if (isLive(w)) return out;
+    for (const t of w.tasks) {
+      if (!t.saved || t.bad) continue;
+      if (t.usedFor === -1) out.set(t.id, t.leftWhy ?? "It is done again here.");
+      if (t.usedFor !== undefined) continue;
+      const row = await this.deps.task(t.id);
+      if (!row || row.status === "cancelled")
+        out.set(t.id, "You cancelled it, so it is not added.");
+      else if (["draft", "ready"].includes(row.status) && t.print !== taskPrint(row))
+        out.set(t.id, "You changed this task meanwhile, so it is not added: it is done here.");
     }
     return out;
   }
@@ -311,10 +334,11 @@ export class CloudWork {
     return this.copyOf(w).put(dir, changes);
   }
 
-  noteUsed(w: CloudWorkRecord, taskId: string, attempt: number): void {
+  noteUsed(w: CloudWorkRecord, taskId: string, attempt: number, leftWhy?: string): void {
     const t = w.tasks.find((x) => x.id === taskId);
     if (!t) return;
     t.usedFor = attempt;
+    if (leftWhy) t.leftWhy = leftWhy;
     this.save(w);
   }
 
@@ -659,7 +683,9 @@ export class CloudWork {
           : s.stopReason === "budget_reached"
             ? "limit"
             : "broke",
-      null,
+      w.stopAsked || done || s.stopReason === "budget_reached"
+        ? null
+        : "Anthropic's service ended the work early. What is not done can be started again.",
     );
   }
 
@@ -774,6 +800,11 @@ export class CloudWork {
   private async clean(w: CloudWorkRecord): Promise<void> {
     if (w.cleaned) return;
     const { api } = this.deps;
+    if (w.gaveUp && !w.sessionId && w.askedAt)
+      w.sessionId = await api.find(
+        w.id,
+        new Date(Date.parse(w.askedAt) - LOOK_BACK_MS).toISOString(),
+      );
     if (w.sessionId && w.gaveUp) {
       const s = await api.state(w.sessionId).catch((e: unknown) => {
         if (isGone(e)) return null;

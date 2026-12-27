@@ -264,6 +264,8 @@ export interface ConversationDeps {
   inStep?: (project: ProjectRow) => InStepFacts | null;
   /** ADR 0138: the project's work in Anthropic's cloud, in lines; "" when there is none. */
   cloud?: (project: ProjectRow) => Promise<string>;
+  /** The same in a few words, for another project than the open one; null when none runs. */
+  cloudShort?: (projectId: string) => Promise<string | null>;
   /**
    * The addresses of a repository project's pull requests that are open on the host now (L-17),
    * asked only when the model calls files_list (d1109-chat-guard: no turn waits on GitHub; the
@@ -2715,7 +2717,10 @@ export class ConversationAgent {
       await read("other projects", async () =>
         quoting(
           "other projects",
-          await otherProjectsBlock(store, others, { humanId, nowMs, chats }),
+          await otherProjectsBlock(store, others, {
+            ...{ humanId, nowMs, chats },
+            ...(this.deps.cloudShort ? { cloud: this.deps.cloudShort } : {}),
+          }),
         ),
       ),
     ];

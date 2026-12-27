@@ -632,7 +632,8 @@ without a reload (the daemon also sends that project's `project.changed`). **Sto
 words (and, for the critic's monthly check, `explain`: what it is for, in the form of the
 credential it runs on) with **Stop after this task** (`POST /sessions/:id/pause`), **Stop now**
 (`POST /sessions/:id/stop`, asked once) and **Stop all** (`POST /kill {scope:"all"}`, asked once:
-"Stops every running session now. No session starts until you allow it again."); the entry's
+"Stops every running session now. No session starts until you allow it again.", and that the cloud stops too
+while it works; the bar has a line per project in the cloud, and the palette asks in a dialog then); the entry's
 `stop` list says which apply (none for a session that waits, Stop now and Stop all for a stop
 already asked for and the monthly check, whose Stop now reads "Stops the check at once. This
 month's report is not written.": it has no task to send back to Ready). A person's session that ended to wait for its Claude
@@ -1963,8 +1964,8 @@ a blue dot at its lower right (V-8: `tray::with_running_dot` draws it over the a
 once, no new asset; `state::icon_dot` picks the icon on each refresh). The app's own icon is
 `app.default_window_icon()`: on Linux the first PNG `tauri.conf.json` lists (`icons/32x32.png`),
 on Windows the `icon.ico` resource at the system's icon size (see "The app icon" below). Then Open Forerunner;
-**Stop all sessions** (confirm dialog "Stop every running session now? No session starts until
-you allow it again." → `POST /kill { scope: "all" }`; the notification says how many stopped, in
+**Stop all sessions** (confirm dialog "Stop every running session, and any work in the cloud, now?
+No session starts until you allow it again." → `POST /kill { scope: "all" }`; the notification says how many stopped, in
 words, `actions::stopped_words`; then disabled, **Allow sessions again** enabled →
 `POST /kill/resume`; before: "Kill switch: stop everything" and "Resume"); Pause email / Resume
 email (one item; `POST /agents/<id>/email/pause|resume`

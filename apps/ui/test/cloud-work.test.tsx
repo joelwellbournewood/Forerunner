@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { createHarness, renderApp } from "./helpers.tsx";
@@ -100,6 +100,73 @@ describe("work in the cloud (ADR 0138)", () => {
     await user.click(await screen.findByRole("button", { name: "Give it up" }));
     await waitFor(() => expect(screen.queryByTestId("cloud-work")).toBeNull());
     expect(harness.daemon.state.cloud[P]).toBeUndefined();
+  });
+
+  it("the PC may be off only once everything is sent; work that is not added has no tick, and its reason shows", async () => {
+    const harness = createHarness();
+    await harness.client.startCloud(P, 1_000_000);
+    const work = harness.daemon.state.cloud[P];
+    if (!work) throw new Error("no work");
+    work.state = "sending";
+    renderApp(`/projects/${P}`, harness);
+    expect(await screen.findByTestId("cloud-money")).toHaveTextContent(
+      "Keep Forerunner open until it is sent.",
+    );
+    expect(screen.getByTestId("cloud-money")).not.toHaveTextContent("can be off");
+    cleanup();
+    Object.assign(work, { state: "here", live: false, canStop: false });
+    Object.assign(work.tasks[0] ?? {}, { done: true, note: "You changed this task meanwhile." });
+    renderApp(`/projects/${P}`, harness);
+    const row = within(await screen.findByTestId("cloud-tasks")).getAllByRole("listitem")[0];
+    expect(row).toBeVisible();
+    expect(row).toHaveTextContent("Write the menu (You changed this task meanwhile)");
+    expect(row).not.toHaveTextContent("✓");
+  });
+
+  it("a key that is gone leads to Settings", async () => {
+    const harness = createHarness();
+    await harness.client.startCloud(P, 1_000_000);
+    Object.assign(harness.daemon.state.cloud[P] ?? {}, {
+      ...{ problem: "Work in the cloud needs an Anthropic API key.", keyTrouble: true },
+      ...{ canStop: false, giveUp: "Nothing of it comes into the project." },
+    });
+    renderApp(`/projects/${P}`, harness);
+    expect(await screen.findByTestId("cloud-key")).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/settings#accounts$/),
+    );
+    expect(screen.queryByTestId("cloud-stop")).toBeNull();
+  });
+
+  it("a look at the cloud that fails says so and is tried again", async () => {
+    const harness = createHarness();
+    const look = harness.client.cloudCheck;
+    let fails = true;
+    harness.client.cloudCheck = (...a) =>
+      fails ? Promise.reject(new Error("The disk is full.")) : look(...a);
+    const { user, dialog } = await openStart(harness);
+    const failed = await within(dialog).findByTestId("start-cloud-failed");
+    expect(failed).toHaveTextContent("Could not be checked. The disk is full.");
+    fails = false;
+    await user.click(within(failed).getByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole("radio", { name: /In the cloud/ })).toBeEnabled(),
+    );
+  });
+
+  it("every page names the project the cloud works on, and Stop all from the palette stops it too", async () => {
+    const harness = createHarness();
+    await harness.client.startCloud("proj_beacon", 1_000_000);
+    const user = userEvent.setup();
+    renderApp("/inbox", harness);
+    const line = await screen.findByTestId("run-cloud");
+    expect(line).toHaveTextContent("In the cloud: 0 of 2 tasks done");
+    expect(within(line).getByRole("link")).toHaveAttribute("href", "/projects/proj_beacon");
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(await screen.findByText(/^Stop all \(/));
+    expect(await screen.findByTestId("kill-confirm")).toHaveTextContent(
+      "The work in the cloud stops too: what is finished there is kept.",
+    );
   });
 
   it("Home shows it on the project's card", async () => {

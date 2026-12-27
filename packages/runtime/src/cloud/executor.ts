@@ -31,7 +31,12 @@ export function withCloudWork<E extends TaskExecutor>(
       const changes = await deps.cloud.changesOf(work, task);
       const put = await deps.cloud.putInto(dir, work, changes);
       if (!put.ok) {
-        deps.cloud.noteUsed(work, task.id, -1);
+        deps.cloud.noteUsed(
+          work,
+          task.id,
+          -1,
+          `${named(put.clash)} changed here since, on the same lines, so it is done again here.`,
+        );
         ctx.onStep?.({
           kind: "note",
           text: `The cloud finished this task, but ${named(put.clash)} changed here since, on the same lines: it is done here again.`,
@@ -44,7 +49,7 @@ export function withCloudWork<E extends TaskExecutor>(
         task: task.id,
         error: errorMessage(e),
       });
-      deps.cloud.noteUsed(work, task.id, -1);
+      deps.cloud.noteUsed(work, task.id, -1, "It could not be put in, so it is done again here.");
       ctx.onStep?.({
         kind: "note",
         text: "The cloud finished this task, but its work could not be put in: it is done here again.",

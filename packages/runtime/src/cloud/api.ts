@@ -97,6 +97,11 @@ export function wasRefused(e: unknown): boolean {
   return e instanceof Anthropic.APIError && typeof e.status === "number" && e.status < 500;
 }
 
+/** Whether Anthropic's service or the way to it failed, not this computer. */
+export function wasCloudsFault(e: unknown): boolean {
+  return e instanceof Anthropic.APIError;
+}
+
 export function createCloudApi(o: {
   key: () => Promise<string | null>;
   baseURL?: string | undefined;

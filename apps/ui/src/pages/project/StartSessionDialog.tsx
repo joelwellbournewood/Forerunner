@@ -406,10 +406,11 @@ export function StartSessionDialog({
   );
   // ADR 0138: on this PC, or in Anthropic's cloud on the API key. Continue goes on where it was.
   const [where, setWhere] = useState<Where>("pc");
-  const cloud = useAsync(
+  const cloudLook = useAsync(
     (signal) => (open && !continues ? client.cloudCheck(projectId, signal) : Promise.resolve(null)),
     [client, projectId, open, continues],
-  ).data;
+  );
+  const cloud = cloudLook.data;
   const [budget, setBudget] = useState("");
   const [budgetTouched, setBudgetTouched] = useState(false);
   const [note, setNote] = useState("");
@@ -578,7 +579,13 @@ export function StartSessionDialog({
     <Dialog open={open} onClose={onClose} title="Start a session" testId="start-session-dialog">
       {continues || notice ? null : (
         <div className="mb-3">
-          <WhereChoice where={where} onChange={setWhere} check={cloud} />
+          <WhereChoice
+            where={where}
+            onChange={setWhere}
+            check={cloud}
+            failed={cloudLook.error}
+            onRetry={cloudLook.reload}
+          />
         </div>
       )}
       {where === "cloud" && cloud ? (

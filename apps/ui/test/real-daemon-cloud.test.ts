@@ -198,6 +198,11 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
     expect(JSON.stringify((await w.client.projectSummary(w.project.id)).next)).toContain(
       "Waits for its turn in the cloud",
     );
+    // The Start window opened from elsewhere gives the reason, not a list of tasks.
+    expect((await w.client.startCheck(w.project.id)).blocked).toMatchObject({
+      sentence: expect.stringContaining("The cloud works on this project now"),
+      action: { label: "Open the project" },
+    });
     // Nothing starts here meanwhile.
     const agentId = (await w.client.agents())[0]?.id ?? "";
     await expect(w.client.startSession({ agentId, projectId: w.project.id })).rejects.toThrow(
@@ -254,6 +259,33 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
     );
     expect(w.ranHere).toEqual(["teas.txt"]);
     expect(w.text("teas.txt")).not.toBe("from the cloud\n");
+  }, 120_000);
+
+  it("a task the person changed meanwhile is not added, and the card and the Update say why", async () => {
+    let change: () => Promise<unknown> = async () => {};
+    const w = await world(async (t) => {
+      await change();
+      return writes(t);
+    });
+    const t = await w.add("teas.txt");
+    await w.client.startCloud(w.project.id, 1_000_000);
+    change = async () => {
+      const row = (await w.client.tasks(w.project.id)).find((x) => x.id === t.id);
+      await w.client.updateTask(t.id, {
+        ...{ version: row?.version ?? 0, outcome: "teas.txt lists six teas" },
+      });
+    };
+    await w.lookUntil(async () => !(await w.card())?.live, "the cloud's end");
+    const why = "You changed this task meanwhile, so it is not added: it is done here.";
+    expect(await w.card()).toMatchObject({
+      sentence: "The cloud finished 1 of 1 task.",
+      tasks: [{ done: true, note: why }],
+    });
+    const me = await w.client.me();
+    const updates = JSON.stringify(await w.client.inbox(me.id));
+    expect(updates).toContain(why);
+    expect(updates).not.toContain("Your PC checks and adds");
+    expect(w.text("teas.txt")).toBeNull();
   }, 120_000);
 
   it("Stop keeps what was finished and leaves the rest ready", async () => {
