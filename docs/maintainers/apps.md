@@ -5026,3 +5026,7 @@ monthly cap or the project's budget no new task starts (U-116)".
 `pages/project/CloudWork.tsx`: the choice in the Start dialog (`WhereChoice`), its form (`CloudStartForm`; the button names the limit and is
 the yes) and the card above the project's tabs (`CloudWorkCard`), drawn from `ProjectCard.cloud`, so it follows `project.changed`.
 All sentences come from the daemon. Tests: `cloud-work.test.tsx`, `real-daemon-cloud.test.ts`; see [cloud.md](cloud.md).
+
+## The Timeline of one day (U-131)
+
+`mapLayout` puts the hours of the work beside the day's name when only one day is shown ("Today, 09:10 to 11:40").

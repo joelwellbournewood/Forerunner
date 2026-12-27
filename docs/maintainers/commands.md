@@ -1614,3 +1614,7 @@ pull request with the person. Tests: `polish-screens.test.ts`, `apps/ui/test/rea
 port `CommandPorts.cloud`. "Start in the cloud", "run it in the cloud" and "send it to the cloud" are understood without a
 model. `session.start` no longer takes the cloud on the PC; from a phone `runner: "cloud"` still means the
 [cloud runner](cloud-runner.md). A "stop" with nothing running here stops the cloud's work on the project.
+
+## Suggestions of a cancelled task (U-131)
+
+`task.transition` to `cancelled` also withdraws the project's open suggestion card when every change in it is about that task.

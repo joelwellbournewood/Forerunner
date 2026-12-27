@@ -16134,3 +16134,11 @@ are kept as a unit case in "an outer limit's start line is whole".
 `packages/runtime/src/cloud/` is described in [cloud.md](cloud.md). In this package `compose.ts` wires it (`rt.cloud`), the start
 gate counts its limit as spent and refuses starts on its project, `project-status.ts` says "In the cloud: 1 of 3 tasks done", and Chat's
 facts have a "# In the cloud" part (`cloudFacts`).
+
+## Estimates, failed commands and cut tries (U-131)
+
+- `taskSizeFactor`: without tests to write, the files and criteria a task names count a quarter (`SIZE_WITHOUT_TESTS`), measured
+  on 33 finished tasks.
+- `EnforcementHooks.toolCallFailed` records a command that failed (`cc:Bash`), in the form `ranCommands` reads.
+- `taskRunFacts`: every run that stopped short (`NO_SAMPLE_CALL_OUTCOMES`) is one try with the run that went on from it.
+- `POST /projects` with a repository and no goal checks the repository first, so **Work together** is offered before a goal is asked for.
