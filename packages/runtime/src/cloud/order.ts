@@ -132,9 +132,15 @@ n=$(( $(find "$back" -name '*.done' | wc -l) + 1 ))
 last="$(cat .git/forerunner-last 2>/dev/null || echo start)"
 git checkout -q work
 git add -A
+inner="$(git ls-files -s | awk '$1 == "160000"' | cut -f2-)"
+[ -z "$inner" ] || { echo "These folders are repositories of their own, so their files would be lost: $inner. Delete the .git folder inside, run 'git rm -q --cached' on them, and save again."; exit 1; }
 git commit -q --allow-empty -m "Task $task"
 name="$back/$n-task-$task"
 git bundle create -q "$name.bundle" "$last..work"
+if [ "$(wc -c < "$name.bundle")" -gt \${FORERUNNER_MAX_BYTES:-190000000} ]; then
+  rm -f "$name.bundle"; git reset -q --soft HEAD~1
+  echo "What this task added is too large to hand back (190 MB at most). Take large files out that the task does not ask for, and save again."; exit 1
+fi
 head -c 20000 "$report" > "$name.md"
 sha="$(git rev-parse work)"
 echo "$sha" > .git/forerunner-last

@@ -23,6 +23,7 @@ import {
   type CloudEffort,
   type CloudSessionState,
   isGone,
+  keyRefused,
   wasRefused,
 } from "./api.ts";
 import {
@@ -39,7 +40,7 @@ import {
   tasksFile,
   workerSpec,
 } from "./order.ts";
-import { isLive } from "./view.ts";
+import { canGiveUp, isLive } from "./view.ts";
 
 /**
  * Work in the cloud (ADR 0138): sends a project's copy and its tasks out, watches the session,
@@ -54,6 +55,11 @@ const LOOK_FOR_MS = 2 * 60_000;
 const LIST_LAG_MS = 4_000;
 const KEEP_DAYS = 30;
 const MAX_BUNDLE_BYTES = 200 * 1024 * 1024;
+const MAX_REPORT_BYTES = 100_000;
+/** The clock here may be wrong: a session is looked for by its mark, a day further back. */
+const LOOK_BACK_MS = 86_400_000;
+const OTHER_KEY =
+  "Anthropic does not know this work under the API key in Settings now: put the earlier key back.";
 
 export type CloudWorkState =
   /** The copy is made and sent. */
@@ -108,6 +114,14 @@ export interface CloudWorkRecord {
   handedOver: boolean;
   /** Everything at Anthropic is deleted. */
   cleaned: boolean;
+  /** Tells the key it was sent with from another one (`CloudApi.keyPrint`). */
+  keyPrint?: string | null;
+  /** The key is missing, refused or another account's: only the person can change that. */
+  keyTrouble?: boolean;
+  /** `problem` is a fault on the way, gone once the next step works. */
+  passing?: boolean;
+  /** The person let it go: what it cost beyond `bookedCents` is not known. */
+  gaveUp?: boolean;
 }
 
 export interface CloudRoleSource {
@@ -200,26 +214,35 @@ export class CloudWork {
 
   // --- what the rest of the app asks ----------------------------------------------------------
 
-  /** The project's newest piece of work. */
+  /** The project's running piece of work, else its newest. */
   latest(projectId: string): CloudWorkRecord | null {
     return (
+      this.live(projectId) ??
       [...this.works.values()]
         .filter((w) => w.projectId === projectId)
-        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ??
+      null
     );
   }
 
   /** The piece of work the cloud has of this project now: no session starts here meanwhile. */
   live(projectId: string): CloudWorkRecord | null {
-    const w = this.latest(projectId);
-    return w && isLive(w) ? w : null;
+    for (const w of this.works.values()) if (w.projectId === projectId && isLive(w)) return w;
+    return null;
   }
 
-  /** What the running work may still cost: held back from the month's and the project's limits. */
+  /**
+   * What the running work may still cost, and what given-up work of this month may have cost:
+   * held back from the month's and the project's limits.
+   */
   heldUsdMicro(projectId?: string): number {
     let cents = 0;
+    const month = this.deps.clock.nowIso().slice(0, 7);
     for (const w of this.works.values())
-      if (isLive(w) && (!projectId || w.projectId === projectId))
+      if (
+        (isLive(w) || (w.gaveUp && w.endedAt?.startsWith(month))) &&
+        (!projectId || w.projectId === projectId)
+      )
         cents += Math.max(0, w.limitCents - w.bookedCents);
     return cents * CENT;
   }
@@ -233,6 +256,18 @@ export class CloudWork {
       if (t.usedFor === undefined || t.usedFor === task.attempt) return { work: w, task: t };
     }
     return null;
+  }
+
+  /** Whether its finished work is here and in no session yet: it is not sent out again. */
+  waitsHere(task: TaskRow): boolean {
+    const found = this.finishedFor(task);
+    return !!found && found.task.usedFor === undefined;
+  }
+
+  /** The person redoes the task: what the cloud made of it is not put in again. */
+  redone(taskId: string): void {
+    for (const w of this.works.values())
+      if (w.tasks.some((t) => t.id === taskId && t.saved)) this.noteUsed(w, taskId, -1);
   }
 
   /** Its finished tasks that no session here has taken up yet. */
@@ -291,16 +326,19 @@ export class CloudWork {
     const refuse = (why: string) => {
       throw new ForerunnerError("validation", why, { details: { cause: "cloud_start" } });
     };
-    if (this.live(project.id)) refuse(`The cloud already works on ${project.name}.`);
-    if (this.deps.busyHere(project.id))
-      refuse(`A session works on ${project.name} on this PC now: let it end, or stop it first.`);
+    const free = () => {
+      if (this.live(project.id)) refuse(`The cloud already works on ${project.name}.`);
+      if (this.deps.busyHere(project.id))
+        refuse(`A session works on ${project.name} on this PC now: let it end, or stop it first.`);
+    };
+    free();
     const limitCents = Math.floor(o.limitUsdMicro / CENT);
     if (limitCents < 1) refuse("Set a limit of at least $0.01.");
     const pick = await this.deps.pick(project.id);
     if (!pick.tasks.length) refuse("There is no task now that the cloud can do.");
     const lead = await this.deps.lead();
     // Asked again after the reads above, with nothing awaited from here on: two presses at once start one.
-    if (this.live(project.id)) refuse(`The cloud already works on ${project.name}.`);
+    free();
     const w: CloudWorkRecord = {
       id: randomUUID(),
       projectId: project.id,
@@ -324,8 +362,9 @@ export class CloudWork {
       handedOver: false,
       cleaned: false,
     };
-    this.works.set(w.id, w);
     this.save(w);
+    this.works.set(w.id, w);
+    this.deps.changed(w.projectId);
     void this.alone(w, () => this.send(w, project, pick));
     return w;
   }
@@ -333,19 +372,40 @@ export class CloudWork {
   /** Stops the work: what it saved until now is still fetched and added. */
   async stop(projectId: string): Promise<CloudWorkRecord | null> {
     const w = this.live(projectId);
-    if (!w) return null;
+    if (w) this.stopOne(w);
+    return w;
+  }
+
+  private stopOne(w: CloudWorkRecord): void {
     if (!w.stopAsked) {
       w.stopAsked = true;
       this.save(w);
     }
     // Not waited for: Anthropic may take its time, and every round asks again.
     void this.alone(w, () => this.round(w));
+  }
+
+  /**
+   * Lets go of work that cannot go on without the person's earlier key, or cannot be fetched:
+   * nothing of it comes in. Its session is stopped and its cost booked if the key comes back.
+   */
+  async giveUp(projectId: string): Promise<CloudWorkRecord | null> {
+    const w = this.live(projectId);
+    if (!w || !canGiveUp(w)) return null;
+    w.gaveUp = true;
+    w.handedOver = true;
+    w.end = "broke";
+    w.endedAt ??= this.deps.clock.nowIso();
+    w.problem = null;
+    for (const t of w.tasks) delete t.saved;
+    w.state = "here";
+    this.save(w);
     return w;
   }
 
   /** Stop all: every piece of work. */
   async stopAll(): Promise<void> {
-    for (const w of this.works.values()) if (isLive(w)) await this.stop(w.projectId);
+    for (const w of this.works.values()) if (isLive(w)) this.stopOne(w);
   }
 
   /** One look at every piece of work: at the start, every half minute, and after a stop. */
@@ -367,13 +427,29 @@ export class CloudWork {
       if (this.closed) return;
       try {
         await step();
+        w.keyTrouble = false;
       } catch (e) {
         this.logger.warn("cloud work", { id: w.id, state: w.state, error: errorMessage(e) });
-        this.setProblem(w, problemOf(e));
+        w.keyTrouble = isKeyTrouble(e);
+        try {
+          // Once its work is taken up here, what is left to delete there is no news to the person.
+          if (!w.handedOver && w.state !== "failed") {
+            w.passing = true;
+            this.setProblem(w, problemOf(e));
+          }
+        } catch (again) {
+          // A full disk, a locked file: the next round tries once more, and nothing stops here.
+          this.logger.warn("cloud work is not noted", { id: w.id, error: errorMessage(again) });
+        }
       }
     });
     this.busy.set(w.id, next);
     return next;
+  }
+
+  /** Whether the key in use now is not the one the work was sent with. */
+  private async otherKey(w: CloudWorkRecord): Promise<boolean> {
+    return !!w.keyPrint && (await this.deps.api.keyPrint(w.id)) !== w.keyPrint;
   }
 
   private setProblem(w: CloudWorkRecord, problem: string | null): void {
@@ -437,6 +513,7 @@ export class CloudWork {
         if (w.stopAsked) return await this.nothingSent(w, null);
         if (this.closed) return;
         w.askedAt = this.deps.clock.nowIso();
+        w.keyPrint = await this.deps.api.keyPrint(w.id);
         this.save(w);
         w.sessionId = await this.deps.api.start({
           agent,
@@ -518,8 +595,9 @@ export class CloudWork {
       const asked = w.askedAt ? Date.parse(w.askedAt) : null;
       if (asked === null)
         return this.nothingSent(w, "Forerunner was closed before the project was sent.");
-      const found = await this.deps.api.find(w.id, new Date(asked - LOOK_FOR_MS).toISOString());
+      const found = await this.deps.api.find(w.id, new Date(asked - LOOK_BACK_MS).toISOString());
       if (!found) {
+        if (await this.otherKey(w)) throw new ForerunnerError("provider_auth", OTHER_KEY);
         if (this.deps.clock.now() - asked < LOOK_FOR_MS) return;
         return this.nothingSent(w, "Anthropic's cloud did not take the work.");
       }
@@ -542,7 +620,12 @@ export class CloudWork {
       s = await api.state(id);
     } catch (e) {
       if (!isGone(e)) throw e;
-      return this.ended(w, "broke", "The work is not at Anthropic any more: it was deleted there.");
+      if (await this.otherKey(w)) throw new ForerunnerError("provider_auth", OTHER_KEY);
+      return this.ended(
+        w,
+        "broke",
+        "The work is not at Anthropic any more: it was deleted there. What it cost since the last look is not known.",
+      );
     }
     this.setProblem(w, null);
     if (s.state === "working") {
@@ -610,9 +693,10 @@ export class CloudWork {
     const { api } = this.deps;
     await (this.deps.wait ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))))(LIST_LAG_MS);
     // Read again: requests that were on their way when it ended cost something too.
-    const s = await api.state(w.sessionId as string).catch((e: unknown) => {
-      if (isGone(e)) return null;
-      throw e;
+    const s = await api.state(w.sessionId as string).catch(async (e: unknown) => {
+      if (!isGone(e)) throw e;
+      if (await this.otherKey(w)) throw new ForerunnerError("provider_auth", OTHER_KEY);
+      return null;
     });
     if (s) await this.bookCost(w, s, true);
     const outputs = s ? await api.outputs(w.sessionId as string) : [];
@@ -627,32 +711,44 @@ export class CloudWork {
       if (part.task === name.task) part.files.set(name.kind, f);
       parts.set(name.n, part);
     }
-    for (const t of w.tasks) delete t.saved;
+    for (const t of w.tasks) {
+      delete t.saved;
+      delete t.bad;
+    }
     const copy = this.copyOf(w);
     for (const [n, p] of [...parts].sort((a, b) => a[0] - b[0])) {
       const t = w.tasks[p.task - 1];
       const [done, bundle, md] = ["done", "bundle", "md"].map((k) => p.files.get(k));
       if (!t || t.saved || !done || !bundle) continue;
-      const sha = (await api.download(done.id, 1000)).toString("utf8").trim();
-      const report = md ? (await api.download(md.id, 100_000)).toString("utf8").trim() : "";
       const file = join(this.deps.dir, w.id, "task.bundle");
-      writeFileSync(file, await api.download(bundle.id, MAX_BUNDLE_BYTES));
-      t.saved = { n, report };
+      t.saved = { n, report: "" };
       try {
+        const sha = (await api.download(done.id, 1000)).toString("utf8").trim();
+        if (md && md.bytes <= MAX_REPORT_BYTES)
+          t.saved.report = (await api.download(md.id, MAX_REPORT_BYTES)).toString("utf8").trim();
+        if (bundle.bytes > MAX_BUNDLE_BYTES)
+          throw new ForerunnerError("validation", "its files are too large");
+        writeFileSync(file, await api.download(bundle.id, MAX_BUNDLE_BYTES));
         await copy.take(n, file, sha);
         await copy.changesOf(n);
       } catch (e) {
-        // What the cloud handed back is refused, never half used; the task is done here instead.
+        // A fault here (a full disk, a lost line) says nothing of the work: it stays there and is
+        // fetched again. What the cloud handed back wrong is refused, never half used.
+        const wrong = isGone(e) || (e instanceof ForerunnerError && e.code === "validation");
+        if (!wrong) throw e;
         this.logger.warn("a task's work from the cloud is not used", {
           id: w.id,
           task: t.id,
           error: errorMessage(e),
         });
-        t.bad =
-          e instanceof ForerunnerError && e.code === "validation" ? e.message : "it cannot be read";
+        t.bad = e instanceof ForerunnerError ? e.message : "it is not there any more";
       } finally {
         rmSync(file, { force: true });
       }
+    }
+    if (w.passing) {
+      w.problem = null;
+      w.passing = false;
     }
     w.state = "here";
     this.save(w);
@@ -678,7 +774,22 @@ export class CloudWork {
   private async clean(w: CloudWorkRecord): Promise<void> {
     if (w.cleaned) return;
     const { api } = this.deps;
-    if (w.sessionId) await api.remove(w.sessionId);
+    if (w.sessionId && w.gaveUp) {
+      const s = await api.state(w.sessionId).catch((e: unknown) => {
+        if (isGone(e)) return null;
+        throw e;
+      });
+      if (s?.state === "working") return api.interrupt(w.sessionId);
+      if (s) {
+        await this.bookCost(w, s, true);
+        w.gaveUp = false;
+        this.save(w);
+      }
+    }
+    // Under another account's key nothing is found there: it is tried again until the record goes.
+    const old = this.deps.clock.now() - Date.parse(w.endedAt ?? w.startedAt);
+    if (w.sessionId && !(await api.remove(w.sessionId)) && old < KEEP_DAYS * 86_400_000)
+      if (await this.otherKey(w)) return;
     while (w.uploads.length) {
       await api.removeFile(w.uploads[0] as string);
       w.uploads.shift();
@@ -688,6 +799,9 @@ export class CloudWork {
     this.save(w);
   }
 }
+
+const isKeyTrouble = (e: unknown) =>
+  (e instanceof ForerunnerError && e.code === "provider_auth") || keyRefused(e);
 
 function stayedNotes(made: CloudCopyMade): string[] {
   const n = made.keptBack.length;

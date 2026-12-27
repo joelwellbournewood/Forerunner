@@ -199,11 +199,11 @@ export function CloudWorkCard({ work }: { work: CloudWorkView }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const minutes = useMinutes(work.startedAt, work.live);
-  const stop = async () => {
+  const act = async (what: "stopCloud" | "giveUpCloud") => {
     setBusy(true);
     setError(null);
     try {
-      await client.stopCloud(work.projectId);
+      await client[what](work.projectId);
       await refreshProjects(client, store);
     } catch (err) {
       setError(describeError(err));
@@ -230,7 +230,7 @@ export function CloudWorkCard({ work }: { work: CloudWorkView }) {
         {work.canStop ? (
           <Button
             className="ml-auto"
-            onClick={() => void stop()}
+            onClick={() => void act("stopCloud")}
             disabled={busy}
             data-testid="cloud-stop"
           >
@@ -256,6 +256,14 @@ export function CloudWorkCard({ work }: { work: CloudWorkView }) {
         <p className="text-amber-800 dark:text-amber-300" data-testid="cloud-problem">
           {work.problem}
         </p>
+      ) : null}
+      {work.giveUp ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="cloud-give-up">
+          <Button variant="danger" onClick={() => void act("giveUpCloud")} disabled={busy}>
+            Give up this work
+          </Button>
+          <span className="min-w-0 flex-1 text-xs">{work.giveUp}</span>
+        </div>
       ) : null}
       <details>
         <summary className="cursor-pointer text-xs">

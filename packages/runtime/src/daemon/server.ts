@@ -2291,6 +2291,12 @@ export function createDaemonApp(
     return c.json({ work: await rt.cloud.view(id) });
   });
 
+  app.post("/projects/:id/cloud/give-up", async (c) => {
+    const id = c.req.param("id");
+    await rt.cloud.giveUp(id);
+    return c.json({ work: await rt.cloud.view(id) });
+  });
+
   app.get("/projects/:id/start-check", async (c) => {
     const budget = intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER) ?? 0;
     // L4-money-204: a task paused at a limit the person raised is ready before the check reads

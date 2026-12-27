@@ -52,6 +52,8 @@ export interface CloudPort {
   stopAll(): Promise<void>;
   /** False when nothing of the project is in the cloud. */
   stop(projectId: string): Promise<boolean>;
+  /** Lets go of work that cannot go on; false when there is none that may be. */
+  giveUp(projectId: string): Promise<boolean>;
   /** Looks at all work there now; the app does it by itself every `CLOUD_LOOK_MS`. */
   look(): Promise<void>;
 }
@@ -68,11 +70,14 @@ const SKILL_MAX_BYTES = 20 * 1024 * 1024;
 export async function pickNow(
   o: Pick<CloudWiring, "store" | "specialist" | "heldByOthers">,
   projectId: string,
+  /** Finished in the cloud already, and only to be added here. */
+  waitsHere: (t: TaskRow) => boolean,
 ): Promise<CloudPick & { waitsOn: Map<string, string[]> }> {
   const ready = await o.store.task.readyTasks(projectId, { limit: 200 });
   const waiting = await o.store.task.waitingTasks(projectId);
   const held = new Map<string, string>();
   for (const id of o.heldByOthers(projectId, ready).keys()) held.set(id, "is worked on elsewhere");
+  for (const t of ready) if (waitsHere(t)) held.set(t.id, "is finished and waits to be added here");
   for (const t of ready)
     if (!held.has(t.id) && (await reviewWaitsFor(o.store, t).catch(() => false)))
       held.set(t.id, "only waits for its review here");
@@ -120,12 +125,12 @@ function uuidOf(key: string): string {
 export function createCloudWork(o: CloudWiring): CloudWork {
   const { store } = o;
   const logger = log("cloud");
-  return new CloudWork({
+  const work: CloudWork = new CloudWork({
     dir: join(o.dir),
     clock: o.clock,
     api: o.api,
     source: o.source,
-    pick: (projectId) => pickNow(o, projectId),
+    pick: (projectId) => pickNow(o, projectId, (t) => work.waitsHere(t)),
     agentOf: (t) => (o.specialist(agentOf(t)) ? agentOf(t) : "coder"),
     role: async (name) => {
       const spec = o.specialist(name) as SpecialistSpec;
@@ -191,4 +196,5 @@ export function createCloudWork(o: CloudWiring): CloudWork {
     },
     changed: o.changed,
   });
+  return work;
 }

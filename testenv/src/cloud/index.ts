@@ -30,6 +30,8 @@ export interface FakeCloudOptions {
   work(task: FakeCloudTask): Promise<string | null> | string | null;
   /** What each task costs, in cents. */
   taskCents?: number;
+  /** What `save.sh` said when it refused; without this a refusal ends the test's cloud. */
+  saveFailed?(said: string): void;
 }
 
 interface Session {
@@ -140,7 +142,10 @@ export async function startFakeCloud(options: FakeCloudOptions): Promise<FakeClo
       if (report === null) continue;
       const file = join(s.home, `report-${n}.md`);
       writeFileSync(file, report);
-      await script(at("save.sh"), [String(n), file], env);
+      await script(at("save.sh"), [String(n), file], env).catch((e: Error) => {
+        if (!cloud.options.saveFailed) throw e;
+        cloud.options.saveFailed(e.message);
+      });
     }
     s.last ??= s.stop ? null : "Everything on the list is done.";
     s.stop ??= "end_turn";

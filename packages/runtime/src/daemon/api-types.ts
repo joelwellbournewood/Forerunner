@@ -147,6 +147,8 @@ export const CloudWorkView = z.object({
   startedAt: z.string(),
   endedAt: z.string().nullable(),
   canStop: z.boolean(),
+  /** Set when it cannot go on without the person: what letting it go means. */
+  giveUp: z.string().nullable(),
   tasks: z.array(
     z.object({
       taskId: z.string(),
@@ -4670,6 +4672,8 @@ export const DAEMON_ROUTES = {
     "POST /projects/:id/cloud (StartCloudBody { limitUsdMicro } -> CloudWorkAnswer: sends a copy of the project and its tasks to Anthropic's cloud, up to the limit, on the API key; 409 or 400 in words when it cannot)",
   stopCloud:
     "POST /projects/:id/cloud/stop (CloudWorkAnswer: the work in the cloud ends; what is finished is fetched and added)",
+  giveUpCloud:
+    "POST /projects/:id/cloud/give-up (CloudWorkAnswer: lets go of work that cannot go on without the person's earlier key or cannot be fetched; nothing of it comes in)",
   startCheck:
     "GET /projects/:id/start-check?budgetUsdMicro= (StartCheckView: what a session started now would plan: the ready tasks it would run, those left out for budget (each with `ahead`, what the tasks before it take, C-45) and those waiting on a task not done, priced and cut as the runner does; without a budget the project's session cap; waitingForSandbox: the tier 2+ tasks that wait while the Docker sandbox is not ready, with the step, U-079; 404 for an unknown project; U-040)",
   planProject:

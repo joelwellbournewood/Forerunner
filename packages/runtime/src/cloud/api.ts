@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import Anthropic, { toFile } from "@anthropic-ai/sdk";
 import { ForerunnerError } from "@forerunner/platform";
 
@@ -68,9 +69,11 @@ export interface CloudApi {
   interrupt(sessionId: string): Promise<void>;
   outputs(sessionId: string): Promise<CloudOutput[]>;
   download(fileId: string, maxBytes: number): Promise<Buffer>;
-  /** Deletes the session with all it holds; one that is gone already is fine. */
-  remove(sessionId: string): Promise<void>;
+  /** Deletes the session with all it holds; false: it is not there (any more). */
+  remove(sessionId: string): Promise<boolean>;
   removeFile(fileId: string): Promise<void>;
+  /** Tells two keys apart without holding either; null without a key. */
+  keyPrint(salt: string): Promise<string | null>;
 }
 
 const text = (blocks: unknown): string =>
@@ -82,6 +85,11 @@ const text = (blocks: unknown): string =>
 /** Whether the thing asked for is gone at Anthropic (deleted there, or another account's key). */
 export function isGone(e: unknown): boolean {
   return e instanceof Anthropic.NotFoundError;
+}
+
+/** Whether Anthropic does not take the key: switched off there, or without the right. */
+export function keyRefused(e: unknown): boolean {
+  return e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError;
 }
 
 /** Whether Anthropic answered at all: a "no" is final for now, a lost line is not. */
@@ -261,10 +269,20 @@ export function createCloudApi(o: {
       return bytes;
     },
     remove: async (id) => {
-      await (await client()).beta.sessions.delete(id).catch(ignoreGone);
+      try {
+        await (await client()).beta.sessions.delete(id);
+        return true;
+      } catch (e) {
+        ignoreGone(e);
+        return false;
+      }
     },
     removeFile: async (id) => {
       await (await client()).files.delete(id).catch(ignoreGone);
+    },
+    keyPrint: async (salt) => {
+      const key = await o.key();
+      return key ? createHash("sha256").update(`${salt}\n${key}`).digest("hex").slice(0, 16) : null;
     },
   };
 }

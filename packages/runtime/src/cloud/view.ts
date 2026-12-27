@@ -2,6 +2,15 @@ import type { CloudCheckView, CloudWorkView } from "../daemon/api-types.ts";
 import type { CloudPick } from "./order.ts";
 import type { CloudWorkRecord } from "./work.ts";
 
+/**
+ * Whether only the person can help it on: by the earlier key, or by letting it go. Without this
+ * its project would be held for good.
+ */
+export function canGiveUp(w: CloudWorkRecord): boolean {
+  if (!isLive(w) || !w.problem) return false;
+  return w.state === "fetching" || (w.stopAsked && !!w.keyTrouble);
+}
+
 export const isLive = (w: Pick<CloudWorkRecord, "state">) =>
   w.state === "sending" || w.state === "working" || w.state === "fetching";
 
@@ -56,6 +65,10 @@ export function cloudSentence(w: CloudWorkRecord, here: CloudHereNow): string {
   if (w.state === "fetching") return `The cloud has ended: its work is fetched (${of} done).`;
   if (w.state === "failed")
     return w.stopAsked ? "Stopped before the cloud began." : "The cloud did not start.";
+  if (w.gaveUp !== undefined)
+    return w.gaveUp
+      ? `You gave up this work in the cloud. It may have cost up to ${usd(w.limitCents)}: the amount below is what was known.`
+      : "You gave up this work in the cloud. It is stopped there.";
   const how =
     w.end === "limit"
       ? `reached its limit of ${usd(w.limitCents)} with ${of} done`
@@ -93,6 +106,9 @@ export function cloudWorkView(w: CloudWorkRecord, here: CloudHereNow): CloudWork
     startedAt: w.startedAt,
     endedAt: w.endedAt,
     canStop: live && w.state !== "fetching" && !w.stopAsked,
+    giveUp: canGiveUp(w)
+      ? `Nothing of it comes into the project, and its tasks are done here instead. Up to ${usd(Math.max(0, w.limitCents - w.bookedCents))} more may be charged for it.`
+      : null,
     tasks: w.tasks.map((t) => ({
       taskId: t.id,
       title: t.title,

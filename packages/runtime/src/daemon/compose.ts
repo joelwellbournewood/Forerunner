@@ -3720,6 +3720,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   /** The person redoes a done task: it is theirs to do here, and what it did so far is accepted. */
   const redone = (task: { id: string; project_id: string }): void => {
     statusBoard.markRedone(task.project_id, task.id);
+    cloudWork?.redone(task.id);
     void store.task
       .get(task.id)
       .then((row) => row && executor.acceptWork(row))
@@ -8354,6 +8355,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   } satisfies CloudWiring;
   const cloudService = createCloudWork(cloudWiring);
   cloudWork = cloudService;
+  let cloudStarts: Promise<void> = Promise.resolve();
   const cloud: CloudPort = {
     view: async (projectId) => {
       const w = cloudService.latest(projectId);
@@ -8367,7 +8369,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       });
     },
     check: async (projectId) => {
-      const pick = await pickNow(cloudWiring, projectId);
+      const pick = await pickNow(cloudWiring, projectId, (t) => cloudService.waitsHere(t));
       let estimateUsdMicro = 0;
       for (const t of pick.tasks) estimateUsdMicro += estimates.estimate(t).usdMicro ?? 0;
       const lefts = [
@@ -8397,11 +8399,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     start: async (projectId, limitUsdMicro) => {
       const project = await store.project.mustGet(projectId);
       await refuseRemovedProject(projectId);
-      const why = await cloud.refusal(projectId, limitUsdMicro);
-      if (why)
-        throw new ForerunnerError(why === KILL_ACTIVE_START_MESSAGE ? "killed" : "validation", why);
-      await cloudService.start({ project, limitUsdMicro });
+      // One after the other: the second start on another project sees the first one's limit held.
+      const begun = cloudStarts.then(async () => {
+        const why = await cloud.refusal(projectId, limitUsdMicro);
+        if (why)
+          throw new ForerunnerError(
+            why === KILL_ACTIVE_START_MESSAGE ? "killed" : "validation",
+            why,
+          );
+        await cloudService.start({ project, limitUsdMicro });
+      });
+      cloudStarts = begun.catch(() => undefined);
+      await begun;
     },
+    giveUp: async (projectId) => !!(await cloudService.giveUp(projectId)),
     stop: async (projectId) => !!(await cloudService.stop(projectId)),
     stopAll: () => cloudService.stopAll(),
     look: () => cloudService.tick(),

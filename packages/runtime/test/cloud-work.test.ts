@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -13,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProjectRow, TaskRow } from "@forerunner/state";
 import { type FakeCloud, type FakeCloudTask, putFiles, startFakeCloud } from "@forerunner/testenv";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCloudApi } from "../src/cloud/api.ts";
 import { cloudEndedUpdate, cloudWorkView } from "../src/cloud/view.ts";
 import { CloudWork, type CloudWorkDeps, type CloudWorkRecord } from "../src/cloud/work.ts";
@@ -37,6 +38,7 @@ let tasks: TaskRow[];
 let booked: { key: string; usdMicro: number; tokens: number }[];
 let told: CloudWorkRecord[];
 let started: string[][];
+let key: string | null;
 let world: { busy: boolean; removed: boolean };
 const h = harness();
 const open: CloudWork[] = [];
@@ -45,7 +47,7 @@ const app = (more: Partial<CloudWorkDeps> = {}) => {
   const w = new CloudWork({
     dir: join(root, "cloud"),
     clock: h.clock,
-    api: createCloudApi({ key: async () => "k", baseURL: cloud.url }),
+    api: createCloudApi({ key: async () => key, baseURL: cloud.url }),
     source: async () => ({ gitDir: join(root, "project", ".git"), rev: "HEAD" }),
     pick: async () => ({ tasks, leftOut: [], waitsOn: new Map([["t2", ["t1"]]]) }),
     agentOf: () => "coder",
@@ -99,6 +101,7 @@ beforeEach(async () => {
   booked = [];
   told = [];
   started = [];
+  key = "k";
   world = { busy: false, removed: false };
   cloud = await startFakeCloud({ work: page });
 });
@@ -353,5 +356,168 @@ describe("work in the cloud", () => {
     const work = await start(w);
     await until(() => work.state === "working", "the start");
     expect(readdirSync(join(root, "cloud", work.id))).not.toContain("project.bundle");
+  });
+
+  const ended = async (w: CloudWork, usd?: number) => {
+    const work = await start(w, usd);
+    await until(() => cloud.sessions[0]?.status === "idle", "the end");
+    return work;
+  };
+
+  it("files too large to fetch are said, never wait for ever: the project is free again", async () => {
+    const w = app();
+    const work = await ended(w);
+    const real = (w as unknown as { deps: CloudWorkDeps }).deps.api;
+    const outputs = real.outputs.bind(real);
+    real.outputs = async (id) =>
+      (await outputs(id)).map((f) =>
+        f.name.endsWith("1-task-1.bundle") ? { ...f, bytes: 201 * 1024 * 1024 } : f,
+      );
+    await w.tick();
+    expect(work.state).toBe("here");
+    expect(work.tasks.map((t) => t.bad ?? null)).toEqual([
+      "its files are too large",
+      // Its bundle builds on the first one's.
+      "the cloud's work cannot be read",
+    ]);
+    expect(w.heldUsdMicro()).toBe(0);
+  });
+
+  it("a fault of this computer while fetching loses nothing: it is fetched again, whole", async () => {
+    const w = app();
+    const work = await ended(w);
+    // As often as the call is tried again by itself.
+    cloud.fail("GET /v1/files/", 500, 3);
+    await w.tick();
+    expect(work).toMatchObject({ state: "fetching", cleaned: false });
+    expect(work.problem).toBeTruthy();
+    await w.tick();
+    expect([work.state, work.problem]).toEqual(["here", null]);
+    expect(work.tasks.every((t) => t.saved && !t.bad)).toBe(true);
+    expect(started).toEqual([["t1", "t2"]]);
+  });
+
+  it("a record that cannot be written once stops nothing", async () => {
+    const w = app();
+    const work = await ended(w);
+    const inner = w as unknown as { save(x: CloudWorkRecord): void };
+    const save = inner.save.bind(w);
+    inner.save = () => {
+      throw new Error("ENOSPC: no space left on device");
+    };
+    await w.tick();
+    inner.save = save;
+    await w.tick();
+    expect(work.state).toBe("here");
+  });
+
+  it("under another account's key the work is kept and said; the earlier key brings it in", async () => {
+    const w = app();
+    const work = await ended(w);
+    key = "another account's";
+    cloud.fail("GET /v1/sessions/", 404, 1);
+    await w.tick();
+    expect(work).toMatchObject({ state: "working", cleaned: false });
+    expect(work.problem).toMatch(/put the earlier key back\.$/);
+    key = "k";
+    await w.tick();
+    expect(work).toMatchObject({ state: "here", end: "finished", cleaned: true });
+    expect(spent()).toBe(20);
+  });
+
+  it("with the key gone, the stopped work can be given up; its limit stays counted, and it is stopped there once the key is back", async () => {
+    cloud.options.work = async (t) => {
+      await until(() => cloud.sessions[0]?.interrupted === true, "the stop");
+      return page(t);
+    };
+    const w = app();
+    const work = await start(w);
+    await until(() => work.state === "working", "the start");
+    expect(await w.giveUp("p1")).toBeNull();
+    key = null;
+    await w.stop("p1");
+    await w.tick();
+    expect(cloudWorkView(work, { waiting: 0, adding: false }).giveUp).toContain("Up to $2.00 more");
+    expect(await w.giveUp("p1")).not.toBeNull();
+    expect(w.live("p1")).toBeNull();
+    expect(w.heldUsdMicro()).toBe(2_000_000);
+    expect(view(work)).toMatch(/^You gave up this work in the cloud\./);
+    await w.tick();
+    key = "k";
+    await w.tick();
+    expect(cloud.sessions[0]?.interrupted).toBe(true);
+    await until(() => cloud.sessions[0]?.status === "idle", "the stop there");
+    await w.tick();
+    expect(work.cleaned).toBe(true);
+    expect(w.heldUsdMicro()).toBe(0);
+    expect(spent()).toBe(work.bookedCents);
+    expect(started).toEqual([]);
+  });
+
+  it("a task the person redoes is not filled with the cloud's old work, and finished work is not sent out again", async () => {
+    const w = app();
+    const work = await ended(w);
+    await w.tick();
+    const t1 = tasks[0] as TaskRow;
+    expect(w.waitsHere(t1)).toBe(true);
+    w.noteUsed(work, "t1", t1.attempt);
+    expect(w.waitsHere(t1)).toBe(false);
+    w.redone("t1");
+    expect(w.finishedFor(t1)).toBeNull();
+  });
+
+  it("with this computer's clock set back meanwhile, the running work is still the project's", async () => {
+    const w = app();
+    const first = await ended(w);
+    await w.tick();
+    first.startedAt = new Date(h.clock.now() + 3_600_000).toISOString();
+    cloud.options.work = async (t) => {
+      await until(() => cloud.sessions[0]?.interrupted === true, "the stop");
+      return page(t);
+    };
+    const second = await start(w);
+    expect(w.live("p1")?.id).toBe(second.id);
+    expect(w.latest("p1")?.id).toBe(second.id);
+    await expect(start(w)).rejects.toThrow("The cloud already works on Tea room.");
+    expect((await w.stop("p1"))?.id).toBe(second.id);
+  });
+
+  it("a task that adds too much is told so while it can still be put right there", async () => {
+    vi.stubEnv("FORERUNNER_MAX_BYTES", "2000");
+    const said: string[] = [];
+    cloud.options.work = (t) => {
+      rmSync(join(t.dir, "big.bin"), { force: true });
+      putFiles(t.dir, {
+        ...(t.n === 1 ? { "big.bin": randomBytes(9_000).toString("hex") } : {}),
+        [`page-${t.n}.md`]: "x\n",
+      });
+      return "Made it.";
+    };
+    cloud.options.saveFailed = (out) => void said.push(out);
+    const w = app();
+    const work = await ended(w);
+    vi.unstubAllEnvs();
+    await w.tick();
+    expect(said).toEqual([expect.stringContaining("too large to hand back")]);
+    expect(work.tasks.map((t) => !!t.saved && !t.bad)).toEqual([false, true]);
+  });
+
+  it("a repository made inside the project is refused at the save, so its files are not lost", async () => {
+    let said = "";
+    cloud.options.work = async (t) => {
+      putFiles(t.dir, { [`app-${t.n}/index.js`]: "1\n" });
+      git(join(t.dir, `app-${t.n}`), "init", "-q");
+      git(join(t.dir, `app-${t.n}`), "add", "-A");
+      git(join(t.dir, `app-${t.n}`), "commit", "-qm", "own");
+      return "Made it.";
+    };
+    cloud.options.saveFailed = (out) => {
+      said ||= out;
+    };
+    const w = app();
+    const work = await ended(w);
+    await w.tick();
+    expect(said).toContain("repositories of their own");
+    expect(work.tasks.some((t) => t.saved)).toBe(false);
   });
 });

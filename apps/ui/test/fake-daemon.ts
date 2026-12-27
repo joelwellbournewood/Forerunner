@@ -5250,6 +5250,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       startedAt: new Date().toISOString(),
       endedAt: null,
       canStop: true,
+      giveUp: null,
       tasks: state.cloudCheck.tasks.map((t) => ({ ...t, done: false, note: null })),
       notes: state.cloudCheck.leftOut,
       lastMessage: null,
@@ -5264,6 +5265,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         canStop: false,
       });
     return c.json({ work: work ?? null });
+  });
+  app.post("/projects/:id/cloud/give-up", (c) => {
+    const id = c.req.param("id");
+    delete state.cloud[id];
+    return c.json({ work: null });
   });
   app.get("/projects/:id/start-check", (c) => {
     const id = c.req.param("id");

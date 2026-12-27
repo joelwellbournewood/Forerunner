@@ -65,6 +65,9 @@ const same = (a: Buffer | null, b: Buffer | null) => (a && b ? a.equals(b) : a =
 const top = (path: string) => (path.split("/")[0] as string).toLowerCase();
 const STAYS = new Set(NEVER_PUSHED.map((n) => n.toLowerCase()));
 
+/** What git says when this computer, not the bundle, is at fault. */
+const HERE_FAULT = /no space|unable to (?:create|write|open)|permission denied|could not lock/i;
+
 /** Why the cloud may not change this path, or null. */
 function refused(path: string, isKeyFile: (path: string) => boolean): string | null {
   if (STAYS.has(top(path)) || isKeyFile(path)) return "it stays on this computer";
@@ -173,10 +176,11 @@ export class CloudCopy extends FolderWork {
     if (!/^[0-9a-f]{40}$/.test(sha))
       throw new ForerunnerError("validation", "the cloud named no commit");
     const from = resolve(bundle);
-    this.must(
-      await this.git(["-c", "transfer.fsckObjects=true", "bundle", "unbundle", from]),
-      "bundle unbundle",
-    );
+    const got = await this.git(["-c", "transfer.fsckObjects=true", "bundle", "unbundle", from]);
+    // A fault of this computer says nothing of the bundle: it is tried again.
+    if (got.code !== 0 && !HERE_FAULT.test(got.stderr))
+      throw new ForerunnerError("validation", "the cloud's work cannot be read");
+    this.must(got, "bundle unbundle");
     const before = await this.before(n);
     if (!(await this.hasRef(sha)) || !(await this.isAncestor(before, sha)))
       throw new ForerunnerError(
@@ -197,10 +201,15 @@ export class CloudCopy extends FolderWork {
    * not (a link, a repository, a file that stays here): half a task is worse than none.
    */
   async changesOf(n: number): Promise<CloudFileChange[]> {
-    const changes = await this.changes(await this.before(n), `refs/done/${n}`);
+    const changes = await this.changes(await this.before(n), `refs/done/${n}`, true);
     for (const c of changes) {
       const why = refused(c.path, this.isKeyFile);
       if (why) throw new ForerunnerError("validation", `the cloud changed ${c.path}, but ${why}`);
+      if (c.to?.mode === "160000")
+        throw new ForerunnerError(
+          "validation",
+          `the cloud made a repository of its own in ${c.path}, and its files did not come along`,
+        );
       if (c.to && !c.to.mode.startsWith("100"))
         throw new ForerunnerError("validation", `the cloud made a link of ${c.path}`);
     }
