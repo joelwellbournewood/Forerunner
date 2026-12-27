@@ -68,6 +68,13 @@ export function cloudSentence(w: CloudWorkRecord, here: CloudHereNow): string {
   return `The cloud ${how}.`;
 }
 
+function shortSentence(w: CloudWorkRecord): string {
+  if (w.stopAsked && isLive(w)) return "Stopping in the cloud";
+  if (w.state === "sending") return "Sending to the cloud";
+  const done = `${w.tasks.filter((t) => t.saved).length} of ${tasks(w.tasks.length)} done`;
+  return w.state === "fetching" ? `Back from the cloud: ${done}` : `In the cloud: ${done}`;
+}
+
 export function cloudWorkView(w: CloudWorkRecord, here: CloudHereNow): CloudWorkView {
   const live = isLive(w);
   return {
@@ -76,6 +83,7 @@ export function cloudWorkView(w: CloudWorkRecord, here: CloudHereNow): CloudWork
     live,
     state: w.state,
     sentence: cloudSentence(w, here),
+    short: shortSentence(w),
     problem: w.problem,
     money: `${usd(w.costCents)} of ${usd(w.limitCents)}`,
     source: "Cloud · API key",

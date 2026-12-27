@@ -255,6 +255,8 @@ export interface ProjectCardFacts {
   heldWhy?: (projectId: string, tasks: readonly TaskRow[]) => ReadonlyMap<string, HeldByOther>;
   /** OR-07: the Overview's line about the repository (`RepositoryUse.overviewOf`). */
   repositoryElsewhere?: (project: ProjectRow) => Promise<ProjectCard["repositoryElsewhere"]>;
+  /** ADR 0138: its work in the cloud. */
+  cloud?: (projectId: string) => Promise<ProjectCard["cloud"]>;
   /** OJ-01 (d1109-onerepo-join): the projects here on the same link (`sharesRepositoryWith`). */
   sharesRepositoryWith?: (project: ProjectRow) => Promise<ProjectCard["sharesRepositoryWith"]>;
   /**
@@ -338,7 +340,9 @@ export async function projectCard(
       : null;
   const startsWait =
     !working && facts?.startsWait ? await facts.startsWait(p.id).catch(() => null) : null;
+  const cloud = (await facts?.cloud?.(p.id).catch(() => null)) ?? null;
   const statusLine = projectStatusLine({
+    inCloud: cloud?.live ? cloud.short : null,
     projectId: p.id,
     tasks,
     displays,
@@ -392,6 +396,7 @@ export async function projectCard(
     defaultRiskTier: defaultRiskTier(p),
     repos: p.repos,
     statusLine,
+    cloud,
     // L4-money-209: the project whose session this project's start waits behind.
     startsAfter: startsWait?.kind === "queued" ? startsWait.behind : null,
     // L4g-left-4: the project's own start waits (its session goes on, or a kept Start).

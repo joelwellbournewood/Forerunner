@@ -18,6 +18,11 @@ import {
   type ChatRequestBody,
   type ChatStopView,
   ChatStopView as ChatStopViewSchema,
+  type CloudCheckView,
+  CloudCheckView as CloudCheckViewSchema,
+  type CloudWorkAnswer,
+  CloudWorkAnswer as CloudWorkAnswerSchema,
+  type CloudWorkView,
   type CommandConfirmBody,
   type CommandDefView,
   CommandDefView as CommandDefViewSchema,
@@ -310,6 +315,8 @@ export type {
   ChangeLogView,
   ChatReplyView,
   ChatRequestBody,
+  CloudCheckView,
+  CloudWorkView,
   CommandConfirmBody,
   CommandDefView,
   CommandExecuteBody,
@@ -695,6 +702,10 @@ export interface DaemonClient {
   putBackTask(taskId: string): Promise<TaskTakeOutAnswer>;
   /** ADR 0135: bring the project's folder and its GitHub repository in step now. */
   bringInStep(projectId: string): Promise<ProjectCard>;
+  /** ADR 0138: what a start in the cloud would do, the start itself and its stop. */
+  cloudCheck(projectId: string, signal?: AbortSignal): Promise<CloudCheckView>;
+  startCloud(projectId: string, limitUsdMicro: number): Promise<CloudWorkAnswer>;
+  stopCloud(projectId: string): Promise<CloudWorkAnswer>;
   /** Edit: the fields that change, the version the drawer showed; the task and its Undo. */
   updateTask(taskId: string, body: UpdateTaskInput): Promise<TaskTransitionView>;
   /** The task drawer: what it asks, waits for, its runs, review and open cards. */
@@ -1253,6 +1264,12 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
       get(routePath("takeOutLook", { id: taskId }), TaskTakeOutLookSchema, undefined, signal),
     putBackTask: (taskId) =>
       post(routePath("putBackTask", { id: taskId }), TaskTakeOutAnswerSchema, {}),
+    cloudCheck: (projectId, signal) =>
+      get(routePath("cloudCheck", { id: projectId }), CloudCheckViewSchema, undefined, signal),
+    startCloud: (projectId, limitUsdMicro) =>
+      post(routePath("startCloud", { id: projectId }), CloudWorkAnswerSchema, { limitUsdMicro }),
+    stopCloud: (projectId) =>
+      post(routePath("stopCloud", { id: projectId }), CloudWorkAnswerSchema, {}),
     bringInStep: (projectId) =>
       post(routePath("bringInStep", { id: projectId }), ProjectCardSchema, {}),
     taskAction: (taskId, body) =>

@@ -100,6 +100,7 @@ import { withCloudWork } from "../cloud/executor.ts";
 import { CLOUD_NEEDS_KEY_LINE, cloudCheckView, cloudWorkView } from "../cloud/view.ts";
 import {
   CLOUD_LOOK_MS,
+  CLOUD_SHOWN_MS,
   type CloudPort,
   type CloudWiring,
   createCloudWork,
@@ -8329,10 +8330,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const cloud: CloudPort = {
     view: async (projectId) => {
       const w = cloudService.latest(projectId);
-      if (!w) return null;
+      const over = w?.endedAt ? clock.now() - Date.parse(w.endedAt) : 0;
+      if (!w || over > CLOUD_SHOWN_MS) return null;
       return cloudWorkView(w, {
         waiting: (await cloudService.waitingHere(w)).length,
-        adding: busyHere(scheduler.activeStart(agent.id), projectId),
+        adding:
+          busyHere(scheduler.activeStart(agent.id), projectId) &&
+          (await cloudService.stillComing(w)),
       });
     },
     check: async (projectId) => {
@@ -8370,6 +8374,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     stop: async (projectId) => !!(await cloudService.stop(projectId)),
     stopAll: () => cloudService.stopAll(),
+    look: () => cloudService.tick(),
   };
   let cloudTimer: (() => void) | null = null;
   if (services) {

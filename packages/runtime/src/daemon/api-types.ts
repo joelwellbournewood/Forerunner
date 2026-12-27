@@ -130,6 +130,36 @@ export {
 export const Money = z.object({ usdMicro: z.number().int() });
 export type Money = z.infer<typeof Money>;
 
+/** One piece of a project's work in the cloud, as its card shows it. */
+export const CloudWorkView = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  /** The cloud has the project now: no session starts here meanwhile. */
+  live: z.boolean(),
+  state: z.enum(["sending", "working", "fetching", "here", "failed"]),
+  sentence: z.string(),
+  /** The same for a card on Home. */
+  short: z.string(),
+  problem: z.string().nullable(),
+  /** "$0.42 of $4.00". */
+  money: z.string(),
+  source: z.string(),
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+  canStop: z.boolean(),
+  tasks: z.array(
+    z.object({
+      taskId: z.string(),
+      title: z.string(),
+      done: z.boolean(),
+      note: z.string().nullable(),
+    }),
+  ),
+  notes: z.array(z.string()),
+  lastMessage: z.string().nullable(),
+});
+export type CloudWorkView = z.infer<typeof CloudWorkView>;
+
 export const ProjectCard = z.object({
   id: z.string(),
   name: z.string(),
@@ -217,6 +247,8 @@ export const ProjectCard = z.object({
    * offers no second Start. Null or absent when none waits.
    */
   startsAfter: z.string().nullable().optional(),
+  /** ADR 0138: its work in the cloud, running or ended within the last day. */
+  cloud: CloudWorkView.nullable().optional(),
   /**
    * l4-starts-carried (L4g-left-4): the project's own start waits: its session goes on by itself
    * after its Claude credential is back (`goes_on`, the run indicator carries it with Cancel), or
@@ -1797,33 +1829,6 @@ export const StartCloudBody = z.object({
 });
 export type StartCloudBody = z.infer<typeof StartCloudBody>;
 
-/** One piece of a project's work in the cloud, as its card shows it. */
-export const CloudWorkView = z.object({
-  id: z.string(),
-  projectId: z.string(),
-  /** The cloud has the project now: no session starts here meanwhile. */
-  live: z.boolean(),
-  state: z.enum(["sending", "working", "fetching", "here", "failed"]),
-  sentence: z.string(),
-  problem: z.string().nullable(),
-  /** "$0.42 of $4.00". */
-  money: z.string(),
-  source: z.string(),
-  startedAt: z.string(),
-  endedAt: z.string().nullable(),
-  canStop: z.boolean(),
-  tasks: z.array(
-    z.object({
-      taskId: z.string(),
-      title: z.string(),
-      done: z.boolean(),
-      note: z.string().nullable(),
-    }),
-  ),
-  notes: z.array(z.string()),
-  lastMessage: z.string().nullable(),
-});
-export type CloudWorkView = z.infer<typeof CloudWorkView>;
 export const CloudWorkAnswer = z.object({ work: CloudWorkView.nullable() });
 export type CloudWorkAnswer = z.infer<typeof CloudWorkAnswer>;
 
@@ -4659,6 +4664,12 @@ export const DAEMON_ROUTES = {
     "POST /tasks/:id/put-back (TaskTakeOutAnswer: 'Put it back' on a task whose work was taken out: on GitHub a pull request 'Put back: <title>' that reverts the merged take-out, opened; of the project's folder at once, W1: put_back, conflict when later changes touched the same lines, or refused with the sentence why)",
   setTaskDependencies:
     "POST /tasks/:id/dependencies (SetTaskDependenciesBody { version, dependsOn, reason?, note? } -> TaskChangeView: the tasks it waits on, all of them, through the `task.dependencies` command (logged, with its Undo); an id that is no task of the project, the task itself, a cancelled task or a cycle is 409 conflict with cause validation and a message naming it, a stale version 409 conflict, nothing written; 404 for an unknown task; U-040)",
+  cloudCheck:
+    "GET /projects/:id/cloud-check (CloudCheckView: what a start in the cloud would do now, or why it cannot; ADR 0138)",
+  startCloud:
+    "POST /projects/:id/cloud (StartCloudBody { limitUsdMicro } -> CloudWorkAnswer: sends a copy of the project and its tasks to Anthropic's cloud, up to the limit, on the API key; 409 or 400 in words when it cannot)",
+  stopCloud:
+    "POST /projects/:id/cloud/stop (CloudWorkAnswer: the work in the cloud ends; what is finished is fetched and added)",
   startCheck:
     "GET /projects/:id/start-check?budgetUsdMicro= (StartCheckView: what a session started now would plan: the ready tasks it would run, those left out for budget (each with `ahead`, what the tasks before it take, C-45) and those waiting on a task not done, priced and cut as the runner does; without a budget the project's session cap; waitingForSandbox: the tier 2+ tasks that wait while the Docker sandbox is not ready, with the step, U-079; 404 for an unknown project; U-040)",
   planProject:

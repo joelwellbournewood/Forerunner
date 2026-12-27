@@ -248,6 +248,17 @@ export class CloudWork {
     return out;
   }
 
+  /** Whether a finished task is still on its way into the project: to be put in, or in work here. */
+  async stillComing(w: CloudWorkRecord): Promise<boolean> {
+    if ((await this.waitingHere(w)).length) return true;
+    for (const t of w.tasks) {
+      if (!t.saved || t.bad) continue;
+      const status = (await this.deps.task(t.id))?.status;
+      if (status === "claimed" || status === "in_progress") return true;
+    }
+    return false;
+  }
+
   private copyOf(w: Pick<CloudWorkRecord, "id">): CloudCopy {
     return new CloudCopy(join(this.deps.dir, w.id), isKeyFile);
   }

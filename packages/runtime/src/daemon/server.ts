@@ -1385,6 +1385,7 @@ export function createDaemonApp(
       repositoryElsewhere: (project) => rt.repositoryUse.overviewOf(project),
       // OJ-01 (d1109-onerepo-join): other projects here on the same repository or folder.
       sharesRepositoryWith: (project) => sharesRepositoryWith(rt.joinDeps, project),
+      cloud: (projectId) => rt.cloud.view(projectId),
       // d1109-run-visible (V-3): what waits to start, said with when.
       startsWait: startsWaitOf,
       // l4-starts-sessions (L4-money-208): the working line in the run indicator's words.
@@ -2273,9 +2274,6 @@ export function createDaemonApp(
     });
 
   // ADR 0138: a project's work in Anthropic's cloud.
-  app.get("/projects/:id/cloud", async (c) =>
-    c.json({ work: await rt.cloud.view(c.req.param("id")) }),
-  );
   app.get("/projects/:id/cloud-check", async (c) => {
     await rt.store.project.mustGet(c.req.param("id"));
     await rt.wakeLimitWaits();

@@ -48,10 +48,15 @@ export interface CloudPort {
   stopAll(): Promise<void>;
   /** False when nothing of the project is in the cloud. */
   stop(projectId: string): Promise<boolean>;
+  /** Looks at all work there now; the app does it by itself every `CLOUD_LOOK_MS`. */
+  look(): Promise<void>;
 }
 
 /** How often the app looks at running work. */
 export const CLOUD_LOOK_MS = 30_000;
+
+/** How long the screens show work that ended. */
+export const CLOUD_SHOWN_MS = 86_400_000;
 
 /** A skill larger than this does not go along. */
 const SKILL_MAX_BYTES = 20 * 1024 * 1024;
