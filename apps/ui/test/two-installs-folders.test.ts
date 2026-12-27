@@ -23,7 +23,8 @@ async function until<T>(what: string, look: () => Promise<T | null | undefined |
   }
 }
 
-describe("two people, a folder each, one repository (ADR 0137)", () => {
+// Two apps and much git: 4 to 6 s here, over 20 s on GitHub's Windows computers.
+describe("two people, a folder each, one repository (ADR 0137)", { timeout: 120_000 }, () => {
   const roots: string[] = [];
   let two: TwoHomes | undefined;
   afterEach(async () => {
