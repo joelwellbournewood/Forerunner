@@ -138,6 +138,25 @@ describe("every setting is visible in Settings (U-060)", () => {
     );
   });
 
+  it("agents at once: up to 2 by default, sent as a number (ADR 0136)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/settings", harness);
+    const row = await rowFor("project.side_by_side");
+    expect(within(row).getByTestId("setting-label")).toHaveTextContent("Agents at once");
+    expect(within(row).getByTestId("setting-value-cell")).toHaveTextContent("Up to 2");
+    await user.click(within(row).getByTestId("setting-change"));
+    const dialog = await screen.findByTestId("setting-dialog");
+    await user.selectOptions(within(dialog).getByTestId("setting-value"), "1");
+    await user.click(within(dialog).getByTestId("setting-apply"));
+    await waitFor(() => expect(postedCalls(harness, "/commands/execute")).toHaveLength(1));
+    expect(postedCalls(harness, "/commands/execute")[0]?.body).toMatchObject({
+      commands: [
+        { name: "settings.set", params: { key: "side_by_side", value: 1, project: "proj_atlas" } },
+      ],
+    });
+  });
+
   it("who merges accepted work: You press Merge by default; Merge automatically after review says what it means, asks a yes and is sent as settings.set (merge-in-app, U-028)", async () => {
     const user = userEvent.setup();
     const harness = createHarness();

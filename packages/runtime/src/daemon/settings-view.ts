@@ -26,6 +26,7 @@ import {
 } from "../loop/status-board-words.ts";
 import { FAST_MODE_SETTING, fastModeDescription, fastModeOf } from "../models/fast-mode.ts";
 import { DEFAULT_CEILING, speedQualityOffsetOf } from "../models/ladder.ts";
+import { SIDE_BY_SIDE_SETTING, sideBySideOf } from "../session/beside.ts";
 import { formatUsd } from "../session/money-words.ts";
 import { PUSH_UNFINISHED_SETTING, pushUnfinishedOf } from "../session/push-unfinished.ts";
 import { repositoryOfLink } from "../sources/locators.ts";
@@ -319,6 +320,14 @@ export function settingsView(input: SettingsViewInput): Row[] {
               }),
             ]
           : []),
+        // ADR 0136: the app decides what runs together, the person how many at most.
+        project({
+          key: `project.${SIDE_BY_SIDE_SETTING}`,
+          label: "Agents at once",
+          value: sideBySideOf(p.settings),
+          description: `How many agents may work on ${p.name} at the same time. Forerunner itself starts two tasks together only when neither needs the other's result and each changes different files; the budget stays the same`,
+          risk: "low",
+        }),
         // 'sites' (the owner's decision of 2026-11-02): what research reads on the web, the same
         // on both credentials; the value in force, the older block list included. The agent
         // browser's own site list is separate, and the row says so in one sentence.

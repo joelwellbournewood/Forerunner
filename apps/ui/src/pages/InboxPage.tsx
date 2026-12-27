@@ -348,6 +348,9 @@ function IntakeCard({
                     (specialistName(t.specialist) ?? "the agent chooses who")}
                 {isPerson(t) ? "" : cost !== null ? ` · ${cost}` : " · cost not known"}
                 {after.length ? ` · after ${after.map((a) => `"${a}"`).join(", ")}` : ""}
+                {here?.beside?.length
+                  ? ` · at the same time as ${here.beside.map((b) => `"${b}"`).join(" and ")}`
+                  : ""}
               </span>
               {badges.map((b) => (
                 <span key={b}>

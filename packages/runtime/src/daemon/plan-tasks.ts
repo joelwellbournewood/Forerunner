@@ -2,6 +2,7 @@ import { formatUsd } from "@forerunner/billing";
 import type { HumanRequestRow, ProjectRow, TaskRow } from "@forerunner/state";
 import { specialistsInOrder } from "../helpers/words.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+import { plannedTogether } from "../session/beside.ts";
 import { PERSON_SPECIALIST } from "../session/person-questions.ts";
 import { type ShapedPlan, shapeProjectPlan } from "../session/project-plan.ts";
 import {
@@ -28,6 +29,8 @@ export type PlanTaskView = NonNullable<HumanRequestView["planTasks"]>[number];
 export interface PlanTasksDeps {
   /** Whether this install has a runnable specialist of that (canonical) name. */
   has(name: string): boolean;
+  /** ADR 0136: how many agents may work at once in the project; absent: one. */
+  agentsAtOnce?: number;
   forTask(input: {
     specialist: string;
     projectId: string | null;
@@ -224,8 +227,21 @@ export async function planTaskViews(
     const usdMicro = t.budgetUsdMicro;
     return reviewMayWaitUnderRow({ usdMicro, text: formatUsd(usdMicro) });
   };
+  const together = shaped
+    ? plannedTogether(
+        [...shaped].map(([key, t]) => ({
+          ...{ id: key, depends_on: t.dependsOn, files: t.files, specialist: t.specialist },
+        })),
+        deps.agentsAtOnce ?? 1,
+      )
+    : [];
+  const besideOf = (key: string | null): string[] =>
+    (together.find((g) => key !== null && g.includes(key)) ?? [])
+      .filter((k) => k !== key)
+      .flatMap((k) => shaped?.get(k)?.title ?? []);
   const out: PlanTaskView[] = [];
   for (const t of tasks) {
+    const beside = besideOf(str(t.key));
     const title = str(t.title);
     if (!title) continue;
     const named = str(t.specialist);
@@ -280,6 +296,7 @@ export async function planTaskViews(
           .filter((n): n is string => !!n)
           .join(" ") || null,
       ...(oversized ? { oversized } : {}),
+      ...(beside.length ? { beside } : {}),
       // SK-26, SK-32: said only when there is something to say (absent otherwise, as from an
       // older service): the skills its run would get, and the names the plan gave it that are
       // not on for its specialist.

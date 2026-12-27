@@ -63,6 +63,7 @@ import { createRunnerUnlockRoutes } from "../secrets/runner-unlock-routes.ts";
 import { applySharedGrantAnswer } from "../secrets/shared-grants.ts";
 import { createSecretStoreRoutes } from "../secrets/store-routes.ts";
 import { atWorkNow } from "../session/at-work.ts";
+import { sideBySideOf } from "../session/beside.ts";
 import { CODE_COMMANDS_DEFAULT } from "../session/billing.ts";
 import { grantForStart } from "../session/credential-ask.ts";
 import { needsOf } from "../session/credential-choice.ts";
@@ -3464,6 +3465,7 @@ export function createDaemonApp(
         },
         ...(planProject
           ? {
+              agentsAtOnce: sideBySideOf(planProject.settings),
               estimate: {
                 project: planProject,
                 // W8c-left-1: with the brief's GitHub sections, as the Start dialog prices it.

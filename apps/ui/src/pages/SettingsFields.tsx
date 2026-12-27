@@ -75,6 +75,7 @@ export const SETTING_LABELS: Record<string, string> = {
   merge_mode: "Who merges accepted work",
   push_unfinished_work: "Push unfinished work to GitHub",
   start_by_itself: "When work is ready",
+  side_by_side: "Agents at once",
   speed_quality_offset: "Speed or quality",
   // d1109-cred-screens (CS-1): the one place for the choice (Settings -> Basics).
   credential_policy: "Which Claude does the work",
@@ -122,6 +123,13 @@ export const NOTIFY_CHANNELS = [
 export const MERGE_MODES = [
   { value: "you", label: "You press Merge" },
   { value: "after_review", label: "Merge automatically after review" },
+] as const;
+
+/** "Agents at once" (ADR 0136): the most that may work at the same time; the app decides what does. */
+export const AGENTS_AT_ONCE = [
+  { value: "1", label: "One at a time" },
+  { value: "2", label: "Up to 2" },
+  { value: "3", label: "Up to 3" },
 ] as const;
 
 /**
@@ -198,6 +206,8 @@ export function describeSetting(s: Pick<SettingView, "key" | "value">): string |
       return option(NOTIFY_CHANNELS);
     case "merge_mode":
       return v === "after_review" ? MERGE_MODES[1].label : MERGE_MODES[0].label;
+    case "side_by_side":
+      return AGENTS_AT_ONCE.find((o) => o.value === String(v))?.label ?? AGENTS_AT_ONCE[1].label;
     case "start_by_itself":
       return v === true ? START_BY_ITSELF[1].label : START_BY_ITSELF[0].label;
     case "code_commands":
@@ -409,6 +419,8 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
         (c) => (c === "after_review" ? "after_review" : "you"),
         projectParam,
       );
+    case "side_by_side":
+      return select(leaf, AGENTS_AT_ONCE, Number, (c) => String(c ?? 2), projectParam);
     case "start_by_itself":
       return select(leaf, START_BY_ITSELF, asBool, boolInitial, projectParam);
     case "web_access":
