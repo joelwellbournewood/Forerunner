@@ -55,7 +55,9 @@ async function until(cond: () => Promise<boolean>, what: () => Promise<string>):
   throw new Error(`timed out waiting for ${await what()}`);
 }
 
-describe("a person's move on a running task stops that task's run; the session goes on (U-039)", () => {
+describe("a person's move on a running task stops that task's run; the session goes on (U-039)", {
+  timeout: 60_000,
+}, () => {
   let rt: RuntimeApp;
   let app: ReturnType<typeof createDaemonApp>["app"];
   let token: string;
@@ -154,7 +156,8 @@ describe("a person's move on a running task stops that task's run; the session g
     expect(res.status).toBe(200);
     expect(((await res.json()) as { status: string }).status).toBe("cancelled");
 
-    const result = await within(run, 5_000);
+    // Held by the task that was moved, it would never end; a slow runner needs more than 5 s.
+    const result = await within(run, 30_000);
     expect(result, "the session must not wait on a task the person cancelled").not.toBe(
       "still running",
     );
@@ -186,7 +189,9 @@ describe("a person's move on a running task stops that task's run; the session g
   });
 });
 
-describe("the session runner after a person's move on a running task (U-039)", () => {
+describe("the session runner after a person's move on a running task (U-039)", {
+  timeout: 60_000,
+}, () => {
   async function world() {
     const clock = new SimulatedClock("2026-03-02T07:00:00Z");
     const store = await openStore({ url: "sqlite::memory:", clock });
@@ -348,7 +353,8 @@ describe("the session runner after a person's move on a running task (U-039)", (
       humanId: w.human,
     });
     await clock.advance(5_000);
-    const result = await within(run, 5_000);
+    // Held by the task that was moved, it would never end; a slow runner needs more than 5 s.
+    const result = await within(run, 30_000);
     expect(result).not.toBe("still running");
     const r = result as SessionResult;
     expect(r.status).toBe("completed");

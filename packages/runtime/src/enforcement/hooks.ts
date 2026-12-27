@@ -267,7 +267,7 @@ export class EnforcementHooks {
   private capScope(claims: CapabilityClaims): CapScope {
     return {
       humanId: claims.ownerHumanId,
-      projectId: claims.projectId,
+      ...(claims.pastProjectBudget ? {} : { projectId: claims.projectId }),
       sessionId: claims.sessionId,
       taskId: claims.taskId,
       runId: claims.runId,

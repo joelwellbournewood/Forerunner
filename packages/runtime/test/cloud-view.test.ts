@@ -5,6 +5,7 @@ import {
   cloudCheckView,
   cloudEndedUpdate,
   cloudFacts,
+  cloudNowWords,
   cloudTaskLabels,
   cloudWorkView,
 } from "../src/cloud/view.ts";
@@ -42,7 +43,7 @@ describe("what is said of work in the cloud", () => {
     const w = work(["a", "c"]);
     const here = { waiting: 2, adding: false, comes: true };
     expect(cloudEndedUpdate(w, "Tea room", here)).toBe(
-      "Tea room: The cloud finished 2 of 3 tasks. Your PC checks and adds them next, after what runs now. It cost $0.20 on your API key. Task b needs the opening hours, which are nowhere.",
+      "Tea room: The cloud finished 2 of 3 tasks. Your PC checks and adds them next. It cost $0.20 on your API key. Task b needs the opening hours, which are nowhere.",
     );
     expect(cloudFacts(cloudWorkView(w, here))).toContain("Task b needs the opening hours");
   });
@@ -57,6 +58,17 @@ describe("what is said of work in the cloud", () => {
     ]);
     const last = cloudWorkView(work(["b", "c"], { state: "working", endedAt: null }), none);
     expect(last.sentence).toBe("Working in the cloud: 2 of 3 tasks done.");
+  });
+
+  it("Chat in another project reads that it runs now, also before the first task is done", () => {
+    const v = cloudWorkView(work([], { state: "working", endedAt: null }), none);
+    expect(cloudNowWords(v)).toMatch(
+      /^RUNS IN THE CLOUD NOW: Working in the cloud on "Write a": 0 of 3 tasks done\. It started /,
+    );
+    expect(cloudNowWords(cloudWorkView(work(["a"]), none))).toBe(
+      "its last work in the cloud ended 2026-12-27T10:05:00Z: The cloud finished 1 of 3 tasks.",
+    );
+    expect(cloudNowWords(null)).toBeNull();
   });
 
   it("without its key it is let go at once, and no Stop is offered that cannot reach it", () => {

@@ -151,6 +151,8 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- Chat answers when a project's budget is used up, and can raise it; the timeline and Chat say when Forerunner closed, you
+  stopped or you quit, instead of "finished no task" (U-132).
 - A new project's first estimates were almost four times too high; a command that failed was not shown to
   the review; joining a project on GitHub no longer asks for a goal first; and five smaller faults (U-131).
 - An amount reads the same on every screen: a review was $0.11 in the session's log and $0.10 on its

@@ -112,7 +112,7 @@ export function cloudSentence(w: CloudWorkRecord, here: CloudHereNow): string {
   const them = (n: number) => (n === 1 ? "it" : "them");
   if (here.adding) return `The cloud ${how}. Your PC checks and adds ${them(used.length)} now.`;
   if (here.waiting && here.comes)
-    return `The cloud ${how}. Your PC checks and adds ${them(here.waiting)} next, after what runs now.`;
+    return `The cloud ${how}. Your PC checks and adds ${them(here.waiting)} next.`;
   if (here.waiting)
     return `The cloud ${how}. ${here.waiting === 1 ? "One is" : `${here.waiting} are`} added at the next start on this PC.`;
   return `The cloud ${how}.`;
@@ -177,6 +177,16 @@ export function cloudFacts(v: CloudWorkView | null): string {
     ...(v.lastMessage ? [`Its report at the end: ${v.lastMessage.slice(0, 1_500)}`] : []),
     ...(v.live ? ["No session starts here on this project until it ends or is stopped."] : []),
   ].join("\n");
+}
+
+/**
+ * Chat's line on another project whose work the cloud has now. "In the cloud: 0 of 2 tasks done"
+ * was read as "nothing has started" (trial of 27 Dec).
+ */
+export function cloudNowWords(v: CloudWorkView | null): string | null {
+  if (!v) return null;
+  if (!v.live) return `its last work in the cloud ended ${v.endedAt}: ${v.sentence}`;
+  return `RUNS IN THE CLOUD NOW: ${v.sentence} It started ${v.startedAt} and cost ${v.money} on the API key so far`;
 }
 
 /** The Update when it ended. */

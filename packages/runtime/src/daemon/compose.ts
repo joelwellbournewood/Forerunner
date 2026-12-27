@@ -97,7 +97,13 @@ import { type QueryLike, SdkAgentDriver, type SdkToolServerFactory } from "../ag
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { createCloudApi } from "../cloud/api.ts";
 import { withCloudWork } from "../cloud/executor.ts";
-import { CLOUD_NEEDS_KEY_LINE, cloudCheckView, cloudFacts, cloudWorkView } from "../cloud/view.ts";
+import {
+  CLOUD_NEEDS_KEY_LINE,
+  cloudCheckView,
+  cloudFacts,
+  cloudNowWords,
+  cloudWorkView,
+} from "../cloud/view.ts";
 import {
   CLOUD_LOOK_MS,
   CLOUD_SHOWN_MS,
@@ -7729,10 +7735,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const conversation = new ConversationAgent({
     inStep: (project) => folderGitHub.view(project),
     cloud: async (project) => cloudFacts(await cloudPort().view(project.id)),
-    cloudShort: async (projectId) => {
-      const v = await cloudPort().view(projectId);
-      return v?.live ? `${v.short} (${v.money} on the API key)` : null;
-    },
+    cloudShort: async (projectId) => cloudNowWords(await cloudPort().view(projectId)),
     store,
     clock,
     tokens,
