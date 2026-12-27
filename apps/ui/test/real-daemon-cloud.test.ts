@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { appDirs, join, SystemClock } from "@forerunner/platform";
+import { appDirs, join, run, SystemClock } from "@forerunner/platform";
 import { composeRuntime, type RuntimeApp } from "@forerunner/runtime/daemon/compose";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { MemoryVault } from "@forerunner/vault";
 import { afterEach, describe, expect, it } from "vitest";
+import { MemoryGitHost } from "../../../packages/capabilities/src/index.ts";
 import {
   AcceptingCriticProvider,
   removeHomes,
@@ -53,6 +54,8 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
   async function world(
     work: (t: FakeCloudTask) => Promise<string | null> | string | null,
     key = true,
+    /** The project is on GitHub only (`ada/tea`), in a repository git really has. */
+    onGitHub = false,
   ) {
     far = await startFakeCloud({ work });
     const root = mkdtempSync(join(tmpdir(), "fr-ui-real-cloud-"));
@@ -62,6 +65,23 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "index.html"), "<h1>Tee</h1>\n");
     const env = { FORERUNNER_HOME: home };
+    const url = join(root, "hub.git");
+    const git = async (cwd: string, ...args: string[]) =>
+      (
+        await run(["git", "-c", "user.name=Ada", "-c", "user.email=ada@example.test", ...args], {
+          cwd,
+        })
+      ).stdout.trim();
+    const gitHost = new MemoryGitHost("ada");
+    if (onGitHub) {
+      await git(root, "init", "-q", "--bare", "-b", "main", url);
+      await git(folder, "init", "-q", "-b", "main");
+      await git(folder, "add", "-A");
+      await git(folder, "commit", "-q", "-m", "first");
+      await git(folder, "push", "-q", url, "main");
+      await gitHost.createRepo({ name: "tea", private: true, cloneUrl: url });
+    }
+    const inBranch = (branch: string, file: string) => git(url, "show", `${branch}:${file}`);
     // What an agent here does with a task: writes the file its title names. The runs are counted.
     const ranHere: string[] = [];
     const script = (req: ModelRequest): ScriptReply => {
@@ -95,6 +115,7 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
       identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
       appVersion: "0.0.0-ui-contract",
       sandboxDetection: NO_ENGINE,
+      ...(onGitHub ? { gitHost } : {}),
     });
     const { app, token } = createDaemonApp(rt);
     ui = createClient(
@@ -112,7 +133,7 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
     const project = await client.createProject({
       name: "Teeladen",
       goal: "A page",
-      repos: [folder],
+      repos: [onGitHub ? "https://github.com/ada/tea" : folder],
     });
     const add = (file: string, over: object = {}) =>
       client.createTask(project.id, {
@@ -147,7 +168,7 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
       );
     const statuses = async () =>
       Object.fromEntries((await client.tasks(project.id)).map((t) => [t.title, t.status]));
-    return { client, project, folder, add, text, card, lookUntil, statuses, ranHere };
+    return { client, project, folder, add, text, card, lookUntil, statuses, ranHere, inBranch };
   }
 
   const writes = (t: FakeCloudTask) => {
@@ -195,6 +216,10 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
     expect(costs.totals.usdMicro).toBeGreaterThanOrEqual(200_000);
     const rows = (await rt?.store.costLedger.list({}))?.filter((r) => r.specialist === "cloud");
     expect(rows?.reduce((a, r) => a + r.usd_micro, 0)).toBe(200_000);
+    expect(costs.bySpecialist.map((b) => [b.label, b.cost.usdMicro])).toContainEqual([
+      "Cloud (your API key)",
+      200_000,
+    ]);
     // Nothing of the project is left at Anthropic.
     expect(far?.uploads()).toEqual([]);
   }, 120_000);
@@ -256,6 +281,54 @@ describe("work in the cloud, through the real daemon (ADR 0138)", () => {
     );
     expect((await w.card())?.sentence).toBe("The cloud was stopped with 1 of 2 tasks done.");
     expect(w.text("prices.txt")).toBeNull();
+  }, 120_000);
+
+  it("a project on GitHub only: the cloud's work becomes a pull request, as an agent's here does", async () => {
+    const w = await world(writes, true, true);
+    const task = await w.add("teas.txt", { riskTier: 1 });
+    await w.client.startCloud(w.project.id, 1_000_000);
+    await w.lookUntil(
+      async () => ["done", "in_review"].includes((await w.statuses())["Write teas.txt"] ?? ""),
+      "the task's pull request",
+    );
+    expect(w.ranHere).toEqual([]);
+    const row = await rt?.store.task.mustGet(task.id);
+    expect(row?.branch).toBeTruthy();
+    expect(await w.inBranch(row?.branch ?? "", "teas.txt")).toBe("from the cloud");
+  }, 120_000);
+
+  it("Chat: a start in the cloud is asked with its limit and what pays, begins at the yes, is told of when asked, and a stop ends it", async () => {
+    const w = await world(async () => {
+      await eventually(
+        async () => !!far?.sessions[0]?.interrupted,
+        "the interrupt",
+        async () => "",
+        30_000,
+      );
+      return null;
+    });
+    await w.add("teas.txt");
+    const [humanId, agentId] = [(await w.client.me()).id, (await w.client.agents())[0]?.id ?? ""];
+    const say = (text: string) =>
+      w.client.chat({
+        humanId,
+        agentId,
+        projectId: w.project.id,
+        projectTab: true,
+        text,
+        source: "text",
+      });
+    const asked = await say("start with $2 in the cloud");
+    expect(asked.reply).toBe(
+      'Send Teeladen to the cloud, up to $2.00 on your API key? Your subscription does not cover it. Agents there do "Write teas.txt"; your PC can be off.',
+    );
+    expect(await w.card()).toBeNull();
+    expect((await say("yes")).reply).toContain("Sent Teeladen to the cloud, up to $2.00");
+    expect(await w.card()).toMatchObject({ live: true });
+    await w.lookUntil(async () => (far?.sessions.length ?? 0) > 0, "the cloud to begin");
+    expect((await say("stop")).reply).toContain("Stopping the work on Teeladen in the cloud.");
+    await w.lookUntil(async () => !(await w.card())?.live, "the cloud to have ended");
+    expect((await w.statuses())["Write teas.txt"]).toBe("ready");
   }, 120_000);
 
   it("without an API key it cannot be chosen, and says that the subscription does not cover it", async () => {
