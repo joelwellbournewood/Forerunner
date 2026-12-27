@@ -728,6 +728,7 @@ run passed its 30-minute run timeout in simulated time (cloud-runner.md, "Tests"
 
 A test file that is mostly git commands says `{ timeout: 120_000 }` on its `describe` (as `git.test.ts` and `folder-beside.test.ts`
 do). When a Playwright UI test fails, the Desktop app run keeps what the page showed as `ui-test-results-<os>` for a week.
+A wait for a whole session fails when nothing has moved for 60 s, not when 60 s have passed (`until` in scenario 10).
 
 ### Where test temp files go (`testenv/src/test-tmp.ts`)
 

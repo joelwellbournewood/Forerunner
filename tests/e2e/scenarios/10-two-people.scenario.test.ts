@@ -25,8 +25,8 @@
  * live half, with the owner's two accounts and a real subscription limit, is W8e-left-86 in
  * F-W8-2. (w8g-journey-tail, W8f-left-47: before, this said the stand-in had no path for it.)
  *
- * Waits never rely on how long real work takes: each waits for the state it names (at most 60 s
- * per wait, with what it saw), and every session is let go and settled before the homes close.
+ * Waits never rely on how long real work takes: each waits for the state it names and fails
+ * when nothing it sees has moved for 60 s, and every session is let go and settled before the homes close.
  */
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,9 +54,15 @@ const ISSUE_TITLE = "Forerunner status: Team site";
 const RAW_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b[0-9a-f]{16}\b/i;
 
 async function until(what: string, ok: () => Promise<boolean>, saw: () => Promise<string>) {
-  const end = Date.now() + 60_000;
+  let last = await saw();
+  let end = Date.now() + 60_000;
   while (!(await ok())) {
-    if (Date.now() > end) throw new Error(`still waiting after 60 s for ${what}: ${await saw()}`);
+    const now = await saw();
+    if (now !== last) {
+      last = now;
+      end = Date.now() + 60_000;
+    }
+    if (Date.now() > end) throw new Error(`nothing moved for 60 s, waiting for ${what}: ${now}`);
     await new Promise((r) => setTimeout(r, 50));
   }
 }
