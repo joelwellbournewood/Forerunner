@@ -52,7 +52,7 @@ export function tasksFromLog(events: readonly EventView[], max = 8): TaskInFligh
     if (e.type === "task.started") steps.set(taskId, []);
     else if (e.type === "task.step" || e.type === SKILL_READ_STEP || e.type === SKILL_NOTE_STEP) {
       const text = typeof p.text === "string" && p.text ? p.text : e.text;
-      const of = taskId || (now.at(-1)?.taskId ?? "");
+      const of = taskId || (now[now.length - 1]?.taskId ?? "");
       steps.set(of, [...(steps.get(of) ?? []), { seq: e.seq, text }].slice(-max));
     }
   }
