@@ -56,6 +56,7 @@ describe("work in the cloud (ADR 0138)", () => {
     const { dialog } = await openStart(harness);
     const key = await within(dialog).findByTestId("start-cloud-key");
     expect(key).toHaveTextContent("Add an API key");
+    expect(key).toHaveAttribute("href", expect.stringMatching(/\/settings#accounts$/));
     expect(within(dialog).getByRole("radio", { name: /In the cloud/ })).toBeDisabled();
     expect(dialog).toHaveTextContent("Needs an API key: your subscription does not cover it.");
   });
@@ -75,6 +76,28 @@ describe("work in the cloud (ADR 0138)", () => {
     expect(within(dialog).getByTestId("start-cloud-why")).toHaveTextContent("There is no task now");
     expect(within(dialog).getByTestId("start-cloud-left-out")).toHaveTextContent("it is for you");
     expect(within(dialog).getByTestId("confirm-start-cloud")).toBeDisabled();
+  });
+
+  it("work that cannot go on is given up only after a second yes, which says what is lost", async () => {
+    const harness = createHarness();
+    await harness.client.startCloud(P, 1_000_000);
+    Object.assign(harness.daemon.state.cloud[P] ?? {}, {
+      problem: "The API key was removed.",
+      giveUp: "Nothing of it comes into the project.",
+    });
+    const user = userEvent.setup();
+    renderApp(`/projects/${P}`, harness);
+    const card = await screen.findByTestId("cloud-work");
+    const press = () => user.click(within(card).getByRole("button", { name: "Give up this work" }));
+    await press();
+    const sure = await screen.findByTestId("cloud-give-up-confirm");
+    expect(sure).toHaveTextContent("Nothing of it comes into the project. This cannot be undone.");
+    await user.click(within(sure).getByRole("button", { name: "Keep it" }));
+    expect(harness.daemon.state.cloud[P]).toBeDefined();
+    await press();
+    await user.click(await screen.findByRole("button", { name: "Give it up" }));
+    await waitFor(() => expect(screen.queryByTestId("cloud-work")).toBeNull());
+    expect(harness.daemon.state.cloud[P]).toBeUndefined();
   });
 
   it("Home shows it on the project's card", async () => {

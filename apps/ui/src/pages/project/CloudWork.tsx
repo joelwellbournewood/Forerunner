@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { type CloudCheckView, type CloudWorkView, describeError } from "../../api/client.ts";
+import { Dialog } from "../../components/Dialog.tsx";
 import { Button, ErrorBanner, Field, INPUT_CLASS } from "../../components/ui.tsx";
 import { amountProblem, formatAmount, parseUsd } from "../../lib/money.ts";
 import { refreshProjects, useClient, useUiStore } from "../../store/context.tsx";
@@ -59,7 +60,11 @@ export function WhereChoice({
               "Needs an API key: your subscription does not cover it.",
               true,
             )}
-            <Link to="/settings" className={`text-xs ${LINK}`} data-testid="start-cloud-key">
+            <Link
+              to="/settings#accounts"
+              className={`text-xs ${LINK}`}
+              data-testid="start-cloud-key"
+            >
               Add an API key
             </Link>
           </div>
@@ -198,6 +203,7 @@ export function CloudWorkCard({ work }: { work: CloudWorkView }) {
   const store = useUiStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const minutes = useMinutes(work.startedAt, work.live);
   const act = async (what: "stopCloud" | "giveUpCloud") => {
     setBusy(true);
@@ -259,12 +265,33 @@ export function CloudWorkCard({ work }: { work: CloudWorkView }) {
       ) : null}
       {work.giveUp ? (
         <div className="flex flex-wrap items-center gap-2" data-testid="cloud-give-up">
-          <Button variant="danger" onClick={() => void act("giveUpCloud")} disabled={busy}>
+          <Button onClick={() => setAsking(true)} disabled={busy}>
             Give up this work
           </Button>
           <span className="min-w-0 flex-1 text-xs">{work.giveUp}</span>
         </div>
       ) : null}
+      {/* Paid work is thrown away and cannot come back: one press is not enough. */}
+      <Dialog
+        open={asking && !!work.giveUp}
+        onClose={() => setAsking(false)}
+        title="Give up the work in the cloud?"
+        testId="cloud-give-up-confirm"
+      >
+        <p className="text-sm">{work.giveUp} This cannot be undone.</p>
+        <div className="mt-3 flex justify-end gap-2">
+          <Button onClick={() => setAsking(false)}>Keep it</Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setAsking(false);
+              void act("giveUpCloud");
+            }}
+          >
+            Give it up
+          </Button>
+        </div>
+      </Dialog>
       <details>
         <summary className="cursor-pointer text-xs">
           {work.tasks.length === 1 ? "1 task" : `${work.tasks.length} tasks`}
