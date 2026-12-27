@@ -179,7 +179,13 @@ const OTHERS_TITLES = 5;
 export async function otherProjectsBlock(
   store: StateStore,
   projects: readonly ProjectRow[],
-  o: { humanId: string; nowMs: number; chats: readonly string[] },
+  o: {
+    humanId: string;
+    nowMs: number;
+    chats: readonly string[];
+    /** ADR 0138: the work the cloud has of a project now, in a few words. */
+    cloud?: (projectId: string) => Promise<string | null>;
+  },
 ): Promise<string> {
   const lines: string[] = [];
   const share = Math.floor(OTHERS_CHARS / Math.max(1, projects.length));
@@ -218,6 +224,7 @@ export async function otherProjectsBlock(
     lines.push(
       `- ${p.name}: ${[
         total ? `${done} of ${count(total, "task")} done` : "no tasks yet",
+        (await o.cloud?.(p.id).catch(() => null)) ?? "",
         running.length ? `works on ${named(running.map((t) => quote(t.title)))}` : "",
         ready ? `${ready} ready to run` : "",
         failed.length ? `failed: ${named(failed)}` : "",

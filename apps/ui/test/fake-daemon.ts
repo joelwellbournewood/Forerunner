@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { CLOUD_PAYS_LINE } from "@forerunner/runtime/cloud/view";
 import type {
   AgentLine,
   AgentMessage,
@@ -23,6 +24,8 @@ import type {
   BillingOrderView,
   ChangeLogView,
   ChatReplyView,
+  CloudCheckView,
+  CloudWorkView,
   CommandResultJson,
   ConsolidationProposalView,
   ConsolidationReportView,
@@ -88,6 +91,7 @@ import {
   SetTaskDependenciesBody,
   STORABLE_SECRET_NAMES,
   type StartCheckView,
+  StartCloudBody,
   StartSessionBody,
   StartSessionView,
   StartVoiceSessionBody,
@@ -1305,6 +1309,11 @@ export interface FakeDaemonState {
   >;
   /** How many times `GET /projects` was read (leftovers7-merge: the list follows other changes). */
   projectListReads: number;
+  /** ADR 0138: a project's work in the cloud, and what its start check says (a test sets both). */
+  cloud: Record<string, CloudWorkView | undefined>;
+  cloudCheck: CloudCheckView;
+  /** The limits a start in the cloud came with. */
+  cloudStarts: { projectId: string; limitUsdMicro: number }[];
   /**
    * A test holds the sessions it starts (`POST /__test/hold-sessions`): their scripted events
    * play, but they end only when stopped (R-testpaths: the e2e's Stop now ran only when the
@@ -2595,6 +2604,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     pullRequestCloseFails: {},
     pullRequestReads: {},
     projectListReads: 0,
+    cloud: {},
+    cloudCheck: {
+      available: true,
+      needsKey: false,
+      why: null,
+      paysLine: CLOUD_PAYS_LINE,
+      tasks: [
+        { taskId: "task_a", title: "Write the menu" },
+        { taskId: "task_b", title: "Write the prices" },
+      ],
+      leftOut: [],
+      suggestedLimit: money(3_000_000),
+    },
+    cloudStarts: [],
     holdSessions: false,
     takeOutConflict: null,
     takeOutLook: null,
@@ -3498,7 +3521,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // L4-github-115, as the daemon's `projectCard`: a project closed into another has no folder
     // of its own (never the docs clone's path with its id).
     const folder = repository || state.joined[p.id] ? null : (state.folders[p.id] ?? null);
+    const inCloud = state.cloud[p.id] ?? null;
     const statusLine = projectStatusLine({
+      inCloud: inCloud?.live ? inCloud.short : null,
       projectId: p.id,
       tasks: tasks.map((t) => ({
         id: t.id,
@@ -3568,6 +3593,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     return {
       ...p,
       statusLine,
+      cloud: inCloud,
       // L4-money-209, as the daemon: the project whose session this one's start waits behind.
       startsAfter:
         !working && state.startsWait[p.id]?.kind === "queued"
@@ -5205,6 +5231,45 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       reversible: true,
     });
     return c.json(changeOf(task, entry));
+  });
+  app.get("/projects/:id/cloud-check", (c) => c.json(state.cloudCheck));
+  app.post("/projects/:id/cloud", async (c) => {
+    const projectId = c.req.param("id");
+    const { limitUsdMicro } = StartCloudBody.parse(await c.req.json());
+    state.cloudStarts.push({ projectId, limitUsdMicro });
+    state.cloud[projectId] = {
+      id: "cloud_1",
+      projectId,
+      live: true,
+      state: "working",
+      sentence: 'Working in the cloud on "Write the menu": 0 of 2 tasks done.',
+      short: "In the cloud: 0 of 2 tasks done",
+      problem: null,
+      money: `$0.00 of $${(limitUsdMicro / 1_000_000).toFixed(2)}`,
+      source: "Cloud · API key",
+      startedAt: new Date().toISOString(),
+      endedAt: null,
+      canStop: true,
+      giveUp: null,
+      tasks: state.cloudCheck.tasks.map((t) => ({ ...t, done: false, note: null })),
+      notes: state.cloudCheck.leftOut,
+      lastMessage: null,
+    };
+    return c.json({ work: state.cloud[projectId] });
+  });
+  app.post("/projects/:id/cloud/stop", (c) => {
+    const work = state.cloud[c.req.param("id")];
+    if (work)
+      Object.assign(work, {
+        sentence: "Stopping in the cloud: what is finished is kept.",
+        canStop: false,
+      });
+    return c.json({ work: work ?? null });
+  });
+  app.post("/projects/:id/cloud/give-up", (c) => {
+    const id = c.req.param("id");
+    delete state.cloud[id];
+    return c.json({ work: null });
   });
   app.get("/projects/:id/start-check", (c) => {
     const id = c.req.param("id");

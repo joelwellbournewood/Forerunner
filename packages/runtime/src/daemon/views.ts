@@ -20,6 +20,7 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
+import { NO_SAMPLE_CALL_OUTCOMES } from "../estimates/model.ts";
 import { mergeModeOf } from "../loop/merge-mode.ts";
 import {
   capEffort,
@@ -227,6 +228,8 @@ export interface ProjectCardFacts {
    * so. Absent or null: none.
    */
   moneyLine?: (projectId: string) => Promise<TaskDisplayContext["moneyLine"]>;
+  /** ADR 0138: what the tasks the cloud works on say (`cloudTaskLabels`). */
+  cloudTasks?: (projectId: string) => Promise<Map<string, string>>;
   /**
    * W15-67: why no ready task of the project can run now, when its credential rests or was
    * refused (`RuntimeApp.billing.waits.now`, read only; the Start check's words), recorded or
@@ -255,6 +258,8 @@ export interface ProjectCardFacts {
   heldWhy?: (projectId: string, tasks: readonly TaskRow[]) => ReadonlyMap<string, HeldByOther>;
   /** OR-07: the Overview's line about the repository (`RepositoryUse.overviewOf`). */
   repositoryElsewhere?: (project: ProjectRow) => Promise<ProjectCard["repositoryElsewhere"]>;
+  /** ADR 0138: its work in the cloud. */
+  cloud?: (projectId: string) => Promise<ProjectCard["cloud"]>;
   /** OJ-01 (d1109-onerepo-join): the projects here on the same link (`sharesRepositoryWith`). */
   sharesRepositoryWith?: (project: ProjectRow) => Promise<ProjectCard["sharesRepositoryWith"]>;
   /**
@@ -301,6 +306,7 @@ export async function projectCard(
     ...(await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null)),
     // R0-16 (U-116): ready tasks past an 80% line wait, as their rows say.
     moneyLine: (await facts?.moneyLine?.(p.id).catch(() => null)) ?? null,
+    cloud: await facts?.cloudTasks?.(p.id),
   };
   const displays = new Map(tasks.map((t) => [t.id, taskDisplay(t, ctx)]));
   // The open cards as the Inbox shows them: the chat's read-back of an answer to a card is the
@@ -338,7 +344,9 @@ export async function projectCard(
       : null;
   const startsWait =
     !working && facts?.startsWait ? await facts.startsWait(p.id).catch(() => null) : null;
+  const cloud = (await facts?.cloud?.(p.id).catch(() => null)) ?? null;
   const statusLine = projectStatusLine({
+    inCloud: cloud?.live ? cloud.short : null,
     projectId: p.id,
     tasks,
     displays,
@@ -392,6 +400,7 @@ export async function projectCard(
     defaultRiskTier: defaultRiskTier(p),
     repos: p.repos,
     statusLine,
+    cloud,
     // L4-money-209: the project whose session this project's start waits behind.
     startsAfter: startsWait?.kind === "queued" ? startsWait.behind : null,
     // L4g-left-4: the project's own start waits (its session goes on, or a kept Start).
@@ -536,7 +545,10 @@ export function withoutReadyClause(text: string): string {
 export async function projectSummary(
   store: StateStore,
   projectId: string,
-  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers" | "heldWhy" | "moneyLine"> & {
+  facts?: Pick<
+    ProjectCardFacts,
+    "sandboxReady" | "heldByOthers" | "heldWhy" | "moneyLine" | "cloudTasks"
+  > & {
     /**
      * w8f-start-money (W8e-left-9), fixup: a kept start the month's cap refused at its time, in
      * words computed when shown (server.ts `missedWordsOf`); said first in Next.
@@ -590,6 +602,7 @@ export async function projectSummary(
     ...(await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null, facts?.here)),
     // R0-16 (U-116): ready tasks past an 80% line wait, as their rows say.
     moneyLine: (await facts?.moneyLine?.(p.id).catch(() => null)) ?? null,
+    cloud: await facts?.cloudTasks?.(p.id),
   };
   const held = facts?.heldByOthers?.(p.id, tasks) ?? new Map<string, string>();
   const heldWhy = facts?.heldWhy?.(p.id, tasks) ?? new Map<string, HeldByOther>();
@@ -1673,7 +1686,7 @@ export async function costView(
   const bySpecialist = facts.bySpecialist.length
     ? facts.bySpecialist.map((s) => ({
         key: s.key,
-        label: s.label,
+        label: s.key === "cloud" ? "Cloud (your API key)" : s.label,
         cost: money(s.usdMicro),
         runs: s.runs,
         accepted: s.accepted,
@@ -1812,6 +1825,12 @@ export async function costView(
   };
 }
 
+/**
+ * Runs that ended before their work did: a pause, a limit, a stop by the person, a crash (W7: a
+ * task a crash cut and the next run finished read "1 / 2 accepted"). With a later run they are one
+ * try; before it the try waits to go on.
+ */
+const STOPPED_SHORT: readonly string[] = NO_SAMPLE_CALL_OUTCOMES;
 /** A helper's specialist key (`<asker>-helper`, helpers-core HL-9). */
 const HELPER_KEY = /-helper$/;
 
@@ -1819,7 +1838,7 @@ const HELPER_KEY = /-helper$/;
  * L4-github-116 with L4-money-301: one task-run helper. For each task, its own work runs in the
  * period (`store.run.forTask` without the critic's, whatever project their ledger rows name),
  * the accepted ones (the last work run before each accepting review) and its tries: a work run
- * that paused (its budget, the session's wrap-up) and that a later work run of the same task
+ * that stopped short (`STOPPED_SHORT`: its budget, the session's wrap-up, a crash) and that a later work run of the same task
  * continued is one try with that run (ADR 0112 point 5: a paused run is no failed try).
  *
  * W8b-left-23 (the session lead's rule of 2026-11-24, one rule for GET /costs): a run counts in
@@ -1872,7 +1891,7 @@ export async function taskRunFacts(
       (await store.task.get(id))?.status ?? "",
     );
     all.forEach((r, i) => {
-      if (r.outcome !== "paused") return;
+      if (!STOPPED_SHORT.includes(r.outcome ?? "")) return;
       const next = all[i + 1];
       if (next && (!f.to || next.created_at < f.to)) continued.add(r.id);
       // Continued only after the period's end: in the period, the try still waited to go on.

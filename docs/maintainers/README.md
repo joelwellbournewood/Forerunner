@@ -18,6 +18,7 @@ fails a PR that changes a module without touching its doc.
 | adding-a-specialist.md, adding-a-provider.md | registry entries and model providers |
 | state-service.md | shared state service, realtime, device auth |
 | cloud-runner.md | headless runner image and email command watcher |
+| cloud.md | work in the cloud with the PC off: the copy, the calls, taking the work in |
 | apps.md | desktop, Android and approvals web app |
 | platform-notes.md | Windows and Linux differences and known issues |
 | release.md | signing, staged rollout, rollback |

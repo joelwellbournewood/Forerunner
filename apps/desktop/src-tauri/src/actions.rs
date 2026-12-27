@@ -702,8 +702,7 @@ fn current_client(app: &AppHandle) -> Option<DaemonClient> {
 }
 
 /// The tray's Stop all question (d1109-run-visible V-7; design §3.1's words, asked once).
-pub const STOP_ALL_QUESTION: &str =
-    "Stop every running session now? No session starts until you allow it again.";
+pub const STOP_ALL_QUESTION: &str = "Stop every running session, and any work in the cloud, now? No session starts until you allow it again.";
 
 /// What the tray says after Stop all: how many sessions it stopped, in words (no "(s)").
 pub fn stopped_words(stopped: Option<u64>) -> String {

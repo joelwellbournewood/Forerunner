@@ -1074,7 +1074,10 @@ export class IntentParser {
   private addTaskOf(words: string, project: string | null): Match | null {
     // "…, priority high", "… (high priority)", "…, Priorität hoch" (U-041): the level is a
     // parameter, not part of the title.
-    const { text, priority } = priorityPhrase(words);
+    const said = priorityPhrase(words);
+    const { priority } = said;
+    // "add a task for later: …" (W7): an added task starts nothing anyway; the title keeps the work.
+    const text = said.text.replace(/^(?:for\s+later|für\s+später|later|später)\s*[:,–—-]\s*/i, "");
     if (saysTaskSettings(text)) return null;
     const title = taskTitleOf(text);
     if (title.length < 3) return null;
@@ -1240,6 +1243,8 @@ export class IntentParser {
   }
 
   private matchStop(c: string): Match | null {
+    if (/^(?:stop|halt)\s+(?:the\s+cloud|(?:the\s+work|work|it)\s+in\s+the\s+cloud)$/i.test(c))
+      return { command: { name: "cloud.stop", params: {} } };
     const scope = stopScopeOf(c);
     return scope ? { command: { name: "session.stop", params: { scope } } } : null;
   }
@@ -1439,11 +1444,29 @@ export class IntentParser {
       /^let'?s\s+run\s+(?:it|them|this|that)$/i.exec(rest) ??
       /^(?:starte|starten)\s+(?:es|sie)$/i.exec(rest) ??
       /^(?:jetzt\s+)?ausf[üu]hren$/i.exec(rest);
-    if (!m) return null;
+    if (!m) {
+      // "start in the cloud", "do this in the cloud", "send it to the cloud".
+      const inCloud =
+        (runner === "cloud" &&
+          /^(?:start|go|work|continue|(?:do|work\s+on)\s+(?:it|this|that|them))$/i.test(rest)) ||
+        /^(?:send|move)\s+(?:it|this|them|this\s+project|the\s+project|the\s+work|the\s+tasks?)\s+to\s+the\s+cloud$/i.test(
+          rest,
+        );
+      if (!inCloud) return null;
+      const params: Record<string, unknown> = {};
+      if (current) params.project = current;
+      if (budgetUsd !== undefined) params.limitUsd = budgetUsd;
+      return { command: { name: "cloud.start", params } };
+    }
     const pid = this.projectIdFor(m[1], ctx, current);
     if (typeof pid !== "string" && pid !== null) return { question: pid };
     const params: Record<string, unknown> = {};
     if (pid) params.project = pid;
+    // ADR 0138: the cloud is a command of its own.
+    if (runner === "cloud") {
+      if (budgetUsd !== undefined) params.limitUsd = budgetUsd;
+      return { command: { name: "cloud.start", params } };
+    }
     if (runner) params.runner = runner;
     if (budgetUsd !== undefined) params.budgetUsd = budgetUsd;
     return { command: { name: "session.start", params } };

@@ -87,6 +87,8 @@ export type PlanState =
   | null;
 
 export interface ProjectStatusInput {
+  /** ADR 0138: the cloud works on the project now, in short ("In the cloud: 1 of 3 tasks done"). */
+  inCloud?: string | null;
   projectId: string;
   /** Every task of the project. */
   tasks: readonly Pick<TaskRow, "id" | "title" | "status" | "depends_on">[];
@@ -472,6 +474,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
 
   // 2. A session works on it now: the bar's words with the count (L4-money-208; live check 4
   // read 'Working on "X"' beside the bar's 'the coder works on "X"').
+  if (input.inCloud) return { kind: "working", text: fitStatus(input.inCloud), action: null };
   if (input.working) {
     const progress = total > 0 ? ` (${done} of ${total} done)` : "";
     const what = input.workingWhat?.trim();

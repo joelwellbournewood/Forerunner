@@ -9,6 +9,7 @@ import { openSessionLabel, useRunKnown } from "../lib/run-known.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState, useUiStore } from "../store/context.tsx";
 import { ChatTab } from "./project/ChatTab.tsx";
+import { CloudWorkCard } from "./project/CloudWork.tsx";
 import { CostsTab } from "./project/CostsTab.tsx";
 import { CreateRepoDialog, ownFolderOnly } from "./project/CreateRepoDialog.tsx";
 import { DataTab } from "./project/DataTab.tsx";
@@ -253,7 +254,7 @@ export function ProjectPage() {
                     sk-carried-nc (W8j-rvpw-crashrunning): nor one while nothing is known. */}
                 {openSessionLabel(view.working, known)}
               </Link>
-            ) : closed || view.startsAfter || view.startWait ? null : (
+            ) : closed || view.startsAfter || view.startWait || view.cloud?.live ? null : (
               <Button
                 variant="primary"
                 onClick={() => setStartOpen(true)}
@@ -272,6 +273,7 @@ export function ProjectPage() {
       </header>
       {/* U-046: the plan from the brief, drafting, waiting in the Inbox or failed with a Retry. */}
       {closed ? null : <IntakeBanner projectId={id} />}
+      {view.cloud ? <CloudWorkCard key={view.cloud.id} work={view.cloud} /> : null}
       <nav
         className="mb-3 flex items-end gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800"
         aria-label="Project tabs"

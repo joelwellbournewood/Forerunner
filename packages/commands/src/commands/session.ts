@@ -122,6 +122,9 @@ function withWarning(sentence: string, warning: string | null): string {
  */
 async function refuseBlockedStart(s: StartPlan, ctx: CommandContext): Promise<void> {
   if (s.remote) return;
+  // ADR 0138: another command, with its own limit and its own yes.
+  if (s.runner === "cloud")
+    throw new ForerunnerError("validation", 'Say "start in the cloud" to work in the cloud.');
   const blocked = await ctx.ports.startBlocked?.(s.resolved.project.id, s.budgetUsd);
   if (blocked) throw new ForerunnerError("validation", blocked, { details: { blocked } });
 }
@@ -185,7 +188,7 @@ export const sessionStart: CommandDef<SessionStartParams> = {
   name: "session.start",
   // d1109-starts-engine (S-11, ADR 0118): model-facing text, asserted as the model receives it.
   description:
-    "Start a work session now on the person's say-so, on a project, on the PC or the cloud runner, with an optional budget in US dollars; read back for their yes. Answers and task changes never start one.",
+    "Start a work session now on the person's say-so, on a project, with an optional budget in US dollars; read back for their yes. For work in the cloud use cloud_start. Answers and task changes never start one.",
   params: startParams,
   // S-11 (the owner: "the user clearly states when a session will run"): a start said in chat or
   // voice is read back for the person's yes at any budget, whether the parser or the chat model
@@ -411,6 +414,30 @@ async function stoppedSentence(ctx: CommandContext, rows: readonly SessionRow[])
   return `Stopped ${names.join(" and ")}. What it wrote stays; the task it was on is ready again.`;
 }
 
+/** The projects the cloud works on now, for Stop all's words; "" for none. */
+const cloudNames = async (ctx: CommandContext): Promise<string> =>
+  ((await ctx.ports.cloud?.live()) ?? []).map((p) => p.name).join(" and ");
+
+/**
+ * ADR 0138: a "stop" with nothing running here stops the cloud: the active project's work there,
+ * or the only one. With a session here, that one stops and the cloud's is named.
+ */
+async function withCloud(
+  sentence: string,
+  stoppedHere: boolean,
+  inCloud: readonly { id: string; name: string }[],
+  ctx: CommandContext,
+): Promise<string> {
+  const one =
+    inCloud.find((p) => p.id === ctx.activeProjectId) ??
+    (inCloud.length === 1 ? inCloud[0] : undefined);
+  if (!stoppedHere && one && (await ctx.ports.cloud?.stop(one.id)))
+    return `Stopping the work on ${one.name} in the cloud. What is finished is kept.`;
+  if (!inCloud.length) return sentence;
+  const names = inCloud.map((p) => p.name).join(" and ");
+  return `${sentence} The cloud still works on ${names}: say "stop the cloud" to stop that too.`;
+}
+
 export const sessionStop: CommandDef<SessionStopParams> = {
   name: "session.stop",
   description:
@@ -421,7 +448,8 @@ export const sessionStop: CommandDef<SessionStopParams> = {
   reversible: false,
   undoStrategy: "start a new session; a stopped session does not resume",
   actionClass: "routine_reversible",
-  async plan(p) {
+  async plan(p, ctx) {
+    const inCloud = p.scope === "all" ? await cloudNames(ctx) : "";
     return buildCard({
       command: "session.stop",
       what: stopWhat(p),
@@ -433,7 +461,7 @@ export const sessionStop: CommandDef<SessionStopParams> = {
       reversible: false,
       ask:
         p.scope === "all"
-          ? "Stop every running session now? No session starts until you allow it again."
+          ? `Stop every running session now? ${inCloud ? `The work on ${inCloud} in the cloud stops too. ` : ""}No session starts until you allow it again.`
           : "Stop the running session now?",
     });
   },
@@ -460,6 +488,7 @@ export const sessionStop: CommandDef<SessionStopParams> = {
     }
     if (p.scope === "all") {
       // Stop all (design §4.9): every run stops and nothing starts until allowed again.
+      const inCloud = await cloudNames(ctx);
       const report = await ctx.ports.kill("all", reason);
       return {
         before: { running: true },
@@ -468,13 +497,13 @@ export const sessionStop: CommandDef<SessionStopParams> = {
           stoppedRuns: report?.stoppedRuns ?? null,
           killedProcesses: report?.killedProcesses ?? null,
         },
-        sentence:
-          'Stopped every running session. No session starts until you say "resume" or press Allow sessions again.',
+        sentence: `Stopped every running session. ${inCloud ? `The work on ${inCloud} in the cloud stops too: what is finished there is kept. ` : ""}No session starts until you say "resume" or press Allow sessions again.`,
       };
     }
     // Stop now (design §3.7, §4.9): the running session, or the one named, stops at once
     // without freezing the agent; the next start works. Before, a chat "stop" stopped the
     // agent's scope, which froze it ("Sessions are stopped") until Allow sessions again.
+    const inCloud = p.scope === "session" ? [] : ((await ctx.ports.cloud?.live()) ?? []);
     const rows =
       p.scope === "session"
         ? [await ctx.store.session.mustGet(p.session as string)]
@@ -494,7 +523,7 @@ export const sessionStop: CommandDef<SessionStopParams> = {
         stoppedRuns,
         killedProcesses,
       },
-      sentence: await stoppedSentence(ctx, rows),
+      sentence: await withCloud(await stoppedSentence(ctx, rows), rows.length > 0, inCloud, ctx),
     };
   },
 };

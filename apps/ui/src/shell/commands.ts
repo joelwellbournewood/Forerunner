@@ -161,6 +161,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
   // from a list where a mistyped Enter picks it.
   // d1109-run-visible: what runs now is the run indicator's list (its entries Stop all stops).
   const running = state.running.filter((r) => r.stop.includes("all")).length;
+  const inCloud = state.projects.filter((p) => p.cloud?.live).length;
   if (state.killActive && ctx.allowSessions) {
     commands.push({
       id: "action.allowSessions",
@@ -169,10 +170,10 @@ export function buildCommands(ctx: CommandContext): Command[] {
       group: "Actions",
       run: ctx.allowSessions,
     });
-  } else if (!state.killActive && running > 0 && ctx.askStopAll) {
+  } else if (!state.killActive && running + inCloud > 0 && ctx.askStopAll) {
     commands.push({
       id: "action.stopAll",
-      title: `Stop all (${running} running)`,
+      title: `Stop all (${running + inCloud} running)`,
       hint: "asks first",
       group: "Actions",
       run: ctx.askStopAll,

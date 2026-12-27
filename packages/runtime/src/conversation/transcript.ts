@@ -352,6 +352,8 @@ const CHANGE_WORDS: Record<string, string> = {
   "task.depends": "changed what a task waits for",
   "session.start": "started a session",
   "session.stop": "stopped the work",
+  "cloud.start": "sent the project to the cloud",
+  "cloud.stop": "stopped the work in the cloud",
   "session.resume": "allowed sessions to start again",
   "settings.set": "changed a setting",
   "budget.set": "changed a budget",

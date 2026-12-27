@@ -461,7 +461,7 @@ after this task") still act at once (`stopsAtOnceAfterRecords`), and so does a c
 changes nothing (`CHANGES_NOTHING`: `summary.speak`, which reads the person's own project out
 and speaks only when the person's own words ask; both in `actsAtOnceAfterRecords`); `session.stop` with scope
 `all` (Stop all) is read back with the header's own question, "Stop every running session now?
-No session starts until you allow it again.", so a record cannot stop all work by itself. The
+No session starts until you allow it again." (naming any work in the cloud, which it stops too), so a record cannot stop all work by itself. The
 person's own commands through the parser carry no flag and are unchanged. `task.create`
 ('Add "X" to Quote Page?'), `note.add` ('Leave this note for the next session on Quote Page:
 "..."?') and `memory.record` ('Record this lesson in Alice's memory for Quote Page: "..."?')
@@ -1607,3 +1607,14 @@ reason). The question names them (`mergeModeEffect(mode, waiting)`: "..., starti
 wait for your Merge"), and after the change, or an Undo that comes to the same, `mergeWhatWaited` queues
 them for the watcher's retry pass. A failed check, a conflict or a commit after the review keeps its
 pull request with the person. Tests: `polish-screens.test.ts`, `apps/ui/test/real-daemon-merge.test.ts`.
+
+## The cloud in Chat (U-130, ADR 0138)
+
+`cloud.start` (medium risk, always read back from Chat, with the limit, the API key and what stays here) and `cloud.stop`, through the
+port `CommandPorts.cloud`. "Start in the cloud", "run it in the cloud" and "send it to the cloud" are understood without a
+model. `session.start` no longer takes the cloud on the PC; from a phone `runner: "cloud"` still means the
+[cloud runner](cloud-runner.md). A "stop" with nothing running here stops the cloud's work on the project.
+
+## Suggestions of a cancelled task (U-131)
+
+`task.transition` to `cancelled` also withdraws the project's open suggestion card when every change in it is about that task.

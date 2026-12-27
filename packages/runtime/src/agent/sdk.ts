@@ -1097,7 +1097,8 @@ export class SdkAgentDriver {
       const modelInput = rawInputs.has(useId) ? rawInputs.get(useId) : input.tool_input;
       rawInputs.delete(useId);
       const spec = resolveSpec(tools, String(input.tool_name ?? ""));
-      await this.deps.hooks.toolCallFailed(ctx, spec, modelInput);
+      const error = typeof input.error === "string" ? input.error : undefined;
+      await this.deps.hooks.toolCallFailed(ctx, spec, modelInput, error);
       return {};
     };
     const post = async (input: Record<string, unknown>) => {

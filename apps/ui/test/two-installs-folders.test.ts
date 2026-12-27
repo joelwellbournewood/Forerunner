@@ -95,6 +95,8 @@ describe("two people, a folder each, one repository (ADR 0137)", { timeout: 120_
         .length;
     await add(ada, project, "Write the about page in about.md");
     await run(ada, project);
+    // Done work is announced once it is on GitHub: a slow computer has not sent it yet.
+    await round(ada, project);
     expect(issues()).toBe(0);
     await joins(bob, dirs.bob, project);
     await meet(bob, ada, project);

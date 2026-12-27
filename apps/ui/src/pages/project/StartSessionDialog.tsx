@@ -24,6 +24,7 @@ import {
 } from "../../lib/money.ts";
 import { useAsync } from "../../lib/use-async.ts";
 import { useClient, useIdentity, useUiState } from "../../store/context.tsx";
+import { CloudStartForm, type Where, WhereChoice } from "./CloudWork.tsx";
 import { useIntakeStatus } from "./IntakeBanner.tsx";
 
 /**
@@ -403,6 +404,13 @@ export function StartSessionDialog({
         (r) => r.state !== "waiting" && r.projectId !== null && r.projectId !== projectId,
       )?.projectName ?? null,
   );
+  // ADR 0138: on this PC, or in Anthropic's cloud on the API key. Continue goes on where it was.
+  const [where, setWhere] = useState<Where>("pc");
+  const cloudLook = useAsync(
+    (signal) => (open && !continues ? client.cloudCheck(projectId, signal) : Promise.resolve(null)),
+    [client, projectId, open, continues],
+  );
+  const cloud = cloudLook.data;
   const [budget, setBudget] = useState("");
   const [budgetTouched, setBudgetTouched] = useState(false);
   const [note, setNote] = useState("");
@@ -469,6 +477,7 @@ export function StartSessionDialog({
       setNote("");
       setError(null);
       setCancelled(null);
+      setWhere("pc");
     }
   }, [open]);
   const intake = useIntakeStatus(projectId, { enabled: open }).data?.state ?? null;
@@ -568,277 +577,294 @@ export function StartSessionDialog({
 
   return (
     <Dialog open={open} onClose={onClose} title="Start a session" testId="start-session-dialog">
-      <form onSubmit={submit} className="space-y-3">
-        {/* After Start only what happened stays (the notice, Open the session, Close): the
+      {continues || notice ? null : (
+        <div className="mb-3">
+          <WhereChoice
+            where={where}
+            onChange={setWhere}
+            check={cloud}
+            failed={cloudLook.error}
+            onRetry={cloudLook.reload}
+          />
+        </div>
+      )}
+      {where === "cloud" && cloud ? (
+        <CloudStartForm projectId={projectId} check={cloud} onClose={onClose} />
+      ) : (
+        <form onSubmit={submit} className="space-y-3">
+          {/* After Start only what happened stays (the notice, Open the session, Close): the
             start check read again still said "This session runs …" for a session that would not
             start, above a budget and a note nothing would use (review of P7-16). */}
-        {notice ? null : (
-          <>
-            {plan ? (
-              <p className="text-sm" data-testid="start-session-plan">
-                {plan}
-              </p>
-            ) : null}
-            {credential?.line ? (
-              <p className="text-sm" data-testid="start-session-credential">
-                {credential.line}
-              </p>
-            ) : null}
-            {/* helpers-core (HL-8, ADR 0125): which specialists of the plan may use helpers,
-                paid from each task's budget, with their share of the work so far. */}
-            {plan && (data?.helpers?.length ?? 0) > 0 ? (
-              <div data-testid="start-session-helpers">
-                {(data?.helpers ?? []).map((line) => (
-                  <p key={line} className="text-sm">
-                    {line}
-                  </p>
-                ))}
-              </div>
-            ) : null}
-            {cancelled ? (
-              <p className="text-sm" data-testid="start-session-wait-cancelled">
-                {cancelled}
-              </p>
-            ) : null}
-            {blocked ? (
-              <div
-                role="note"
-                className="rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
-                data-testid={noReadyTask ? "start-session-no-work" : "start-session-cannot-run"}
-              >
-                <p className="font-medium" data-testid="start-session-blocked">
-                  {blocked.sentence}
+          {notice ? null : (
+            <>
+              {plan ? (
+                <p className="text-sm" data-testid="start-session-plan">
+                  {plan}
                 </p>
-                {/* d1109-starts-engine S-10: the person's session waits to go on by itself;
-                    Cancel drops that, and its tasks wait for the next Start. */}
-                {blocked.kept ? (
-                  <Button
-                    onClick={() =>
-                      void client
-                        .cancelContinuation(projectId)
-                        .then((r) => {
-                          setCancelled(r.sentence);
-                          setCheckTick((t) => t + 1);
-                        })
-                        .catch((e: unknown) => setError(describeError(e)))
-                    }
-                    data-testid="start-session-cancel-wait"
-                  >
-                    Cancel the wait
-                  </Button>
-                ) : null}
-                {blocked.action ? (
-                  blocked.action.kind === "resume" ? (
-                    <Button onClick={() => void resume()} data-testid="start-session-unblock">
-                      {blocked.action.label}
-                    </Button>
-                  ) : (
-                    <Link
-                      to={blocked.action.to ?? "/"}
-                      className="text-blue-700 hover:underline dark:text-blue-300"
-                      data-testid="start-session-unblock"
-                      onClick={onClose}
-                    >
-                      {blocked.action.label}
-                    </Link>
-                  )
-                ) : null}
-                {noReadyTask ? (
-                  <p className="mt-1">
-                    Give your agent work first: add a task on the Tasks tab, click Make ready on a
-                    draft there, or ask in Chat, for example "add a task: write the README".
+              ) : null}
+              {credential?.line ? (
+                <p className="text-sm" data-testid="start-session-credential">
+                  {credential.line}
+                </p>
+              ) : null}
+              {/* helpers-core (HL-8, ADR 0125): which specialists of the plan may use helpers,
+                paid from each task's budget, with their share of the work so far. */}
+              {plan && (data?.helpers?.length ?? 0) > 0 ? (
+                <div data-testid="start-session-helpers">
+                  {(data?.helpers ?? []).map((line) => (
+                    <p key={line} className="text-sm">
+                      {line}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+              {cancelled ? (
+                <p className="text-sm" data-testid="start-session-wait-cancelled">
+                  {cancelled}
+                </p>
+              ) : null}
+              {blocked ? (
+                <div
+                  role="note"
+                  className="rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+                  data-testid={noReadyTask ? "start-session-no-work" : "start-session-cannot-run"}
+                >
+                  <p className="font-medium" data-testid="start-session-blocked">
+                    {blocked.sentence}
                   </p>
-                ) : null}
-                {/* w8i-redo-minor-b (W8i-rw-blockerlength): beside the Redo sentence, a draft
+                  {/* d1109-starts-engine S-10: the person's session waits to go on by itself;
+                    Cancel drops that, and its tasks wait for the next Start. */}
+                  {blocked.kept ? (
+                    <Button
+                      onClick={() =>
+                        void client
+                          .cancelContinuation(projectId)
+                          .then((r) => {
+                            setCancelled(r.sentence);
+                            setCheckTick((t) => t + 1);
+                          })
+                          .catch((e: unknown) => setError(describeError(e)))
+                      }
+                      data-testid="start-session-cancel-wait"
+                    >
+                      Cancel the wait
+                    </Button>
+                  ) : null}
+                  {blocked.action ? (
+                    blocked.action.kind === "resume" ? (
+                      <Button onClick={() => void resume()} data-testid="start-session-unblock">
+                        {blocked.action.label}
+                      </Button>
+                    ) : (
+                      <Link
+                        to={blocked.action.to ?? "/"}
+                        className="text-blue-700 hover:underline dark:text-blue-300"
+                        data-testid="start-session-unblock"
+                        onClick={onClose}
+                      >
+                        {blocked.action.label}
+                      </Link>
+                    )
+                  ) : null}
+                  {noReadyTask ? (
+                    <p className="mt-1">
+                      Give your agent work first: add a task on the Tasks tab, click Make ready on a
+                      draft there, or ask in Chat, for example "add a task: write the README".
+                    </p>
+                  ) : null}
+                  {/* w8i-redo-minor-b (W8i-rw-blockerlength): beside the Redo sentence, a draft
                     is other work: its Make ready hint stays (before, it went with "Give your
                     agent work first"). */}
-                {blocked.holds === "kept_gone" && (blocked.drafts ?? 0) > 0 ? (
-                  <p className="mt-1" data-testid="start-session-make-ready">
-                    {blocked.drafts === 1
-                      ? "Or click Make ready on your draft on the Tasks tab."
-                      : `Or click Make ready on one of your ${blocked.drafts} drafts on the Tasks tab.`}
-                  </p>
-                ) : null}
-                {noReadyTask && intake === "failed" ? (
-                  <p className="mt-1" data-testid="start-session-intake">
-                    The plan from your brief could not be drafted; the project page says why and has
-                    a Retry.
-                  </p>
-                ) : null}
-                {data ? <BlockerLines check={data} said={blocked.sentence} /> : null}
-              </div>
-            ) : data?.oversized ? (
-              // D4 (d1109-oversize-start): the warning, with Start on: the task larger than the
-              // work budget works with what is left, keeps its work and asks to continue.
-              <div
-                role="note"
-                className="rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
-                data-testid="start-session-oversized-note"
-              >
-                <p data-testid="start-session-oversized">{data.oversized.sentence}</p>
-                {data.oversized.afterSentence ? (
-                  <p data-testid="start-session-comes-after">{data.oversized.afterSentence}</p>
-                ) : null}
+                  {blocked.holds === "kept_gone" && (blocked.drafts ?? 0) > 0 ? (
+                    <p className="mt-1" data-testid="start-session-make-ready">
+                      {blocked.drafts === 1
+                        ? "Or click Make ready on your draft on the Tasks tab."
+                        : `Or click Make ready on one of your ${blocked.drafts} drafts on the Tasks tab.`}
+                    </p>
+                  ) : null}
+                  {noReadyTask && intake === "failed" ? (
+                    <p className="mt-1" data-testid="start-session-intake">
+                      The plan from your brief could not be drafted; the project page says why and
+                      has a Retry.
+                    </p>
+                  ) : null}
+                  {data ? <BlockerLines check={data} said={blocked.sentence} /> : null}
+                </div>
+              ) : data?.oversized ? (
+                // D4 (d1109-oversize-start): the warning, with Start on: the task larger than the
+                // work budget works with what is left, keeps its work and asks to continue.
+                <div
+                  role="note"
+                  className="rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+                  data-testid="start-session-oversized-note"
+                >
+                  <p data-testid="start-session-oversized">{data.oversized.sentence}</p>
+                  {data.oversized.afterSentence ? (
+                    <p data-testid="start-session-comes-after">{data.oversized.afterSentence}</p>
+                  ) : null}
+                  <BlockerLines check={data} />
+                </div>
+              ) : data && plan ? (
                 <BlockerLines check={data} />
-              </div>
-            ) : data && plan ? (
-              <BlockerLines check={data} />
-            ) : null}
-            {/* C4b-left-5 (BA-12): a task whose own budget may leave too little for its review
+              ) : null}
+              {/* C4b-left-5 (BA-12): a task whose own budget may leave too little for its review
                 (a task's budget counts its work, the critic's reviews and the fixes: the owner,
                 2026-11-16); its review then waits for Continue. At most three named. */}
-            {!blocked && plan && (data?.reviewMayWait?.length ?? 0) > 0 ? (
-              <ul
-                className="list-disc pl-5 text-sm text-amber-900 dark:text-amber-100"
-                data-testid="start-session-review-may-wait"
+              {!blocked && plan && (data?.reviewMayWait?.length ?? 0) > 0 ? (
+                <ul
+                  className="list-disc pl-5 text-sm text-amber-900 dark:text-amber-100"
+                  data-testid="start-session-review-may-wait"
+                >
+                  {(data?.reviewMayWait ?? []).slice(0, 3).map((t) => (
+                    <li key={t.taskId}>{t.line}</li>
+                  ))}
+                  {(data?.reviewMayWait?.length ?? 0) > 3 ? (
+                    <li>and {(data?.reviewMayWait?.length ?? 0) - 3} more</li>
+                  ) : null}
+                </ul>
+              ) : null}
+              <Field
+                label="Session budget ($)"
+                hint={`${budgetHint({
+                  continues: !!continues,
+                  budget,
+                  touched: budgetTouched,
+                  filledUsd,
+                })}The session stops when it is used; a fifth is kept for reviews.${leftHint(
+                  parseUsd(budget) ?? data?.sessionBudget.usdMicro ?? null,
+                  data,
+                )}`}
               >
-                {(data?.reviewMayWait ?? []).slice(0, 3).map((t) => (
-                  <li key={t.taskId}>{t.line}</li>
-                ))}
-                {(data?.reviewMayWait?.length ?? 0) > 3 ? (
-                  <li>and {(data?.reviewMayWait?.length ?? 0) - 3} more</li>
-                ) : null}
-              </ul>
-            ) : null}
-            <Field
-              label="Session budget ($)"
-              hint={`${budgetHint({
-                continues: !!continues,
-                budget,
-                touched: budgetTouched,
-                filledUsd,
-              })}The session stops when it is used; a fifth is kept for reviews.${leftHint(
-                parseUsd(budget) ?? data?.sessionBudget.usdMicro ?? null,
-                data,
-              )}`}
+                <input
+                  className={INPUT_CLASS}
+                  value={budget}
+                  onChange={(e) => {
+                    setBudget(e.target.value);
+                    setBudgetTouched(true);
+                  }}
+                  inputMode="decimal"
+                  name="budget"
+                />
+              </Field>
+              {problem ? (
+                <p
+                  className="text-sm text-red-700 dark:text-red-300"
+                  data-testid="start-session-budget-error"
+                >
+                  {problem}
+                </p>
+              ) : null}
+              <Field
+                label="Note for this session (optional)"
+                hint="Goes into the brief of every task this session runs."
+              >
+                <input
+                  className={INPUT_CLASS}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  name="note"
+                />
+              </Field>
+            </>
+          )}
+          {!identity ? (
+            <p className="text-xs text-neutral-500">Waiting for the daemon to report your agent…</p>
+          ) : null}
+          {error ? <ErrorBanner message={error} /> : null}
+          {notice ? (
+            <p
+              role="status"
+              className="rounded border border-blue-200 bg-blue-50 p-2 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200"
+              data-testid="start-session-notice"
             >
-              <input
-                className={INPUT_CLASS}
-                value={budget}
-                onChange={(e) => {
-                  setBudget(e.target.value);
-                  setBudgetTouched(true);
-                }}
-                inputMode="decimal"
-                name="budget"
-              />
-            </Field>
-            {problem ? (
-              <p
-                className="text-sm text-red-700 dark:text-red-300"
-                data-testid="start-session-budget-error"
-              >
-                {problem}
-              </p>
-            ) : null}
-            <Field
-              label="Note for this session (optional)"
-              hint="Goes into the brief of every task this session runs."
-            >
-              <input
-                className={INPUT_CLASS}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                name="note"
-              />
-            </Field>
-          </>
-        )}
-        {!identity ? (
-          <p className="text-xs text-neutral-500">Waiting for the daemon to report your agent…</p>
-        ) : null}
-        {error ? <ErrorBanner message={error} /> : null}
-        {notice ? (
-          <p
-            role="status"
-            className="rounded border border-blue-200 bg-blue-50 p-2 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200"
-            data-testid="start-session-notice"
-          >
-            {notice}{" "}
-            {startedId ? (
-              <Link
-                to={`/sessions/${encodeURIComponent(startedId)}`}
-                className="text-blue-700 hover:underline dark:text-blue-300"
-                data-testid="start-session-open"
-                onClick={onClose}
-              >
-                Open the session
-              </Link>
-            ) : null}
-          </p>
-        ) : null}
-        {/* After Start the notice says what happened; the line about what Start would do goes
+              {notice}{" "}
+              {startedId ? (
+                <Link
+                  to={`/sessions/${encodeURIComponent(startedId)}`}
+                  className="text-blue-700 hover:underline dark:text-blue-300"
+                  data-testid="start-session-open"
+                  onClick={onClose}
+                >
+                  Open the session
+                </Link>
+              ) : null}
+            </p>
+          ) : null}
+          {/* After Start the notice says what happened; the line about what Start would do goes
             (wave 1 handoff: "Started: …" stood above "Starts after the current session", read
             again from the start check the new session itself made busy). A refused start
             waits for nothing: another project's session makes nothing here runnable (later
             #38), so it never reads "Starts after the current session". */}
-        {/* CS-3: beside "Use API key" and "Start at 15:40" each button says what it does; the
+          {/* CS-3: beside "Use API key" and "Start at 15:40" each button says what it does; the
             line about a plain Start is not shown (there is none). */}
-        {notice || runOut ? null : (
-          <p className="text-xs text-neutral-500" data-testid="start-session-explain">
-            {data?.busy && !blocked && !planning
-              ? runningElsewhere
-                ? `Starts after the session on "${runningElsewhere}"; then works until nothing more can run, the budget is used, or you stop it.`
-                : "Starts after the current session; then works until nothing more can run, the budget is used, or you stop it."
-              : // The line names the button beside it: a Start kept for the reset reads
-                // "Start at 15:40: ..." (CS-10's walk, C3-left-9's class).
-                `${(blocked?.startable && blocked.startLabel) || "Start"}: works until nothing more can run, the budget is used, or you stop it.`}
-          </p>
-        )}
-        {/* d1109-starts-engine S-7 (ADR 0118, option C): what the person makes ready while the
+          {notice || runOut ? null : (
+            <p className="text-xs text-neutral-500" data-testid="start-session-explain">
+              {data?.busy && !blocked && !planning
+                ? runningElsewhere
+                  ? `Starts after the session on "${runningElsewhere}"; then works until nothing more can run, the budget is used, or you stop it.`
+                  : "Starts after the current session; then works until nothing more can run, the budget is used, or you stop it."
+                : // The line names the button beside it: a Start kept for the reset reads
+                  // "Start at 15:40: ..." (CS-10's walk, C3-left-9's class).
+                  `${(blocked?.startable && blocked.startLabel) || "Start"}: works until nothing more can run, the budget is used, or you stop it.`}
+            </p>
+          )}
+          {/* d1109-starts-engine S-7 (ADR 0118, option C): what the person makes ready while the
             session runs joins it only if its work budget has room; nothing else starts one. */}
-        {notice || blocked ? null : (
-          <p className="text-xs text-neutral-500" data-testid="start-session-join">
-            Work you make ready while it runs joins it if its budget has room.
-          </p>
-        )}
-        {runOut ? (
-          // CS-3: the first choice is out and the preset waits or asks: the person chooses here.
-          // The one the preset leans to comes first; each says what it does.
-          <ul className="space-y-2" data-testid="start-session-run-out">
-            {(runOut.lean === "use"
-              ? [
-                  { kind: "use" as const, b: runOut.use },
-                  ...(runOut.later ? [{ kind: "later" as const, b: runOut.later }] : []),
-                ]
-              : [
-                  ...(runOut.later ? [{ kind: "later" as const, b: runOut.later }] : []),
-                  { kind: "use" as const, b: runOut.use },
-                ]
-            ).map(({ kind, b }, i) => (
-              <li key={kind} className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant={i === 0 ? "primary" : "secondary"}
-                  onClick={() => void start(kind === "use")}
-                  disabled={busy || !identity || !!problem}
-                  data-testid={kind === "use" ? "start-session-use-key" : "start-session-later"}
-                >
-                  {busy ? "Starting…" : b.label}
-                </Button>
-                <span className="text-xs text-neutral-600 dark:text-neutral-400">{b.explain}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>{notice ? "Close" : "Cancel"}</Button>
-          {/* After a start the dialog says what happened, with Open the session and Close: no
+          {notice || blocked ? null : (
+            <p className="text-xs text-neutral-500" data-testid="start-session-join">
+              Work you make ready while it runs joins it if its budget has room.
+            </p>
+          )}
+          {runOut ? (
+            // CS-3: the first choice is out and the preset waits or asks: the person chooses here.
+            // The one the preset leans to comes first; each says what it does.
+            <ul className="space-y-2" data-testid="start-session-run-out">
+              {(runOut.lean === "use"
+                ? [
+                    { kind: "use" as const, b: runOut.use },
+                    ...(runOut.later ? [{ kind: "later" as const, b: runOut.later }] : []),
+                  ]
+                : [
+                    ...(runOut.later ? [{ kind: "later" as const, b: runOut.later }] : []),
+                    { kind: "use" as const, b: runOut.use },
+                  ]
+              ).map(({ kind, b }, i) => (
+                <li key={kind} className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant={i === 0 ? "primary" : "secondary"}
+                    onClick={() => void start(kind === "use")}
+                    disabled={busy || !identity || !!problem}
+                    data-testid={kind === "use" ? "start-session-use-key" : "start-session-later"}
+                  >
+                    {busy ? "Starting…" : b.label}
+                  </Button>
+                  <span className="text-xs text-neutral-600 dark:text-neutral-400">
+                    {b.explain}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button onClick={onClose}>{notice ? "Close" : "Cancel"}</Button>
+            {/* After a start the dialog says what happened, with Open the session and Close: no
               second Start beside "Started: …" (P7-16; a second start is a new opening of the
               dialog, which then says "Starts after the current session"). With the two buttons
               of CS-3 there is no third. */}
-          {notice || runOut ? null : (
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={busy || !identity || stops || !!problem}
-              data-testid="confirm-start-session"
-            >
-              {/* S-10: while the credential is out, a Start is kept for its reset: "Start at 15:40". */}
-              {busy ? "Starting…" : (blocked?.startable && blocked.startLabel) || "Start"}
-            </Button>
-          )}
-        </div>
-      </form>
+            {notice || runOut ? null : (
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={busy || !identity || stops || !!problem}
+                data-testid="confirm-start-session"
+              >
+                {/* S-10: while the credential is out, a Start is kept for its reset: "Start at 15:40". */}
+                {busy ? "Starting…" : (blocked?.startable && blocked.startLabel) || "Start"}
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
     </Dialog>
   );
 }

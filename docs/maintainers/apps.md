@@ -632,7 +632,8 @@ without a reload (the daemon also sends that project's `project.changed`). **Sto
 words (and, for the critic's monthly check, `explain`: what it is for, in the form of the
 credential it runs on) with **Stop after this task** (`POST /sessions/:id/pause`), **Stop now**
 (`POST /sessions/:id/stop`, asked once) and **Stop all** (`POST /kill {scope:"all"}`, asked once:
-"Stops every running session now. No session starts until you allow it again."); the entry's
+"Stops every running session now. No session starts until you allow it again.", and that the cloud stops too
+while it works; the bar has a line per project in the cloud, and the palette asks in a dialog then); the entry's
 `stop` list says which apply (none for a session that waits, Stop now and Stop all for a stop
 already asked for and the monthly check, whose Stop now reads "Stops the check at once. This
 month's report is not written.": it has no task to send back to Ready). A person's session that ended to wait for its Claude
@@ -1963,8 +1964,8 @@ a blue dot at its lower right (V-8: `tray::with_running_dot` draws it over the a
 once, no new asset; `state::icon_dot` picks the icon on each refresh). The app's own icon is
 `app.default_window_icon()`: on Linux the first PNG `tauri.conf.json` lists (`icons/32x32.png`),
 on Windows the `icon.ico` resource at the system's icon size (see "The app icon" below). Then Open Forerunner;
-**Stop all sessions** (confirm dialog "Stop every running session now? No session starts until
-you allow it again." → `POST /kill { scope: "all" }`; the notification says how many stopped, in
+**Stop all sessions** (confirm dialog "Stop every running session, and any work in the cloud, now?
+No session starts until you allow it again." → `POST /kill { scope: "all" }`; the notification says how many stopped, in
 words, `actions::stopped_words`; then disabled, **Allow sessions again** enabled →
 `POST /kill/resume`; before: "Kill switch: stop everything" and "Resume"); Pause email / Resume
 email (one item; `POST /agents/<id>/email/pause|resume`
@@ -5026,3 +5027,13 @@ monthly cap or the project's budget no new task starts (U-116)".
 A task the other Forerunner's "Done lately" line covers has the same row as one its merged pull request covers: "Mark done"
 closes it ("the other Forerunner did this work, so nothing runs"), and Redo does it here. Nothing else changed in the UI: the
 words "planned there first" come from the daemon. Tests: `merged-elsewhere.test.tsx`, `two-installs-folders.test.ts`.
+
+## Work in the cloud (U-130, ADR 0138)
+
+`pages/project/CloudWork.tsx`: the choice in the Start dialog (`WhereChoice`), its form (`CloudStartForm`; the button names the limit and is
+the yes) and the card above the project's tabs (`CloudWorkCard`), drawn from `ProjectCard.cloud`, so it follows `project.changed`.
+All sentences come from the daemon. Tests: `cloud-work.test.tsx`, `real-daemon-cloud.test.ts`; see [cloud.md](cloud.md).
+
+## The Timeline of one day (U-131)
+
+`mapLayout` puts the hours of the work beside the day's name when only one day is shown ("Today, 09:10 to 11:40").

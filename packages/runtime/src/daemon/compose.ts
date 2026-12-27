@@ -18,6 +18,7 @@ import {
   PRICING_FILE_NAME,
   type PricingTable,
   usdMicro,
+  usdWords,
   WEB_SEARCH_RESULT_TOKENS,
   WEB_SEARCH_USD_MICRO,
 } from "@forerunner/billing";
@@ -94,6 +95,18 @@ import { claudeCodeToolNames } from "../agent/cc-tools.ts";
 import { LoopAgentDriver, type RunEvent, type RunPricing } from "../agent/loop.ts";
 import { type QueryLike, SdkAgentDriver, type SdkToolServerFactory } from "../agent/sdk.ts";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
+import { createCloudApi } from "../cloud/api.ts";
+import { withCloudWork } from "../cloud/executor.ts";
+import { CLOUD_NEEDS_KEY_LINE, cloudCheckView, cloudFacts, cloudWorkView } from "../cloud/view.ts";
+import {
+  CLOUD_LOOK_MS,
+  CLOUD_SHOWN_MS,
+  type CloudPort,
+  type CloudWiring,
+  createCloudWork,
+  pickNow,
+} from "../cloud/wire.ts";
+import type { CloudWork } from "../cloud/work.ts";
 import {
   DEFAULT_HEADROOM_PORT,
   type HeadroomPort,
@@ -524,7 +537,12 @@ import {
   LEGACY_DEFAULT_AGENT_NAME,
   NEUTRAL_AGENT_NAME,
 } from "./agent-name.ts";
-import type { RunningView, SpeakStartedView, StartCheckView } from "./api-types.ts";
+import {
+  KILL_ACTIVE_START_MESSAGE,
+  type RunningView,
+  type SpeakStartedView,
+  type StartCheckView,
+} from "./api-types.ts";
 import { createFinishing, type Finishing } from "./closing.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
@@ -1336,6 +1354,8 @@ export interface RuntimeApp {
   takeOut: TaskTakeOut;
   /** ADR 0135: a project's folder and its GitHub repository kept in step. */
   folderGitHub: FolderGitHub;
+  /** ADR 0138: a project's work in Anthropic's cloud. */
+  cloud: CloudPort;
   /**
    * The grant a session of this agent on `projectId` starts with (ADR 0044), as `startSession`
    * computes it: the tools (`merge_pr` among them, J.9), the worktrees root, the git host's and
@@ -2495,6 +2515,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       : null;
   if (managedHeadroom && !managedHeadroom.start())
     logger.warn("headroom proxy could not be started; continuing without it");
+  /** Work in the cloud (ADR 0138), made once what it needs is there. */
+  let cloudWork: CloudWork | null = null;
   const context = new ContextManager({
     clock,
     headroom,
@@ -2505,8 +2527,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     onNotice: (sessionId, sel) =>
       logger.warn("headroom not in use", { sessionId, notice: sel.notice }),
   });
+  // ADR 0138: what the cloud's running work may still cost counts as spent for the caps.
   const checker = new CapChecker({
-    query: ledgerStore,
+    query: {
+      list: (f) => ledgerStore.list(f),
+      sum: async (f) => {
+        const s = await ledgerStore.sum(f);
+        if (f.sessionId || f.taskId || f.runId) return s;
+        const held = cloudWork?.heldUsdMicro(f.projectId) ?? 0;
+        return held ? { ...s, usd_micro: s.usd_micro + held } : s;
+      },
+    },
     clock,
     caps: { monthUsdMicro: Number.MAX_SAFE_INTEGER, sessionUsdMicro: Number.MAX_SAFE_INTEGER },
   });
@@ -2646,6 +2677,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const rungModelFor = (p: ModelProvider, tier: ModelTier): string =>
     modelIdFor(tier, p.name, modelConfig.get().ladder);
   /** Pricing closures that follow the tables in force, so an adopted change prices the next call. */
+  const cloudModel = (tier: ModelTier) => modelIdFor(tier, "anthropic", modelConfig.get().ladder);
   const livePricing = (p: ModelProvider, modelOf: () => string): RunPricing => ({
     estimate: (inputTokens, maxOutputTokens, cachedInputTokens) =>
       pricingForProvider(p, modelOf(), pricingTable).estimate(
@@ -3429,6 +3461,22 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // w8j-carried-rest (W8i-ma-syncpage): how far this daemon's syncs have read the person's
   // answered decision cards; in memory, so the first sync after each start reads them all.
   const prAnswersSince = answeredCardsWatermark();
+  /** The person's own API key: work in the cloud is paid with nothing else. */
+  const cloudKeySource = async () => {
+    for (const s of await stateSources(store)(human.id))
+      if (s.kind === "api_key" && s.credentialRef && (await vault.get(s.credentialRef))) return s;
+    return null;
+  };
+  /** Set once the parts it needs are there, below; Chat asks for it only later. */
+  let cloudNow: CloudPort | null = null;
+  const cloudPort = (): CloudPort => {
+    if (!cloudNow) throw new ForerunnerError("not_supported", "The cloud is not ready yet.");
+    return cloudNow;
+  };
+  const cloudHolds = (projectId: string): string | null =>
+    cloudWork?.live(projectId)
+      ? "The cloud works on this project now: a session here starts once it has ended, or stop it first."
+      : null;
   const prExecutor = (withMemory: boolean): PrTaskExecutor =>
     new PrTaskExecutor({
       store,
@@ -3439,7 +3487,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         execute: (ctx) => makeLoop(undefined, withMemory).execute(ctx),
         // Who runs the next attempt, before the log says who started (U-044, later #75).
         chooseSpecialist: (ctx) => makeLoop(undefined, withMemory).chooseSpecialist(ctx),
-        withWorktree: (dir) => makeLoop(dir, withMemory),
+        // ADR 0138: a task the cloud finished takes its change in place of an agent's run.
+        withWorktree: (dir) =>
+          cloudWork
+            ? withCloudWork(makeLoop(dir, withMemory), dir, {
+                cloud: cloudWork,
+                store,
+                billingSourceId: async () => (await cloudKeySource())?.id ?? null,
+              })
+            : makeLoop(dir, withMemory),
       },
       repoFor: async (task) => {
         const project = await store.project.get(task.project_id);
@@ -3664,6 +3720,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   /** The person redoes a done task: it is theirs to do here, and what it did so far is accepted. */
   const redone = (task: { id: string; project_id: string }): void => {
     statusBoard.markRedone(task.project_id, task.id);
+    cloudWork?.redone(task.id);
     void store.task
       .get(task.id)
       .then((row) => row && executor.acceptWork(row))
@@ -5321,6 +5378,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * Start dialog's figures, as the skills list waits), 0 for a start pressed (the session's own
    * read, once its row is written, says it reads them and waits for GitHub in the open).
    */
+  const heldByOthersNow = (id: string, tasks: readonly TaskRow[]) => {
+    const board = statusBoard.read(id);
+    return heldByOthersWhy(tasks, board.lastRead?.announced ?? [], clock.now(), {
+      readFailed: !!board.lastReadFailed,
+      // w8h-github-work-rest (W8f-left-2): the same work merged by another Forerunner.
+      merged: board.lastRead?.merged ?? [],
+      // fixup-w8h-github-work-rest: a task the person redid here is never held by it.
+      mine: (task) => statusBoard.announcerOf(id, task),
+      redone: new Set(board.redone ?? []),
+    });
+  };
   const startCheckNow = async (
     projectId: string,
     budgetUsdMicro?: number,
@@ -5366,17 +5434,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from
         // the status board's last read (no GitHub call), as Next and the runner read them.
         // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read too.
-        heldByOthers: (id, tasks) => {
-          const board = statusBoard.read(id);
-          return heldByOthersWhy(tasks, board.lastRead?.announced ?? [], clock.now(), {
-            readFailed: !!board.lastReadFailed,
-            // w8h-github-work-rest (W8f-left-2): the same work merged by another Forerunner.
-            merged: board.lastRead?.merged ?? [],
-            // fixup-w8h-github-work-rest: a task the person redid here is never held by it.
-            mine: (task) => statusBoard.announcerOf(id, task),
-            redone: new Set(board.redone ?? []),
-          });
-        },
+        heldByOthers: heldByOthersNow,
       },
       project.id,
       cap,
@@ -5418,7 +5476,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * syncs) asks the scheduler only when the money refusals let it (one log line otherwise).
    */
   const quietStart = async (req: StartRequest, caller: string) => {
-    const why = await startGateNow().moneyRefusal(req, caller);
+    const why =
+      (req.projectId ? cloudHolds(req.projectId) : null) ??
+      (await startGateNow().moneyRefusal(req, caller));
     if (why)
       throw new ForerunnerError("validation", why, {
         details: { cause: "start_money_refused", projectId: req.projectId ?? null },
@@ -5448,6 +5508,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (isMemoryConsolidationRequest(req)) return memory.propose();
     if (isCalibrationRequest(req)) return runCalibration();
     await refuseRemovedProject(req.projectId);
+    // ADR 0138: one place at a time works on a project.
+    const inCloud = req.projectId ? cloudHolds(req.projectId) : null;
+    if (inCloud)
+      throw new ForerunnerError("validation", inCloud, {
+        details: { cause: "cloud_works", projectId: req.projectId ?? null },
+      });
     if (isHandoverRequest(req)) return handoverJob.run(req.projectId as string);
     // w8-start-money (L4i-left-1): a start nobody pressed (a schedule, the hands-off setting, a
     // continuation, a late answer) never runs a session above what is left of the month's cap;
@@ -5738,6 +5804,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    */
   const preparedReadDeps: PreparedContextDeps = {
     ...prepareDeps,
+    cloudHolds,
     runningOther: (agentId, id) => {
       const active = scheduler.activeStart(agentId)?.req.projectId;
       return (!!active && active !== id) || liveSessions.all().some((h) => h.projectId !== id);
@@ -6751,6 +6818,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     frozen: () => kill.isFrozen({ agentId: agent.id }),
     hasModel: () => !!provider,
     activeStart: (agentId) => scheduler.activeStart(agentId),
+    cloudHeldUsdMicro: (projectId) => cloudWork?.heldUsdMicro(projectId) ?? 0,
+    cloudHolds,
     intakeStatus: (projectId) => intake.status(projectId),
     credentialWaitNow: (projectId) => credentialWaits.now(projectId),
     log: logger,
@@ -6789,6 +6858,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         const report = await kill.stop(scope, reason, opts);
         // S-10 (ADR 0118): Stop all drops every session kept to go on after its credential wait.
         if (opts?.by === "stop_all") await continuations.dropAll().catch(() => undefined);
+        if (opts?.by === "stop_all") await cloudWork?.stopAll();
         if (opts?.by === "stop_all") {
           const sessions = kill.stoppedSessions();
           writeKillRequest(
@@ -6975,6 +7045,26 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // fixup-w8-start-money: `evenStopped` for the phone's plan start, which lifts Stop all once
       // it passes (`CommandLoop.compose`'s `startLiftsStop`): every refusal but Stop all stands.
       startBlocked: startBlockedNow,
+      cloud: {
+        look: async (projectId, limitUsdMicro) => {
+          const c = await cloudPort().check(projectId);
+          const limit = limitUsdMicro ?? c.suggestedLimit.usdMicro;
+          return {
+            why: c.why ?? (await cloudPort().refusal(projectId, limit)),
+            tasks: c.tasks.map((t) => t.title),
+            leftOut: c.leftOut,
+            limitUsdMicro: limit,
+          };
+        },
+        start: (projectId, limitUsdMicro) => cloudPort().start(projectId, limitUsdMicro),
+        stop: (projectId) => cloudPort().stop(projectId),
+        live: async () => {
+          const names = [];
+          for (const id of cloudPort().liveProjects())
+            names.push({ id, name: (await store.project.get(id))?.name ?? "a project" });
+          return names;
+        },
+      },
       // d1109-starts-engine (S-9, S-10): a command that made a task ready prepares it and says
       // what happens next; chat's read-back previews it; a start while the person's session
       // waits to go on says when it does and starts nothing.
@@ -7638,6 +7728,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // only the model can answer is told the key is missing and where the setup assistant is.
   const conversation = new ConversationAgent({
     inStep: (project) => folderGitHub.view(project),
+    cloud: async (project) => cloudFacts(await cloudPort().view(project.id)),
+    cloudShort: async (projectId) => {
+      const v = await cloudPort().view(projectId);
+      return v?.live ? `${v.short} (${v.money} on the API key)` : null;
+    },
     store,
     clock,
     tokens,
@@ -8202,6 +8297,145 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ),
       })
     : null;
+  const cloudWiring = {
+    dir: join(dirs.data, "cloud"),
+    store,
+    clock,
+    api: createCloudApi({
+      key: async () => {
+        const source = await cloudKeySource();
+        return source ? await vault.get(source.credentialRef) : null;
+      },
+      ...(config?.anthropicApiBase ? { baseURL: config.anthropicApiBase } : {}),
+      ...(config?.anthropicWorkspaceId
+        ? { defaultHeaders: { "anthropic-workspace-id": config.anthropicWorkspaceId } }
+        : {}),
+      ...(opts.fetchImpl ? { fetch: opts.fetchImpl } : {}),
+    }),
+    humanId: human.id,
+    agentId: agent.id,
+    ledger: costLedger,
+    keySource: cloudKeySource,
+    source: async (project: ProjectRow) => {
+      if (project.repos.length > 0 && !linkedFolderOf(project)) {
+        await docs.refreshCopy(project);
+        const target = await repoOfProject(project);
+        if (!target)
+          throw new ForerunnerError("validation", "The project's repository cannot be read now.");
+        return {
+          gitDir: join(docs.copyDir(project.id), ".git"),
+          rev: `refs/remotes/origin/${target.base}`,
+        };
+      }
+      const hold = linkedFolderHold(project, { data: dirs.data });
+      if (hold) throw new ForerunnerError("validation", hold);
+      return executor.folderNow(projectFolderOf(dataAssets.projectsRoot, project));
+    },
+    specialist: (name: string) => specialists(name, "loop"),
+    modelOf: async (spec: SpecialistSpec) => ({
+      model: cloudModel(spec.defaultTier),
+      effort: spec.defaultEffort,
+    }),
+    // It hands out and saves; the agents do the work.
+    lead: async () => ({ model: cloudModel("sonnet"), effort: "low" as const }),
+    reviewer: async () => ({ model: cloudModel("sonnet"), effort: "medium" as const }),
+    skillsFor: async (projectId: string, name: string) =>
+      resolveRunSkillsFor(
+        await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
+        { projectId, agent: name, agentLabel: `the ${name}`, planned: null },
+      ).skills,
+    heldByOthers: heldByOthersNow,
+    startHere: async (projectId: string, taskIds: string[]) => {
+      await scheduler.requestStart({
+        agentId: agent.id,
+        projectId,
+        trigger: "manual",
+        by: "person",
+        taskIds,
+        reason: "adding what the cloud finished",
+      });
+    },
+    busyHere: (projectId: string) => busyHere(scheduler.activeStart(agent.id), projectId),
+    changed: (projectId: string) => events.emit("project", { id: projectId }),
+  } satisfies CloudWiring;
+  const cloudService = createCloudWork(cloudWiring);
+  cloudWork = cloudService;
+  let cloudStarts: Promise<void> = Promise.resolve();
+  const cloud: CloudPort = {
+    view: async (projectId) => {
+      const w = cloudService.latest(projectId);
+      const over = w?.endedAt ? clock.now() - Date.parse(w.endedAt) : 0;
+      if (!w || over > CLOUD_SHOWN_MS) return null;
+      return cloudWorkView(w, {
+        waiting: (await cloudService.waitingHere(w)).length,
+        adding:
+          busyHere(scheduler.activeStart(agent.id), projectId) &&
+          (await cloudService.stillComing(w)),
+        // Behind another project's session it starts by itself once that one has ended.
+        comes: w.handedOver && !!scheduler.activeStart(agent.id),
+        left: await cloudService.leftOutHere(w),
+      });
+    },
+    check: async (projectId) => {
+      const pick = await pickNow(cloudWiring, projectId, (t) => cloudService.waitsHere(t));
+      let estimateUsdMicro = 0;
+      for (const t of pick.tasks) estimateUsdMicro += estimates.estimate(t).usdMicro ?? 0;
+      const lefts = [
+        (await startGateNow().monthLeftMoney?.())?.usdMicro,
+        (await startGateNow().projectLeftMoney(projectId))?.usdMicro,
+      ].filter((n): n is number => n !== undefined);
+      return cloudCheckView({
+        hasKey: !!(await cloudKeySource()),
+        pick,
+        live: !!cloudService.live(projectId),
+        busy: busyHere(scheduler.activeStart(agent.id), projectId),
+        estimateUsdMicro,
+        leftUsdMicro: lefts.length ? Math.min(...lefts) : null,
+      });
+    },
+    refusal: async (projectId, limitUsdMicro) => {
+      if (kill.isFrozen({ agentId: agent.id })) return KILL_ACTIVE_START_MESSAGE;
+      if (!(await cloudKeySource())) return CLOUD_NEEDS_KEY_LINE;
+      const over = await startGateNow().monthRefusal(limitUsdMicro);
+      if (over) return over;
+      const left = await startGateNow().projectLeftMoney(projectId);
+      return left && limitUsdMicro > left.usdMicro
+        ? `Only ${usdWords(left.usdMicro)} of the project's budget is left: set a lower limit.`
+        : null;
+    },
+    liveProjects: () => cloudService.liveProjects(),
+    start: async (projectId, limitUsdMicro) => {
+      const project = await store.project.mustGet(projectId);
+      await refuseRemovedProject(projectId);
+      // One after the other: the second start on another project sees the first one's limit held.
+      const begun = cloudStarts.then(async () => {
+        const why = await cloud.refusal(projectId, limitUsdMicro);
+        if (why)
+          throw new ForerunnerError(
+            why === KILL_ACTIVE_START_MESSAGE ? "killed" : "validation",
+            why,
+          );
+        await cloudService.start({ project, limitUsdMicro });
+      });
+      cloudStarts = begun.catch(() => undefined);
+      await begun;
+    },
+    giveUp: async (projectId) => !!(await cloudService.giveUp(projectId)),
+    stop: async (projectId) => !!(await cloudService.stop(projectId)),
+    stopAll: () => cloudService.stopAll(),
+    look: () => cloudService.tick(),
+  };
+  cloudNow = cloud;
+  let cloudTimer: (() => void) | null = null;
+  if (services) {
+    const tick = async () => {
+      await cloudService
+        .tick()
+        .catch((e: unknown) => logger.warn("cloud work", { error: errorMessage(e) }));
+      if (cloudTimer) cloudTimer = clock.setTimeout(tick, CLOUD_LOOK_MS);
+    };
+    cloudTimer = clock.setTimeout(tick, 2_000);
+  }
   // ADR 0135: about once a minute, every folder that is kept in step with GitHub.
   let inStepTimer: (() => void) | null = null;
   if (services) {
@@ -8541,6 +8775,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     pullRequests,
     takeOut,
     folderGitHub,
+    cloud,
     sessionGrant: async (projectId) => ({
       ...sessionGrant(
         projectId ? await store.project.mustGet(projectId) : null,
@@ -8699,6 +8934,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       githostWatcher?.stop();
       inStepTimer?.();
       inStepTimer = null;
+      cloudTimer?.();
+      cloudTimer = null;
+      await cloudWork?.close();
       await folderGitHub.close();
       // w8i-carried-minor (W8i-win-takeout): a sync already running (the poll's tick, an
       // answer's) finishes on the open store; before, it read and wrote a closed one ("approvals
@@ -8908,9 +9146,14 @@ class DaemonHooks extends GatedEnforcementHooks {
   }
 
   /** A step that failed has ended too: what changes from now on is not its work. */
-  override async toolCallFailed(ctx: RunContext, tool: ToolSpec, input: unknown): Promise<void> {
+  override async toolCallFailed(
+    ctx: RunContext,
+    tool: ToolSpec,
+    input: unknown,
+    error?: string,
+  ): Promise<void> {
     await this.stepEnded(ctx, tool, input);
-    await super.toolCallFailed(ctx, tool, input);
+    await super.toolCallFailed(ctx, tool, input, error);
   }
 
   private async stepEnded(ctx: RunContext, tool: ToolSpec, input: unknown): Promise<void> {

@@ -16,6 +16,9 @@ Problems and their status, released or not, are tracked in
 
 ### Added
 
+- **In the cloud, with your PC off**: Start offers "In the cloud". Agents at Anthropic do the ready tasks on a copy of
+  the project, up to the limit you set, and your PC checks and adds the work when it is on. It uses your API key;
+  a subscription does not cover it. Chat understands "start in the cloud" and "stop the cloud" (U-130, ADR 0138).
 - **Two people, a folder each**: a second person joins a project that is in a folder and on GitHub, and
   works in their own folder. The first to plan a task has it, and finished work is not done twice
   (U-129, ADR 0137).
@@ -148,6 +151,8 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- A new project's first estimates were almost four times too high; a command that failed was not shown to
+  the review; joining a project on GitHub no longer asks for a goal first; and five smaller faults (U-131).
 - An amount reads the same on every screen: a review was $0.11 in the session's log and $0.10 on its
   task. A limit that was passed says what is spent of it, the Start dialog names the limit that ends the
   session first, a paused task given more budget is no longer promised at "about $0.01", and a stopped

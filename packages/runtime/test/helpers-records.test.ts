@@ -212,6 +212,37 @@ describe("a helper's Run row is not a work run of its task (helpers-core HL-9)",
     expect(facts.counted.has(helper.id)).toBe(false);
   });
 
+  it("a run a crash or a limit cut and the next run finished is one accepted try, not one that failed (W7)", async () => {
+    for (const cut of ["killed", "budget_exceeded", "usage_limit"]) {
+      const w = await world();
+      await w.run("coder", cut);
+      expect((await taskRunFacts(w.store, [w.task.id])).byTask.get(w.task.id)).toEqual({
+        runs: 1,
+        tries: 0,
+        accepted: 0,
+        waiting: 1,
+      });
+      await w.run("coder", "completed");
+      await w.store.review.insert({
+        task_id: w.task.id,
+        critic_model: "fake-opus",
+        tier: 1,
+        grade: 90,
+        confidence: 0.9,
+        verdict: "accept",
+        evidence: [],
+        summary: "Good.",
+        author_agent: w.agent.id,
+      });
+      expect((await taskRunFacts(w.store, [w.task.id])).byTask.get(w.task.id)).toEqual({
+        runs: 2,
+        tries: 1,
+        accepted: 1,
+        waiting: 0,
+      });
+    }
+  });
+
   it("crash recovery's run sweep closes a running helper row like any other, and the task's figure keeps what it spent", async () => {
     const w = await world();
     let task = await w.store.task.mustGet(w.task.id);

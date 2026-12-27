@@ -521,6 +521,32 @@ async function withdrawCards(ctx: CommandContext, taskId: string): Promise<strin
   return out;
 }
 
+/**
+ * W7: the project's open suggestion card ("make these changes?") whose every change is about the
+ * task that was just cancelled: there is nothing left to say yes to. One that also changes other
+ * tasks stays.
+ */
+async function withdrawSuggestions(
+  ctx: CommandContext,
+  task: { id: string; project_id: string | null },
+): Promise<string[]> {
+  if (!task.project_id) return [];
+  const open = await ctx.store.humanRequest.list(
+    { project_id: task.project_id, status: "open" } as never,
+    { limit: 200 },
+  );
+  const out: string[] = [];
+  for (const r of open) {
+    const card = r.change_card as { key?: unknown; changes?: { calls?: unknown }[] } | null;
+    if (card?.key !== "task_proposal" || !card.changes?.length) continue;
+    if (!card.changes.every((c) => JSON.stringify(c.calls ?? []).includes(`"${task.id}"`)))
+      continue;
+    await ctx.store.humanRequest.withdraw(r.id, r.version);
+    out.push(r.id);
+  }
+  return out;
+}
+
 /** Normalised as the answer readers compare words: case, spaces, `_` and `-` do not matter. */
 const optionWord = (s: string) =>
   s
@@ -838,6 +864,7 @@ async function personMove(
     : await ctx.store.task.transition(task.id, task.version, to, opts.reason, actor);
   const withdrawn =
     WAITS_ON_CARDS.includes(from) || to === "cancelled" ? await withdrawCards(ctx, task.id) : [];
+  if (to === "cancelled") withdrawn.push(...(await withdrawSuggestions(ctx, task)));
   // W15-04: recorded with the move's other cards, so its Undo opens them again (fix-up).
   const redone =
     opts.redoMergeCards && from === "done"

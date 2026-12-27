@@ -130,6 +130,40 @@ export {
 export const Money = z.object({ usdMicro: z.number().int() });
 export type Money = z.infer<typeof Money>;
 
+/** One piece of a project's work in the cloud, as its card shows it. */
+export const CloudWorkView = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  /** The cloud has the project now: no session starts here meanwhile. */
+  live: z.boolean(),
+  state: z.enum(["sending", "working", "fetching", "here", "failed"]),
+  sentence: z.string(),
+  /** The same for a card on Home. */
+  short: z.string(),
+  problem: z.string().nullable(),
+  /** "$0.42 of $4.00". */
+  money: z.string(),
+  source: z.string(),
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+  canStop: z.boolean(),
+  /** The API key is missing, refused or another account's. */
+  keyTrouble: z.boolean().optional(),
+  /** Set when it cannot go on without the person: what letting it go means. */
+  giveUp: z.string().nullable(),
+  tasks: z.array(
+    z.object({
+      taskId: z.string(),
+      title: z.string(),
+      done: z.boolean(),
+      note: z.string().nullable(),
+    }),
+  ),
+  notes: z.array(z.string()),
+  lastMessage: z.string().nullable(),
+});
+export type CloudWorkView = z.infer<typeof CloudWorkView>;
+
 export const ProjectCard = z.object({
   id: z.string(),
   name: z.string(),
@@ -217,6 +251,8 @@ export const ProjectCard = z.object({
    * offers no second Start. Null or absent when none waits.
    */
   startsAfter: z.string().nullable().optional(),
+  /** ADR 0138: its work in the cloud, running or ended within the last day. */
+  cloud: CloudWorkView.nullable().optional(),
   /**
    * l4-starts-carried (L4g-left-4): the project's own start waits: its session goes on by itself
    * after its Claude credential is back (`goes_on`, the run indicator carries it with Cancel), or
@@ -471,7 +507,7 @@ export const TASK_DISPLAY_FILTERS: ReadonlyArray<{ key: TaskDisplayKey; label: s
   { key: "done", label: "Done" },
   { key: "cancelled", label: "Cancelled" },
   // w8g-github-work (W8f-left-4, appended).
-  { key: "held", label: "Waiting for another Forerunner" },
+  { key: "held", label: "In the cloud or with another Forerunner" },
   // w8h-github-words (W8g-ghw2-filter, appended).
   { key: "github", label: "Waiting for GitHub" },
   // w8f-words-fake (W8h-od3-taskrunning, appended): the heading Home and the Overview give such
@@ -1777,6 +1813,29 @@ export const BudgetUsdMicro = z
   .nonnegative()
   .refine(isWholeCents, { message: TWO_DECIMALS });
 
+/** Work in the cloud (ADR 0138): what Start offers beside "On this PC". */
+export const CloudCheckView = z.object({
+  /** A start in the cloud would do something now; else `why` says what stands in the way. */
+  available: z.boolean(),
+  needsKey: z.boolean(),
+  why: z.string().nullable(),
+  /** Which money pays: shown beside the choice, always. */
+  paysLine: z.string(),
+  tasks: z.array(z.object({ taskId: z.string(), title: z.string() })),
+  /** A line for each reason tasks stay here. */
+  leftOut: z.array(z.string()),
+  suggestedLimit: Money,
+});
+export type CloudCheckView = z.infer<typeof CloudCheckView>;
+
+export const StartCloudBody = z.object({
+  limitUsdMicro: BudgetUsdMicro.refine((n) => n > 0),
+});
+export type StartCloudBody = z.infer<typeof StartCloudBody>;
+
+export const CloudWorkAnswer = z.object({ work: CloudWorkView.nullable() });
+export type CloudWorkAnswer = z.infer<typeof CloudWorkAnswer>;
+
 export const StartSessionBody = z.object({
   agentId: z.string(),
   projectId: z.string().optional(),
@@ -2246,7 +2305,11 @@ export type KillStateView = z.infer<typeof KillStateView>;
 
 export const CreateProjectBody = z.object({
   name: z.string().min(1),
-  goal: z.string().min(1),
+  /**
+   * W7: may be empty with a repository in `repos`: one that is a Forerunner project already is
+   * offered (Work together) before a goal is asked for, and joining it needs none.
+   */
+  goal: z.string(),
   brief: z.string().optional(),
   /** A folder, a GitHub repository, or one of each (ADR 0135: the folder is kept in step with it). */
   repos: z.array(z.string()).optional(),
@@ -4609,6 +4672,14 @@ export const DAEMON_ROUTES = {
     "POST /tasks/:id/put-back (TaskTakeOutAnswer: 'Put it back' on a task whose work was taken out: on GitHub a pull request 'Put back: <title>' that reverts the merged take-out, opened; of the project's folder at once, W1: put_back, conflict when later changes touched the same lines, or refused with the sentence why)",
   setTaskDependencies:
     "POST /tasks/:id/dependencies (SetTaskDependenciesBody { version, dependsOn, reason?, note? } -> TaskChangeView: the tasks it waits on, all of them, through the `task.dependencies` command (logged, with its Undo); an id that is no task of the project, the task itself, a cancelled task or a cycle is 409 conflict with cause validation and a message naming it, a stale version 409 conflict, nothing written; 404 for an unknown task; U-040)",
+  cloudCheck:
+    "GET /projects/:id/cloud-check (CloudCheckView: what a start in the cloud would do now, or why it cannot; ADR 0138)",
+  startCloud:
+    "POST /projects/:id/cloud (StartCloudBody { limitUsdMicro } -> CloudWorkAnswer: sends a copy of the project and its tasks to Anthropic's cloud, up to the limit, on the API key; 409 or 400 in words when it cannot)",
+  stopCloud:
+    "POST /projects/:id/cloud/stop (CloudWorkAnswer: the work in the cloud ends; what is finished is fetched and added)",
+  giveUpCloud:
+    "POST /projects/:id/cloud/give-up (CloudWorkAnswer: lets go of work that cannot go on without the person's earlier key or cannot be fetched; nothing of it comes in)",
   startCheck:
     "GET /projects/:id/start-check?budgetUsdMicro= (StartCheckView: what a session started now would plan: the ready tasks it would run, those left out for budget (each with `ahead`, what the tasks before it take, C-45) and those waiting on a task not done, priced and cut as the runner does; without a budget the project's session cap; waitingForSandbox: the tier 2+ tasks that wait while the Docker sandbox is not ready, with the step, U-079; 404 for an unknown project; U-040)",
   planProject:

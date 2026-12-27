@@ -1486,6 +1486,9 @@ through the real routes (`scenario-phone.ts`), J's PC as a `desktop` device row
 (`registerDesktopDevice`) with the daemon's `RemoteCommandWatcher` polling the shared store on
 the clock. Seven simulated days, Monday 2 to Sunday 8 November 2026, Europe/Zurich.
 
+`gate5-daemon.ts` puts the app together itself, part by part. A part that a route reads on every page needs a stand-in there:
+today the documents that wait (`pullRequests`) and the cloud (`cloud`, with no work in it).
+
 *The UI.* `daemonFor(world, install, deps)` builds a `RuntimeApp` from the install's parts
 and hands it to the daemon's own `createDaemonApp`, so the week calls the routes `apps/ui`
 calls, with the bodies it sends: the New task dialog (`POST /projects/:id/tasks`), the inbox

@@ -32,6 +32,7 @@ import { cors } from "hono/cors";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ZodType, z } from "zod";
+import { cloudTaskLabels } from "../cloud/view.ts";
 import { agentLines, agentMessages, messageOf } from "../conversation/agent-messages.ts";
 import { NOT_DONE_LEAD, WRAP_UP_STEP } from "../conversation/answer-words.ts";
 import { cardFate } from "../conversation/card-fate.ts";
@@ -199,6 +200,7 @@ import {
   SpeakBody,
   type SpeakStartedView,
   type StartCheckView,
+  StartCloudBody,
   StartSessionBody,
   type StartSessionView,
   StartVoiceSessionBody,
@@ -1384,6 +1386,8 @@ export function createDaemonApp(
       repositoryElsewhere: (project) => rt.repositoryUse.overviewOf(project),
       // OJ-01 (d1109-onerepo-join): other projects here on the same repository or folder.
       sharesRepositoryWith: (project) => sharesRepositoryWith(rt.joinDeps, project),
+      cloud: (projectId) => rt.cloud.view(projectId),
+      cloudTasks: async (projectId) => cloudTaskLabels(await rt.cloud.view(projectId)),
       // d1109-run-visible (V-3): what waits to start, said with when.
       startsWait: startsWaitOf,
       // l4-starts-sessions (L4-money-208): the working line in the run indicator's words.
@@ -1474,6 +1478,17 @@ export function createDaemonApp(
   app.post("/projects", async (c) => {
     const body = await parse(c, CreateProjectBody);
     try {
+      if (!body.goal.trim()) {
+        // W7: the second person's repository is offered to them before a goal is asked for.
+        if (body.repos?.length)
+          await rt.repositoryUse.check(body.repos, { together: body.together, withBrief: false });
+        if (!body.together)
+          throw new ForerunnerError(
+            "validation",
+            "Give a goal or a brief: the agent plans from them.",
+          );
+        body.goal = `Work on ${body.name} together.`;
+      }
       return await createProjectRoute(c, body);
     } catch (e) {
       // d1109-onerepo-link (ADR 0117): the offer of a link another project uses, a URL on another
@@ -1645,6 +1660,7 @@ export function createDaemonApp(
         here: hereNow(),
         // R0-16 (U-116): Next says a ready task waits at an 80% line, as its row does.
         moneyLine: (projectId) => moneyLineOf(projectId),
+        cloudTasks: async (projectId) => cloudTaskLabels(await rt.cloud.view(projectId)),
       }),
     );
   });
@@ -1695,6 +1711,7 @@ export function createDaemonApp(
       live: (taskId: string) => rt.kill.hasTask(taskId),
       // R0-16 (U-116): past 80% of this month's cap or the project's budget a ready task waits.
       moneyLine: await moneyLineOf(projectId),
+      cloud: cloudTaskLabels(await rt.cloud.view(projectId)),
     };
     // W15-20: what each task cost, its reviews included, as Costs > By task reads the ledger.
     // d1116-budget-all (BA-9): every row of each task now in the project, whatever project the
@@ -2270,6 +2287,30 @@ export function createDaemonApp(
       ...(opts.credentialWait ? { credentialWait: true } : {}),
       ...(opts.held !== undefined ? { held: opts.held } : {}),
     });
+
+  // ADR 0138: a project's work in Anthropic's cloud.
+  app.get("/projects/:id/cloud-check", async (c) => {
+    await rt.store.project.mustGet(c.req.param("id"));
+    await rt.wakeLimitWaits();
+    await refreshEstimates();
+    return c.json(await rt.cloud.check(c.req.param("id")));
+  });
+  app.post("/projects/:id/cloud", async (c) => {
+    const id = c.req.param("id");
+    await rt.cloud.start(id, (await parse(c, StartCloudBody)).limitUsdMicro);
+    return c.json({ work: await rt.cloud.view(id) });
+  });
+  app.post("/projects/:id/cloud/stop", async (c) => {
+    const id = c.req.param("id");
+    await rt.cloud.stop(id);
+    return c.json({ work: await rt.cloud.view(id) });
+  });
+
+  app.post("/projects/:id/cloud/give-up", async (c) => {
+    const id = c.req.param("id");
+    await rt.cloud.giveUp(id);
+    return c.json({ work: await rt.cloud.view(id) });
+  });
 
   app.get("/projects/:id/start-check", async (c) => {
     const budget = intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER) ?? 0;
@@ -3253,6 +3294,7 @@ export function createDaemonApp(
     });
     // S-10 (ADR 0118): Stop all drops every session kept to go on after its credential wait.
     await rt.continuations.dropAll().catch(() => undefined);
+    await rt.cloud.stopAll();
     const killActive = rt.kill.isFrozen({ agentId: rt.agent.id });
     // The sessions it ended go with the request, so Continue where it stopped starts those
     // again after a restart too (later #60).

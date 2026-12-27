@@ -433,6 +433,8 @@ export function isPreparedOutcome(outcome: unknown): outcome is PrepareOutcome {
 export interface PreparedContext {
   /** A session of the card's project runs now, or one of another project does. */
   running?: "this_project" | "other" | null;
+  /** ADR 0138: the cloud works on the project now, and no session starts here meanwhile. */
+  inCloud?: boolean;
   /** The project's "When work is ready: Start a session by itself" is on. */
   startsByItself?: boolean;
   /** The person's own session waits to go on for this project (S-10). */
@@ -486,6 +488,7 @@ export function preparedExplain(ctx: PreparedContext = {}): string {
   if (waits.length === 2)
     return `it runs once "${shortTitle(waits[0] ?? "", 30)}" and "${shortTitle(waits[1] ?? "", 30)}" are done`;
   if (waits.length > 2) return "it runs once the tasks it waits for are done";
+  if (ctx.inCloud) return "it can start here once the cloud has ended";
   if (ctx.running === "this_project") return "it joins the running session if it fits";
   if (ctx.continuationWaits) return "it joins your session when it goes on, if it fits";
   if (ctx.startsByItself) {
@@ -501,6 +504,8 @@ export function preparedExplain(ctx: PreparedContext = {}): string {
 /** What `preparedContextOf` reads beyond `PrepareDeps`. */
 export interface PreparedContextDeps
   extends Pick<PrepareDeps, "store" | "live" | "startedFor" | "continuationWaits" | "frozen"> {
+  /** ADR 0138: why no session starts here while the cloud has the project. */
+  cloudHolds?: (projectId: string) => string | null;
   /** A session of another project of the agent runs or was asked for now. */
   runningOther?: (agentId: string, projectId: string) => boolean;
   /** The person's quiet hours hold a start they did not press now (read fresh). */
@@ -530,6 +535,7 @@ export async function preparedContextOf(
   const owed = own || waits ? [] : await startsOwed(deps.store, project).catch(() => []);
   return {
     running,
+    ...(deps.cloudHolds?.(req.projectId) ? { inCloud: true } : {}),
     ...(owed.length ? { startsOwed: owed.map((o) => o.questions) } : {}),
     ...(owed.length && deps.frozen?.(req.agentId) ? { stopped: true } : {}),
     ...(byItself ? { startsByItself: true } : {}),

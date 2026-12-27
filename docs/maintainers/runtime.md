@@ -12766,7 +12766,7 @@ its row and in Next" (with a restart).
 `server.ts` `projectTaskViews` (GET /projects/:id/tasks, GET /tasks/:id and every action's
 answer) reads `heldWhyNow` (the status board's last good read, no GitHub call; a world without a
 board holds nothing) and gives a ready task another Forerunner's work holds the display key
-`held` (appended to `TASK_DISPLAY_KEYS`, filter 'Waiting for another Forerunner', Next's rank of
+`held` (appended to `TASK_DISPLAY_KEYS`, filter 'In the cloud or with another Forerunner', Next's rank of
 a ready task) through `daemon/held-display.ts` `heldDisplay`: label 'Waits for bob's pull
 request #7', 'Waits while ada's Forerunner works on it' or 'Waits for another Forerunner's pull
 request'; detail Next's own sentence (`heldSentence`: `sameWorkWaitsLine`, `waitsForMergeLine`,
@@ -16128,3 +16128,17 @@ are kept as a unit case in "an outer limit's start line is whole".
   - Tests: `packages/runtime/test/folder-github.test.ts`, `apps/ui/test/real-daemon-folder.test.ts`.
 - *The brief.* `OWN_FOLDER_BRIEF_LINES` (`session/executor.ts`). The review checks no standard
   documents in a person's folder.
+
+## Work in the cloud (U-130, ADR 0138)
+
+`packages/runtime/src/cloud/` is described in [cloud.md](cloud.md). In this package `compose.ts` wires it (`rt.cloud`), the start
+gate counts its limit as spent and refuses starts on its project, `project-status.ts` says "In the cloud: 1 of 3 tasks done", and Chat's
+facts have a "# In the cloud" part (`cloudFacts`).
+
+## Estimates, failed commands and cut tries (U-131)
+
+- `taskSizeFactor`: without tests to write, the files and criteria a task names count a quarter (`SIZE_WITHOUT_TESTS`), measured
+  on 33 finished tasks.
+- `EnforcementHooks.toolCallFailed` records a command that failed (`cc:Bash`), in the form `ranCommands` reads.
+- `taskRunFacts`: every run that stopped short (`NO_SAMPLE_CALL_OUTCOMES`) is one try with the run that went on from it.
+- `POST /projects` with a repository and no goal checks the repository first, so **Work together** is offered before a goal is asked for.

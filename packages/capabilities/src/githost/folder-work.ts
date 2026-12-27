@@ -280,8 +280,8 @@ export class FolderWork extends GitOps {
     }
   }
 
-  /** What is different between two trees or commits; a repository inside the folder is left out. */
-  async changes(from: string, to: string): Promise<FileChange[]> {
+  /** What is different between two trees or commits; a repository inside is left out unless asked for. */
+  async changes(from: string, to: string, withRepositories = false): Promise<FileChange[]> {
     const raw = this.must(
       await this.git(["diff-tree", "-r", "-z", "--raw", "--no-renames", from, to], {
         maxOutputBytes: 256 * 1024 * 1024,
@@ -291,7 +291,7 @@ export class FolderWork extends GitOps {
     const out: FileChange[] = [];
     for (let i = 0; i + 1 < raw.length; i += 2) {
       const [was = "", then = "", a = "", b = ""] = (raw[i] as string).slice(1).split(" ");
-      if (was === "160000" || then === "160000") continue;
+      if (!withRepositories && (was === "160000" || then === "160000")) continue;
       const file = (mode: string, sha: string) => (/^0+$/.test(sha) ? null : { mode, sha });
       out.push({ path: raw[i + 1] as string, from: file(was, a), to: file(then, b) });
     }

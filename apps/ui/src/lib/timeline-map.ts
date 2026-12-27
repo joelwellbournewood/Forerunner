@@ -1,5 +1,5 @@
 import type { ProjectTimelineView } from "../api/client.ts";
-import { formatDayMonth, personTimeZone } from "./time.ts";
+import { formatDayMonth, formatTime, personTimeZone } from "./time.ts";
 
 /**
  * Where things stand on the Timeline tab's map (ADR 0129, W3b). The past is a row of days, one
@@ -101,7 +101,12 @@ export function mapLayout(view: ProjectTimelineView, zoom: TimelineZoom): Timeli
     .map(([day, d]) => {
       // Room around a day's work; a day on which something still goes on ends at Now.
       const pad = Math.max(QUARTER_MS, (d.to - d.from) * 0.06);
-      return { day, from: d.from - pad, to: day === today && d.to >= nowMs ? d.to : d.to + pad };
+      return {
+        day,
+        seen: d,
+        from: d.from - pad,
+        to: day === today && d.to >= nowMs ? d.to : d.to + pad,
+      };
     });
   const planned = Math.max(0, ...view.tasks.map((t) => t.order ?? 0));
   const now = !days.length ? PAST_EMPTY : planned ? PAST_WITH_PLAN : PAST_ALONE;
@@ -117,6 +122,13 @@ export function mapLayout(view: ProjectTimelineView, zoom: TimelineZoom): Timeli
     }
     return (i + Math.min(1, Math.max(0, (ms - d.from) / (d.to - d.from)))) * column;
   };
+  // One day alone says its hours, else its map has no measure at all (W7).
+  const alone = days.length === 1 ? days[0] : undefined;
+  const at = (ms: number) => formatTime(new Date(ms).toISOString());
+  const hours =
+    alone && at(alone.seen.from) !== at(alone.seen.to)
+      ? `, ${at(alone.seen.from)} to ${at(alone.seen.to)}`
+      : "";
   const step = Math.ceil(days.length / LABELS);
   const cell = planned ? (100 - now - 2) / planned : 0;
   const named = (i: number) => (days.length - 1 - i) % step === 0;
@@ -133,9 +145,7 @@ export function mapLayout(view: ProjectTimelineView, zoom: TimelineZoom): Timeli
       day: d.day,
       narrow: narrow.has(i),
       label: named(i)
-        ? d.day === today
-          ? "Today"
-          : formatDayMonth(`${d.day}T12:00:00.000Z`, "UTC")
+        ? `${d.day === today ? "Today" : formatDayMonth(`${d.day}T12:00:00.000Z`, "UTC")}${hours}`
         : null,
       left: i * column,
       width: column,

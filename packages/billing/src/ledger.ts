@@ -39,6 +39,8 @@ export interface CostScope {
 }
 
 export interface RecordInput {
+  /** The entry's own id, for a cost that may be booked again after a crash. */
+  id?: string;
   usage: TokenUsage;
   model: string;
   source: BillingSource;
@@ -234,6 +236,7 @@ export class CostLedger {
         ? assertMicro(input.usdMicroActual, "usdMicroActual")
         : costOf(input.usage, input.model, this.pricing);
     const entry: LedgerEntry = {
+      ...(input.id ? { id: input.id } : {}),
       human_id: input.scope.humanId,
       agent_id: input.scope.agentId ?? null,
       project_id: input.scope.projectId ?? null,
