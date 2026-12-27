@@ -38,7 +38,7 @@ test("keyboard shortcuts navigate and the theme override applies", async ({ page
   // first choice runs out mid-session", which "Which Claude does the work" replaced
   // (d1109-cred-screens CS-2: one place for the choice, ADR 0120); and each project's "When work
   // is ready" (Atlas and Beacon), as the daemon lists it (w8-start-money, W8b-left-43).
-  await expect(page.getByTestId("setting-row")).toHaveCount(23);
+  await expect(page.getByTestId("setting-row")).toHaveCount(25);
   // Settings opens on Basics; the theme is under Advanced (design §6).
   await expect(page.getByTestId("settings-basics")).toBeVisible();
   await expect(page.getByTestId("theme-select")).toBeHidden();
