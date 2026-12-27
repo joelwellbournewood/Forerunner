@@ -2131,7 +2131,6 @@ export class SessionRunner {
     const asked = new Map<string, { title: string; estimateUsdMicro: number; waitsFor?: string }>();
     /** Promised tasks a step added before them took out of the promise (D7). */
     const leftPromise = new Set<string>();
-    /** The run in flight and what the session had spent when it began (its remaining estimate). */
     /**
      * The tasks this session claimed and works on, with what was spent when each began. `beside`:
      * another one worked meanwhile, so what the session spent since is not all this one's.
@@ -3052,7 +3051,6 @@ export class SessionRunner {
         /** What the work budget has left for a newcomer now. */
         const roomForNewcomers = async (): Promise<number> =>
           workBudgetUsdMicro - budget.snapshot().sessionSpentUsdMicro - (await stillNeeded());
-        /** The session takes no new work (Stop after this task, the wrap-up, its last look). */
         /** The plan on the session's row; a step another task books meanwhile changes its version. */
         const setPlanNow = async (next: never, why: string, by: { agentId: string }) => {
           for (let tries = 0; ; tries++) {
@@ -3065,6 +3063,7 @@ export class SessionRunner {
             }
           }
         };
+        /** The session takes no new work (Stop after this task, the wrap-up, its last look). */
         const takesNothingNew = async (): Promise<boolean> =>
           (liveHandle?.closing ?? false) ||
           budget.noNewWork ||

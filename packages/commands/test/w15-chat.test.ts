@@ -52,7 +52,7 @@ describe("w15-chat, wave 15", () => {
     );
     // Every key the person may still set has its line (billing_order and mid_session_limit are no
     // longer offered; chat_ask_above went with ADR 0129).
-    expect(lines.filter((l) => l.startsWith("- "))).toHaveLength(21);
+    expect(lines.filter((l) => l.startsWith("- "))).toHaveLength(22);
     // What the model's tool schema says of `value` (before: `{}`).
     const schema = z.toJSONSchema(settingsSet.params) as {
       properties: Record<string, { description?: string }>;
