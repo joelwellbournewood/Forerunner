@@ -1232,6 +1232,7 @@ export function createDaemonApp(
         readFailed: !!s.lastReadFailed,
         merged: s.lastRead?.merged ?? [],
         redone: new Set(s.redone ?? []),
+        mine: (task: string) => rt.statusBoard.announcerOf(projectId, task),
       },
     };
   };

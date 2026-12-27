@@ -85,7 +85,7 @@ export const ACTIONS: Readonly<Record<TaskActionKey, { label: string; explain: s
   // Forerunner's merged pull request did (`display.mergedPr`).
   mark_done: {
     label: "Mark done",
-    explain: "Closes it as done: the merged pull request did this work, so nothing runs.",
+    explain: "Closes it as done: the other Forerunner did this work, so nothing runs.",
   },
 };
 

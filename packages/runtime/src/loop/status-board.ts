@@ -36,6 +36,7 @@ import { INSTALL_MARKER_FILE, parseInstallMarker } from "../sources/marker.ts";
 import { markerNameOf } from "../sources/repository-use.ts";
 import { isTogether, togetherOf, tookOverOf } from "../sources/repository-words.ts";
 import { isClosedRecord } from "./merge-mode.ts";
+import { syncedRepositoryOf } from "./project-folder.ts";
 import {
   type BodyWriter,
   type ClaudeWaitLine,
@@ -62,15 +63,19 @@ import {
 } from "./status-board-words.ts";
 import {
   type AnnouncedWork,
+  type Announcer,
   cleanTitle,
   flaggedCommentUpdate,
   flaggedCommitUpdate,
   flaggedPullRequestUpdate,
   isFresh,
   isOtherForerunnerPr,
+  linesFor,
   type MergedWork,
+  matchAnnounced,
   notReadReason,
   parseAnnouncedLine,
+  parseDoneLine,
   parseWipMessage,
 } from "./status-read.ts";
 
@@ -109,6 +114,10 @@ const logger = log("status-board");
 
 /** The state file beside the project's app status. */
 export const STATUS_BOARD_FILE = "status-issue.json";
+
+/** At most this many Planned next and Done lately lines. */
+const LINES = 15;
+const DONE_SHOWN_MS = 14 * 24 * 60 * 60_000;
 
 /** How a task ended up in the comment's lines (from this install's store). */
 const WORKING_STATUSES = new Set<TaskRow["status"]>(["claimed", "in_progress", "in_review"]);
@@ -278,10 +287,11 @@ export function withoutAgentMark(body: string): string {
 
 /**
  * The repository a project writes its status issue on, or null (a folder in any system's form,
- * no repository): the link read by the one rule (`repositoryOfLink`, U-115).
+ * no repository): the link read by the one rule (`repositoryOfLink`, U-115). A folder kept in step
+ * with GitHub (ADR 0135) has it as its second link: two people may work on it as well (ADR 0137).
  */
 export function statusRepoOf(project: Pick<ProjectRow, "repos">): RepoRef | null {
-  return repositoryOfLink(project.repos[0]);
+  return repositoryOfLink(project.repos[0]) ?? syncedRepositoryOf(project);
 }
 
 /**
@@ -400,6 +410,9 @@ export class StatusBoard implements StatusBoardPort {
   private readonly slots = new Map<string, Slot>();
   private readonly timers = new Map<string, () => void>();
   private closed = false;
+  /** ADR 0137: the looks at what is planned that go on, and what the last one found. */
+  private readonly looks = new Map<string, { again: boolean; done: Promise<void> }>();
+  private readonly plansSaid = new Map<string, string>();
   /** Quit's close is under way: a body rebuild is made at once, not after its interval. */
   private closing = false;
   private loginCache: { login: string; at: number } | null = null;
@@ -458,6 +471,50 @@ export class StatusBoard implements StatusBoardPort {
   }
 
   /**
+   * ADR 0137: tasks were planned, changed or cancelled: the other Forerunner is told what this
+   * one means to do before it starts. The first task with a file opens the issue.
+   */
+  tasksChanged(projectId: string): void {
+    const now = this.looks.get(projectId);
+    if (now) now.again = true;
+    if (now || this.closed) return;
+    const look = { again: false, done: Promise.resolve() };
+    this.looks.set(projectId, look);
+    look.done = (async () => {
+      do {
+        look.again = false;
+        await this.lookAtPlans(projectId);
+      } while (look.again && !this.closed);
+    })()
+      .catch((e: unknown) =>
+        logger.warn("planned tasks not read", { projectId, error: errorMessage(e) }),
+      )
+      .finally(() => this.looks.delete(projectId));
+  }
+
+  private async lookAtPlans(projectId: string): Promise<void> {
+    const project = await this.deps.store.project.get(projectId);
+    if (!project || project.status === "archived") return;
+    if (!statusRepoOf(project) || !statusIssuePolicy(project).on) return;
+    const { planned, done } = await this.facts(project, this.read(projectId));
+    const said = JSON.stringify([planned, done]);
+    const before = this.plansSaid.get(projectId);
+    if (before === said || (before === undefined && !planned.length)) return;
+    this.plansSaid.set(projectId, said);
+    this.schedule(projectId, { create: planned.length > 0, body: true, force: false });
+  }
+
+  /** ADR 0137: this install as the announcer of a task, for `linesFor`. */
+  announcerOf(projectId: string, taskId: string): Announcer {
+    return announcerIn(this.read(projectId), this.ownKey(projectId), taskId);
+  }
+
+  private ownKey(projectId: string): string {
+    const device = this.deps.writerId();
+    return device ? writerKeyOf(device, projectId) : "";
+  }
+
+  /**
    * A session ended: its Last session line, Working on now cleared; the body is rebuilt.
    * w8-github-feed (W8c-left-4): the Waiting for Claude line stays only when the session ended
    * waiting for its credential (`opts.claudeWait`); before, a wait that ended or was cancelled
@@ -472,7 +529,6 @@ export class StatusBoard implements StatusBoardPort {
     this.update(projectId, (s) => {
       s.working = {};
       s.headsUp = {};
-      s.announcedAt = {};
       s.claudeWait = opts.claudeWait ?? null;
       s.lastSession = {
         endedAt: last.endedAt,
@@ -527,6 +583,7 @@ export class StatusBoard implements StatusBoardPort {
   /** Waits until nothing is being written (tests, the daemon's close). */
   async settled(): Promise<void> {
     for (let i = 0; i < 20; i++) {
+      await Promise.all([...this.looks.values()].map((l) => l.done));
       const running = [...this.slots.values()].map((s) => s.running).filter(Boolean);
       if (!running.length) return;
       await Promise.allSettled(running);
@@ -715,6 +772,7 @@ export class StatusBoard implements StatusBoardPort {
       const writers: StoredStatusRead["writers"] = [];
       const announced: AnnouncedWork[] = [];
       const flags: { key: string; body: string }[] = [];
+      const done: MergedWork[] = [];
       if (issue) {
         const read = await host.listIssueComments(repo, issue.number);
         for (const c of read.comments)
@@ -741,7 +799,7 @@ export class StatusBoard implements StatusBoardPort {
             waitsForClaude: parsed.claude[0] ? cleanTitle(parsed.claude[0], 120) : null,
             commentId: c.id,
           });
-          for (const kind of ["working", "waiting", "paused"] as const)
+          for (const kind of ["working", "planned", "waiting", "paused"] as const)
             for (const l of parsed[kind]) {
               const line = parseAnnouncedLine(kind, l, c.author, c.updatedAt);
               if (line)
@@ -753,6 +811,10 @@ export class StatusBoard implements StatusBoardPort {
                   ...(yours(c.author) ? { yours: true } : {}),
                 });
             }
+          for (const l of parsed.done) {
+            const line = parseDoneLine(l, c.author, c.updatedAt);
+            if (line) done.push(line);
+          }
           if (flagged)
             flags.push({
               key: `comment:${c.id}@${c.updatedAt}`,
@@ -760,6 +822,9 @@ export class StatusBoard implements StatusBoardPort {
             });
         }
       }
+      const plans = announced.filter((l) => l.kind === "planned");
+      for (const [i, l] of (await this.stampedFirst(project, plans)).entries())
+        (plans[i] as AnnouncedWork).firstAt = l.seenAt;
       // W8-read-6: a paused line's handoff from its work-in-progress commit on GitHub, when its
       // writer pushed it (read at the session's start and before a plan; reused before a task).
       await this.withWipHandoffs(project, announced, last, flags, opts.wip === true);
@@ -768,14 +833,15 @@ export class StatusBoard implements StatusBoardPort {
       const open: AnnouncedWork[] = [];
       // w8h-github-work-rest (W8f-left-2): a merged pull request of this install's own login is
       // the person's other computer's (its author field and the token's login, as above).
-      const merged = (
-        await this.readMerged(project, repo, host, {
-          logins: new Set(writers.map((w) => w.login.toLowerCase())),
-          lines: open,
-          roleOf: role,
-          ownLogin: login,
-        })
-      ).map((m) => (m.login && yours(m.login) ? { ...m, yours: true } : m));
+      const pulls = await this.readMerged(project, repo, host, {
+        logins: new Set(writers.map((w) => w.login.toLowerCase())),
+        lines: open,
+        roleOf: role,
+        ownLogin: login,
+      });
+      const merged = [...pulls, ...done]
+        .map((m) => (m.login && yours(m.login) ? { ...m, yours: true } : m))
+        .sort((a, b) => b.mergedAt.localeCompare(a.mergedAt));
       for (const line of open) {
         const known = announced.find((a) => a.kind === "waiting" && a.number === line.number);
         if (known) known.url = line.url;
@@ -790,7 +856,7 @@ export class StatusBoard implements StatusBoardPort {
           announced.splice(i, 1);
       }
       for (const m of merged)
-        if (m.flagged)
+        if (m.flagged && m.number)
           flags.push({ key: `pr:${m.number}`, body: flaggedPullRequestUpdate(m.number) });
       const stored: StoredStatusRead = {
         at: this.deps.clock.nowIso(),
@@ -1085,7 +1151,7 @@ export class StatusBoard implements StatusBoardPort {
       const now = this.deps.clock.now();
       return (read.read?.announced ?? []).filter(
         (line) =>
-          line.kind === "working" &&
+          (line.kind === "working" || line.kind === "planned") &&
           isFresh(line, now) &&
           !(line.login.toLowerCase() === me && (line.writer ?? "") === myKey) &&
           files.every((f) => line.files.some((g) => pathsOverlap(f, g))),
@@ -1151,7 +1217,8 @@ export class StatusBoard implements StatusBoardPort {
         const carries = (r: { at: string; body: string }) => {
           const parsed = parseWriterComment(r.body);
           if (!parsed || (parsed.writer ?? "") !== (line.writer ?? "")) return false;
-          return parsed.working.some((text) => {
+          // Planned, then started: one announcement (ADR 0137).
+          return [...parsed.planned, ...parsed.working].some((text) => {
             const l = parseAnnouncedLine("working", text, line.login, r.at);
             return (
               !!l &&
@@ -1496,7 +1563,29 @@ export class StatusBoard implements StatusBoardPort {
         noProgress: kept?.noProgress === true || (!handoff?.stopped && !handoff?.leftToDo.length),
       });
     }
-    return { working, waiting, paused };
+    // ADR 0137: what is planned here, less what the other one has announced before it.
+    const now = this.deps.clock.now();
+    const theirs = s.lastRead?.announced ?? [];
+    const own = this.ownKey(project.id);
+    const planned = tasks
+      .filter((t) => t.status === "ready" && t.specialist !== "person" && !waitingIds.has(t.id))
+      .map((t) => ({ id: t.id, title: t.title, files: filesOf(t) }))
+      .filter((t) => {
+        const lines = linesFor(theirs, announcerIn(s, own, t.id));
+        return t.files.length && matchAnnounced(t.files, lines, now, t.title)?.kind !== "all";
+      })
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .slice(0, LINES);
+    // Work of a folder kept in step goes to GitHub with no pull request that would name it.
+    const done = syncedRepositoryOf(project)
+      ? tasks
+          .filter((t) => t.status === "done" && t.folder_work === "in" && !t.taken_out_by)
+          .filter((t) => now - Date.parse(t.updated_at) < DONE_SHOWN_MS)
+          .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+          .slice(0, LINES)
+          .map((t) => ({ title: t.title, files: filesOf(t), at: t.updated_at }))
+      : [];
+    return { working, waiting, paused, planned, done };
   }
 
   /** The comment as this writer would send it now (null: no login known yet). */
@@ -1517,6 +1606,8 @@ export class StatusBoard implements StatusBoardPort {
       working: f.working,
       waiting: f.waiting,
       paused: f.paused,
+      planned: f.planned,
+      done: f.done,
       claudeWait: s.claudeWait,
       headsUp: Object.entries(s.headsUp)
         .filter(([id]) => s.working[id])
@@ -1664,6 +1755,7 @@ export class StatusBoard implements StatusBoardPort {
         login,
         placeRepo: repoName,
       });
+      await this.stampOwn(project, comment.updatedAt ?? null);
       if (want.body)
         await this.maybeBody(project, repo, host, writer, this.read(projectId), want.now);
       // While a task runs its lines are written again every 30 minutes (the decision's "every
@@ -1716,6 +1808,19 @@ export class StatusBoard implements StatusBoardPort {
         error: errorMessage(e),
       });
     }
+  }
+
+  /** ADR 0137: since when GitHub shows each task this comment announces now. */
+  private async stampOwn(project: ProjectRow, at: string | null): Promise<void> {
+    if (!at) return;
+    const s = this.read(project.id);
+    const shown = [
+      ...(await this.facts(project, s)).planned.map((p) => p.id),
+      ...Object.keys(s.working),
+    ];
+    this.update(project.id, (st) => {
+      st.announcedAt = Object.fromEntries(shown.map((id) => [id, st.announcedAt[id] ?? at]));
+    });
   }
 
   /**
@@ -2112,6 +2217,10 @@ function contentOf(text: string): string {
     .split("\n")
     .filter((_l, i) => i !== 1)
     .join("\n");
+}
+
+function announcerIn(s: StatusBoardState, writer: string, taskId: string): Announcer {
+  return { login: s.login ?? "", writer, at: s.announcedAt[taskId] };
 }
 
 /** The files a task names (its title, outcome and criteria), as Working on now lists them. */

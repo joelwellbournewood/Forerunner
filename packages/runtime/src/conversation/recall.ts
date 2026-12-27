@@ -1262,8 +1262,10 @@ async function statusHits(
     const read = await c.deps.githubStatus?.(p.id).catch(() => null);
     if (!read) continue;
     for (const [i, l] of read.announced.entries()) {
-      const what =
-        l.kind === "working" ? "works on" : l.kind === "waiting" ? "waits to merge" : "paused";
+      const what = {
+        ...{ working: "works on", planned: "plans" },
+        ...{ waiting: "waits to merge", paused: "paused" },
+      }[l.kind];
       const body = `${ForerunnerOfLine(l)} ${what} "${l.title}"${l.files.length ? ` (files ${l.files.join(", ")})` : ""}${l.done ? `; done: ${l.done}` : ""}${l.left?.length ? `; left: ${l.left.join("; ")}` : ""}.`;
       out.push({
         kind: "status",
@@ -1284,10 +1286,10 @@ async function statusHits(
       // and time); before, only the search line's day said it, so "when was it merged?" had no
       // time to answer with. Never its later edit (updated_at).
       const when = timeWords(m.mergedAt, c.deps.timeZone, c.today);
-      const body = `${m.login ? ForerunnerOfLine({ login: m.login, yours: m.yours }) : "Another Forerunner"} merged pull request #${m.number} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}${when ? ` on ${when}` : ""}.`;
+      const body = `${m.login ? ForerunnerOfLine({ login: m.login, yours: m.yours }) : "Another Forerunner"} ${m.number ? `merged pull request #${m.number}` : "finished"} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}${when ? ` on ${when}` : ""}.`;
       out.push({
         kind: "status",
-        key: `status:${p.id}:m${m.number}`,
+        key: `status:${p.id}:m${m.number || m.title}`,
         at: m.mergedAt,
         projectId: p.id,
         projectName: p.name,

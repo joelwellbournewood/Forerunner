@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fromPosix, join, linkOnTheWay, normalizeNewlines } from "@forerunner/platform";
 
@@ -64,6 +65,17 @@ export function parseInstallMarker(text: string): InstallMarker | null {
     project: o.project,
     name: typeof o.name === "string" ? o.name : "",
   };
+}
+
+/** The marker's text under `dir`, or null; never through a link. */
+export function markerIn(dir: string): string | null {
+  const abs = join(dir, fromPosix(INSTALL_MARKER_FILE));
+  if (linkOnTheWay(dir, abs) !== null) return null;
+  try {
+    return readFileSync(abs, "utf8");
+  } catch {
+    return null;
+  }
 }
 
 /**

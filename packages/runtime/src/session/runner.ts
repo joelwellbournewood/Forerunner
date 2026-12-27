@@ -111,10 +111,12 @@ import { isCodeChange } from "../loop/project-checks.ts";
 import type { StatusBoardPort, StatusRead } from "../loop/status-board.ts";
 import {
   type AnnouncedWork,
+  type Announcer,
   announcedFirstLine,
   briefGitHubSections,
   headsUpLine,
   leftToLine,
+  linesFor,
   type MergedWork,
   matchAnnounced,
   needsFilesOf,
@@ -907,6 +909,8 @@ export interface GitHubStatusPort {
    * only the reason 'Redo asked by you' says it.
    */
   redoneTasks?(projectId: string): ReadonlySet<string>;
+  /** ADR 0137: since when this install announces the task (what was planned first counts). */
+  announcerOf?(projectId: string, taskId: string): Announcer;
   /** W8-read-7: announce a claimed task now; the other writer's earlier line, or null. */
   announceFirst(
     project: ProjectRow,
@@ -3816,7 +3820,10 @@ export class SessionRunner {
                   : [];
                 const match = matchAnnounced(
                   files,
-                  githubRead?.read?.announced ?? [],
+                  linesFor(
+                    githubRead?.read?.announced ?? [],
+                    this.deps.githubStatus.announcerOf?.(project.id, item.taskId),
+                  ),
                   clock.now(),
                   item.title,
                 );

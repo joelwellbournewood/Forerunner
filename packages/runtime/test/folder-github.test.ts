@@ -369,7 +369,9 @@ describe("a project's folder and its GitHub repository, brought in step (ADR 013
     await w.host.createRepo({ name: "other", private: true, cloneUrl: other });
     await w.store.project.patch(w.project.id, { repos: [w.folder, "ada/other"] });
     expect(await w.round()).toMatchObject({ state: "in_step" });
-    expect(await git(w.root, "--git-dir", other, "ls-tree", "--name-only", "main")).toBe("a.txt");
+    expect(await git(w.root, "--git-dir", other, "ls-tree", "--name-only", "main")).toBe(
+      ".forerunner\na.txt",
+    );
     expect(read(w.folder)).toEqual({ "a.txt": "a\n" });
   });
 
@@ -451,6 +453,27 @@ describe("a project's folder and its GitHub repository, brought in step (ADR 013
     expect((await w.told()).at(-1)).toBe(
       'Put "Add a menu" (menu.txt) in pull request #1 on GitHub.',
     );
+  });
+
+  it("the project's name goes with it for another person, once, and not before a public yes", async () => {
+    const marker = (w: { folder: string }) => join(w.folder, ".forerunner", "project.json");
+    const w = await world({ github: { "a.txt": "a\n" } });
+    await w.round();
+    await w.round();
+    expect(JSON.parse(readFileSync(marker(w), "utf8"))).toMatchObject({ project: w.project.id });
+    const there = () => git(w.root, "--git-dir", w.url, "ls-tree", "-r", "--name-only", "main");
+    expect(await there()).toContain(".forerunner/project.json");
+    // It is no news for the person, and stays away when they remove it.
+    expect((await w.told()).join()).not.toContain(".forerunner");
+    rmSync(marker(w));
+    await w.round();
+    await w.round();
+    expect(existsSync(marker(w))).toBe(false);
+    expect(await there()).not.toContain(".forerunner");
+
+    const v = await world({ github: { "a.txt": "a\n" }, isPublic: true });
+    await v.round();
+    expect(existsSync(marker(v))).toBe(false);
   });
 
   it("asks before the first file goes where everyone can read it, whenever that is", async () => {

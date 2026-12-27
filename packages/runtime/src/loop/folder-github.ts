@@ -24,6 +24,8 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { githubLimitOf, limitClause } from "../github-limit-words.ts";
+import { INSTALL_MARKER_FILE, writeInstallMarker } from "../sources/marker.ts";
+import { tookOverOf } from "../sources/repository-words.ts";
 import { answerWord } from "../wiring/request-answers.ts";
 import { isKeyFile } from "./folder-read.ts";
 import {
@@ -100,6 +102,8 @@ interface Kept {
     /** Somebody else's changes are in it too. */
     others?: boolean;
   } | null;
+  /** ADR 0137: the project's marker was put into the folder; one the person removes stays away. */
+  marked?: boolean;
   /** GitHub refused a direct commit once: the changes go through a pull request. */
   onlyPulls?: boolean;
   /** Tasks whose accepted work is on GitHub. */
@@ -323,6 +327,7 @@ export class FolderGitHub {
         url: info.cloneUrl,
         branch: info.defaultBranch,
         viaPullRequest: byPull,
+        notCounted: [INSTALL_MARKER_FILE],
         notAccepted: tasks
           .filter((t) => t.folder_work === "in" && t.status !== "done")
           .map((t) => t.id),
@@ -337,7 +342,8 @@ export class FolderGitHub {
           return (await this.factsOf(ref)).info.private;
         },
         pull: () => this.pullState(info, kept),
-        message: (files: readonly string[]) => inStepCommitMessage({ ...told, files }),
+        message: (files: readonly string[]) =>
+          inStepCommitMessage({ ...told, files: theirs(files) }),
       };
       const first = !wasInStep && !kept.approved;
       const open = !info.private && !kept.openTo;
@@ -382,7 +388,7 @@ export class FolderGitHub {
         return;
       }
       if (r.result === "done") Object.assign(kept, { approved: true, remade: false });
-      await this.take(project, info, kept, r, { work, told, tasks, ends, stop });
+      await this.take(project, info, kept, r, { work, told, tasks, byPull, ends, stop });
     });
     kept.paused = done === null ? TASK_AT_WORK : null;
     if (done === null || !(await still())) return;
@@ -400,6 +406,7 @@ export class FolderGitHub {
       work: FolderInStep;
       told: Told;
       tasks: readonly TaskRow[];
+      byPull: boolean;
       ends: (() => Promise<void>)[];
       stop: (reason: string, state?: InStepState) => void;
     },
@@ -415,7 +422,7 @@ export class FolderGitHub {
       return stop(`${info.fullName} was made anew on GitHub. Nothing in your folder was changed.`);
     }
     if (r.result === "many_gone") {
-      const words = goneCard(r.side, r.files.length, r.of, info.fullName);
+      const words = goneCard(r.side, theirs(r.files).length, r.of, info.fullName);
       const about = { side: r.side, gone: r.files.length };
       kept.goneAsked = { side: r.side, files: r.files };
       ends.push(() => this.ask(project, IN_STEP_GONE_KEY, words, GONE_OPTIONS, about));
@@ -436,6 +443,10 @@ export class FolderGitHub {
         `The branch "${info.defaultBranch}" is not on GitHub any more. Nothing in your folder was changed.`,
       );
     }
+    // Another person's Forerunner finds the project by it. Only now: GitHub's own came down first.
+    // No pull request is opened for it alone.
+    // Its name says which project this is: where everyone can read it, only after the person's yes.
+    if ((!c.byPull || r.up.length) && (info.private || kept.openTo)) await this.mark(project, kept);
     // In a pull request the files are not removed there yet: the answer holds until they are.
     if (!r.pull) kept.gone = null;
     kept.goneAsked = null;
@@ -448,7 +459,9 @@ export class FolderGitHub {
     const lines = new Map<string, string[]>();
     for (const x of r.conflicts.slice(0, 20)) lines.set(x.file, await c.work.difference(x));
     // Pushed, or an earlier round pushed it and the pull request could not be opened then.
-    const opens = r.pull && r.commit !== null && (r.pushed || !kept.pull);
+    // The marker alone waits for the person's next change: no pull request is opened for it.
+    const some = r.up.some((f) => f !== INSTALL_MARKER_FILE);
+    const opens = r.pull && some && r.commit !== null && (r.pushed || !kept.pull);
     if (opens) {
       const made = { commit: r.commit as string, others: r.others };
       ends.push(() => this.openPull(info, kept, made, c.told, r.up));
@@ -461,13 +474,26 @@ export class FolderGitHub {
       await this.withdraw(project.id, [IN_STEP_FIRST_KEY, IN_STEP_GONE_KEY]);
       await this.askConflicts(project, info.fullName, r.conflicts, lines);
     });
-    if (!r.up.length && kept.pull) ends.push(() => this.dropPull(info, kept));
-    const up = r.pushed || opens ? r.up : [];
-    if (up.length || r.down.length) {
+    if (!some && kept.pull) ends.push(() => this.dropPull(info, kept));
+    const [up, down] = [r.pushed || opens ? r.up : [], r.down].map((files) =>
+      files.filter((f) => f !== INSTALL_MARKER_FILE),
+    ) as [string[], string[]];
+    if (up.length || down.length) {
       const gone = new Set(r.removed);
-      const went = { up, down: r.down, gone: [...up, ...r.down].filter((f) => gone.has(f)) };
+      const went = { up, down, gone: [...up, ...down].filter((f) => gone.has(f)) };
       ends.push(() => this.tell(project, went, c.told, r.pull ? () => kept.pull : null));
     }
+  }
+
+  /** `.forerunner/project.json` in the folder: which project the repository is (ADR 0137). */
+  private async mark(project: ProjectRow, kept: Kept): Promise<void> {
+    const took = tookOverOf(project)?.projects ?? [];
+    if (kept.marked && !took.length) return;
+    const dir = projectFolderOf(this.deps.projectsRoot, project);
+    const said = { project: project.id, name: project.name };
+    const put = await writeInstallMarker(dir, said, { replace: took });
+    kept.marked = put.status !== "other_project" && put.status !== "linked";
+    if (put.status === "created" || put.status === "replaced") this.soon(project.id);
   }
 
   // --- the pull request, where the default branch takes no direct commit -------------------
@@ -480,8 +506,10 @@ export class FolderGitHub {
     files: readonly string[],
   ): Promise<void> {
     const { host } = this.deps;
-    const [title = "", ...rest] = inStepCommitMessage({ ...told, files }).split("\n");
-    const body = [...rest, `Changes from the project's folder: ${filesNamed(files, 20)}.`]
+    const [title = "", ...rest] = inStepCommitMessage({ ...told, files: theirs(files) }).split(
+      "\n",
+    );
+    const body = [...rest, `Changes from the project's folder: ${filesNamed(theirs(files), 20)}.`]
       .join("\n")
       .trim();
     const open = (await host.listPullRequests(info, { state: "open", head: IN_STEP_BRANCH }))[0];
@@ -882,6 +910,12 @@ interface RoundOptions {
   forTask?: string;
   goAhead?: boolean;
   askAgain?: boolean;
+}
+
+/** The files without the project's own marker, unless it is the only one. */
+function theirs(files: readonly string[]): readonly string[] {
+  const rest = files.filter((f) => f !== INSTALL_MARKER_FILE);
+  return rest.length ? rest : files;
 }
 
 /** What a round carried; `gone`: of these files, the ones it removed. */

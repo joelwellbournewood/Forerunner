@@ -6,6 +6,7 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import {
+  doneThereWords,
   OTHER_COMPUTER,
   sameWorkMergedLine,
   sameWorkWaitsLine,
@@ -616,8 +617,8 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
         kind: "ready",
         text: fitStatus(
           logins.length === 1 && prs.length === 1
-            ? `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done in ${logins[0] ? `${logins[0]}'s` : "another Forerunner's"} merged pull request #${prs[0]}: mark ${one ? "it" : "them"} done`
-            : `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done in merged pull requests: mark ${one ? "it" : "them"} done`,
+            ? `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done ${doneThereWords({ ...(why[0] as HeldByOther), number: prs[0] ?? 0 })}: mark ${one ? "it" : "them"} done`
+            : `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done ${prs.every(Boolean) ? "in merged pull requests" : "on another computer"}: mark ${one ? "it" : "them"} done`,
         ),
         action: null,
       };

@@ -2296,7 +2296,7 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
       ANNOUNCED_BRIEF_RULE,
     ]);
     expect(ANNOUNCED_BRIEF_RULE).toBe(
-      "Leave work another Forerunner says it works on, or paused, to it; a line marked not seen since blocks nothing; a line that waits for Merge holds no files, so a task that shares them goes on, with care for them.",
+      "Leave work another Forerunner says it works on, planned, or paused, to it; a line marked not seen since blocks nothing; a line that waits for Merge holds no files, so a task that shares them goes on, with care for them.",
     );
     expect(brief[2]).toContain(
       `- ada's Forerunner: "Write the about page in index.html" (files index.html; waits for Merge; holds no files)`,

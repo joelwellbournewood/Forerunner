@@ -70,7 +70,7 @@ describe("w8h-github-work-rest, wave 8: a task whose same work the other's merge
       const mark = within(row).getByTestId("action-mark_done");
       expect(mark).toHaveTextContent("Mark done");
       expect(mark.getAttribute("title")).toBe(
-        "Closes it as done: the merged pull request did this work, so nothing runs.",
+        "Closes it as done: the other Forerunner did this work, so nothing runs.",
       );
       await user.click(within(row).getByTestId("task-title"));
       const drawer = await screen.findByTestId("task-drawer");
@@ -86,7 +86,7 @@ describe("w8h-github-work-rest, wave 8: a task whose same work the other's merge
       await user.click(within(actions).getByTestId("drawer-action-mark_done"));
       const dialog = await screen.findByTestId("action-dialog");
       expect(within(dialog).getByTestId("action-explain")).toHaveTextContent(
-        "Closes it as done: the merged pull request did this work, so nothing runs.",
+        "Closes it as done: the other Forerunner did this work, so nothing runs.",
       );
       // Nothing runs, so no brief takes a note.
       expect(within(dialog).queryByTestId("action-note")).toBeNull();

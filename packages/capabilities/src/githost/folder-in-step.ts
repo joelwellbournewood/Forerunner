@@ -91,6 +91,8 @@ export interface InStepRequest {
   answers?: readonly InStepAnswer[];
   /** The person's answer to `many_gone`: remove the files on the other side too, or put them back. */
   manyGone?: InStepGoneAnswer;
+  /** Files the person did not make: not among the ones `many_gone` counts. */
+  notCounted?: readonly string[];
   /** What the commit on GitHub says. */
   message: (files: readonly string[]) => string;
   /** Only say what it would do. */
@@ -705,7 +707,10 @@ export class FolderInStep extends FolderWork {
         gone?.choice === "remove" && gone.side === side && goneFiles.has(p);
       const open = files.filter((p) => !said(p));
       if (open.length > 10 && open.length * 2 > was.size - (files.length - open.length))
-        return { result: "many_gone", side, files, of: was.size };
+        return {
+          ...{ result: "many_gone", side, files },
+          of: was.size - (req.notCounted ?? []).filter((p) => was.has(p)).length,
+        };
     }
 
     const done = {
