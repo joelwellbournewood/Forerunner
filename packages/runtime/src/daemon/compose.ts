@@ -9127,9 +9127,14 @@ class DaemonHooks extends GatedEnforcementHooks {
   }
 
   /** A step that failed has ended too: what changes from now on is not its work. */
-  override async toolCallFailed(ctx: RunContext, tool: ToolSpec, input: unknown): Promise<void> {
+  override async toolCallFailed(
+    ctx: RunContext,
+    tool: ToolSpec,
+    input: unknown,
+    error?: string,
+  ): Promise<void> {
     await this.stepEnded(ctx, tool, input);
-    await super.toolCallFailed(ctx, tool, input);
+    await super.toolCallFailed(ctx, tool, input, error);
   }
 
   private async stepEnded(ctx: RunContext, tool: ToolSpec, input: unknown): Promise<void> {

@@ -133,7 +133,7 @@ describe("the commands a task's runs ran are on record for its review and its ne
     ] as const)
       await w.store.auditLog.append({
         run_id: id,
-        tool: input.includes("argv") ? "run_command" : "Bash",
+        tool: input.includes("argv") ? "run_command" : "cc:Bash",
         allowed: true,
         input_summary: input,
         result_summary: result,
@@ -141,6 +141,45 @@ describe("the commands a task's runs ran are on record for its review and its ne
     expect(await ranCommands(w.store, [id])).toEqual([
       { command: "npm test", ended: "exit 0", output: "3 passed\nok", times: 1 },
       { command: "python3 -c print(1)…(475 chars)", ended: "exit 0", output: "1", times: 1 },
+    ]);
+    await w.close();
+  });
+
+  it("a check that failed with Claude Code's own Bash is on record too, so the review sees it failed after it had passed (W7)", async () => {
+    const w = await loopWorld({});
+    const task = await w.addTask("Check every page");
+    const runId = await pausedRun(w, task.id, "Half done.");
+    const h = harness();
+    const ctx = {
+      token: issue(h, { runId, allowedTools: ["cc:Bash"] }),
+      budget: budget(),
+    } as never;
+    const bash = { name: "cc:Bash" } as ToolSpec;
+    const input = { command: "npm test" };
+    await h.hooks.afterToolCall(ctx, bash, input, {
+      content: '{"stdout":"3 passed","stderr":"","interrupted":false}',
+    });
+    await h.hooks.toolCallFailed(ctx, bash, input, "Exit code 1\n1 failed: about.html");
+    // Another tool's failure is no command, and one with no text says nothing.
+    await h.hooks.toolCallFailed(ctx, { name: "cc:Edit" } as ToolSpec, input, "not found");
+    await h.hooks.toolCallFailed(ctx, bash, input);
+    expect(h.audit.entries).toHaveLength(2);
+    for (const e of h.audit.entries)
+      await w.store.auditLog.append({
+        run_id: runId,
+        tool: e.tool,
+        allowed: e.allowed,
+        input_summary: e.inputSummary,
+        result_summary: e.resultSummary,
+      } as never);
+    expect(await ranCommands(w.store, [runId])).toEqual([
+      {
+        command: "npm test",
+        ended: "exit 1",
+        output: "1 failed: about.html",
+        times: 2,
+        first: { ended: "exit 0", output: "3 passed" },
+      },
     ]);
     await w.close();
   });
