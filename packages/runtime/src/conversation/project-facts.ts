@@ -27,6 +27,8 @@ import {
   mergeModeOf,
   throughNumberOf,
 } from "../loop/merge-mode.ts";
+import { type AtWork, foldAtWork } from "../session/at-work.ts";
+import { plannedTogether, sideBySideOf, sideBySideWords } from "../session/beside.ts";
 import type { IntakeState } from "../session/intake.ts";
 import { usdWords } from "../session/money-words.ts";
 import { elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
@@ -588,7 +590,20 @@ export async function tasksBlock(
       : ""
   })`;
   const more = ordered.length > max ? [`(and ${ordered.length - max} more not listed)`] : [];
-  return [head, ...lines, ...more].join("\n");
+  // ADR 0136: which of the waiting tasks the app will run at the same time.
+  const project = await store.project.get(projectId);
+  const atOnce = sideBySideOf(project?.settings);
+  const together = plannedTogether(
+    ordered.filter((t) => t.status === "ready" || t.status === "draft"),
+    atOnce,
+  )
+    .filter((ids) => ids.length > 1)
+    .slice(0, 10)
+    .map((ids) => ids.map((id) => quote(byId.get(id)?.title ?? "")).join(" and "));
+  const beside = together.length
+    ? [`Planned to run at the same time (${sideBySideWords(atOnce)}): ${together.join("; ")}.`]
+    : [];
+  return [head, ...lines, ...more, ...beside].join("\n");
 }
 
 function outcomeOf(project: ProjectRow): {
@@ -745,19 +760,15 @@ export async function workingNowBlock(
       Math.max(0, (await store.event.latestSeq(s.id)) - 400),
       400,
     );
-    const last = events
-      .filter((e) => e.type === "task.started" || e.type === "task.finished")
-      .at(-1);
-    const p = (last?.payload ?? {}) as { title?: unknown; specialist?: unknown };
+    const atWork = events.reduce(foldAtWork, [] as readonly AtWork[]);
     const started = Date.parse(s.started_at ?? s.created_at);
     const minutes = Number.isFinite(started)
       ? Math.max(0, Math.round((now - started) / 60_000))
       : null;
     const where = project ? ` on ${project.name}` : "";
-    const task =
-      last?.type === "task.started" && typeof p.title === "string"
-        ? `: ${quote(p.title)}${typeof p.specialist === "string" ? ` (the ${p.specialist})` : ""}`
-        : ": between tasks";
+    const task = atWork.length
+      ? `: ${atWork.map((t) => `${quote(t.title)}${t.specialist ? ` (the ${t.specialist})` : ""}`).join(" and, at the same time, ")}`
+      : ": between tasks";
     const spent = usdWords(s.spent_usd_micro);
     const seen = here
       ? await elsewhereOf(store, s, { deviceId: here.deviceId, nowMs: now }).catch(() => null)

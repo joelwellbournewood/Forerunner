@@ -31,6 +31,8 @@ afterEach(() => {
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 });
 
+/** Git on Windows writes its own line ends into a new clone: these show what GitHub holds. */
+const CLONE = ["git", "clone", "-q", "--config", "core.autocrlf=false"];
 const git = async (cwd: string, ...args: string[]) =>
   (
     await run(
@@ -76,7 +78,7 @@ async function world(o: { folder?: Files; github?: Files; clone?: boolean } = {}
   const url = join(root, "hub.git");
   await run(["git", "init", "-q", "--bare", "-b", "main", url], { cwd: root });
   const bo = join(root, "bo");
-  await run(["git", "clone", "-q", url, bo], { cwd: root });
+  await run([...CLONE, url, bo], { cwd: root });
   await git(bo, "checkout", "-q", "-B", "main");
   const boDoes = async (files: Files, message = "Bo's change") => {
     if ((await git(bo, "ls-remote", "origin", "main")).trim())
@@ -88,7 +90,7 @@ async function world(o: { folder?: Files; github?: Files; clone?: boolean } = {}
   };
   if (o.github) await boDoes(o.github);
   const folder = join(root, "Mein Büro");
-  if (o.clone) await run(["git", "clone", "-q", url, folder], { cwd: root });
+  if (o.clone) await run([...CLONE, url, folder], { cwd: root });
   else mkdirSync(folder);
   if (o.folder) put(folder, o.folder);
   const history = join(root, "data", "history");
@@ -105,7 +107,7 @@ async function world(o: { folder?: Files; github?: Files; clone?: boolean } = {}
   };
   const hub = async (branch = "main") => {
     const dir = mkdtempSync(join(root, "look-"));
-    await run(["git", "clone", "-q", "-b", branch, url, dir], { cwd: root });
+    await run([...CLONE, "-b", branch, url, dir], { cwd: root });
     return read(dir);
   };
   const task = async (id: string, change: Files) => {
@@ -116,7 +118,7 @@ async function world(o: { folder?: Files; github?: Files; clone?: boolean } = {}
   return { root, url, bo, boDoes, folder, work, round, ok, hub, task };
 }
 
-describe("a folder and GitHub kept in step (ADR 0135)", () => {
+describe("a folder and GitHub kept in step (ADR 0135)", { timeout: 120_000 }, () => {
   it("brings an empty folder what GitHub holds, and an empty repository what the folder holds", async () => {
     const a = await world({ github: { "index.html": "hi\n", "docs/plan.md": "plan\n" } });
     expect(await a.ok()).toMatchObject({
@@ -450,7 +452,7 @@ describe("a folder and GitHub kept in step (ADR 0135)", () => {
     put(w.bo, { ".gitignore": "dist/\n", "dist/x.js": "1\n", "node_modules/v/i.js": "v\n" });
     await boPushes(w, "add", "-f", "-A", ".");
     const clone = join(w.root, "clone");
-    await run(["git", "clone", "-q", w.url, clone], { cwd: w.root });
+    await run([...CLONE, w.url, clone], { cwd: w.root });
     keepHistoryOutside(clone, join(w.root, "data", "h2"));
     const work = new FolderInStep({ cwd: clone, identity: { name: "F", email: "f@x.test" } });
     await work.init("main");

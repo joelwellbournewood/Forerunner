@@ -888,6 +888,9 @@ back until an agent has read it. Words the chat's model wrote are kept as the ag
   read-back in chat asks `previewWork` (read-only). No move's ask or sentence promises a session
   any more ("A session will pick it up" is gone). Their four definitions say "it joins the
   running session if it fits, else waits for the person's next Start".
+- **`side_by_side`** (`SETTING_SPECS`, [ADR 0136](../decisions/0136-agents-side-by-side.md)): per project, 1 to 3, label "Agents at once",
+  risk low, 2 when not set. `task.create` and a part of `task.split` take `files`, cleaned by `expectedFiles`; the first part of a split
+  takes its own, and Undo puts the task's back.
 - **`start_by_itself`** (`SETTING_SPECS`; `credential_policy` of a later area goes after it): per project, a boolean, label "when work is ready", risk medium
   (turning it on asks a yes; `narrows` is `to !== true`, `narrowingActsAtOnce`), `personOnly` (an
   agent actor is refused: "Only you can change when work is ready for X."), display "Start a

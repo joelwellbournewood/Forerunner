@@ -5,6 +5,7 @@ import { SIGNOFF_SPECIALISTS } from "../loop/verification.ts";
 import { DEFAULT_TASK_PRIORITY, PRIORITY_VALUES, TaskPrioritySchema } from "../priority.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { plannedSkills, skillsSeenFor } from "../skills/plan.ts";
+import { expectedFiles } from "./beside.ts";
 import { FULL_REVIEW_TIER } from "./sandbox-gate.ts";
 
 /**
@@ -135,6 +136,8 @@ export const PlanTask = z.object({
   priority: TaskPrioritySchema.default(DEFAULT_TASK_PRIORITY),
   /** Keys of plan tasks, or ids of the project's existing tasks. */
   dependsOn: z.array(z.string().min(1)).max(50).default([]),
+  /** The files and folders it is expected to change (ADR 0136); left out, it runs alone. */
+  files: z.array(z.string()).max(200).transform(expectedFiles).nullable().optional(),
   budgetUsdMicro: z.number().int().nonnegative().default(0),
   specialist: z.string().min(1).max(80).optional(),
   status: z.enum(["draft", "ready"]).default("ready"),
@@ -215,6 +218,8 @@ export interface ShapedTask {
   status: "draft" | "ready";
   /** SK-26: the skills the plan named for the task; null for every skill on for its specialist. */
   skills: string[] | null;
+  /** The files and folders it is expected to change; null when the plan did not say. */
+  files: string[] | null;
 }
 
 export interface ShapedMilestone {
@@ -298,6 +303,7 @@ function shapeRows(
     specialist: t.specialist ? canonicalSpecialistName(t.specialist) : null,
     status: t.status,
     skills: t.skills ? [...new Set(t.skills)] : null,
+    files: t.files?.length ? t.files : null,
   });
   if (!project.small_project_mode) {
     return {
@@ -657,6 +663,7 @@ export async function applyProjectPlan(
         actual_cost_usd_micro: 0,
         attempt: 0,
         specialist: task.specialist,
+        files: task.files,
         skills,
         // F20: what the plan saw for the specialist when it named the list and left out (what
         // the planner was shown, else what is on now), so a skill added for it later joins its

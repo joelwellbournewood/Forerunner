@@ -11,6 +11,7 @@ import {
   sameWorkWaitsLine,
   waitsForMergeLine,
 } from "../loop/status-board-words.ts";
+import { atWorkNow } from "../session/at-work.ts";
 import { waitHeadWords } from "../session/credential-wait.ts";
 import {
   GITHUB_WAIT_REASON,
@@ -1069,16 +1070,12 @@ export async function workingOn(
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   if (!s) return null;
   const agentName = (await store.agent.get(s.agent_id))?.name ?? null;
-  // d1109-run-visible (D8-1): the newest task.started or task.finished only, as the run
-  // indicator reads a session's log (before: the session's whole event list, per project card).
-  const [last] = await store.event.ofTypes(s.id, ["task.started", "task.finished"], { limit: 1 });
-  const payload = (last?.payload ?? {}) as { title?: unknown; taskId?: unknown };
-  const running = last?.type === "task.started";
+  const [running] = await atWorkNow((types, limit) => store.event.ofTypes(s.id, types, { limit }));
   return {
     sessionId: s.id,
     agentName,
-    taskId: running && typeof payload.taskId === "string" ? payload.taskId : null,
-    taskTitle: running && typeof payload.title === "string" ? payload.title : null,
+    taskId: running?.taskId ?? null,
+    taskTitle: running?.title ?? null,
     since: s.started_at ?? s.created_at,
   };
 }

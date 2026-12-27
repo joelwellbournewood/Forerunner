@@ -25,10 +25,13 @@ import {
   linkOnTheWay,
   resolve,
   safeSegment,
+  toPosix,
 } from "@forerunner/platform";
 import { GitOps, HISTORY_MAX_FILE_BYTES, type StoredFile } from "./git.ts";
 import {
   acceptedRef,
+  BESIDE_REFS,
+  besideRef,
   DID_REFS,
   didAsideRefs,
   didRefs,
@@ -153,6 +156,8 @@ export interface RunChanges {
   shared: string[];
   /** Files the run changed that nothing holds a copy of (too big, or ignored). */
   uncovered: string[];
+  /** What git leaves out and was not there before the run: a build's folder, a cache. */
+  made: string[];
 }
 
 /** The last line of a run's commit: what its tree cannot say. */
@@ -163,6 +168,18 @@ interface DidNote {
   stays?: string[];
 }
 const NOTE = "Forerunner: ";
+
+/** Of a run that worked in a copy of the folder (ADR 0136), as `besideRef` keeps it. */
+interface BesideNote {
+  /** Its snapshot; a later run of the task has another one, and saw everything. */
+  at: string;
+  /** The runs whose work came into the folder meanwhile: this one did not build on them. */
+  unseen: string[];
+  /** Files it made too, as they already were in the folder: they are its work as well. */
+  too: string[];
+}
+/** In a copy's history: the runs whose work it had. */
+const HAD = "forerunner-had";
 
 /** A file's bytes and its git mode. */
 export interface Held {
@@ -179,6 +196,10 @@ const sameStored = (a: StoredFile | null | undefined, b: StoredFile | null | und
 /** The name git gives these bytes when nothing converts them. */
 const nameOf = (bytes: Buffer): string =>
   createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+
+/** `changes` that remove work, but for a file another task made as well. */
+const leaving = (changes: readonly FileChange[], too: ReadonlyMap<string, unknown>): FileChange[] =>
+  changes.map((c) => (!c.to && too.has(c.path) ? { ...c, mixed: true } : c));
 
 /** The runs going on now, by folder: one that is not here and left its mark was cut short. */
 const running = new Map<string, string>();
@@ -291,11 +312,11 @@ export class FolderWork extends GitOps {
     ).stdout.trim();
   }
 
-  private async noteOf(sha: string): Promise<DidNote> {
+  private async noteOf(sha: string): Promise<DidNote & Partial<BesideNote>> {
     const body = this.must(await this.git(["log", "-1", "--format=%B", sha]), "log").stdout;
     const line = body.split("\n").findLast((l) => l.startsWith(NOTE));
     try {
-      return line ? (JSON.parse(line.slice(NOTE.length)) as DidNote) : {};
+      return line ? JSON.parse(line.slice(NOTE.length)) : {};
     } catch {
       return {};
     }
@@ -554,6 +575,11 @@ export class FolderWork extends GitOps {
         others: by.files,
         shared: by.shared.map((s) => s.file).filter((f) => kept.parts.has(f)),
         uncovered: [...new Set([...by.unseen, ...(await this.bigSince(run.startedMs))])].sort(),
+        made: run.ignored
+          ? (await this.ignoredHere())
+              .filter((p) => !run.ignored?.has(p))
+              .map((p) => (p.endsWith("/") ? p.slice(0, -1) : p))
+          : [],
       };
     } finally {
       if (running.get(resolve(this.dir)) === run.taskId) running.delete(resolve(this.dir));
@@ -741,7 +767,10 @@ export class FolderWork extends GitOps {
           await stay(path, here, null);
           break;
         }
-        if (here ? c.to && (await this.is(path, here, c.to)) : !c.to) break;
+        // The task only made it executable (or no longer): the same bytes are not yet its work.
+        const mode = !!here && !!c.from && !!c.to && c.from.mode !== c.to.mode;
+        if (here ? c.to && (await this.is(path, here, c.to)) : !c.to)
+          if (!mode || here?.mode === c.to?.mode || process.platform === "win32") break;
         const asLeft = here ? !!c.from && (await this.is(path, here, c.from)) : !c.from;
         let next: Held | null = t;
         if (c.mixed || (!asLeft && !t)) {
@@ -946,6 +975,134 @@ export class FolderWork extends GitOps {
     return this.commitOf(await side((m) => m.now), was, message);
   }
 
+  // --- a run beside another one (ADR 0136) --------------------------------------------------
+
+  /** A history of its own for this copy of `folder`, which finds the folder's versions too. */
+  async startCopyOf(folder: FolderWork): Promise<void> {
+    const [mine, theirs] = [gitFolderOf(this.dir), gitFolderOf(folder.dir)];
+    await this.init("main");
+    mkdirSync(join(mine, "info"), { recursive: true });
+    for (const name of ["exclude", "attributes"])
+      if (existsSync(join(theirs, "info", name)))
+        copyFileSync(join(theirs, "info", name), join(mine, "info", name));
+    writeFileSync(
+      join(mine, "objects", "info", "alternates"),
+      `${toPosix(join(theirs, "objects"))}\n`,
+    );
+    const had = (await folder.refsUnder(DID_REFS)).map((r) => r.sha);
+    writeFileSync(join(mine, HAD), had.join("\n"));
+  }
+
+  /**
+   * What the newest run of `task` in `copy` did goes into this folder, all of it or nothing: where
+   * the person or another task changed the same lines since the copy was made, nothing is changed
+   * and `clash` names the files. It is kept as if the run had worked here.
+   */
+  async bringIn(
+    task: { id: string; title: string },
+    copy: FolderWork,
+    opts: { reviewed: boolean },
+  ): Promise<
+    { result: "in" | "clash"; files: string[] } | { result: "stuck"; file: string | null }
+  > {
+    const run = (await copy.runsOf(didRefs(task.id)))[0];
+    if (!run) return { result: "in", files: [] };
+    this.must(
+      await this.git(["fetch", "-q", "--no-tags", gitFolderOf(copy.dir), run.ref]),
+      "fetch",
+    );
+    const changes = await this.changeOf(run.sha);
+    const clash = (files: readonly string[]) => ({ result: "clash" as const, files: [...files] });
+    const looked = await this.move(changes, null, true);
+    if (looked.kept.length) return clash(looked.kept.map((k) => k.file));
+    const before = await this.tree();
+    const r = await this.tryMove(changes, null);
+    if ("stuck" in r) return { result: "stuck", file: r.stuck };
+    if (r.kept.length) {
+      this.undoMove();
+      return clash(r.kept.map((k) => k.file));
+    }
+    // It is here already: the app died after it came in, before the copy was removed.
+    const earlier = await this.runsOf(didRefs(task.id));
+    if (!r.moved.size && changes.length && earlier.length) {
+      await this.record([]);
+      return { result: "in", files: [] };
+    }
+    // Parent: the folder just before, a file `.gitignore` names included; tree: with the work.
+    const side = async (tree: string, pick: "was" | "now") => {
+      const files = new Map<string, StoredFile | null>();
+      for (const [path, m] of r.moved) {
+        const held = m[pick];
+        files.set(path, held ? await this.storeHeld(path, held) : null);
+      }
+      return this.treeWith(tree, files);
+    };
+    const was = await side(before, "was");
+    let head = await this.resolveRef("HEAD");
+    if (!head || (await this.treeOf(head)) !== was)
+      head = await this.commitOf(was, head, `Workspace before "${task.title}"`);
+    const files = [...r.moved.keys()].sort();
+    const message = this.must(await this.git(["log", "-1", "--format=%B", run.sha]), "log").stdout;
+    const did = files.length
+      ? await this.commitOf(await side(was, "now"), head, message.trim())
+      : null;
+    const n = Math.max(0, ...earlier.map((x) => x.n)) + 1;
+    const hadFile = join(gitFolderOf(copy.dir), HAD);
+    const had = new Set(existsSync(hadFile) ? readFileSync(hadFile, "utf8").split("\n") : []);
+    const note: BesideNote = {
+      at: head,
+      unseen: (await this.refsUnder(DID_REFS)).map((x) => x.sha).filter((sha) => !had.has(sha)),
+      too: changes.filter((c) => !c.from && !r.moved.has(c.path)).map((c) => c.path),
+    };
+    const beside =
+      note.unseen.length || note.too.length
+        ? await this.commitOf(
+            was,
+            null,
+            `Beside: "${task.title}"\n\n${NOTE}${JSON.stringify(note)}`,
+          )
+        : null;
+    await this.record([
+      [besideRef(task.id), beside],
+      ["HEAD", head],
+      [snapshotRef(task.id), head],
+      ...((await this.hasRef(firstSnapshotRef(task.id)))
+        ? []
+        : [[firstSnapshotRef(task.id), head] as [string, string]]),
+      ...(did ? [[`${didRefs(task.id)}${n}`, did] as [string, string]] : []),
+      [wipRef(task.id), opts.reviewed ? null : did],
+    ]);
+    const hidden = files.filter((f) => existsSync(this.abs(f)));
+    if (hidden.length) await this.git(["add", "-f", "--", ...hidden.map((f) => `:(literal)${f}`)]);
+    return { result: "in", files };
+  }
+
+  /** The files this history holds now, a repository inside the folder and what is too big left out. */
+  async held(): Promise<Set<string>> {
+    const list = this.must(
+      await this.git(["ls-files", "-z", "--stage"], { maxOutputBytes: 512 * 1024 * 1024 }),
+      "ls-files",
+    ).stdout.split("\0");
+    const out = new Set<string>();
+    for (const l of list) if (l && !l.startsWith("160000 ")) out.add(l.slice(l.indexOf("\t") + 1));
+    for (const f of await this.tooBig()) out.delete(f);
+    return out;
+  }
+
+  /** The files of the task's newest run. */
+  async lastFiles(taskId: string): Promise<string[]> {
+    const run = (await this.runsOf(didRefs(taskId)))[0];
+    return run ? (await this.changeOf(run.sha)).map((c) => c.path) : [];
+  }
+
+  /** Whether some run of the task worked in this folder, whatever became of its work. */
+  async workedHere(taskId: string): Promise<boolean> {
+    const names = [wipRef(taskId), outRef(taskId), setAsideRef(taskId), snapshotRef(taskId)];
+    return (
+      (await this.refsNamed(names)).size > 0 || (await this.runsOf(didRefs(taskId))).length > 0
+    );
+  }
+
   /**
    * What the app left half done when it died in this folder is ended: a move is undone (or its
    * refs written, when its files were all moved), and a run's work is kept as a stopped run's is.
@@ -1005,12 +1162,34 @@ export class FolderWork extends GitOps {
     const now = running.get(resolve(this.dir));
     const out = new Set<string>(now && now !== taskId ? [now] : []);
     const before = await this.resolveRef(`${did}~1`);
+    const beside = await this.besideNotes();
     for (const s of await this.refsUnder(SNAPSHOT_REFS)) {
       const other = s.ref.slice(SNAPSHOT_REFS.length);
       if (other === taskId || s.sha === before) continue;
+      const note = beside.get(other);
+      if (note?.at === s.sha && note.unseen.includes(did)) continue;
       if (await this.isAncestor(`${did}~1`, s.sha)) out.add(other);
     }
     return [...out];
+  }
+
+  /** What the runs beside another one did not see, by task. */
+  private async besideNotes(): Promise<Map<string, BesideNote>> {
+    const out = new Map<string, BesideNote>();
+    for (const r of await this.refsUnder(BESIDE_REFS))
+      out.set(r.ref.slice(BESIDE_REFS.length), (await this.noteOf(r.sha)) as BesideNote);
+    return out;
+  }
+
+  /** The files other tasks whose work is in the folder made too, with those tasks. */
+  private async madeByOthersToo(taskId: string): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    for (const [other, note] of await this.besideNotes()) {
+      if (other === taskId || !(note.too?.length && (await this.workState(other)) === "in"))
+        continue;
+      for (const f of note.too) out.set(f, [...(out.get(f) ?? []), other]);
+    }
+    return out;
   }
 
   /** The tasks whose work in the folder came after `did` and changed files, by file. */
@@ -1103,14 +1282,15 @@ export class FolderWork extends GitOps {
       for (const l of out ? [] : ((await this.noteOf(r.sha)).left ?? []))
         if (existsSync(this.abs(l))) left.add(l);
     }
-    const r = await this.tryMove(changes, null, dry);
+    const too = await this.madeByOthersToo(task.id);
+    const r = await this.tryMove(leaving(changes, too), null, dry);
     if ("stuck" in r) return { result: "stuck", file: r.stuck };
     const on = await this.laterOn(task.id, runs.at(-1)?.sha as string);
     const files = [...r.moved.keys()].sort();
     const later = new Set(files.flatMap((f) => on.get(f) ?? []));
     const kept: StayedFile[] = [];
     for (const k of r.kept) {
-      const by = on.get(k.file) ?? [];
+      const by = [...new Set([...(on.get(k.file) ?? []), ...(too.get(k.file) ?? [])])];
       const mine = changes.filter((c) => c.path === k.file);
       kept.push({ ...k, by: k.why === "lines" ? await this.onSameLines(mine, by) : by });
     }
@@ -1187,7 +1367,8 @@ export class FolderWork extends GitOps {
     if (!runs.length) return none;
     const changes: FileChange[] = [];
     for (const r of runs) changes.push(...FolderWork.back(await this.changeOf(r.sha)));
-    const r = await this.tryMove(changes, null);
+    const too = await this.madeByOthersToo(task.id);
+    const r = await this.tryMove(leaving(changes, too), null);
     if ("stuck" in r) return { ...none, stuck: r.stuck };
     const files = [...r.moved.keys()].sort();
     const kept = r.kept.filter((k) => k.why !== "gone");

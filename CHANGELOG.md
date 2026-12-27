@@ -16,6 +16,9 @@ Problems and their status, released or not, are tracked in
 
 ### Added
 
+- **Agents side by side**: tasks that do not need each other and change different files are done at the
+  same time, under the session's one budget. The plan says which, and **Agents at once** in Settings
+  sets how many at most (U-128, ADR 0136).
 - **A folder and GitHub together**: a project can be in a folder on this computer and in a GitHub
   repository, and both are kept the same. Accepted work and what you save go to GitHub by themselves,
   what is new there comes into the folder, and when both changed the same lines you choose. **Connect to

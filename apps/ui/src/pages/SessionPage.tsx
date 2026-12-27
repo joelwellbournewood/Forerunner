@@ -13,7 +13,7 @@ import { ReadAloud } from "../components/ReadAloud.tsx";
 import { EventText } from "../components/RichText.tsx";
 import { Badge, Button, ErrorBanner, Loading, SpendBar, statusTone } from "../components/ui.tsx";
 import { formatMoney, ROUNDED_NOTE, roundedApart } from "../lib/money.ts";
-import { currentFromLog, ENDED_SESSION } from "../lib/session-steps.ts";
+import { ENDED_SESSION, tasksFromLog, tasksOfView } from "../lib/session-steps.ts";
 import { formatTime } from "../lib/time.ts";
 import { useClient, useStreamOptions, useUiState } from "../store/context.tsx";
 import { StartSessionDialog } from "./project/StartSessionDialog.tsx";
@@ -427,16 +427,18 @@ export function SessionPage() {
   // page "Quote page · planning at 14:05" (d1109-sessions).
   const kind = session.planning ? "planning" : "session";
   const title = `${projectName ?? (session.planning ? "Planning" : "Session")}${at ? `${projectName ? ` · ${kind}` : ""} at ${at}` : ""}`;
-  const live = ended ? null : currentFromLog(events);
+  const live = ended ? [] : tasksFromLog(events);
   const pullRequests = pullRequestsFromLog(events);
-  const current =
-    live ??
-    (session.currentTask && !ended
-      ? { title: session.currentTask.title, specialist: session.currentTask.specialist, steps: [] }
-      : null);
+  const current = live.length
+    ? live
+    : ended
+      ? []
+      : tasksOfView(session).map((t) => ({ ...t, taskId: t.id, steps: [] }));
   // L4-money-208: no task in flight (planning, a review, between tasks) reads the bar's words;
   // live check 4 showed "Choosing the next task…" while the bar said the critic checks.
   const between = currentWords(runNow);
+  // While the critic checks one task, another one's agent may work: both are said.
+  const atWork = between.review ? live : current;
 
   return (
     <section aria-labelledby="session-title" className="flex h-full flex-col gap-3">
@@ -535,37 +537,42 @@ export function SessionPage() {
           {ended ? null : (
             <div className="rounded border border-neutral-200 p-2 text-sm md:col-span-2 dark:border-neutral-800">
               <div className="text-xs text-neutral-500" data-testid="current-task-label">
-                {gone ? "Its task when last seen" : "Current task"}
+                {gone
+                  ? "Its task when last seen"
+                  : atWork.length > 1
+                    ? "Current tasks, side by side"
+                    : "Current task"}
               </div>
-              <div data-testid="current-task">
-                {current && !between.review ? (
-                  <>
-                    <span className="font-medium">"{current.title}"</span>
-                    {current.specialist ? (
-                      <span className="text-neutral-600 dark:text-neutral-400">
-                        {" "}
-                        · {current.specialist}
-                      </span>
-                    ) : null}
-                  </>
-                ) : (
-                  between.text
-                )}
-              </div>
+              {atWork.length === 0 || between.review ? (
+                <div data-testid="current-task">{between.text}</div>
+              ) : null}
               {/* w8f-words-fake (W8h-od3-runline, never cut): a gone computer's session shows
                   no live steps under "Its task when last seen": they said what the run does now
                   ("This run may spend $2.40: before a step ... it is told to wrap up"), which
                   nothing here knows. The log below keeps each line with its time. */}
-              {current && !between.review && !gone && current.steps.length > 0 ? (
-                <ul
-                  className="mt-1 space-y-0.5 text-xs text-neutral-700 dark:text-neutral-300"
-                  data-testid="current-steps"
-                >
-                  {current.steps.map((s) => (
-                    <li key={s.seq}>{s.text}</li>
-                  ))}
-                </ul>
-              ) : null}
+              {atWork.map((t) => (
+                <div key={t.taskId ?? t.title} className="not-first:mt-2">
+                  <div data-testid="current-task">
+                    <span className="font-medium">"{t.title}"</span>
+                    {t.specialist ? (
+                      <span className="text-neutral-600 dark:text-neutral-400">
+                        {" "}
+                        · {t.specialist}
+                      </span>
+                    ) : null}
+                  </div>
+                  {!gone && t.steps.length > 0 ? (
+                    <ul
+                      className="mt-1 space-y-0.5 text-xs text-neutral-700 dark:text-neutral-300"
+                      data-testid="current-steps"
+                    >
+                      {t.steps.map((s) => (
+                        <li key={s.seq}>{s.text}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ))}
             </div>
           )}
           <div className="space-y-2 rounded border border-neutral-200 p-2 text-sm dark:border-neutral-800">

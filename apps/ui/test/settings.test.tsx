@@ -291,7 +291,8 @@ describe("Settings", () => {
     // choice is Basics' "Which Claude does the work").
     // w8-start-money (W8b-left-43): "When work is ready" for Atlas and Beacon, as the daemon
     // lists it for every project (the fake had left it out).
-    expect(rows).toHaveLength(23);
+    // ADR 0136: "Agents at once" for both projects.
+    expect(rows).toHaveLength(25);
     const advanced = screen.getByTestId("settings-advanced");
     for (const row of rows) {
       // Every row under Advanced names its scope; in Basics a project's row names the project

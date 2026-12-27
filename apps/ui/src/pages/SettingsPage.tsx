@@ -93,6 +93,7 @@ export const SETTING_KEYS = [
   "merge_mode",
   "push_unfinished_work",
   "start_by_itself",
+  "side_by_side",
   "shared_with",
   "quiet_hours",
   "notify_channel",

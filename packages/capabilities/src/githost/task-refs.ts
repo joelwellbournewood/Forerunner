@@ -50,6 +50,9 @@ export const didAsideRefs = (taskId: string): string =>
 /** W1: the last run's work when the person pressed Redo: accepted, so a cancel leaves it. */
 export const acceptedRef = (taskId: string): string =>
   `refs/forerunner/accepted/${safeSegment(taskId)}`;
+/** ADR 0136: what the task's last run did not see, for one that worked in a copy (`BesideNote`). */
+export const BESIDE_REFS = "refs/forerunner/beside/";
+export const besideRef = (taskId: string): string => `${BESIDE_REFS}${safeSegment(taskId)}`;
 /** W1: what Take this work out changed in the folder; gone once it is put back. */
 export const outRef = (taskId: string): string => `refs/forerunner/out/${safeSegment(taskId)}`;
 /** W1: the folder (or the branch) as a run found it, while it goes on (or the app died in it). */

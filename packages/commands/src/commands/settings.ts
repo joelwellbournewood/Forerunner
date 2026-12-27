@@ -27,6 +27,13 @@ import {
 } from "@forerunner/runtime/loop/status-board-words";
 import { FAST_MODE_SETTING, fastModeEffect } from "@forerunner/runtime/models/fast-mode";
 import { DEFAULT_CEILING, TIERS } from "@forerunner/runtime/models/ladder";
+import {
+  SIDE_BY_SIDE_MAX,
+  SIDE_BY_SIDE_SETTING,
+  sideBySideEffect,
+  sideBySideOf,
+  sideBySideWords,
+} from "@forerunner/runtime/session/beside";
 import { PUSH_UNFINISHED_SETTING } from "@forerunner/runtime/session/push-unfinished";
 import {
   cleanSiteList,
@@ -469,6 +476,19 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     display: (value) => MERGE_MODE_WORDS[value === "you" ? "you" : "after_review"],
     effect: (value, ctx) =>
       mergeModeEffect(value === "you" ? "you" : "after_review", ctx.waitingMerges),
+  },
+  // ADR 0136 (the owner's D8 of 2026-12-22): the app decides what runs together; the person sets
+  // only how many at most. Undoable and the budget is the same, so it acts at once.
+  [SIDE_BY_SIDE_SETTING]: {
+    key: SIDE_BY_SIDE_SETTING,
+    label: "agents at once",
+    scope: "project",
+    risk: "low",
+    schema: z.number().int().min(1).max(SIDE_BY_SIDE_MAX),
+    currentOf: (settings) => sideBySideOf(settings),
+    description: `How many agents may work at the same time in a project: 1 (never side by side) to ${SIDE_BY_SIDE_MAX}. Forerunner itself decides which tasks can.`,
+    display: (value) => sideBySideWords(Number(value)),
+    effect: (value) => sideBySideEffect(Number(value)),
   },
   // budget-resume (the owner's decision of 2026-11-02, ADR 0112 amended): off (the default), a
   // paused task's work in progress stays on this computer, on its branch; on, it is pushed to

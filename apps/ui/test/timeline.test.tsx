@@ -429,6 +429,16 @@ describe("the Timeline tab", () => {
     expect(screen.queryByTestId("timeline-answer")).not.toBeInTheDocument();
   });
 
+  it("two tasks planned to run together say so (ADR 0136)", async () => {
+    const user = userEvent.setup();
+    const tasks = SHOP.tasks.map((t) => (t.id === "live" ? { ...t, order: 1 } : t));
+    await open({ ...SHOP, tasks });
+    await pick(user, "post");
+    expect(screen.getByTestId("timeline-none")).toHaveTextContent(
+      'It is number 1 in the order, at the same time as "Put the site online".',
+    );
+  });
+
   it("Ask about this opens Chat with the task named, and keeps a half-written line", async () => {
     const user = userEvent.setup();
     const harness = await open();

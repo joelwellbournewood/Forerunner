@@ -1008,6 +1008,7 @@ Carries the common columns (see Invariants).
 | `builds_on` | json | yes |  |  | The accepted tasks, beyond those in `depends_on`, whose open pull requests the task's branch started from (migration 0019, W4, ADR 0130); NULL for none, a task of a project in a folder, and every task stored before 0019. Written without a new `version` (`task.setBuildsOn`). |
 | `folder_left` | json | yes |  |  | With `folder_work` 'out': the files that still hold some of the task's work, because later work changed the same lines (migration 0020); NULL when all of it is out. Written with `folder_work` (`task.setFolderWork`). |
 | `taken_out_by` | text | yes |  |  | The task an agent does by hand to take this one's work out, where git cannot (migration 0020); NULL for none. Written without a new `version` (`task.setTakenOutBy`). |
+| `files` | json | yes |  |  | The files and folders the task is expected to change, as its plan named them (migration 0021, ADR 0136): two tasks work side by side only when both name theirs and share none; NULL when nobody said. |
 
 Indexes:
 

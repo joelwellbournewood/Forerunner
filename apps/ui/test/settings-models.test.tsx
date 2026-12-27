@@ -250,7 +250,8 @@ describe("Settings: models per agent and specialist", () => {
     expect(await screen.findAllByTestId("setting-row")).toHaveLength(
       // polish-screens: and each project's budget (Atlas and Beacon), as the daemon lists it.
       // w8-start-money (W8b-left-43): and each project's "When work is ready" (Atlas, Beacon).
-      SETTINGS.filter((s) => commandForSetting(s) !== null).length + 9,
+      // ADR 0136: and how many tasks may run at the same time in each (Atlas, Beacon).
+      SETTINGS.filter((s) => commandForSetting(s) !== null).length + 11,
     );
   });
 });

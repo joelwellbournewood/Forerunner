@@ -210,6 +210,31 @@ describe("d1109-selftasks-run, run C: task.split (ST-2)", () => {
     order: "in_turn" as const,
   });
 
+  it("keeps each part's files, so parts side by side can work together, and Undo puts them back (ADR 0136)", async () => {
+    const { w, s, style } = await splitWorld();
+    const r = done(
+      await w.executor.execute({
+        name: "task.split",
+        params: {
+          ...splitParams("Style the page"),
+          parts: [
+            { title: "Style the layout", acceptance_criteria: ["a", "b"], files: ["./layout.css"] },
+            { title: "Style the colours", acceptance_criteria: ["c"], files: ["colours/*.css"] },
+          ],
+          order: "side_by_side",
+        },
+        ctx: sessionCtx(w, s.id),
+      }),
+    );
+    const colours = (await w.store.task.forProject(w.pharma.id)).find(
+      (t) => t.title === "Style the colours",
+    );
+    expect((await w.store.task.mustGet(style.id)).files).toEqual(["layout.css"]);
+    expect(colours).toMatchObject({ files: ["colours"], depends_on: [] });
+    done(await w.executor.undo(r.changeLogId, w.ctx({ source: "ui" })));
+    expect((await w.store.task.mustGet(style.id)).files).toBeNull();
+  });
+
   it("keeps the task as its first part, adds the rest waiting for it, makes the tasks after it wait for both and shares its budget", async () => {
     const { w, s, style, publish } = await splitWorld();
     const r = done(

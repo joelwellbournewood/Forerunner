@@ -725,6 +725,36 @@ describe("polish-words, wave 13: the Inbox cards' words (design §5)", () => {
   });
 });
 
+describe("ADR 0136: the plan card says which tasks run at the same time", () => {
+  const views = async (agentsAtOnce: number) => {
+    const { planTaskViews } = await import("../src/daemon/plan-tasks.ts");
+    const task = (key: string, title: string, files: string[], dependsOn: string[] = []) => ({
+      ...{ key, title, files, dependsOn, outcome: "it works", acceptanceCriteria: ["it is there"] },
+      ...{ specialist: "coder", priority: "medium", riskTier: 1 },
+    });
+    const tasks = [
+      task("a", "Page", ["index.html"]),
+      task("b", "Menu", ["menu.html"]),
+      task("c", "Style", ["style.css"], ["a"]),
+    ];
+    const got = await planTaskViews(
+      {
+        ...{ status: "open", project_id: "p" },
+        change_card: { key: "intake:p", proposal: { plan: { milestones: [], tasks } } } as never,
+      },
+      {
+        ...{ has: () => true, forTask: async () => null, agentsAtOnce },
+        estimate: { project: { name: "Shop", small_project_mode: false }, of: () => 0 } as never,
+      },
+    );
+    return got?.map((v) => v.beside ?? null);
+  };
+  it("names the other task; says nothing at one agent at a time", async () => {
+    expect(await views(2)).toEqual([["Menu"], ["Page"], null]);
+    expect(await views(1)).toEqual([null, null, null]);
+  });
+});
+
 describe("polish-words, wave 13: the plan card's runs-on lines", () => {
   it("'its tests will not run' is said once for the plan, under the first task (P7-14)", async () => {
     const { planTaskViews } = await import("../src/daemon/plan-tasks.ts");

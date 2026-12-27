@@ -56,8 +56,8 @@ A session of this project runs. Between two of its tasks you check whether the p
 
 where each change is one of five kinds:
 { "kind": "edit", "task": title, "title"?: string, "outcome"?: string, "acceptanceCriteria"?: [string], "priority"?: "low" | "medium" | "high", "why": string }
-{ "kind": "split", "task": title, "parts": [{ "title": string, "outcome"?: string, "acceptanceCriteria": [string], "specialist"?: string }], "order": "in_turn" | "side_by_side", "why": string }
-{ "kind": "add", "title": string, "outcome": string, "acceptanceCriteria": [string], "specialist": string, "after"?: [title], "before"?: [title], "why": string }
+{ "kind": "split", "task": title, "parts": [{ "title": string, "outcome"?: string, "acceptanceCriteria": [string], "files"?: [path], "specialist"?: string }], "order": "in_turn" | "side_by_side", "why": string }
+{ "kind": "add", "title": string, "outcome": string, "acceptanceCriteria": [string], "files"?: [path], "specialist": string, "after"?: [title], "before"?: [title], "why": string }
 { "kind": "order", "task": title, "waitsFor": [title], "why": string }
 { "kind": "drop", "task": title, "sameAs": title, "why": string }
 
@@ -67,6 +67,7 @@ Rules:
 - Name every task by its exact title as the task list gives it.
 - Change only tasks shown as Draft, Ready, Waiting for, Stuck or Waiting for Docker.
 - A split keeps the task as its first part (2 to 4 parts) and carries every acceptance criterion of the task word for word into one of the parts.
+- files names the files or folders a new task or part will change, as paths in the project: only a task that names them can run at the same time as another one.
 - A drop is only for a task that is the same as another task, named in sameAs.
 - At most 12 changes and 6 new tasks.
 - Each why is one sentence of at most 140 characters.

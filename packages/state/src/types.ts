@@ -315,6 +315,8 @@ export interface TaskRow extends BaseRow {
   folder_left: string[] | null;
   /** The task an agent does by hand to take this one's work out; null for none. */
   taken_out_by: string | null;
+  /** The files and folders it is expected to change (ADR 0136); null when nobody said. */
+  files: string[] | null;
 }
 /**
  * Whether the task's work is in the project's folder now (`folder_work`), with the task that took

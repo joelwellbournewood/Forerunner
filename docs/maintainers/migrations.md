@@ -335,6 +335,11 @@ task out whole, to say what stayed, to know the task that does it by hand, and t
 No fill: a task redone before 0020 has no `earlier_merges`, so its take-out reverts its last merge only.
 Tests: `packages/state/test/suite.ts`, `packages/runtime/test/take-out.test.ts`.
 
+## 0021 task-files (2026-12-24, [ADR 0136](../decisions/0136-agents-side-by-side.md))
+Adds `task.files` (json, nullable): the files and folders the task is expected to change, as its plan
+named them. Two tasks work side by side only when both name theirs and share none. No fill: a task
+stored before 0021 names none and runs alone. Tests: `packages/runtime/test/beside.test.ts`.
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

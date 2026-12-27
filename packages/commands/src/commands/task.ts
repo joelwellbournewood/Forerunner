@@ -32,6 +32,7 @@ import {
   TaskPrioritySchema,
 } from "@forerunner/runtime/priority";
 import { fileTheWordsWrite, writesNoFileLine } from "@forerunner/runtime/registry/tools";
+import { expectedFiles } from "@forerunner/runtime/session/beside";
 import { dropKeptForRedo } from "@forerunner/runtime/session/review-pending";
 import {
   buildsOn,
@@ -1036,6 +1037,11 @@ function undoMoveSentence(before: JsonValue, after: JsonValue): string {
 
 // --- task.create -----------------------------------------------------------------------------
 
+const filesParam = z.array(z.string().max(1000)).max(200);
+/** The files as stored: cleaned (`expectedFiles`), null when none is named. */
+const filesOf = (files: readonly string[] | undefined): string[] | null =>
+  files?.length ? expectedFiles(files) : null;
+
 const createParams = z.object({
   title: z.string().min(3).max(200),
   outcome: z.string().default(""),
@@ -1054,6 +1060,11 @@ const createParams = z.object({
   status: z.enum(["draft", "ready"]).default("ready"),
   /** The tasks it waits for: ids or titles of tasks of the same project. */
   depends_on: z.array(z.string()).default([]),
+  /**
+   * The files and folders it will change, as paths in the project (ADR 0136): given when known,
+   * it may run at the same time as a task that changes others.
+   */
+  files: filesParam.optional(),
   /** Its own budget in micro-USD; 0: none (each run stops at its specialist's limit). */
   budget_usd_micro: budgetUsdParam.default(0),
   /** Who does it: a specialist, `person` (the person, by Inbox questions), or the agent's choice. */
@@ -1191,7 +1202,7 @@ async function resolveDependencies(
 export const taskCreate: CommandDef<TaskCreateParams> = {
   name: "task.create",
   description:
-    "Add a task to a project, ready unless a draft is asked for (it joins the running session if it fits, else waits for the person's next Start): title, outcome, acceptance criteria, priority (low, medium or high; medium when not said), the tasks it waits for (titles), its review level (1 light review, the default; 2 full review: needs Docker; 3 full review and the person's sign-off) and who does it (a specialist, or 'person' for a question only the person can answer).",
+    "Add a task to a project, ready unless a draft is asked for (it joins the running session if it fits, else waits for the person's next Start): title, outcome, acceptance criteria, priority (low, medium or high; medium when not said), the tasks it waits for (titles), its review level (1 light review, the default; 2 full review: needs Docker; 3 full review and the person's sign-off) and who does it (a specialist, or 'person' for a question only the person can answer), and the files it will change when you know them (it can then run at the same time as a task that changes others).",
   params: createParams,
   risk: "low",
   scope: "project",
@@ -1250,6 +1261,7 @@ export const taskCreate: CommandDef<TaskCreateParams> = {
       status: params.status,
       priority: PRIORITY_VALUES[params.priority],
       depends_on: dependsOn,
+      files: filesOf(params.files),
       budget_usd_micro: params.budget_usd_micro,
       specialist: params.specialist ?? null,
       // Who made it, on the row (spec B.5): the person, or which agent through which channel.
@@ -2951,6 +2963,8 @@ const splitPart = z.object({
   acceptance_criteria: z.array(z.string()).default([]),
   /** Absent: the task's own specialist (the fence asks before a part reaches further). */
   specialist: z.string().trim().min(1).max(80).optional(),
+  /** The files and folders the part changes (ADR 0136); absent: it runs alone. */
+  files: filesParam.optional(),
 });
 
 const splitParams = z.object({
@@ -2976,6 +2990,7 @@ const SPLIT_FIELDS = [
   "budget_usd_micro",
   "est_cost_usd_micro",
   "specialist",
+  "files",
 ] as const;
 
 /** 'Split "Style the page" into "Style the layout" and "Style the colours".' */
@@ -3081,6 +3096,8 @@ export const taskSplit: CommandDef<TaskSplitParams> = {
         ...(first.outcome !== undefined ? { outcome: first.outcome } : {}),
         acceptance_criteria: first.acceptance_criteria.map((c) => c.trim()).filter(Boolean),
         ...(first.specialist !== undefined ? { specialist: first.specialist } : {}),
+        // The part's own files (ADR 0136): the whole task's would keep it apart from the rest.
+        ...(first.files?.length ? { files: filesOf(first.files) } : {}),
         ...(task.budget_usd_micro > 0
           ? { budget_usd_micro: task.actual_cost_usd_micro + (budgets[0] ?? 0) }
           : {}),
@@ -3107,6 +3124,7 @@ export const taskSplit: CommandDef<TaskSplitParams> = {
           status: task.status,
           priority: task.priority,
           depends_on: params.order === "in_turn" ? [previous] : [...task.depends_on],
+          files: filesOf(part.files),
           budget_usd_micro: budgets[i + 1] ?? 0,
           est_cost_usd_micro: estimates[i + 1] ?? 0,
           specialist,
@@ -3170,7 +3188,10 @@ export const taskSplit: CommandDef<TaskSplitParams> = {
     }
     const moved = movedSinceSplit(task, typeof a.attempt === "number" ? a.attempt : 0);
     if (moved) return moved;
-    if (JSON.stringify(fieldsOf(task, SPLIT_FIELDS)) !== JSON.stringify(asObject(a.fields)))
+    const made = asObject(a.fields);
+    // A split recorded before a field was kept says nothing about it.
+    const known = SPLIT_FIELDS.filter((f) => f in made);
+    if (JSON.stringify(fieldsOf(task, known)) !== JSON.stringify(made))
       return `${quote(task.title)} was changed again since; undo would not put it back as it was`;
     // l4-chat-carried (C4-left-6, ADR 0030 point 6): the Undo puts back what the tasks after it
     // waited for and cancels the parts, so a wait added or taken away after the split (a step

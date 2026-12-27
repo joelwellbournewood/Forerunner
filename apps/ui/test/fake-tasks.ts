@@ -158,6 +158,7 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
     folder_work: meta.folderWork.get(t.id) ?? null,
     folder_left: meta.folderLeft.get(t.id) ?? null,
     taken_out_by: meta.byHand.get(t.id) ?? null,
+    files: null,
     created_at: new Date(Date.UTC(2026, 0, 1) + added * 1000).toISOString(),
     updated_at: t.updatedAt,
     author_agent: paused ? null : "agent_alice",

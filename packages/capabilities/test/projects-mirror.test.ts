@@ -170,6 +170,7 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
     builds_on: null,
     folder_left: null,
     taken_out_by: null,
+    files: null,
     ...overrides,
   };
 }

@@ -43,8 +43,8 @@ describe("w8j-chf-budgets and w8j-start-truth, wave 8: an old install's budgets 
       await task("t3", 1_875_001);
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [12, 13, 14, 15, 16, 17, 18, 19, 20],
-        version: 20,
+        applied: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+        version: 21,
       });
       const read = async () => ({
         projects: await db.query(
@@ -130,8 +130,8 @@ describe("w8j-chf-budgets and w8j-start-truth, wave 8: an old install's budgets 
       await session("s2", 0);
       await session("s3", 1_875_001);
       expect(await migrate(db, { clock })).toEqual({
-        applied: [13, 14, 15, 16, 17, 18, 19, 20],
-        version: 20,
+        applied: [13, 14, 15, 16, 17, 18, 19, 20, 21],
+        version: 21,
       });
       const read = () =>
         db.query(

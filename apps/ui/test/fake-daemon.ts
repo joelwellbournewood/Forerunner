@@ -7970,6 +7970,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           description: startByItselfDescription(p.name),
           risk: "medium",
         });
+      // ADR 0136, as the daemon's row: how many agents may work at once.
+      rows.push({
+        key: "project.side_by_side",
+        label: "Agents at once",
+        scope: "project",
+        scopeId: p.id,
+        value: state.settingValues[settingSlot("side_by_side", p.id)] ?? 2,
+        description: `How many agents may work on ${p.name} at the same time`,
+        risk: "low",
+      });
       const first = p.repos?.[0]?.trim() ?? "";
       if (!/^[\w.-]+\/[\w.-]+$/.test(first)) continue;
       // merge-in-app: who merges accepted work, as the daemon's row says it.
@@ -9637,6 +9647,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     web_access: "medium",
     // d1109-starts-engine S-5: medium, as SETTING_SPECS.start_by_itself (turning on asks a yes).
     start_by_itself: "medium",
+    side_by_side: "low",
     // d1109-cred-engine CE-13: medium, as SETTING_SPECS.credential_policy (more money asks a yes).
     credential_policy: "medium",
   };
@@ -9654,6 +9665,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   /** The yes/no keys (`z.boolean()` in SETTING_SPECS): "on" or "off", off until set (W15B-16). */
   const BOOLEAN_KEYS = new Set(["small_project_mode", "voice_alerts", "start_by_itself"]);
   const PROJECT_KEYS = new Set([
+    "side_by_side",
     "start_by_itself",
     "small_project_mode",
     "status_issue",
