@@ -11,7 +11,7 @@ acceptance in section 7).
 | 3. Two people on one project (U-129, ADR 0137) | Done: reviewed twice, full suite run and its leftovers fixed (one was a real fault: a page planned in other words was done twice), tried with the real model by three setups on one repository (2026-12-27, $0.15). | The work branch |
 | 4. Cloud with the PC off (U-130, ADR 0138) | Done: reviewed twice (11 and 14 points fixed), full suite green, tried with the real cloud twice through the installed app (2026-12-27): two pages made while the app was closed ($0.32), and a Stop after the first of two ($0.17). The second round of fixes was tried in tests only; it is looked at in piece 6. | The work branch |
 | 5. Smaller faults (U-131) | Done, full suite green. | The work branch |
-| 6. Full check on Linux and the owner's PC | Not started | |
+| 6. Full check on Linux and the owner's PC | Done but for one step. Linux, installed build (2026-12-27): three projects from brief to finished work, a crash, a budget reached, the cloud, and a folder with its own git and unsaved edits; two faults of Chat found and fixed (U-132). The owner's PC (Windows, build 5a86a56 unpacked beside the installed app): one project end to end, Docker Desktop off and on. **Left:** the install itself on the PC, which needs the owner's Yes in the Windows permission window. | The work branch |
 
-Testing with the real model has cost about USD 18 so far. The owner's line to pause and ask is
+Testing with the real model has cost about USD 21 so far. The owner's line to pause and ask is
 USD 25.
