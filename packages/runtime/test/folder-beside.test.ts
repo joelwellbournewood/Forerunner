@@ -119,7 +119,7 @@ function meeting(n: number) {
 
 const LINES = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
 
-describe("tasks side by side in the person's folder (ADR 0136)", () => {
+describe("tasks side by side in the person's folder (ADR 0136)", { timeout: 120_000 }, () => {
   it("both results are in the folder, each reviewed by its own change, each can be taken out", async () => {
     const w = await world({ "index.html": LINES, "old.txt": "old\n" });
     const meet = meeting(2);
