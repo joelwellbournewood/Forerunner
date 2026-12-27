@@ -88,7 +88,7 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
       return existsSync(file) ? readFileSync(file, "utf8") : null;
     };
     /** What a run does before its first write (Ada saves the page), and while it waits. */
-    const during: { beforeWrite?: () => void } = {};
+    const during: { beforeWrite?: () => void; until?: (req: ModelRequest) => Promise<void> } = {};
     const clock = new SimulatedClock("2026-12-22T08:00:00Z");
     const script = (req: ModelRequest): ScriptReply => {
       const past = pastToolCalls(req.messages);
@@ -152,7 +152,14 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
               };
       return { text: "Done." };
     };
-    const provider = new ScriptedProvider(script, clock);
+    /** The scripted agent answers at once; `during.until` makes it think as long as a test needs. */
+    class Agent extends ScriptedProvider {
+      override async *stream(req: ModelRequest) {
+        await during.until?.(req);
+        yield* super.stream(req);
+      }
+    }
+    const provider = new Agent(script, clock);
     const start = async (): Promise<DaemonClient> => {
       const env = { FORERUNNER_HOME: home };
       rt = await composeRuntime({
@@ -431,6 +438,15 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
         return all.filter((e) => /^task\.(started|finished)$/.test(e.type)).map((e) => e.type);
       };
       const ids = await twoTasks();
+      // An agent that answers at once is done before the other one is let in. Each waits here until
+      // both work: if the app ran one after the other, this would never go on.
+      const asked = new Set<string>();
+      w.during.until = async (req) => {
+        const file = files.find((f) => isRun(req, `Write ${f}`));
+        if (!file) return;
+        asked.add(file);
+        await eventually(async () => asked.size === files.length, "both agents to be at work");
+      };
       expect((await client.timeline(project.id)).tasks.map((t) => t.order)).toEqual([1, 1]);
       expect((await work()).slice(0, 2)).toEqual(["task.started", "task.started"]);
       for (const id of ids)
@@ -452,6 +468,7 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
         expect(new Set(rows.map((t) => t?.pr_url)).size).toBe(2);
       }
       // Her number is 1: one after the other.
+      w.during.until = undefined;
       await client.executeCommands({
         commands: [
           { name: "settings.set", params: { key: "side_by_side", value: 1, project: project.id } },

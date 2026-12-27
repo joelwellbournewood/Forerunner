@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join } from "@forerunner/platform/paths";
 import type { ProjectRow, TaskRow } from "@forerunner/state";
 import { type FakeCloud, type FakeCloudTask, putFiles, startFakeCloud } from "@forerunner/testenv";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -12,8 +12,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
 import { CloudCopy } from "@forerunner/capabilities";
+import { dirname, join } from "@forerunner/platform/paths";
 import { beforeEach, describe, expect, it } from "vitest";
 
 /** The copy of a project that goes to the cloud, and what comes back (ADR 0138). */

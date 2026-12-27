@@ -1720,15 +1720,15 @@ describe("l4-money-pause, run L4", () => {
         lines.filter((l) => l.startsWith("Plan:")),
         said,
       ).toEqual(["Plan: the first session you approved with the project plan, in its order."]);
-      // W8f-left-24: the promise says its tasks' figures as each reads (about $0.16 and about
-      // $0.17, each with its review's part), added up.
+      // W8f-left-24: the promise says its tasks' figures as each reads (about $0.11 and about
+      // $0.13, each with its review's part), added up.
       expect(
         lines.filter((l) => l.startsWith("It promised")),
         said,
-      ).toEqual(["It promised 2 tasks, about $0.33."]);
+      ).toEqual(["It promised 2 tasks, about $0.24."]);
       // The session's size is said once: no other line counts its tasks with a figure.
       expect(lines.filter((l) => /\b\d+ tasks?(?: in its order|, about \$)/.test(l))).toEqual([
-        "It promised 2 tasks, about $0.33.",
+        "It promised 2 tasks, about $0.24.",
       ]);
       expect(said).not.toMatch(/for the next session/);
       const build = tasks.find((t) => t.specialist === "coder");

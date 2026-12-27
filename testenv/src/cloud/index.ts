@@ -10,7 +10,7 @@ import {
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join } from "@forerunner/platform/paths";
 
 /**
  * A stand-in for Anthropic's Managed Agents: the calls Forerunner's work in the cloud makes, over

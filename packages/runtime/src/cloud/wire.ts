@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { BillingSource, CostLedger } from "@forerunner/billing";
 import { removedProjectRefusal } from "@forerunner/commands";
 import { type Clock, errorMessage, log, treePathUnder } from "@forerunner/platform";
+import { join } from "@forerunner/platform/paths";
 import type { StateStore, TaskRow } from "@forerunner/state";
 import type { CloudCheckView, CloudWorkView } from "../daemon/api-types.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";

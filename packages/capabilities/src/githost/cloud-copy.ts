@@ -7,13 +7,13 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
 import {
   ForerunnerError,
   isGitFolderName,
   writableTreePath,
   writeFileInFolder,
 } from "@forerunner/platform";
+import { dirname, join, relative, resolve } from "@forerunner/platform/paths";
 import { FolderWork } from "./folder-work.ts";
 import type { FileBytes, StoredFile } from "./git.ts";
 import { NEVER_PUSHED } from "./local-only.ts";

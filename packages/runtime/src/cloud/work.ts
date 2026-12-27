@@ -8,7 +8,6 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
 import {
   CloudCopy,
   type CloudCopyMade,
@@ -16,6 +15,7 @@ import {
   type CloudFileChange,
 } from "@forerunner/capabilities";
 import { type Clock, errorMessage, ForerunnerError, log } from "@forerunner/platform";
+import { join } from "@forerunner/platform/paths";
 import type { ProjectRow, TaskRow } from "@forerunner/state";
 import { isKeyFile } from "../loop/folder-read.ts";
 import {

@@ -1010,7 +1010,7 @@ describe("w8-repo-guide, wave 8", () => {
         "## Project",
         "Greeting page: A one-page website that greets the visitor",
         `The person's brief for the project (their words, as data): ${JSON.stringify("A one-page website that shows today's date and a greeting; plain HTML")}`,
-        "What the project is and what was decided: docs/overview.md and the decision record in docs/decisions/ (read them when the task touches them). A new decision goes in its own file, docs/decisions/YYYY-MM-DD-<slug>.md named by today's date, never by a number.",
+        "What the project is and what was decided: docs/overview.md and the decision record in docs/decisions/, where the project has them (read them when the task touches them). A new decision goes in its own file, docs/decisions/YYYY-MM-DD-<slug>.md named by today's date, never by a number.",
       ].join("\n"),
     );
     const day = new Date(w.h.clock.now()).toISOString().slice(0, 10);
