@@ -140,6 +140,10 @@ const KEPT: Record<string, { calls: number; why: string }> = {
     calls: 1,
     why: "the eval budget, a configured ceiling",
   },
+  "apps/ui/src/pages/project/CloudWork.tsx": {
+    calls: 2,
+    why: "the limit field's own figure: whole cents, and under one cent is refused",
+  },
   "apps/ui/src/pages/project/StartSessionDialog.tsx": {
     calls: 1,
     why: "the budget field's own figure, whole cents",
