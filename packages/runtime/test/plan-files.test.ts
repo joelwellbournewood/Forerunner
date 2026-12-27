@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   filesNamedIn,
+  filesNeededIn,
   filesWrittenBy,
   type PlanFilesTask,
   waitForPlannedFiles,
@@ -36,6 +37,31 @@ describe("U-110: a task waits for the task that writes a file its check names (X
     expect(
       filesWrittenBy({ title: "Create index.html", outcome: "index.html links styles.css" }),
     ).toEqual(["index.html"]);
+  });
+
+  it("a file a check only rules out is not needed: two pages that stand alone do not wait", async () => {
+    for (const c of [
+      "The file contains no href or src pointing to safety.html or to any other file or site",
+      "It contains no link or reference to safety.html",
+      "It does not link to meetings.html or safety.html",
+      "The page works; it mustn't mention safety.html",
+      "Nothing is changed in safety.html",
+    ])
+      expect(filesNeededIn(c), c).toEqual([]);
+    for (const c of [
+      "No console errors. The page links to safety.html",
+      "The menu links to safety.html, with no broken links",
+      "It not only links to safety.html but quotes it",
+      "safety.html is never empty",
+    ])
+      expect(filesNeededIn(c), c).toEqual(["safety.html"]);
+    const page = (key: string, other: string) => ({
+      ...{ key, title: `Build ${key}.html`, outcome: `${key}.html is there`, dependsOn: [] },
+      acceptanceCriteria: [`The file has no href pointing to ${other}.html`],
+    });
+    const plan = [page("safety", "meetings"), page("meetings", "safety")];
+    const r = await waitForPlannedFiles(plan, async () => false);
+    expect(r).toEqual({ tasks: plan, added: [], changed: [] });
   });
 
   it("adds the wait, once, for each task writing the file; a task's own file and a file on the default branch add none", async () => {

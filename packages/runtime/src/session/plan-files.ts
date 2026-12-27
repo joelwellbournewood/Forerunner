@@ -126,6 +126,27 @@ export function filesNamedIn(text: string): string[] {
   return [...out];
 }
 
+const RULED_OUT =
+  /\b(?:no|not(?! only)|never|without|nothing|neither|nor|cannot)\b.*\b(?:link|href|src|refer|point|mention|import|includ|load|depend|chang|touch|edit|modif|creat|add|us(?:e|es|ing)\b)|n't\b.*\b(?:link|refer|point|mention|import|includ|load|depend|chang|touch|edit|modif|creat|add|use\b)/i;
+
+/**
+ * The files a check needs: those it names, but not one it only rules out ("no link to
+ * menu.html"). Before (the trial of 2026-12-27), a page that was to stand alone waited for the page it
+ * was told not to link to.
+ */
+export function filesNeededIn(criterion: string): string[] {
+  const out = new Set<string>();
+  for (const clause of criterion.split(/[.;:!?](?=\s|$)/)) {
+    let from = 0;
+    for (const file of filesNamedIn(clause)) {
+      const at = clause.indexOf(file, from);
+      from = at < 0 ? from : at;
+      if (!RULED_OUT.test(clause.slice(0, at < 0 ? undefined : at))) out.add(file);
+    }
+  }
+  return [...out];
+}
+
 /** The files a task writes: those its title names, else those its outcome names. */
 export function filesWrittenBy(task: Pick<PlanFilesTask, "title" | "outcome">): string[] {
   const named = filesNamedIn(task.title);
@@ -180,7 +201,9 @@ export async function waitForPlannedFiles<T extends PlanFilesTask>(
     const key = task.key;
     if (!key) continue;
     const own = writes.get(task) as Set<string>;
-    const needed = filesNamedIn(task.acceptanceCriteria.join("\n")).filter((f) => !own.has(f));
+    const needed = [...new Set(task.acceptanceCriteria.flatMap(filesNeededIn))].filter(
+      (f) => !own.has(f),
+    );
     for (const file of needed) {
       const makers = out.filter(
         (t): t is typeof t & { key: string } =>
@@ -203,7 +226,7 @@ export async function waitForPlannedFiles<T extends PlanFilesTask>(
       const maker = makers[0] as (typeof makers)[number];
       const note = fromAnotherTask(file, maker.title);
       task.acceptanceCriteria = task.acceptanceCriteria.map((c) => {
-        if (c.includes(note) || !filesNamedIn(c).includes(file)) return c;
+        if (c.includes(note) || !filesNeededIn(c).includes(file)) return c;
         const criterion = `${c.replace(/[\s.]+$/, "")} ${note}`;
         changed.push({ task: key, after: maker.key, file, criterion });
         return criterion;

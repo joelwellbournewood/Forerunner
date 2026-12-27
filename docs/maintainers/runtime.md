@@ -15910,7 +15910,7 @@ GitHub's limit on changes is reached until ..., so this run stopped.'
 **A check that names a file another task of the plan writes (X-6).** `IntakeService.proposeNow`
 passes the drafted proposal through `withPlannedFileWaits` before the card is stored:
 `waitForPlannedFiles` (`session/plan-files.ts`, no I/O) finds, for each task with a key, the files
-its acceptance criteria name (`filesNamedIn`: a relative path with a known extension, web
+its acceptance criteria name (`filesNeededIn`: `filesNamedIn` less the files a check only rules out, "no link to menu.html"; a relative path with a known extension, web
 addresses and `..` left out) that it does not write itself (`filesWrittenBy`: the files its title
 names, else its outcome's), and the other tasks of the plan that write them. When such a file is
 not on the default branch (`gitHost.getFile` for a repository project, the folder for one without;
