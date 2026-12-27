@@ -3053,6 +3053,18 @@ export class SessionRunner {
         const roomForNewcomers = async (): Promise<number> =>
           workBudgetUsdMicro - budget.snapshot().sessionSpentUsdMicro - (await stillNeeded());
         /** The session takes no new work (Stop after this task, the wrap-up, its last look). */
+        /** The plan on the session's row; a step another task books meanwhile changes its version. */
+        const setPlanNow = async (next: never, why: string, by: { agentId: string }) => {
+          for (let tries = 0; ; tries++) {
+            const fresh = await store.session.mustGet(session.id);
+            try {
+              return await store.session.setPlan(fresh.id, fresh.version, next, why, by);
+            } catch (e) {
+              const met = e instanceof ForerunnerError && e.code === "version_conflict";
+              if (!met || tries >= 9) throw e;
+            }
+          }
+        };
         const takesNothingNew = async (): Promise<boolean> =>
           (liveHandle?.closing ?? false) ||
           budget.noNewWork ||
@@ -3228,10 +3240,7 @@ export class SessionRunner {
             oversized: { ...item, estimateUsdMicro: whole, roomUsdMicro: room },
             workBudgetUsdMicro,
           };
-          const fresh = await store.session.mustGet(session.id);
-          session = await store.session.setPlan(
-            fresh.id,
-            fresh.version,
+          session = await setPlanNow(
             {
               ...plan,
               startedBy,
@@ -3456,10 +3465,7 @@ export class SessionRunner {
           if (cut.items.length === 0) return [];
           // The plan on the row grows with what the session took (spec B.5: a versioned change
           // with its reason), so the session review checks what really ran.
-          const fresh = await store.session.mustGet(session.id);
-          session = await store.session.setPlan(
-            fresh.id,
-            fresh.version,
+          session = await setPlanNow(
             {
               ...plan,
               startedBy,
@@ -3644,16 +3650,18 @@ export class SessionRunner {
           return false;
         };
         const startLane = () => {
-          lanes.push(
-            (async () => {
-              await floor.take();
-              try {
-                await lane();
-              } finally {
-                floor.give();
-              }
-            })(),
-          );
+          const going = (async () => {
+            await floor.take();
+            try {
+              await lane();
+            } finally {
+              floor.give();
+            }
+          })();
+          // Read at the session's end (below). One that throws before that must not count as an
+          // error nobody handles: Node ends the whole service on it.
+          going.catch(() => undefined);
+          lanes.push(going);
         };
         const lane = async (): Promise<void> => {
           /** The task this lane works on, until its next look at the queue. */
@@ -3663,7 +3671,7 @@ export class SessionRunner {
               atWork.delete(mine);
               inFlight.delete(mine);
               mine = null;
-              if (atWork.size === 0) budget.shareCap(false);
+              budget.shareCap(atWork.size);
               floor.changed();
             }
           };
@@ -4223,7 +4231,7 @@ export class SessionRunner {
               const apart = !kept && (await worksApart(task));
               atWork.set(task.id, { row: task, apart });
               if (apart) {
-                budget.shareCap(true);
+                budget.shareCap(atWork.size);
                 if (lanes.length < SIDE_BY_SIDE_MAX - 1) startLane();
               }
               let result: TaskExecutionResult;
@@ -4416,8 +4424,8 @@ export class SessionRunner {
               try {
                 result =
                   kept ??
-                  (await floor.off(() =>
-                    this.deps.executor.execute({
+                  (await floor.off(async () => {
+                    const ran = await this.deps.executor.execute({
                       task,
                       ...(apart ? { beside: true } : {}),
                       session,
@@ -4490,8 +4498,16 @@ export class SessionRunner {
                             }),
                           );
                       },
-                    }),
-                  ));
+                    });
+                    // Before it waits for the floor, which another task's review can hold for
+                    // minutes: its last call is over, and a stop meanwhile leaves its result for
+                    // the next session's review instead of a second run (paid twice).
+                    if (ran.runId) budget.releaseReserved(ran.runId);
+                    const finished = ran.outcome === "done" || ran.outcome === "in_review";
+                    if (finished && atWork.size > 1 && !ran.clash?.length && this.deps.critic)
+                      await this.keepForReview(task, ran, runItem.specialist);
+                    return ran;
+                  }));
               } catch (e) {
                 if (isSandboxNotReady(e)) {
                   // U-079: the sandbox stopped being ready after the plan (Docker quit): the task
@@ -4655,7 +4671,6 @@ export class SessionRunner {
                 });
                 continue;
               }
-              if (result.runId) budget.releaseReserved(result.runId);
               // ADR 0136: it worked beside another one and both changed the same lines. Nothing of it
               // is in the folder; finished work is done once more, alone, from what is there now.
               if (result.clash?.length) {
@@ -4664,7 +4679,8 @@ export class SessionRunner {
                   !controller.signal.aborted &&
                   task.status === "in_progress" &&
                   (result.outcome === "done" || result.outcome === "in_review");
-                const again = !finished ? "no" : ending ? "next_start" : "now";
+                const over = ending || (await takesNothingNew());
+                const again = !finished ? "no" : over ? "next_start" : "now";
                 await emit(
                   TASK_CLASH_EVENT,
                   {
@@ -4684,7 +4700,7 @@ export class SessionRunner {
                     task.id,
                     "another task changed the same lines; it runs once more",
                   );
-                  if (!ending) queue.unshift(item);
+                  if (!over) queue.unshift(item);
                   continue;
                 }
               }
@@ -5477,6 +5493,7 @@ export class SessionRunner {
                   pause &&
                   result.budgetStop?.source === "specialist_limit" &&
                   pause.progress &&
+                  !ending &&
                   !budget.noNewWork &&
                   budget.workRemainingUsdMicro() >= oversizedMinRoomUsdMicro(workBudgetUsdMicro) &&
                   (runsOf.get(task.id) ?? 0) < MAX_RUNS_PER_TASK_IN_SESSION &&
@@ -5621,9 +5638,10 @@ export class SessionRunner {
                 await emit("task.retrying", {
                   taskId: task.id,
                   title: task.title,
-                  text: `${result.summary} Trying "${task.title}" again.`,
+                  // The task beside it ended the session meanwhile (its budget, a stop).
+                  text: `${result.summary} ${ending ? `"${task.title}" is tried again at the next Start.` : `Trying "${task.title}" again.`}`,
                 });
-                queue.unshift(item);
+                if (!ending) queue.unshift(item);
                 continue;
               } else if (result.outcome === "failed" || result.outcome === "timeout") {
                 const failedTask = await store.task.transition(

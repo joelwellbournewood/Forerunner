@@ -477,6 +477,14 @@ describe("the story tells what the records say, also when it went wrong", () => 
     const told = textOf(await build(project), { taskId: page });
     expect(told).toContain(text);
     expect(told).toContain('The coder finished a try of "Side page"');
+    // One that was stopped is not done once more: its try did not finish.
+    await run({ task: menu, outcome: "killed", ms: 0 });
+    const cut = clashLine("Side menu", ["menu.html"], "no");
+    const payload = { taskId: menu, title: "Side menu", text: cut, again: "no" };
+    await store.event.append(session, "task.clash", payload);
+    const said = textOf(await build(project), { taskId: menu });
+    expect(said).toContain(cut);
+    expect(said).not.toContain("finished a try");
     for (const id of [page, menu]) {
       const t = await store.task.mustGet(id);
       await store.task.transition(id, t.version, "cancelled", "over", { humanId: human });

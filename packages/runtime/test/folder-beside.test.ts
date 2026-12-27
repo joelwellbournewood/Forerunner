@@ -1,10 +1,14 @@
 import {
+  chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -14,6 +18,7 @@ import { dirname, gitFolderOf, join, run } from "@forerunner/platform";
 import type { TaskExecutionResult } from "@forerunner/runtime";
 import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FolderWork } from "../../capabilities/src/githost/folder-work.ts";
 import { GitDiffPort } from "../src/loop/critic.ts";
 import { FolderWriters } from "../src/loop/folder-writers.ts";
 import { projectFolderOf } from "../src/loop/project-folder.ts";
@@ -52,7 +57,7 @@ const read = (dir: string, under = ""): Files =>
 
 type Work = (dir: string) => void | Promise<void>;
 
-async function world(files: Files) {
+async function world(files: Files, waitForFile: () => Promise<void> = async () => undefined) {
   const h = harness();
   const root = mkdtempSync(join(tmpdir(), "fr-beside "));
   roots.push(root);
@@ -76,6 +81,7 @@ async function world(files: Files) {
       }),
     },
     repoFor: async () => null,
+    waitForFile,
     workspaceFor: async () => projectFolderOf(join(root, "projects"), project),
     folderSteps: new FolderWriters(),
     folderWorkIs: (id, state) => store.task.setFolderWork(id, state),
@@ -255,5 +261,206 @@ describe("tasks side by side in the person's folder (ADR 0136)", () => {
     expect(w.copies()).toEqual([]);
     expect((await w.store.task.mustGet(a.id)).folder_work).toBe("in");
     expect(existsSync(gitFolderOf(w.folder))).toBe(true);
+  });
+
+  it("a repository the task makes, or changes, inside the folder comes back whole", async () => {
+    const w = await world({ "a.txt": "a\n", "site/index.html": "old\n" });
+    const repo = async (dir: string) => {
+      const git = ["git", "-c", "user.name=Ada", "-c", "user.email=ada@x.test"];
+      await run([...git, "init", "-q"], { cwd: dir });
+      await run([...git, "add", "-A"], { cwd: dir });
+      await run([...git, "commit", "-q", "-m", "first"], { cwd: dir });
+    };
+    await repo(join(w.folder, "site"));
+    const a = await w.task("New app", async (dir) => {
+      put(dir, { "app/index.html": "app\n", "site/index.html": "new\n" });
+      await repo(join(dir, "app"));
+    });
+    expect((await w.go(a)).outcome).toBe("done");
+    expect(read(w.folder)).toMatchObject({ "app/index.html": "app\n", "site/index.html": "new\n" });
+    const log = await run(["git", "log", "--format=%s"], { cwd: join(w.folder, "app") });
+    expect(log.stdout.trim()).toBe("first");
+    // Ada changes a file there while a task does: her version stays, and it runs once more.
+    const b = await w.task("Again", (dir) => {
+      put(dir, { "site/index.html": "newer\n" });
+      put(w.folder, { "site/index.html": "Ada's\n" });
+    });
+    expect((await w.go(b)).clash).toEqual(["site/index.html"]);
+    expect(read(w.folder)["site/index.html"]).toBe("Ada's\n");
+  });
+
+  it("changes in folders .gitignore names that were there already come back; Ada's own stay, and it says so", async () => {
+    const w = await world({
+      ...{ ".gitignore": "node_modules/\ndist/\n*.log\n.env\n", "package.json": "{}\n" },
+      ...{ "node_modules/a/i.js": "a\n", "dist/x.js": "1\n", "x.log": "log\n", ".env": "K=1\n" },
+      "dist/ada.js": "1\n",
+    });
+    const a = await w.task("Add b", (dir) => {
+      put(dir, { "package.json": "{b}\n", "node_modules/b/i.js": "b\n", "dist/x.js": "22\n" });
+      put(dir, { "x.log": null, ".env": "K=22\n", "dist/ada.js": "task\n" });
+      put(w.folder, { "dist/ada.js": "Ada's\n" });
+    });
+    const r = await w.go(a);
+    expect(r.clash).toBeUndefined();
+    expect(r.summary).toContain('left as it is there: "dist/ada.js"');
+    expect(read(w.folder)).toEqual({
+      ...{ ".gitignore": "node_modules/\ndist/\n*.log\n.env\n", "package.json": "{b}\n" },
+      ...{ "node_modules/a/i.js": "a\n", "node_modules/b/i.js": "b\n", "dist/x.js": "22\n" },
+      ...{ ".env": "K=22\n", "dist/ada.js": "Ada's\n" },
+    });
+  });
+
+  it("a big file the task changes, and a big folder it makes, come back", async () => {
+    const w = await world({ ".gitignore": "node_modules/\n", "a.txt": "a\n" });
+    writeFileSync(join(w.folder, "film.mp4"), Buffer.alloc(51 * 1024 * 1024, 1));
+    const a = await w.task("Cut the film", (dir) => {
+      writeFileSync(join(dir, "film.mp4"), Buffer.alloc(52 * 1024 * 1024, 2));
+      mkdirSync(join(dir, "node_modules/m"), { recursive: true });
+      for (let i = 0; i < 20_050; i++) writeFileSync(join(dir, "node_modules/m", `${i}`), "");
+    });
+    const r = await w.go(a);
+    expect(r.clash).toBeUndefined();
+    expect(statSync(join(w.folder, "film.mp4")).size).toBe(52 * 1024 * 1024);
+    expect(readdirSync(join(w.folder, "node_modules/m"))).toHaveLength(20_050);
+  }, 60_000);
+
+  it.skipIf(process.platform === "win32")(
+    "links and a file made executable come back; a full path into the folder stays in the copy",
+    async () => {
+      const w = await world({ ".gitignore": "current\n", "a.txt": "a\n", "run.sh": "echo\n" });
+      mkdirSync(join(w.folder, "v2"));
+      symlinkSync(join(w.folder, "v2"), join(w.folder, "abs"));
+      const a = await w.task("Link it", (dir) => {
+        symlinkSync("v2", join(dir, "current"));
+        chmodSync(join(dir, "run.sh"), 0o755);
+        expect(readlinkSync(join(dir, "abs"))).toBe(join(dir, "v2"));
+        writeFileSync(join(dir, "abs", "new.txt"), "n\n");
+        expect(existsSync(join(w.folder, "v2", "new.txt"))).toBe(false);
+      });
+      expect((await w.go(a)).outcome).toBe("done");
+      expect(readlinkSync(join(w.folder, "current"))).toBe("v2");
+      expect(readlinkSync(join(w.folder, "abs"))).toBe(join(w.folder, "v2"));
+      expect(readFileSync(join(w.folder, "v2", "new.txt"), "utf8")).toBe("n\n");
+      expect(lstatSync(join(w.folder, "run.sh")).mode & 0o111).toBe(0o111);
+      expect(await w.executor.takeOutOfFolder(a)).toMatchObject({ result: "moved" });
+      expect(lstatSync(join(w.folder, "run.sh")).mode & 0o111).toBe(0);
+    },
+  );
+
+  it("work that could not come in stays, comes in before the task's next run, and only once", async () => {
+    const w = await world({ "a.txt": "a\n" });
+    const lock = () => join(gitFolderOf(w.folder), "index.lock");
+    let tries = 0;
+    const a = await w.task("Change a", (dir) => {
+      if (tries++) return expect(read(dir)).toEqual({ "a.txt": "first try\n", "one.txt": "1\n" });
+      put(dir, { "a.txt": "first try\n", "one.txt": "1\n" });
+      writeFileSync(lock(), "");
+    });
+    await expect(w.go(a)).rejects.toThrow();
+    expect(w.copies()).toHaveLength(1);
+    await w.executor.settleFolder(w.folder).catch(() => undefined);
+    expect(w.copies()).toHaveLength(1);
+    rmSync(lock());
+    expect(await w.executor.canWorkBeside(a)).toBe(false);
+    expect((await w.go(a, false)).changedFiles).toEqual(["a.txt", "one.txt"]);
+    expect(tries).toBe(2);
+    expect(await w.executor.takeOutOfFolder(a)).toMatchObject({ result: "moved" });
+    await w.executor.settleFolder(w.folder);
+    expect(read(w.folder)).toEqual({ "a.txt": "a\n" });
+    expect(w.copies()).toEqual([]);
+  });
+
+  it("the app dies: ignored and big files come in too, and work that no longer fits is told", async () => {
+    const w = await world({
+      ".gitignore": "out/\n.env\n",
+      "a.txt": "a\n",
+      ".env": "K=1\n",
+      b: "b\n",
+    });
+    const meet = meeting(3);
+    const never = new Promise<void>(() => {});
+    const a = await w.task("Change a", async (dir) => {
+      put(dir, { "a.txt": "a2\n", "out/x.js": "x\n", ".env": "K=22\n" });
+      await meet();
+      await never;
+    });
+    const b = await w.task("Change b", async (dir) => {
+      put(dir, { b: "task\n" });
+      await meet();
+      await never;
+    });
+    void w.go(a);
+    void w.go(b);
+    await meet();
+    put(w.folder, { b: "Ada's\n" });
+    vi.resetModules();
+    const again = await import("@forerunner/capabilities");
+    const folders = await import("../src/loop/project-folder.ts");
+    const folder = () => folders.projectFolderOf(join(w.root, "projects"), w.project);
+    const next = new again.PrTaskExecutor({
+      ...{ store: w.store, clock: harness().clock, host: new MemoryGitHost("ada") },
+      inner: { execute: async () => ({ outcome: "done", summary: "", costUsdMicro: 0 }) },
+      ...{ repoFor: async () => null, workspaceFor: async () => folder() },
+      worktreeRoot: join(w.root, "worktrees"),
+    });
+    await next.settleFolder(folder());
+    expect(read(w.folder)).toMatchObject({ "a.txt": "a2\n", "out/x.js": "x\n", ".env": "K=22\n" });
+    expect(read(w.folder).b).toBe("Ada's\n");
+    expect(next.clashedWithTheFolder(b.id)).toEqual(["b"]);
+    expect(next.clashedWithTheFolder(a.id)).toEqual([]);
+  });
+
+  it("a file that is open in another program is waited for, and is no clash", async () => {
+    const w = await world({ "a.txt": "a\n" });
+    const proto = FolderWork.prototype as unknown as { writeHere: (...a: unknown[]) => boolean };
+    let locked = 2;
+    const writeHere = proto.writeHere;
+    proto.writeHere = function (this: unknown, ...args: unknown[]) {
+      if (locked-- > 0) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+      return writeHere.apply(this, args);
+    };
+    try {
+      const a = await w.task("Change a", (dir) => put(dir, { "a.txt": "a2\n" }));
+      const r = await w.go(a);
+      expect(r.clash).toBeUndefined();
+      expect(read(w.folder)).toEqual({ "a.txt": "a2\n" });
+      // It stays locked: the work is kept, and the message says what to close.
+      locked = 1000;
+      const b = await w.task("Again", (dir) => put(dir, { "a.txt": "a3\n" }));
+      await expect(w.go(b)).rejects.toThrow(
+        '"a.txt" in the project\'s folder could not be changed',
+      );
+      expect(w.copies()).toHaveLength(1);
+    } finally {
+      proto.writeHere = writeHere;
+    }
+  });
+
+  it("a cancel takes the work out though another task joined after it, which did not build on it", async () => {
+    const w = await world({ "a.txt": "a\n", "b.txt": "b\n" });
+    const meet = meeting(2);
+    let first = () => {};
+    const done = new Promise<void>((r) => {
+      first = r;
+    });
+    const a = await w.task("A", async (dir) => {
+      await meet();
+      put(dir, { "a.txt": "a2\n", "s.css": "s\n" });
+    });
+    const b = await w.task("B", async (dir) => {
+      await meet();
+      await done;
+      put(dir, { "b.txt": "b2\n", "s.css": "s\n" });
+    });
+    await Promise.all([w.go(a).finally(first), w.go(b)]);
+    // Both made s.css: it stays for B, also with A's work out.
+    expect(await w.executor.takeOutOfFolder(a)).toMatchObject({
+      ...{ result: "moved", files: ["a.txt"] },
+      kept: [{ file: "s.css", why: "made", by: [b.id] }],
+    });
+    expect(read(w.folder)).toEqual({ "a.txt": "a\n", "b.txt": "b2\n", "s.css": "s\n" });
+    expect(await w.executor.putBackInFolder(a)).toMatchObject({ result: "moved" });
+    await w.executor.setAsideWork(a);
+    expect(read(w.folder)["a.txt"]).toBe("a\n");
   });
 });

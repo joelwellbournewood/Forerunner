@@ -681,8 +681,10 @@ with their milestone.
 - **A task in a copy of the folder** ([ADR 0136](../decisions/0136-agents-side-by-side.md)). `PrTaskExecutor.canWorkBeside`
   says whether a task may run beside others (a repository project: always, each task has its own worktree; a folder: only when
   `copyFits`, 20,000 files and 500 MB, and the task has not worked in the folder before). `inCopy` copies the folder
-  (`githost/folder-copy.ts`) to `<worktree root>/beside/<task id>/`, runs there, and `FolderWork.bringIn` puts the result
-  into the folder or answers `clash` with the files. `settleCopiesOf` brings in what a crash left. Tests:
+  (`githost/folder-copy.ts`) to `<worktree root>/beside/<task id>/`, runs there, and `joinCopy` brings it back: `FolderWork.bringIn` puts the result
+  into the folder or answers `clash` with the files; `changedOutside` and `bringOutside` do the rest, from the marks of
+  every file taken when the copy was made (`marks.json` beside it). `settleCopy` brings in what a crash or a fault
+  left, at the start and before the task's next run. `besideRef` keeps which runs a run in a copy did not see. Tests:
   `packages/runtime/test/folder-beside.test.ts`.
 - **A folder kept in step with GitHub** ([ADR 0135](../decisions/0135-folder-and-github-in-step.md)). `FolderInStep`
   (`githost/folder-in-step.ts`) extends `FolderWork`: `round` reads the folder and the branch, compares each file

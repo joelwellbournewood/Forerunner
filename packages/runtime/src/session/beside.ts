@@ -57,14 +57,18 @@ export function expectedFiles(names: readonly string[]): string[] {
   for (const raw of names) {
     let name = raw
       .trim()
+      .normalize("NFC")
+      // "index.html (header)": what in it, said behind the name.
+      .replace(/\s+\([^)]*\)$/, "")
       .replace(/\\/g, "/")
-      .replace(/^(\.?\/)+/, "");
+      .replace(/^\.\//, "")
+      .replace(/\/(\.?\/)+/g, "/");
     // A pattern counts as the folder it is in: what it matches is not known yet.
     const star = name.search(/[*?{[]/);
     if (star >= 0) name = name.slice(0, name.lastIndexOf("/", star) + 1);
     name = name.replace(/\/+$/, "");
     // The whole project, or a place outside it.
-    if (!name || name === "." || name.split("/").includes("..") || /^[a-z]:/i.test(name))
+    if (!name || name === "." || name.split("/").includes("..") || /^([a-z]:|\/|~)/i.test(name))
       name = ".";
     out.add(name.slice(0, 400));
   }

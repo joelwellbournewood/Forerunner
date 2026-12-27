@@ -202,7 +202,9 @@ function endOfTry(
 async function clashesOf(
   store: StateStore,
   tries: ReadonlyMap<string, readonly RunRow[]>,
-): Promise<{ id: string; at: string; taskId: string; sessionId: string; text: string }[]> {
+): Promise<
+  { id: string; at: string; taskId: string; sessionId: string; text: string; again: boolean }[]
+> {
   const sessions = new Set([...tries.values()].flat().map((r) => r.session_id));
   const lists = await Promise.all(
     [...sessions].map((id) =>
@@ -210,12 +212,12 @@ async function clashesOf(
     ),
   );
   return lists.flat().flatMap((e) => {
-    const p = e.payload as { taskId?: unknown; text?: unknown } | null;
+    const p = e.payload as { taskId?: unknown; text?: unknown; again?: unknown } | null;
     return typeof p?.taskId === "string" && typeof p.text === "string" && tries.has(p.taskId)
       ? [
           {
             ...{ id: e.id, at: e.created_at, taskId: p.taskId },
-            ...{ sessionId: e.session_id, text: p.text },
+            ...{ sessionId: e.session_id, text: p.text, again: p.again !== "no" },
           },
         ]
       : [];
@@ -385,7 +387,7 @@ export async function projectTimeline(deps: TimelineDeps): Promise<ProjectTimeli
         (v) => v.created_at >= r.created_at && (!next || v.created_at < next),
       );
       const clash = clashes.find(
-        (c) => c.taskId === id && c.at >= r.created_at && (!next || c.at <= next),
+        (c) => c.again && c.taskId === id && c.at >= r.created_at && (!next || c.at <= next),
       );
       const end = clash
         ? { look: "plain" as const, words: "finished a try of" }

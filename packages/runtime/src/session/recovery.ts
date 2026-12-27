@@ -1,6 +1,7 @@
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type { MessageRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { holdsTask } from "../daemon/task-words.ts";
+import { clashLine } from "./beside.ts";
 import { clockTime } from "./credential-wait.ts";
 import type { LastSessionOutcome } from "./result.ts";
 import { reviewWaitsFor } from "./review-pending.ts";
@@ -295,6 +296,11 @@ export interface RecoveryDeps {
    * on from, and says which files (`PrTaskExecutor.keepCutShortWork`).
    */
   keepCutShortWork?: (task: TaskRow) => Promise<string[]>;
+  /**
+   * ADR 0136: the files on which what the task had done beside another one no longer fitted the
+   * folder: it was not added, and the session's end says so.
+   */
+  clashedWithTheFolder?: (taskId: string) => string[];
 }
 
 export interface RecoveredSession {
@@ -318,7 +324,7 @@ export function isIntakeSession(s: Pick<SessionRow, "plan">): boolean {
  * the tasks put back. Safe to call on a row that ended meanwhile (it is left as it is).
  */
 export async function endDeadSession(
-  deps: Pick<RecoveryDeps, "store" | "clock" | "keepCutShortWork">,
+  deps: Pick<RecoveryDeps, "store" | "clock" | "keepCutShortWork" | "clashedWithTheFolder">,
   row: SessionRow,
   opts: {
     stopReason: string;
@@ -425,7 +431,11 @@ export async function endDeadSession(
     titles,
     begun.map((b) => b.task.title),
   );
-  const summary = kept.length ? `${said} ${keptHereSentence(kept)}` : said;
+  const clashed = tasks.flatMap((t) => {
+    const files = deps.clashedWithTheFolder?.(t.id) ?? [];
+    return files.length ? [clashLine(t.title, files, "no")] : [];
+  });
+  const summary = [said, ...(kept.length ? [keptHereSentence(kept)] : []), ...clashed].join(" ");
   // What the session did before it died (the leftovers of wave 7): the tasks its runs worked on
   // that are done now, and what it spent (the cost ledger's rows for it, else the row's own
   // count). Before, its end said "nothing done. $0.00." whatever it had finished.

@@ -16093,7 +16093,7 @@ are kept as a unit case in "an outer limit's start line is whole".
 - *Side by side* ([ADR 0136](../decisions/0136-agents-side-by-side.md)). `session/beside.ts` holds the rules (`mayWorkBeside`,
   `plannedTogether`) and imports nothing. `SessionRunner.start` runs `lane()`s: `Floor` (`session/floor.ts`) lets one lane move at a time,
   and a lane gives the floor away only while its specialist works, so everything else reads and writes as it did with one
-  task. Never `await` a long call with the floor held. `budget.shareCap(true)` makes each call reserve its cap. `task.clash` puts
+  task. Never `await` a long call with the floor held. `budget.shareCap(n)` (the tasks at work) makes each call reserve its cap and take its part of the room, and `capNow` lowers a run's cap by what the others spend. `task.clash` puts
   a task in `alone` and back at the head of the queue. Every reader of "the task at work" takes several: `foldAtWork`
   (`session/at-work.ts`), `SessionView.currentTasks` (only when there is more than one). Tests: `session-beside.test.ts`, `beside.test.ts`,
   and `apps/ui/test/real-daemon-folder.test.ts` for a folder, a folder with GitHub, and GitHub alone.

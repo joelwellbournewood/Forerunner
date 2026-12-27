@@ -32,6 +32,12 @@ describe("which tasks may work side by side (ADR 0136)", () => {
     expect(why(t("a", ["Readme.md"]), t("b", ["README.md"]))).toBe("same_files");
     expect(why(t("a", ["*.html"]), t("b", ["css/a.css"]))).toBe("same_files");
     expect(why(t("a", ["../other"]), t("b", ["b"]))).toBe("same_files");
+    for (const other of [
+      ...["src/./index.html", "src//index.html", "./src/index.html", "src/index.html (header)"],
+      "/home/ada/shop/src/index.html",
+    ])
+      expect(why(t("a", [other]), t("b", ["src/index.html"])), other).toBe("same_files");
+    expect(why(t("a", ["B\u00fcro.html"]), t("b", ["Bu\u0308ro.html"]))).toBe("same_files");
   });
   it("two that add packages share the lock file, though each names another one", () => {
     expect(why(t("a", ["package.json"]), t("b", ["pnpm-lock.yaml", "b"]))).toBe("same_files");
@@ -84,5 +90,17 @@ describe("what the person reads while more than one works", () => {
     );
     // The one the bar names ends first, with no review.
     expect(said(a, b, ev(3, "task.finished", { taskId: "b" }))).toBe('the writer works on "About"');
+    // The one that was told to wrap up is the one the bar names; a review goes on being said.
+    const told = ev(3, "task.step", {
+      taskId: "a",
+      text: "Told the writer to wrap up: $0.10 left.",
+    });
+    expect(said(a, b, told)).toBe('wraps up "About" at its budget, an agent works on "Menu"');
+    expect(
+      said(a, ev(2, "task.finished", { taskId: "a", title: "About", review: true }), {
+        ...b,
+        seq: 3,
+      }),
+    ).toBe('the critic checks "About", an agent works on "Menu"');
   });
 });

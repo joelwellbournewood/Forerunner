@@ -1,7 +1,10 @@
 import { SimulatedClock } from "@forerunner/platform";
 import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { LoopAgentDriver } from "../src/agent/loop.ts";
+import { ToolRegistry } from "../src/agent/tools.ts";
 import { describeEvent } from "../src/daemon/views.ts";
+import type { SessionBudget } from "../src/enforcement/budget.ts";
 import { KillSwitch } from "../src/enforcement/killswitch.ts";
 import { TokenIssuer } from "../src/enforcement/token.ts";
 import type { CriticPort } from "../src/loop/ports.ts";
@@ -14,6 +17,7 @@ import {
 } from "../src/session/runner.ts";
 import { STOP_NOW_REASON } from "../src/session/stop-words.ts";
 import { seedWorld } from "./context-helpers.ts";
+import { budget, echoTool, harness, issue, ScriptedProvider } from "./helpers.ts";
 
 /** ADR 0136: the session's tasks side by side, and one at a time where the rules say so. */
 const grant = { allowedTools: ["echo"], allowedPaths: [], allowedDomains: [], grantedSecrets: [] };
@@ -274,4 +278,252 @@ describe("a session works on tasks side by side (ADR 0136)", () => {
     );
     expect(answers).toEqual(["may", "not"]);
   });
+
+  // What the review of 2026-12-27 found.
+  const until = (signal: AbortSignal) =>
+    new Promise<void>((go) => {
+      if (signal.aborted) go();
+      else signal.addEventListener("abort", () => go(), { once: true });
+    });
+  const accepts = async (task: TaskRow) => {
+    const t = await store.task.mustGet(task.id);
+    await store.task.transition(t.id, t.version, "done", "accepted", { agentId: w.agent });
+    return {
+      ...{ reviewId: "r", task: await store.task.mustGet(t.id), findings: [], openFindings: 0 },
+      ...{ summary: "", criteria: [], confidence: 1, tier: 1, verdict: "accept", grade: 90 },
+      ...{ decision: "accepted", retry: null, attempt: 0 },
+      ...{ resolvedFindingIds: [], quarantinedLessons: [] },
+    };
+  };
+  const stopNow = (sessionId: string) =>
+    kill.stop({ sessionId }, STOP_NOW_REASON, { freeze: false, by: "you" });
+
+  it("Stop now while the second one ends before the first: no error is left that nobody handles", async () => {
+    await add("a", ["a"]);
+    await add("b", ["b"]);
+    const unhandled: unknown[] = [];
+    const seen = (e: unknown) => void unhandled.push(e);
+    const others = process.listeners("unhandledRejection");
+    process.removeAllListeners("unhandledRejection").on("unhandledRejection", seen);
+    try {
+      await start(
+        executor(async ({ signal, session, task }) => {
+          if (atOnce === 2) setTimeout(() => void stopNow(session.id), 5);
+          await until(signal);
+          if (task.title === "a") await beat(150);
+          return { outcome: "killed" };
+        }),
+      );
+      await beat();
+    } finally {
+      process.removeListener("unhandledRejection", seen);
+      for (const l of others) process.on("unhandledRejection", l);
+    }
+    expect(unhandled).toEqual([]);
+  });
+
+  it("two together leave the money kept for reviews", async () => {
+    await add("a", ["a"]);
+    await add("b", ["b"]);
+    let left = 0;
+    await start(
+      executor(async ({ task, budget }) => {
+        const [id, cap] = [`run-${task.title}`, budget.workRemainingUsdMicro()];
+        const spends = async () => {
+          for (;;) {
+            budget.precheck(id, cap, 50_000, "work");
+            await beat(2);
+            budget.record(id, 50_000);
+          }
+        };
+        await expect(spends()).rejects.toThrow("budget would be exceeded");
+        left = budget.remainingUsdMicro();
+        return undefined;
+      }),
+      {},
+      1_000_000,
+    );
+    expect(left).toBeGreaterThanOrEqual(150_000);
+  });
+
+  it.each([false, true])(
+    "finished work that waits for the other's review is not paid for again after a stop (claims given back: %s)",
+    async (released) => {
+      await add("a", ["a"], { risk_tier: 1 });
+      await add("b", ["b"], { risk_tier: 1 });
+      if (released)
+        kill = new KillSwitch(undefined, async (_s, reason) => {
+          for (const t of await store.task.claimedBy(w.agent))
+            await store.task.releaseClaim(t.id, w.agent, reason, t.claimed_device ?? null);
+        });
+      let [sid, stopped] = ["", false];
+      const critic = {
+        reviewTask: async ({ task }: { task: TaskRow }) => {
+          log.push(`?${task.title}`);
+          await beat(120);
+          if (stopped) return accepts(task);
+          stopped = true;
+          await stopNow(sid);
+          throw new Error("stopped");
+        },
+      } as unknown as CriticPort;
+      const ex = Object.assign(
+        executor(async ({ task, session }) => {
+          sid = session.id;
+          const run = await store.run.insert({
+            ...{ session_id: sid, task_id: task.id, specialist: "coder", outcome: "completed" },
+            ...{ model: "m", provider: "p", effort: "low" },
+          } as never);
+          if (task.title === "b") await beat(40);
+          return { costUsdMicro: 300_000, runId: run.id, worktree: process.cwd() };
+        }),
+        { prepareReview: async () => ({ worktree: process.cwd() }) },
+      );
+      await start(ex, { critic });
+      expect(log.filter((l) => l.startsWith("+")).sort()).toEqual(["+~a", "+~b"]);
+      log = [];
+      await start(ex, { critic });
+      expect(log.filter((l) => l.startsWith("+"))).toEqual([]);
+      const rows = await store.task.forProject(w.project, {}, { limit: 9 });
+      expect(rows.map((t) => t.status)).toEqual(["done", "done"]);
+    },
+  );
+
+  it("a step the other one books while the plan is written does not end the session", async () => {
+    await add("a", ["a"]);
+    const b = await add("b", ["b"]);
+    await add("c", ["c"], { depends_on: [b.id] });
+    const real = store.session.setPlan.bind(store.session);
+    let met = 0;
+    store.session.setPlan = async (...x) => {
+      const busy = await store.task.forProject(w.project, { status: ["in_progress"] }, {});
+      if (busy.length && met++ < 2) await store.session.recordSpend(x[0], 1, 1);
+      return real(...x);
+    };
+    const r = await start(
+      executor(async ({ task }) => {
+        if (task.title === "a") await beat(100);
+        return undefined;
+      }),
+    );
+    expect(met).toBeGreaterThan(0);
+    expect([r.status, r.completed.length]).toEqual(["completed", 3]);
+  });
+
+  it("a finished run holds no money while the other one is reviewed", async () => {
+    await add("a", ["a"], { risk_tier: 1 });
+    await add("b", ["b"], { risk_tier: 1 });
+    const may: string[] = [];
+    const critic = {
+      reviewTask: async (r: { task: TaskRow; budget: SessionBudget }) => {
+        await beat(60);
+        r.budget.precheck(`critic-${r.task.title}`, 5_000_000, 100_000, "review");
+        may.push(r.task.title);
+        return accepts(r.task);
+      },
+    } as unknown as CriticPort;
+    await start(
+      executor(async ({ task, budget }) => {
+        const id = `run-${task.title}`;
+        if (task.title === "b") {
+          await beat(20);
+          budget.precheck(id, 1_000_000, 100_000, "work");
+          budget.record(id, 10_000);
+          // The Agent SDK's run is checked once more after its last message.
+          budget.precheck(id, 1_000_000, 100_000, "work");
+        }
+        return { runId: id };
+      }),
+      { critic },
+      290_000,
+    );
+    expect(may.sort()).toEqual(["a", "b"]);
+  });
+
+  it("a second try is promised only where it comes in this session", async () => {
+    await add("a", ["a"]);
+    await add("b", ["b"]);
+    await start(
+      executor(async ({ task, beside, budget }) => {
+        if (task.title !== "b" || !beside) return undefined;
+        budget.record("rb", 850_000);
+        await beat(60);
+        return { runId: "rb", costUsdMicro: 850_000, clash: ["index.html"] };
+      }),
+      {},
+      1_000_000,
+    );
+    expect(log.filter((l) => l.startsWith("+") && l.endsWith("b"))).toHaveLength(1);
+    const clash = events.find((e) => e.type === "task.clash");
+    expect(clash?.p.text).toContain("it is done once more at the next Start.");
+    for (const t of await store.task.forProject(w.project, { status: ["ready"] }, {}))
+      await store.task.transition(t.id, t.version, "cancelled", "over", { humanId: w.human });
+    await add("c", ["c"]);
+    await add("d", ["d"]);
+    await start(
+      executor(async ({ task }) => {
+        if (task.title === "c") return { outcome: "budget_exceeded" };
+        await beat(80);
+        return { outcome: "failed", errorCode: "provider_error", summary: "No answer." };
+      }),
+    );
+    const retry = events.find((e) => e.type === "task.retrying");
+    expect(retry?.p.text).toBe('No answer. "d" is tried again at the next Start.');
+  });
+});
+
+describe("two runs share one limit (ADR 0136)", () => {
+  const pricing = {
+    estimate: (i: number, o: number) => i * 5 + o * 25,
+    cost: (u: { input_tokens: number; output_tokens: number }) =>
+      u.input_tokens * 5 + u.output_tokens * 25,
+  };
+  const go = async (cap: number) => {
+    const h = harness();
+    const b = budget("sess-1", cap, h.clock);
+    b.shareCap(2);
+    const one = (id: string) => {
+      let n = 0;
+      const provider = new ScriptedProvider([], h.clock);
+      Object.assign(provider, {
+        stream: async function* (req: { model: string }) {
+          const last = ++n === 6;
+          yield { type: "message_start", model: req.model };
+          await new Promise((r) => setTimeout(r, 5));
+          yield { type: "text_delta", text: last ? "Done." : "Working." };
+          if (!last) {
+            yield { type: "tool_use_start", id: `${id}${n}`, name: "write_file" };
+            yield { type: "tool_use_delta", id: `${id}${n}`, partial_json: '{"text":"x"}' };
+            yield { type: "tool_use_end", id: `${id}${n}`, input: { text: "x" } };
+          }
+          const usage = { input_tokens: 2000, output_tokens: 300 };
+          const cache = { cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+          const stop_reason = last ? "end_turn" : "tool_use";
+          yield { type: "message_end", stop_reason, usage: { ...usage, ...cache } };
+        },
+      });
+      const tools = new ToolRegistry();
+      tools.register({ ...echoTool, name: "write_file" } as never);
+      return new LoopAgentDriver({ hooks: h.hooks, kill: h.kill, clock: h.clock }).run({
+        token: issue(h, {
+          ...{ runId: id, budgetUsdMicro: b.workRemainingUsdMicro() },
+          allowedTools: ["write_file"],
+        }),
+        ...{ budget: b, provider, model: "fake-haiku", billingSourceId: "bs", system: "t" },
+        messages: [{ role: "user", content: "do" }],
+        ...{ tools, pricing: pricing as never, timeoutMs: 60_000, maxTokensPerCall: 4096 },
+        wrapUp: "WRAP",
+      });
+    };
+    const r = await Promise.all([one("a"), one("b")]);
+    return { outcomes: r.map((x) => x.outcome), noNewWork: b.noNewWork };
+  };
+  it.each([500_000, 800_000, 1_000_000, 2_000_000])(
+    "a budget of %i that is enough for both one after the other is enough for both at once",
+    async (cap) => {
+      const r = await go(cap);
+      expect(r.outcomes).toEqual(["completed", "completed"]);
+      if (cap > 500_000) expect(r.noNewWork).toBe(false);
+    },
+  );
 });

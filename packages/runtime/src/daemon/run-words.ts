@@ -106,6 +106,9 @@ function runDoes(w: RunWords, titleMax: number): string {
   const cut = (t: string) => shortTitle(t, titleMax);
   const title = w.taskTitle ? `"${cut(w.taskTitle)}"` : null;
   const others = w.others ?? [];
+  const beside = others.length
+    ? `, ${others.length > 1 ? "agents work" : "an agent works"} on ${titlesWords(others.map(cut))}`
+    : "";
   // CS-7: the running task went on with the credential the person's choice puts second.
   const on = w.on ? ` on ${credentialName(w.on)}` : "";
   switch (w.state) {
@@ -122,16 +125,12 @@ function runDoes(w: RunWords, titleMax: number): string {
       return title
         ? `${specialistWords(w.specialist)} works on ${title}${on}`
         : "picks the next task";
-    case "reviewing": {
-      const checks = title ? `the critic checks ${title}` : "the critic checks the work";
-      return others.length
-        ? `${checks}, ${others.length > 1 ? "agents work" : "an agent works"} on ${titlesWords(others.map(cut))}`
-        : checks;
-    }
+    case "reviewing":
+      return `${title ? `the critic checks ${title}` : "the critic checks the work"}${beside}`;
     case "between":
       return "picks the next task";
     case "wrapping":
-      return title ? `wraps up ${title} at its budget` : "wraps up at its budget";
+      return `${title ? `wraps up ${title} at its budget` : "wraps up at its budget"}${beside}`;
     case "stopping":
       return title
         ? `stops after ${titlesWords([w.taskTitle ?? "", ...others].map(cut))}`
@@ -318,6 +317,8 @@ export function foldRunEvents(
       case "task.started": {
         const title = str(p.title);
         if (taskId && title) f.titles[taskId] = title;
+        // Its line can come while another task's review goes on, which stays what the bar says.
+        if (f.phase === "reviewing" && f.taskId !== taskId) break;
         f = {
           ...f,
           phase: "working",
@@ -336,8 +337,13 @@ export function foldRunEvents(
         f = { ...f, on: null };
         break;
       case "task.step":
-        if (typeof p.text === "string" && WRAP_UP_LINE.test(p.text) && f.phase === "working")
+        if (typeof p.text === "string" && WRAP_UP_LINE.test(p.text) && f.phase === "working") {
+          // Of two at work the one that was told: it is the one the bar names.
+          const told = f.atWork.find((t) => t.taskId === taskId);
+          if (told)
+            f = { ...f, taskId, taskTitle: told.title, specialist: told.specialist, on: null };
           f = { ...f, phase: "wrapping" };
+        }
         break;
       case "task.finished":
         f =

@@ -8262,6 +8262,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         deviceId: claimHolder.deviceId,
         isLive: (sessionId) => kill.activeCount({ sessionId }) > 0,
         keepCutShortWork: (task) => executor.keepCutShortWork(task),
+        clashedWithTheFolder: (taskId) => executor.clashedWithTheFolder(taskId),
       }).catch((e: unknown) => {
         logger.warn("interrupted sessions not ended", { error: errorMessage(e) });
       });

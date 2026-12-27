@@ -284,7 +284,9 @@ export class SessionBudget {
    * together could pass it.
    */
   private readonly reserved = new Map<string, number>();
-  private shared = false;
+  /** How many tasks are at work now, and whether ever more than one was. */
+  private lanes = 1;
+  private everShared = false;
 
   constructor(readonly limits: SessionLimits) {
     // Negated comparisons so NaN fails each check instead of slipping through every one.
@@ -414,7 +416,8 @@ export class SessionBudget {
     }
     let local: { decision: "allow" | "finish_current" };
     try {
-      local = this.precheckCaps(runId, runCapUsdMicro, estimateUsdMicro, phase);
+      const cap = this.capNow(runId, runCapUsdMicro, phase);
+      local = this.precheckCaps(runId, cap, estimateUsdMicro, phase);
     } catch (e) {
       if (first && e instanceof ForerunnerError) e.details.line = first;
       throw e;
@@ -422,7 +425,8 @@ export class SessionBudget {
     if (phase !== "work") return local;
     // F7: the line at this step, its reserve at least two steps of today's size.
     if (line) line.stepUsdMicro = stepEstimateUsdMicro;
-    const now = line ? lineAtStep(line, stepEstimateUsdMicro) : undefined;
+    const cap = line ? this.capNow(runId, line.capUsdMicro, phase) : 0;
+    const now = line ? lineAtStep({ ...line, capUsdMicro: cap }, stepEstimateUsdMicro) : undefined;
     const pastLine = !!now && runSpent + lineEstimateUsdMicro > now.lineUsdMicro;
     const wrap = !!line && !line.saveOnly && !line.wrapped && (pastLine || this.wrapNow.has(runId));
     if (wrap && line) {
@@ -472,7 +476,9 @@ export class SessionBudget {
    */
   wrapUpLineNow(runId: string): RunWrapUpLine | undefined {
     const line = this.runLines.get(runId);
-    return line ? withoutRunState(lineAtStep(line, line.stepUsdMicro)) : undefined;
+    if (!line) return undefined;
+    const cap = this.capNow(runId, line.capUsdMicro, "work");
+    return withoutRunState(lineAtStep({ ...line, capUsdMicro: cap }, line.stepUsdMicro));
   }
 
   /**
@@ -518,10 +524,19 @@ export class SessionBudget {
   releaseReserved(runId: string): void {
     this.reserved.delete(runId);
   }
-  /** Whether runs work side by side now, so that their calls under way count together. */
-  shareCap(on: boolean): void {
-    this.shared = on;
-    if (!on) this.reserved.clear();
+  /** How many tasks are at work now: with more than one, their calls under way count together. */
+  shareCap(atWork: number): void {
+    this.lanes = Math.max(1, atWork);
+    if (atWork > 1) this.everShared = true;
+    if (atWork === 0) this.reserved.clear();
+  }
+  /**
+   * A work run's cap as it stands: what was left for work when it began, less what the tasks beside
+   * it spent since, so that together they leave the share kept for reviews.
+   */
+  private capNow(runId: string, runCapUsdMicro: number, phase: "work" | "review"): number {
+    if (phase !== "work" || !this.everShared) return runCapUsdMicro;
+    return Math.min(runCapUsdMicro, this.spentByRunId(runId) + this.workRemainingUsdMicro());
   }
   /** Its helpers' and its asker's calls are never under way with its own. */
   private reservedByOthers(runId: string): number {
@@ -553,9 +568,12 @@ export class SessionBudget {
       });
     }
     const cap = this.limits.budgetUsdMicro;
-    const projected = this.spentBySession + this.reservedByOthers(runId) + estimateUsdMicro;
+    const alone = this.spentBySession + estimateUsdMicro;
+    const projected = alone + this.reservedByOthers(runId);
     if (this.spentBySession >= cap || projected > cap) {
-      this._noNewWork = true;
+      // What another run's call may cost is mostly given back in a moment: only what is spent, and
+      // this call, close the session to new work for good.
+      if (this.spentBySession >= cap || alone > cap) this._noNewWork = true;
       throw new ForerunnerError("budget_exceeded", "session budget would be exceeded", {
         details: {
           level: "session",
@@ -567,17 +585,19 @@ export class SessionBudget {
         },
       });
     }
-    if (this.shared) this.reserved.set(runId, estimateUsdMicro);
+    if (this.lanes > 1 || this.everShared) this.reserved.set(runId, estimateUsdMicro);
     const workCeiling = cap * (1 - this.limits.reserveShare);
     if (phase === "work" && projected > workCeiling) {
       // Work may not eat into the review reserve; the current call still runs if within cap,
       // but no new tasks start.
-      this._noNewWork = true;
+      if (alone > workCeiling) this._noNewWork = true;
       return { decision: "finish_current" };
     }
     if (projected >= cap * 0.8) {
-      this._noNewWork = true;
-      this._warned80 = true;
+      if (alone >= cap * 0.8) {
+        this._noNewWork = true;
+        this._warned80 = true;
+      }
       return { decision: "finish_current" };
     }
     return { decision: "allow" };
@@ -631,15 +651,21 @@ export class SessionBudget {
    */
   quietRoomUsdMicro(runId: string, runCapUsdMicro: number, phase: "work" | "review"): number {
     const cap = this.limits.budgetUsdMicro;
-    let room = Math.min(runCapUsdMicro - this.spentByRunId(runId), cap - this.spentBySession);
+    // Side by side each call may take its part of the room, and never what others under way hold.
+    const others = this.reservedByOthers(runId);
+    const part = (free: number) => Math.min(Math.floor(free / this.lanes), free - others);
+    let room = Math.min(
+      this.capNow(runId, runCapUsdMicro, phase) - this.spentByRunId(runId),
+      part(cap - this.spentBySession),
+    );
     if (!this._noNewWork) {
       // precheck flips at projected >= 80% of the cap: the estimate must stay strictly below.
-      room = Math.min(room, Math.ceil(cap * 0.8 - this.spentBySession) - 1);
+      room = Math.min(room, part(Math.ceil(cap * 0.8 - this.spentBySession) - 1));
       // ...and, for work, at projected > the work ceiling: at most up to it.
       if (phase === "work") {
         room = Math.min(
           room,
-          Math.floor(cap * (1 - this.limits.reserveShare) - this.spentBySession),
+          part(Math.floor(cap * (1 - this.limits.reserveShare) - this.spentBySession)),
         );
       }
     }
