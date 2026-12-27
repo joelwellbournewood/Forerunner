@@ -65,6 +65,8 @@ export const COMMAND_NAMES = [
   "project.join",
   "task.split",
   "task.mark_done",
+  "cloud.start",
+  "cloud.stop",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -89,6 +91,20 @@ export interface KillScope {
    * session that start began and nothing else: never the agent's scope, never a later start.
    */
   startId?: string;
+}
+
+/** Work in Anthropic's cloud (ADR 0138), as `cloud.start`, `cloud.stop` and "stop" use it. */
+export interface CloudCommandPort {
+  /** What a start would send, and what stands in its way (`why`); the limit when none is named. */
+  look(
+    projectId: string,
+    limitUsdMicro?: number,
+  ): Promise<{ why: string | null; tasks: string[]; leftOut: string[]; limitUsdMicro: number }>;
+  start(projectId: string, limitUsdMicro: number): Promise<void>;
+  /** False when the cloud does not work on it. */
+  stop(projectId: string): Promise<boolean>;
+  /** The projects the cloud works on now. */
+  live(): Promise<{ id: string; name: string }[]>;
 }
 
 export interface KillReportLike {
@@ -304,6 +320,8 @@ export interface CommandPorts {
     budgetUsdMicro: number,
     opts?: { evenStopped?: boolean },
   ): Promise<string | null>;
+  /** Work in the cloud; absent where it cannot run. */
+  cloud?: CloudCommandPort;
   /** Starting a session above this budget is "costly" and needs a yes. Default USD 2. */
   costlySessionUsdMicro?: number;
   /** Lesson memory (`memory.record`); absent: the command is refused as unavailable. */

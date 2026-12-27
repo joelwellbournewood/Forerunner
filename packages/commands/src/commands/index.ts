@@ -2,6 +2,7 @@ import { CommandRegistry } from "../registry.ts";
 import { autonomySet } from "./autonomy.ts";
 import { budgetSet } from "./budget.ts";
 import { capabilityGrant } from "./capability.ts";
+import { cloudStart, cloudStop } from "./cloud.ts";
 import { deviceRevoke } from "./device.ts";
 import { emailModeSet } from "./email.ts";
 import { memoryRecord } from "./memory.ts";
@@ -30,6 +31,7 @@ import {
 export * from "./autonomy.ts";
 export * from "./budget.ts";
 export * from "./capability.ts";
+export * from "./cloud.ts";
 export * from "./device.ts";
 export * from "./email.ts";
 export * from "./memory.ts";
@@ -62,6 +64,8 @@ export function defaultRegistry(): CommandRegistry {
     .register(autonomySet)
     .register(sessionStart)
     .register(sessionStop)
+    .register(cloudStart)
+    .register(cloudStop)
     .register(sessionPause)
     .register(sessionResume)
     .register(capabilityGrant)

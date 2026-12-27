@@ -1,6 +1,9 @@
 import type { CloudCheckView, CloudWorkView } from "../daemon/api-types.ts";
 import type { CloudPick } from "./order.ts";
-import { type CloudWorkRecord, isLive } from "./work.ts";
+import type { CloudWorkRecord } from "./work.ts";
+
+export const isLive = (w: Pick<CloudWorkRecord, "state">) =>
+  w.state === "sending" || w.state === "working" || w.state === "fetching";
 
 /** What the screens and the chat say of work in the cloud (ADR 0138), one wording for all. */
 
@@ -103,6 +106,23 @@ export function cloudWorkView(w: CloudWorkRecord, here: CloudHereNow): CloudWork
     notes: [...leftOutLines(w.leftOut), ...w.notes],
     lastMessage: live ? null : w.lastMessage,
   };
+}
+
+/** What Chat is told of it, in lines it can answer from. */
+export function cloudFacts(v: CloudWorkView | null): string {
+  if (!v) return "";
+  return [
+    "# In the cloud",
+    v.sentence,
+    `Cost so far: ${v.money}, on the person's API key (their subscription does not cover the cloud).`,
+    `Started ${v.startedAt}${v.endedAt ? `, ended ${v.endedAt}` : ""}.`,
+    ...v.tasks.map(
+      (t) => `- ${t.title}: ${t.done ? "done there" : "not done"}${t.note ? ` (${t.note})` : ""}`,
+    ),
+    ...(v.problem ? [v.problem] : []),
+    ...v.notes,
+    ...(v.live ? ["No session starts here on this project until it ends or is stopped."] : []),
+  ].join("\n");
 }
 
 /** The Update when it ended. */

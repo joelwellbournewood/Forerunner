@@ -1678,7 +1678,7 @@ export async function costView(
   const bySpecialist = facts.bySpecialist.length
     ? facts.bySpecialist.map((s) => ({
         key: s.key,
-        label: s.label,
+        label: s.label === "cloud" ? "Cloud (your API key)" : s.label,
         cost: money(s.usdMicro),
         runs: s.runs,
         accepted: s.accepted,

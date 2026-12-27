@@ -133,7 +133,7 @@ describe("d1109-starts-engine S-11: a start in chat is the person's, read back",
   it("session.start is read back from chat at any budget, and its definition says so word for word", () => {
     expect(sessionStart.askFromChat).toBe(true);
     expect(sessionStart.description).toBe(
-      "Start a work session now on the person's say-so, on a project, on the PC or the cloud runner, with an optional budget in US dollars; read back for their yes. Answers and task changes never start one.",
+      "Start a work session now on the person's say-so, on a project, with an optional budget in US dollars; read back for their yes. For work in the cloud use cloud_start. Answers and task changes never start one.",
     );
   });
 

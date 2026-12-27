@@ -39,6 +39,7 @@ import {
   tasksFile,
   workerSpec,
 } from "./order.ts";
+import { isLive } from "./view.ts";
 
 /**
  * Work in the cloud (ADR 0138): sends a project's copy and its tasks out, watches the session,
@@ -157,8 +158,6 @@ export interface CloudWorkDeps {
   wait?(ms: number): Promise<void>;
 }
 
-const LIVE: readonly CloudWorkState[] = ["sending", "working", "fetching"];
-export const isLive = (w: Pick<CloudWorkRecord, "state">) => LIVE.includes(w.state);
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -246,6 +245,10 @@ export class CloudWork {
         out.push(row);
     }
     return out;
+  }
+
+  liveProjects(): string[] {
+    return [...new Set([...this.works.values()].filter(isLive).map((w) => w.projectId))];
   }
 
   /** Whether a finished task is still on its way into the project: to be put in, or in work here. */

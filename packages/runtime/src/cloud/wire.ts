@@ -43,6 +43,10 @@ export interface CloudWiring {
 export interface CloudPort {
   view(projectId: string): Promise<CloudWorkView | null>;
   check(projectId: string): Promise<CloudCheckView>;
+  /** What stands in the way of a start with this limit, in words; null when nothing does. */
+  refusal(projectId: string, limitUsdMicro: number): Promise<string | null>;
+  /** The projects it works on now. */
+  liveProjects(): string[];
   /** Throws, in words, what stands in the way. */
   start(projectId: string, limitUsdMicro: number): Promise<void>;
   stopAll(): Promise<void>;

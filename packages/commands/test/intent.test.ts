@@ -93,7 +93,7 @@ describe("IntentParser: English and German phrases", () => {
     ["start a session", { name: "session.start", params: { project: pharma.id } }],
     [
       "start a session on the game in the cloud",
-      { name: "session.start", params: { project: game.id, runner: "cloud" } },
+      { name: "cloud.start", params: { project: game.id } },
     ],
     [
       "start a session with 10 dollars",

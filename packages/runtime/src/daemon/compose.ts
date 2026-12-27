@@ -97,7 +97,7 @@ import { type QueryLike, SdkAgentDriver, type SdkToolServerFactory } from "../ag
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { createCloudApi } from "../cloud/api.ts";
 import { withCloudWork } from "../cloud/executor.ts";
-import { CLOUD_NEEDS_KEY_LINE, cloudCheckView, cloudWorkView } from "../cloud/view.ts";
+import { CLOUD_NEEDS_KEY_LINE, cloudCheckView, cloudFacts, cloudWorkView } from "../cloud/view.ts";
 import {
   CLOUD_LOOK_MS,
   CLOUD_SHOWN_MS,
@@ -3466,6 +3466,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     for (const s of await stateSources(store)(human.id))
       if (s.kind === "api_key" && s.credentialRef && (await vault.get(s.credentialRef))) return s;
     return null;
+  };
+  /** Set once the parts it needs are there, below; Chat asks for it only later. */
+  let cloudNow: CloudPort | null = null;
+  const cloudPort = (): CloudPort => {
+    if (!cloudNow) throw new ForerunnerError("not_supported", "The cloud is not ready yet.");
+    return cloudNow;
   };
   const cloudHolds = (projectId: string): string | null =>
     cloudWork?.live(projectId)
@@ -7037,6 +7043,26 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // fixup-w8-start-money: `evenStopped` for the phone's plan start, which lifts Stop all once
       // it passes (`CommandLoop.compose`'s `startLiftsStop`): every refusal but Stop all stands.
       startBlocked: startBlockedNow,
+      cloud: {
+        look: async (projectId, limitUsdMicro) => {
+          const c = await cloudPort().check(projectId);
+          const limit = limitUsdMicro ?? c.suggestedLimit.usdMicro;
+          return {
+            why: c.why ?? (await cloudPort().refusal(projectId, limit)),
+            tasks: c.tasks.map((t) => t.title),
+            leftOut: c.leftOut,
+            limitUsdMicro: limit,
+          };
+        },
+        start: (projectId, limitUsdMicro) => cloudPort().start(projectId, limitUsdMicro),
+        stop: (projectId) => cloudPort().stop(projectId),
+        live: async () => {
+          const names = [];
+          for (const id of cloudPort().liveProjects())
+            names.push({ id, name: (await store.project.get(id))?.name ?? "a project" });
+          return names;
+        },
+      },
       // d1109-starts-engine (S-9, S-10): a command that made a task ready prepares it and says
       // what happens next; chat's read-back previews it; a start while the person's session
       // waits to go on says when it does and starts nothing.
@@ -7700,6 +7726,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // only the model can answer is told the key is missing and where the setup assistant is.
   const conversation = new ConversationAgent({
     inStep: (project) => folderGitHub.view(project),
+    cloud: async (project) => cloudFacts(await cloudPort().view(project.id)),
     store,
     clock,
     tokens,
@@ -8356,26 +8383,30 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         leftUsdMicro: lefts.length ? Math.min(...lefts) : null,
       });
     },
+    refusal: async (projectId, limitUsdMicro) => {
+      if (kill.isFrozen({ agentId: agent.id })) return KILL_ACTIVE_START_MESSAGE;
+      if (!(await cloudKeySource())) return CLOUD_NEEDS_KEY_LINE;
+      const over = await startGateNow().monthRefusal(limitUsdMicro);
+      if (over) return over;
+      const left = await startGateNow().projectLeftMoney(projectId);
+      return left && limitUsdMicro > left.usdMicro
+        ? `Only ${formatUsd(left.usdMicro)} of the project's budget is left: set a lower limit.`
+        : null;
+    },
+    liveProjects: () => cloudService.liveProjects(),
     start: async (projectId, limitUsdMicro) => {
       const project = await store.project.mustGet(projectId);
       await refuseRemovedProject(projectId);
-      if (kill.isFrozen({ agentId: agent.id }))
-        throw new ForerunnerError("killed", KILL_ACTIVE_START_MESSAGE);
-      if (!(await cloudKeySource())) throw new ForerunnerError("validation", CLOUD_NEEDS_KEY_LINE);
-      const over = await startGateNow().monthRefusal(limitUsdMicro);
-      if (over) throw new ForerunnerError("validation", over);
-      const left = await startGateNow().projectLeftMoney(projectId);
-      if (left && limitUsdMicro > left.usdMicro)
-        throw new ForerunnerError(
-          "validation",
-          `Only ${formatUsd(left.usdMicro)} of the project's budget is left: set a lower limit.`,
-        );
+      const why = await cloud.refusal(projectId, limitUsdMicro);
+      if (why)
+        throw new ForerunnerError(why === KILL_ACTIVE_START_MESSAGE ? "killed" : "validation", why);
       await cloudService.start({ project, limitUsdMicro });
     },
     stop: async (projectId) => !!(await cloudService.stop(projectId)),
     stopAll: () => cloudService.stopAll(),
     look: () => cloudService.tick(),
   };
+  cloudNow = cloud;
   let cloudTimer: (() => void) | null = null;
   if (services) {
     const tick = async () => {

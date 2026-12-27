@@ -1,0 +1,90 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { createHarness, renderApp } from "./helpers.tsx";
+
+/** ADR 0138: starting in the cloud, what it does and Stop, on the screens the person uses. */
+const P = "proj_atlas";
+
+async function openStart(harness = createHarness()) {
+  const user = userEvent.setup();
+  renderApp(`/projects/${P}`, harness);
+  await screen.findByTestId("summary");
+  await user.click(screen.getByTestId("start-session"));
+  return { user, harness, dialog: await screen.findByTestId("start-session-dialog") };
+}
+
+describe("work in the cloud (ADR 0138)", () => {
+  it("this PC is chosen first; the cloud says beside its name that the API key pays; the button names the limit", async () => {
+    const { user, harness, dialog } = await openStart();
+    const cloud = await within(dialog).findByRole("radio", { name: /In the cloud/ });
+    expect(within(dialog).getByRole("radio", { name: /On this PC/ })).toBeChecked();
+    await waitFor(() => expect(cloud).toBeEnabled());
+    expect(dialog).toHaveTextContent("uses your API key and costs extra");
+    expect(dialog).toHaveTextContent("your subscription does not cover it");
+    await user.click(cloud);
+    expect(within(dialog).getByTestId("start-cloud-tasks")).toHaveTextContent(
+      "Write the menuWrite the prices",
+    );
+    const limit = within(dialog).getByLabelText(/Limit/);
+    expect(limit).toHaveValue("3.00");
+    const go = within(dialog).getByTestId("confirm-start-cloud");
+    expect(go).toHaveTextContent("Start in the cloud, up to $3.00");
+    await user.clear(limit);
+    expect(go).toBeDisabled();
+    await user.type(limit, "1.5");
+    expect(go).toHaveTextContent("up to $1.50");
+    await user.click(go);
+    const card = await screen.findByTestId("cloud-work");
+    expect(harness.daemon.state.cloudStarts).toEqual([{ projectId: P, limitUsdMicro: 1_500_000 }]);
+    expect(card).toHaveTextContent('Working in the cloud on "Write the menu": 0 of 2 tasks done.');
+    expect(card).toHaveTextContent(
+      "Cloud · API key: $0.00 of $1.50. Just started. Your PC can be off.",
+    );
+    // No second start beside it; Stop is there.
+    expect(screen.queryByTestId("start-session")).toBeNull();
+    await user.click(within(card).getByTestId("cloud-stop"));
+    await waitFor(() => expect(card).toHaveTextContent("Stopping in the cloud"));
+    expect(within(card).queryByTestId("cloud-stop")).toBeNull();
+  });
+
+  it("without an API key it is shown and cannot be chosen, with the way to add one", async () => {
+    const harness = createHarness();
+    Object.assign(harness.daemon.state.cloudCheck, {
+      ...{ available: false, needsKey: true, why: "Work in the cloud needs an Anthropic API key." },
+    });
+    const { dialog } = await openStart(harness);
+    const key = await within(dialog).findByTestId("start-cloud-key");
+    expect(key).toHaveTextContent("Add an API key");
+    expect(within(dialog).getByRole("radio", { name: /In the cloud/ })).toBeDisabled();
+    expect(dialog).toHaveTextContent("Needs an API key: your subscription does not cover it.");
+  });
+
+  it("when nothing can go, it says why and what stays here, with no button to press", async () => {
+    const harness = createHarness();
+    Object.assign(harness.daemon.state.cloudCheck, {
+      available: false,
+      why: "There is no task now that the cloud can do.",
+      tasks: [],
+      leftOut: ['"Call the printer" stays here: it is for you.'],
+    });
+    const { user, dialog } = await openStart(harness);
+    const cloud = await within(dialog).findByRole("radio", { name: /In the cloud/ });
+    await waitFor(() => expect(cloud).toBeEnabled());
+    await user.click(cloud);
+    expect(within(dialog).getByTestId("start-cloud-why")).toHaveTextContent("There is no task now");
+    expect(within(dialog).getByTestId("start-cloud-left-out")).toHaveTextContent("it is for you");
+    expect(within(dialog).getByTestId("confirm-start-cloud")).toBeDisabled();
+  });
+
+  it("Home shows it on the project's card", async () => {
+    const harness = createHarness();
+    await harness.client.startCloud("proj_beacon", 1_000_000);
+    renderApp("/", harness);
+    await waitFor(() =>
+      expect(screen.getAllByTestId("project-status").map((e) => e.textContent)).toContain(
+        "In the cloud: 0 of 2 tasks done",
+      ),
+    );
+  });
+});
