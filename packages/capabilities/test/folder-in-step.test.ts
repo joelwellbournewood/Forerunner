@@ -548,7 +548,8 @@ describe("a folder and GitHub kept in step (ADR 0135)", { timeout: 120_000 }, ()
       const r = await w.ok({ holdsKeys: (p) => p === "Notes" });
       expect(r.stays).toContainEqual({ file: "notes", side: "github", why: "name" });
       expect(read(w.folder).Notes).toBe("ada's\n");
-      expect(existsSync(join(w.folder, "notes"))).toBe(false);
+      // Asked by the list: Windows answers for "notes" where "Notes" is.
+      expect(readdirSync(w.folder)).not.toContain("notes");
     } finally {
       useNameRulesOf(null);
     }
