@@ -8392,7 +8392,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       if (over) return over;
       const left = await startGateNow().projectLeftMoney(projectId);
       return left && limitUsdMicro > left.usdMicro
-        ? `Only ${formatUsd(left.usdMicro)} of the project's budget is left: set a lower limit.`
+        ? `Only ${usdWords(left.usdMicro)} of the project's budget is left: set a lower limit.`
         : null;
     },
     liveProjects: () => cloudService.liveProjects(),
