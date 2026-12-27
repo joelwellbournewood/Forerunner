@@ -7850,31 +7850,46 @@ describe("l4-chat-depth, run L4", () => {
     });
     expect(set.status).toBe("done");
   };
-  const REACHED = "This project's budget is reached, so I have not answered.";
-  it("POST /chat on a project whose budget is used up: says the project's budget is reached, with no model call", async () => {
+  // U-132: a project's budget holds the agents, never the person's questions about it.
+  it("POST /chat on a project whose budget is used up: answered, and still counted for the project", async () => {
     const a = await open("fr-ui-real-l4-chat-depth-208-cap-");
     try {
       const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
-      // An answer of the stand-in costs about a cent: the budget has room for one.
-      await setBudget(a, project.id, 0.02);
+      const spent = async () =>
+        (await a.client.costs({ projectId: project.id })).byTask.reduce(
+          (sum, b) => sum + b.cost.usdMicro,
+          0,
+        );
+      await a.chat(project.id, "what is left?");
+      await a.chat(project.id, "what is the next task?");
+      await setBudget(a, project.id, 0.01);
+      const before = await spent();
+      expect(before).toBeGreaterThan(10_000);
       expect((await a.chat(project.id, "what is left?")).reply).toMatch(/^\[stand-in model\] /);
-      expect(modelCallsIn(a.home)).toHaveLength(1);
-      expect((await a.chat(project.id, "what is the next task?")).reply).toBe(REACHED);
-      expect(modelCallsIn(a.home)).toHaveLength(1);
+      expect(modelCallsIn(a.home)).toHaveLength(3);
+      expect(await spent()).toBeGreaterThan(before);
     } finally {
       await a.rt.close();
     }
   }, 60_000);
 
-  it("POST /chat right after the person set a project budget that is already spent: the next line is held to it", async () => {
+  it("POST /chat right after the person set a monthly cap that is already spent: the next line is held to it", async () => {
     const a = await open("fr-ui-real-l4-chat-depth-208-set-");
     try {
       const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
       await a.chat(project.id, "what is left?");
       await a.chat(project.id, "what is the next task?");
       expect(modelCallsIn(a.home)).toHaveLength(2);
-      await setBudget(a, project.id, 0.01);
-      expect((await a.chat(project.id, "what is left?")).reply).toBe(REACHED);
+      const set = await a.client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountUsd: 0.01 } }],
+        wordsUsed: "Monthly cap (Settings)",
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status).toBe("done");
+      expect((await a.chat(project.id, "what is left?")).reply).toBe(
+        "This month's cap is reached, so I have not answered. Raise it in Settings, or ask again next month.",
+      );
       expect(modelCallsIn(a.home)).toHaveLength(2);
     } finally {
       await a.rt.close();
