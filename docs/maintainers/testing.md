@@ -726,6 +726,9 @@ on. On 7a7a9324 the overnight case in `services/cloud-runner/test/runner.integra
 moved the night in half-hour steps while the session ran, and on a busy CI runner the coder's
 run passed its 30-minute run timeout in simulated time (cloud-runner.md, "Tests").
 
+A test file that is mostly git commands says `{ timeout: 120_000 }` on its `describe` (as `git.test.ts` and `folder-beside.test.ts`
+do). When a Playwright UI test fails, the Desktop app run keeps what the page showed as `ui-test-results-<os>` for a week.
+
 ### Where test temp files go (`testenv/src/test-tmp.ts`)
 
 Tests make folders with `mkdtemp(join(tmpdir(), "fr-…"))` and many never remove them; the

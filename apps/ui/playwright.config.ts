@@ -46,6 +46,9 @@ const stateToken = process.env.FORERUNNER_UI_FAKE_STATE_TOKEN;
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
+  // A page on a busy Windows runner: the default 5 s was passed once (run 52132613454); how fast
+  // pages are is performance.spec.ts's matter.
+  expect: { timeout: 10_000 },
   globalTimeout: 360_000,
   fullyParallel: false,
   workers: 1,

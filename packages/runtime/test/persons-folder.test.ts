@@ -138,7 +138,9 @@ const executorOf = (w: Awaited<ReturnType<typeof world>>) => new PrTaskExecutor(
 const where = async (w: Awaited<ReturnType<typeof world>>, t: TaskRow) =>
   (await w.store.task.mustGet(t.id)).folder_work;
 
-describe("a project linked to the person's own folder works in that folder (W1)", () => {
+describe("a project linked to the person's own folder works in that folder (W1)", {
+  timeout: 120_000,
+}, () => {
   it("without git: the task changes the file in place, the review reads exactly that change, and nothing of Forerunner's is left in the folder", async () => {
     const w = await world();
     const t = await w.task("Add a footer");
@@ -274,7 +276,7 @@ describe("a project linked to the person's own folder works in that folder (W1)"
   });
 });
 
-describe("Take this work out, in the project's folder (W1)", () => {
+describe("Take this work out, in the project's folder (W1)", { timeout: 120_000 }, () => {
   const read = (w: { folder: string }, f: string) => readFileSync(join(w.folder, f), "utf8");
   const page = (lines: string[]) => `${lines.join("\n")}\n`;
 
@@ -496,7 +498,9 @@ describe("Take this work out, in the project's folder (W1)", () => {
   });
 });
 
-describe("Take this work out and Put it back, as the app answers them (W1)", () => {
+describe("Take this work out and Put it back, as the app answers them (W1)", {
+  timeout: 120_000,
+}, () => {
   /** A done task with a later one on the same page, and the service the routes call. */
   async function app() {
     const w = await world();
@@ -602,7 +606,9 @@ describe("Take this work out and Put it back, as the app answers them (W1)", () 
   });
 });
 
-describe("what the person changes in the folder while a task runs stays theirs (W1)", () => {
+describe("what the person changes in the folder while a task runs stays theirs (W1)", {
+  timeout: 120_000,
+}, () => {
   /** A run's steps in the folder, as the enforcement hooks report them. */
   type Steps = {
     /** A Write or Edit step. */
