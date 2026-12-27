@@ -23,21 +23,26 @@ people could plan the same one, and the work of a folder project, which has no p
 
 1. **The project's mark** (`.forerunner/project.json`) is put into the folder once GitHub's files came down, and goes up like
    any file. It is written once: a person who removes it is not given it again. It is not told as news. Where everyone can read the
-   repository it waits for the person's yes to put files there. It never opens a pull request alone.
+   repository it waits for the person's yes to put files there. It never opens a pull request alone, except
+   after a take-over, which is the person's yes for this one file. Nobody is asked about it: GitHub's counts, unless this project
+   took over from the one it names. One of another project, left in a folder, does not go up; this project's replaces it.
 2. **The issue** is opened by the one who joined. A person alone in a folder gets no issue on their GitHub.
 3. **Planned next.** A ready task that names its files is announced as soon as it is planned, at most 15. GitHub's time of the
    first edit that shows it counts, without a break until it is done.
 4. **Who has a task.** Work somebody does now is theirs, as before. Of two plans for the same files, the one GitHub saw first
-   has it; in the same second, the lower login and writer key. A plan holds for two days after its comment last changed.
+   has it; in the same second, the lower login and writer key. A plan holds as long as its Forerunner's comment changed within the last two days.
    Shared files of two different plans are no news: the check before each task sees them once one starts.
-5. **Done lately.** Accepted work that is in a folder in step and has no pull request is announced for 14 days, at most 15. The other
+5. **Done lately.** Accepted work of a folder in step, once it is on GitHub's default branch, is announced for 14 days, at most 15. The other
+   Until it is there, the task stays announced as planned, so that the other one does not do it as well. The other
    Forerunner reads it as it reads a merged pull request: the same title and files are not done again, and the person marks it done.
 6. **Newer work on the same lines** in a project on GitHub only is asked about in plain words, with both
    versions: do the task again on top of it (first, since it needs nothing from the person), "I put them together", or cancel.
+   What somebody pushed to the task's own branch is never thrown away by a redo: the agent goes on from it.
 
 ## Consequences
 
 - A task without a file name is not announced before it starts.
-- Somebody who plans and never starts keeps a task from the other for two days at most; the other may word theirs differently.
+- Somebody who plans much and does it slowly keeps it from the other while they are active. The row says who planned it first; an Edit makes it other work.
+- The same title and files planned again within 14 days of the other's work reads as done there, as it does with a merged pull request. Redo does it here.
 - Titles of planned tasks are on GitHub earlier. The switch "Status issue on GitHub" turns all of it off.
 - A Forerunner from before this decision announces only what it starts, and is read as before.

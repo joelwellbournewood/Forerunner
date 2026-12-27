@@ -156,8 +156,8 @@ shared database or server. You meet on GitHub:
    Forerunner's comment on the pinned status issue as soon as it is planned ("Planned next"), then
    when it starts ("Working on now"), and work in a folder also when it is done ("Done lately").
    Your planner is given what the other Forerunner announced, did or merged and leaves it out. **The
-   first to plan a task has it:** yours is left to the other with one line in your session's log, for
-   at most two days after they were last seen. When they did it already, yours says 'is done by ada's
+   first to plan a task has it:** yours is left to the other with one line in your session's log, as
+   long as they were active in the last two days. When they did it already, yours says 'is done by ada's
    Forerunner: mark it done in Tasks.' (2026-12-27). *Check in the app:*
    the Overview's **On GitHub** shows "ada's Forerunner" with what it works on, its pull requests
    waiting for its person's Merge (with **Open on GitHub**, never **Merge**) and its last session,

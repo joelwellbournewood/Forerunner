@@ -318,6 +318,11 @@ export function heldByPullRequestsLine(
         : "another Forerunner's"
     : "other Forerunners'";
   const prs = single ? `pull request #${first.number}` : "pull requests";
+  // ADR 0137: work of a folder joins without a pull request, so there is no number to name.
+  if (kind === "same_work_merged" && tasks.some((t) => !t.number)) {
+    const by = one && first.number === 0 ? doneThereWords({ ...one, number: 0 }) : "elsewhere";
+    return `${list} are done ${by}: mark them done in Tasks.`;
+  }
   if (kind === "same_work_merged")
     return `${list} are done in ${whose} merged ${prs}: mark them done in Tasks.`;
   if (kind === "same_work")
@@ -852,7 +857,11 @@ export type StatusPlace =
         use?: "reads" | "changes" | null;
       } | null;
     }
-  | { kind: "not_yet" }
+  | {
+      kind: "not_yet";
+      /** ADR 0137: a folder kept in step, and nobody else works on the project. */
+      alone?: boolean;
+    }
   | { kind: "on"; issue: number; pinned: boolean | null; lastAt: string | null };
 
 /** Issues turned off on the repository. */
@@ -921,6 +930,8 @@ export function statusOnGitHubSentence(issue: number, pinned: boolean | null): s
 }
 
 /** Before the first task starts or session ends: nothing is on GitHub yet. */
+export const STATUS_ALONE_SENTENCE =
+  "Only in the app: nobody else works on this project. Its status issue opens once somebody joins.";
 export const STATUS_NOT_YET_SENTENCE =
   "Status on GitHub: the status issue is written when a task starts or a session ends.";
 
@@ -952,7 +963,7 @@ export function statusPlaceSentence(
     case "waiting":
       return statusWaitsForGitHubSentence(lastClock, limit);
     case "not_yet":
-      return STATUS_NOT_YET_SENTENCE;
+      return place.alone ? STATUS_ALONE_SENTENCE : STATUS_NOT_YET_SENTENCE;
     case "on":
       return statusOnGitHubSentence(place.issue, place.pinned);
   }

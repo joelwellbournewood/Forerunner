@@ -172,7 +172,7 @@ export function rebaseConflictAnswer(answer: JsonValue | null): RebaseConflictAn
   const v = answerText(answer);
   if (v === null) return null;
   const [drop, resolved, cancel] = REBASE_CONFLICT_OPTIONS.map((o) => o.toLowerCase());
-  if (v === resolved || /^(resolved|i resolved|fixed|i fixed it)$/.test(v)) return "resolved";
+  if (v === resolved || /^(resolved|i resolved( it)?|fixed|i fixed it)$/.test(v)) return "resolved";
   if (
     v === drop ||
     /^(drop|drop the branch|retry|retry from scratch|drop the branch and retry from scratch)$/.test(
@@ -2136,7 +2136,13 @@ export class PrTaskExecutor implements TaskExecutor {
       if (!task.branch) await this.deps.store.task.patch(task.id, { branch });
       return this.continueResolved(ctx, { git, dir, branch, target, answered });
     }
-    const dropped = answered?.outcome === "dropped";
+    // Somebody pushed to this branch: the redo is done on top of what they pushed, which nobody
+    // but them may throw away. The answer is used here; a later run goes on with this one's work.
+    const onTheirs =
+      answered?.outcome === "dropped" &&
+      (answered.row.change_card as JsonObject | null)?.pushed_meanwhile === true &&
+      (await git.hasRef(`origin/${branch}`));
+    const dropped = answered?.outcome === "dropped" && !onTheirs;
     // W8f-left-1: GitHub does not answer: the open pull request is not known now; the branch as
     // GitHub last had it (in this copy) stands in for it, and it is read again before the push.
     let prUnknown = false;
@@ -2171,12 +2177,16 @@ export class PrTaskExecutor implements TaskExecutor {
     // the push replaces it. Before, the drop stayed in force until a run reached review, so each
     // run after a pause started from the base again and lost the work since the redo.
     const restarted = dropped ? await this.workInProgressFromBase(git, task, branch) : null;
-    const wip = dropped ? restarted : await this.workInProgress(git, task, branch);
+    const wip = onTheirs
+      ? null
+      : dropped
+        ? restarted
+        : await this.workInProgress(git, task, branch);
     if (!wip) await git.setRef(wipRef(task.id), null);
     if (!restarted) await git.setRef(wipFromBaseRef(task.id), null);
     const lastKnownPr =
       prUnknown && !!task.branch && (await git.hasRef(`origin/${branch}`).catch(() => false));
-    const resume = ((!!existingPr || lastKnownPr) && !dropped) || !!wip;
+    const resume = onTheirs || ((!!existingPr || lastKnownPr) && !dropped) || !!wip;
     if (!resume && this.deps.beforeBranch)
       await this.deps.beforeBranch(task).catch((e: unknown) =>
         this.logger.warn("the docs pull requests were not checked before the task's branch", {
@@ -2216,7 +2226,7 @@ export class PrTaskExecutor implements TaskExecutor {
               costUsdMicro: 0,
               force: !!restarted,
               superseded: answered?.row ?? null,
-              merging: true,
+              pushedMeanwhile: true,
             });
         }
       } else {
@@ -2226,6 +2236,7 @@ export class PrTaskExecutor implements TaskExecutor {
         const held = await this.holdForPersonsCommit(git, branch, HELD_FOR_COMMIT_RESUME);
         if (held) return held;
         await git.createBranch(branch, `origin/${branch}`);
+        if (onTheirs && answered) await this.consume(answered.row);
       }
       await this.dropStaleMarker(git);
       // What it builds on went away since (merged by squash or rebase, closed, redone,
@@ -5119,6 +5130,8 @@ export class PrTaskExecutor implements TaskExecutor {
         conflicts,
         lines,
         pushed,
+        ...(c.pushedMeanwhile ? { pushed_meanwhile: true } : {}),
+        ...(c.rebuild ? { rebuild: true } : {}),
         ...(openPr ? { pr_number: openPr.number } : {}),
         task_title: task.title,
         again: !!c.again,

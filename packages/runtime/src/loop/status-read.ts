@@ -20,7 +20,14 @@ import {
   readForerunnerMarker,
 } from "@forerunner/capabilities";
 import { scanForInjection, wrapUntrusted } from "../injection/scan.ts";
-import { filesWords, OTHER_COMPUTER, oneLine, safeLine, utcClock } from "./status-board-words.ts";
+import {
+  filesWords,
+  OTHER_COMPUTER,
+  oneLine,
+  quotedText,
+  safeLine,
+  utcClock,
+} from "./status-board-words.ts";
 
 /** A Working on now line holds its files while its comment was edited within this (D-W8-38). */
 export const WORKING_FRESH_MS = 60 * 60_000;
@@ -178,8 +185,8 @@ export interface Announcer {
 /** Whether `a` comes before `b`: by GitHub's time, and within the same second by a fixed order. */
 export function announcedBefore(a: Announcer, b: Announcer): boolean {
   if ((a.at ?? "") !== (b.at ?? "")) return !!a.at && (!b.at || a.at < b.at);
-  const by = (x: Announcer) => `${x.login.toLowerCase()}:${x.writer}`;
-  return by(a) < by(b);
+  const [x, y] = [a.login.toLowerCase(), b.login.toLowerCase()];
+  return x === y ? a.writer < b.writer : x < y;
 }
 
 /**
@@ -505,9 +512,11 @@ export function sameWorkMerged(
   const mine = files.filter((f) => norm(f));
   const named = title.trim().toLowerCase();
   if (!mine.length || !named || redone || askedToRedo(reason)) return null;
+  // A Done lately line has the title as a comment shows it: cut, its quotes and prices changed.
+  const shown = cleanTitle(quotedText(title, 100)).trim().toLowerCase();
   const same = merged.filter(
     (m) =>
-      m.title.trim().toLowerCase() === named &&
+      m.title.trim().toLowerCase() === (m.number ? named : shown) &&
       mine.every((f) => m.files.some((g) => overlaps(f, g))),
   );
   return [...same].sort((a, b) => b.mergedAt.localeCompare(a.mergedAt))[0] ?? null;

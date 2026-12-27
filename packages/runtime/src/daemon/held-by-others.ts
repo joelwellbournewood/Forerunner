@@ -49,6 +49,8 @@ export interface HeldByOther {
    * computer", never "ada's" on Ada's own screen. Absent: another person's Forerunner.
    */
   yours?: boolean;
+  /** ADR 0137: "working", but only planned there, before it was here. */
+  planned?: boolean;
 }
 
 type HeldTask = Pick<
@@ -111,7 +113,10 @@ export function heldByOthersWhy(
     const lines = linesFor(announced, opts.mine?.(t.id));
     const match = matchAnnounced(files, lines, nowMs, t.title);
     if (match?.kind === "all") {
-      held.set(t.id, { login: match.line.login, why: "working", ...yoursOf(match.line) });
+      held.set(t.id, {
+        ...{ login: match.line.login, why: "working", ...yoursOf(match.line) },
+        ...(match.line.kind === "planned" ? { planned: true } : {}),
+      });
       continue;
     }
     const same = sameWorkWaiting(files, announced, nowMs, t.title);

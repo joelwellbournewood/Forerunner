@@ -156,7 +156,117 @@ describe("two people, a folder each, one repository (ADR 0137)", () => {
     const log = await run(bob, project);
     expect((await state(bob, project))[title]).toBe("ready");
     expect(log.filter((e) => e.type === "run_start")).toEqual([]);
+    // It is told as done once it is on GitHub, not when Ada accepted it.
+    await round(ada, project);
+    await look(bob, project);
     const next = JSON.stringify(await bob.client.project(project));
     expect(next).toContain("1 task is done by ada's Forerunner: mark it done");
+  });
+
+  it("work that waits in a pull request on GitHub is not told as done", async () => {
+    const { ada, bob, dirs, project } = await start();
+    await joins(bob, dirs.bob, project);
+    await meet(bob, ada, project);
+    await round(bob, project);
+    const p = await ada.rt.store.project.mustGet(project);
+    await ada.rt.store.project.update(project, p.version, {
+      settings: { ...(p.settings as object), merge_mode: "you" },
+    } as never);
+    const title = "Write the about page in about.md";
+    await add(ada, project, title);
+    await run(ada, project);
+    await round(ada, project);
+    await round(bob, project);
+    await add(bob, project, title);
+    await look(bob, project);
+    const next = JSON.stringify(await bob.client.project(project));
+    expect(existsSync(join(dirs.bob, "about.md"))).toBe(false);
+    expect(next).not.toContain("is done by ada's Forerunner");
+  });
+
+  it("the plan cancelled after a restart leaves GitHub, and frees the other", async () => {
+    const { ada, bob, dirs, project } = await start();
+    await joins(bob, dirs.bob, project);
+    await meet(bob, ada, project);
+    const t = await add(ada, project, "Write the about page in about.md");
+    await ada.rt.statusBoard.settled();
+    await ada.restart();
+    const row = await ada.rt.store.task.mustGet(t.id);
+    await ada.client.taskAction(t.id, { version: row.version, action: "cancel" } as never);
+    await new Promise((r) => setTimeout(r, 1500));
+    await ada.rt.statusBoard.settled();
+    await add(bob, project, "Make about.md");
+    const read = (await look(bob, project)).read;
+    expect(read?.announced).toEqual([]);
+  });
+
+  it("alone in a folder: Settings says something true about the status issue", async () => {
+    const { ada, project } = await start();
+    const words = async () =>
+      ada.rt.statusBoard.words(await ada.rt.store.project.mustGet(project), "UTC");
+    await words();
+    await add(ada, project, "Write the about page in about.md");
+    await run(ada, project);
+    await add(ada, project, "Write the prices in prices.md");
+    await run(ada, project);
+    await ada.rt.statusBoard.settled();
+    await words();
+    await ada.rt.statusBoard.settled();
+    const third = await words();
+    expect(third.sentence).not.toMatch(/when GitHub answers|is written when a task starts/);
+  });
+
+  it("Bob leaves the shared project and uses his folder for a repository of his own", async () => {
+    const { bob, dirs, project } = await start();
+    await joins(bob, dirs.bob, project);
+    await round(bob, project);
+    await round(bob, project);
+    const undo = (await bob.client.changes({ projectId: project })).find((r) =>
+      /Created|together/i.test(r.sentence),
+    );
+    await bob.client.undoChange(undo?.id ?? "");
+    const made = await bob.client.createProject({
+      ...{ name: "Bob's own", goal: "His own", switch: true },
+      ...{ repos: [dirs.bob, "team/empty"] },
+    } as never);
+    for (let i = 0; i < 3; i++) await round(bob, made.id);
+    await bob.rt.statusBoard.settled();
+    expect(readFileSync(join(dirs.bob, ".forerunner", "project.json"), "utf8")).toContain(made.id);
+  });
+
+  it("both had it before the mark: Bob's own project joins Ada's from the Overview", async () => {
+    two = await composeTwo({ host: "http" });
+    const { ada, bob } = two;
+    const dirs = { ada: place("Adas"), bob: place("Bobs") };
+    const a = await ada.client.createProject({
+      ...{ name: NAME, goal: "g", repos: [dirs.ada, "team/shared"] },
+    } as never);
+    const b = await bob.client
+      .createProject({
+        ...{ name: "Bobs", goal: "g", repos: [dirs.bob, "team/shared"] },
+      } as never)
+      .catch((e: Error) => e.message);
+    if (typeof b === "string") throw new Error(`U3 refused ${b}`);
+    for (let i = 0; i < 5; i++) await round(ada, a.id);
+    for (let i = 0; i < 3; i++) await round(bob, b.id);
+    const inbox = await bob.rt.store.humanRequest.list({ status: "open" } as never);
+    for (const r of inbox)
+      await bob.rt.store.humanRequest.answer(r.id, r.version, "Keep GitHub's", bob.rt.human.id);
+    for (let i = 0; i < 3; i++) await round(bob, b.id);
+    const v = await bob.client.project(b.id);
+    if (v.repositoryElsewhere?.kind !== "elsewhere") throw new Error("no offer");
+    await bob.client.executeCommands({
+      commands: [{ name: "project.join", params: { keep: { together: true }, close: [b.id] } }],
+      wordsUsed: "Work together (Overview)",
+      source: "ui",
+      projectId: b.id,
+      confirm: "tap",
+    });
+    writeFileSync(join(dirs.ada, "n.txt"), "n\n");
+    await round(ada, a.id);
+    for (let i = 0; i < 3; i++) await round(bob, a.id);
+    const after = await bob.rt.store.humanRequest.list({ status: "open" } as never);
+    expect(existsSync(join(dirs.bob, "n.txt"))).toBe(true);
+    expect(after).toEqual([]);
   });
 });

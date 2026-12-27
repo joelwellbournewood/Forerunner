@@ -24,8 +24,13 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { githubLimitOf, limitClause } from "../github-limit-words.ts";
-import { INSTALL_MARKER_FILE, writeInstallMarker } from "../sources/marker.ts";
-import { tookOverOf } from "../sources/repository-words.ts";
+import {
+  INSTALL_MARKER_FILE,
+  markerIn,
+  parseInstallMarker,
+  writeInstallMarker,
+} from "../sources/marker.ts";
+import { JOINED_FROM_KEY, tookOverOf } from "../sources/repository-words.ts";
 import { answerWord } from "../wiring/request-answers.ts";
 import { isKeyFile } from "./folder-read.ts";
 import {
@@ -104,6 +109,8 @@ interface Kept {
   } | null;
   /** ADR 0137: the project's marker was put into the folder; one the person removes stays away. */
   marked?: boolean;
+  /** The projects it was taken over from when the marker was last put. */
+  markedOver?: string;
   /** GitHub refused a direct commit once: the changes go through a pull request. */
   onlyPulls?: boolean;
   /** Tasks whose accepted work is on GitHub. */
@@ -171,6 +178,15 @@ export class FolderGitHub {
   constructor(private readonly deps: FolderGitHubDeps) {}
 
   /** What the project's page shows; null for a project that is not in both places. */
+  /** Whether an accepted task's work is on GitHub's default branch: nothing of it is held back. */
+  has(project: ProjectRow, taskId: string, files: readonly string[]): boolean {
+    const ref = syncedRepositoryOf(project);
+    if (!ref) return false;
+    const kept = this.kept(project, ref);
+    const held = new Set([...kept.waiting, ...kept.conflicts.map((c) => c.file)]);
+    return kept.sent.includes(taskId) && !kept.pull && !files.some((f) => held.has(f));
+  }
+
   view(project: ProjectRow): InStepView | null {
     const ref = syncedRepositoryOf(project);
     if (!ref) return null;
@@ -314,6 +330,8 @@ export class FolderGitHub {
         await store.task.list({ project_id: project.id, status: BUSY } as never, { limit: 100 })
       ).some((t) => t.id !== o.forTask);
     const ends: (() => Promise<void>)[] = [];
+    const took = new Set((tookOverOf(project)?.projects ?? []).map((id) => id.toLowerCase()));
+    let markOnly = false;
     const byPull =
       kept.onlyPulls === true || rulesNeedPull(rules) || mergeModeOf(project.settings) === "you";
     const done = await deps.executor.withFolderInStep(dir, info.cloneUrl, busy, async (work) => {
@@ -328,6 +346,11 @@ export class FolderGitHub {
         branch: info.defaultBranch,
         viaPullRequest: byPull,
         notCounted: [INSTALL_MARKER_FILE],
+        owner: {
+          file: INSTALL_MARKER_FILE,
+          ours: (text: string) => names(text) === project.id.toLowerCase(),
+          replaces: (text: string) => took.has(names(text)),
+        },
         notAccepted: tasks
           .filter((t) => t.folder_work === "in" && t.status !== "done")
           .map((t) => t.id),
@@ -342,16 +365,21 @@ export class FolderGitHub {
           return (await this.factsOf(ref)).info.private;
         },
         pull: () => this.pullState(info, kept),
-        message: (files: readonly string[]) =>
-          inStepCommitMessage({ ...told, files: theirs(files) }),
+        message: (files: readonly string[]) => {
+          if (markOnly && files.some((f) => f !== INSTALL_MARKER_FILE))
+            throw new Error("more than the project's mark would go up; the next round asks");
+          return inStepCommitMessage({ ...told, files: theirs(files) });
+        },
       };
       const first = !wasInStep && !kept.approved;
       const open = !info.private && !kept.openTo;
       if (first || open) {
         const dry = await work.round({ ...req, dry: true });
         if (dry.result === "done" && (dry.up.length || dry.down.length || dry.conflicts.length)) {
+          // The person's take-over is the yes for the one file that says so.
+          markOnly = took.size > 0 && dry.up.every((f) => f === INSTALL_MARKER_FILE);
           const why: FirstWhy | null =
-            open && dry.up.length
+            open && dry.up.length && !markOnly
               ? "public"
               : !first
                 ? null
@@ -364,7 +392,8 @@ export class FolderGitHub {
                       : null;
           if (why) {
             const words = firstCard({
-              ...{ repository: info.fullName, why, up: dry.up, down: dry.down },
+              ...{ repository: info.fullName, why },
+              ...{ up: theirs(dry.up), down: theirs(dry.down) },
               conflicts: dry.conflicts.length,
             });
             const about = { public: why === "public" };
@@ -446,7 +475,9 @@ export class FolderGitHub {
     // Another person's Forerunner finds the project by it. Only now: GitHub's own came down first.
     // No pull request is opened for it alone.
     // Its name says which project this is: where everyone can read it, only after the person's yes.
-    if ((!c.byPull || r.up.length) && (info.private || kept.openTo)) await this.mark(project, kept);
+    const took = (tookOverOf(project)?.projects ?? []).length > 0;
+    if (took || ((!c.byPull || r.up.length) && (info.private || kept.openTo)))
+      await this.mark(project, kept, r.strayOwner === true);
     // In a pull request the files are not removed there yet: the answer holds until they are.
     if (!r.pull) kept.gone = null;
     kept.goneAsked = null;
@@ -460,7 +491,7 @@ export class FolderGitHub {
     for (const x of r.conflicts.slice(0, 20)) lines.set(x.file, await c.work.difference(x));
     // Pushed, or an earlier round pushed it and the pull request could not be opened then.
     // The marker alone waits for the person's next change: no pull request is opened for it.
-    const some = r.up.some((f) => f !== INSTALL_MARKER_FILE);
+    const some = r.up.some((f) => took || f !== INSTALL_MARKER_FILE);
     const opens = r.pull && some && r.commit !== null && (r.pushed || !kept.pull);
     if (opens) {
       const made = { commit: r.commit as string, others: r.others };
@@ -486,13 +517,17 @@ export class FolderGitHub {
   }
 
   /** `.forerunner/project.json` in the folder: which project the repository is (ADR 0137). */
-  private async mark(project: ProjectRow, kept: Kept): Promise<void> {
+  private async mark(project: ProjectRow, kept: Kept, stray: boolean): Promise<void> {
     const took = tookOverOf(project)?.projects ?? [];
-    if (kept.marked && !took.length) return;
+    const over = took.join(" ");
+    if (kept.marked && !stray && (kept.markedOver ?? "") === over) return;
     const dir = projectFolderOf(this.deps.projectsRoot, project);
+    // One left in the folder by a project that is not the repository's.
+    const left = stray ? names(markerIn(dir) ?? "") : "";
     const said = { project: project.id, name: project.name };
-    const put = await writeInstallMarker(dir, said, { replace: took });
+    const put = await writeInstallMarker(dir, said, { replace: left ? [...took, left] : took });
     kept.marked = put.status !== "other_project" && put.status !== "linked";
+    if (kept.marked) kept.markedOver = over;
     if (put.status === "created" || put.status === "replaced") this.soon(project.id);
   }
 
@@ -888,8 +923,13 @@ export class FolderGitHub {
   }
 
   private kept(project: ProjectRow, ref: RepoRef): Kept & { other?: true } {
-    const was = this.read(project.id);
     const repository = nameOf(ref);
+    // A project that went into this one with its folder: what was said and agreed still holds.
+    const joined = (project.settings as JsonObject | null)?.[JOINED_FROM_KEY];
+    const from = (Array.isArray(joined) ? joined : [])
+      .map((id) => this.read(String(id)))
+      .find((k) => k?.repository.toLowerCase() === repository.toLowerCase());
+    const was = this.read(project.id) ?? from ?? null;
     if (was?.repository.toLowerCase() === repository.toLowerCase()) return was;
     return {
       ...{ repository, state: "starting", reason: null, at: null, pull: null },
@@ -911,6 +951,9 @@ interface RoundOptions {
   goAhead?: boolean;
   askAgain?: boolean;
 }
+
+/** The project a marker's text names, in small letters; "" for none. */
+const names = (text: string) => parseInstallMarker(text)?.project.toLowerCase() ?? "";
 
 /** The files without the project's own marker, unless it is the only one. */
 function theirs(files: readonly string[]): readonly string[] {

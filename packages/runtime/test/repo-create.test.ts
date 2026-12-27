@@ -518,8 +518,8 @@ describe("a repository for a project without one (U-037)", () => {
     const ref = { owner: "alice", name: "mein-laden" };
     expect(await github.getFile(ref, "index.html")).toMatchObject({ content: "hi\n" });
     expect(await github.getFile(ref, ".env")).toBeNull();
-    // The folder has no more than Ada put there.
-    expect(readdirSync(folder).sort()).toEqual([".env", "index.html"]);
+    // The folder has no more than Ada put there, and the file that says whose project it is.
+    expect(readdirSync(folder).filter((f) => f !== ".forerunner")).toEqual([".env", "index.html"]);
   });
 
   it("a typed answer that is neither option is refused with the options; the card stays (U-034)", async () => {

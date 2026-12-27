@@ -2091,8 +2091,17 @@ function rebaseConflictCard(
     };
   });
   return {
-    title: `${task} and newer work ${card.again === true ? "still " : ""}change the same lines`,
-    body: `Somebody changed the same lines${where} on GitHub meanwhile, and the agent could not put the two together. Nothing was overwritten.`,
+    title:
+      card.rebuild === true
+        ? `${task} does not fit without the work it was built on`
+        : `${task} and newer work ${card.again === true ? "still " : ""}change the same lines`,
+    body: `${
+      card.rebuild === true
+        ? `Work this task was built on was taken away, and what is left does not fit${where}`
+        : card.pushed_meanwhile === true
+          ? `Somebody pushed other changes to the same lines${where} of this task's branch on GitHub, and the agent could not put the two together`
+          : `The same lines${where} were changed since this task began, and the agent could not put the two together`
+    }. Nothing was overwritten.`,
     choices,
     links: [],
     reply: "none",

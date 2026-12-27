@@ -377,10 +377,38 @@ export interface StoredFile {
   sha: string;
 }
 
+const KEY_EDGE = /-----(BEGIN|END) [A-Z ]*(?:KEY|CERTIFICATE)[A-Z ]*-----/;
+
+/**
+ * A key's lines, which one line at a time do not look like one: all between its first and last
+ * line, also where the diff shows only a part, and any line that is nothing but a long code.
+ */
+function hideKeys(diff: string): string {
+  const lines = diff.split("\n");
+  const hide = new Set<number>();
+  let open = -1;
+  let hunk = 0;
+  lines.forEach((l, i) => {
+    if (l.startsWith("@@") || l.startsWith("diff --git ")) [open, hunk] = [-1, i + 1];
+    const edge = KEY_EDGE.exec(l)?.[1];
+    if (edge === "BEGIN") open = i;
+    if (edge === "END" && open < 0) for (let k = hunk; k < i; k++) hide.add(k);
+    if (open >= 0 || edge || /^[-+ ]\s*[A-Za-z0-9+/=_-]{48,}\s*$/.test(l)) hide.add(i);
+    if (edge === "END") open = -1;
+  });
+  return lines.map((l, i) => (hide.has(i) ? `${l.slice(0, 1)}[a key, not shown]` : l)).join("\n");
+}
+
 /** A diff's lines as a card shows them: no headers, no secrets, `max` at most; [] for a binary file. */
 export function shownDifference(diff: string, max = 40): string[] {
-  if (/^Binary files /m.test(diff)) return [];
-  const lines = diff.split("\n").filter((l) => /^[-+ ]/.test(l) && !/^(?:---|\+\+\+) /.test(l));
+  // Each file's part from its first "@@" on: "--- a/x" above it is a header, below it a line.
+  let inside = false;
+  const lines: string[] = [];
+  for (const l of hideKeys(diff).split("\n")) {
+    if (l.startsWith("diff --git ")) inside = false;
+    else if (l.startsWith("@@")) inside = true;
+    else if (inside && /^[-+ ]/.test(l)) lines.push(l);
+  }
   const shown = lines
     .slice(0, max)
     .map((l) => redact(l.replace(/\r$/, "")))

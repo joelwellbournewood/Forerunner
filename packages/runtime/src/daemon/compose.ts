@@ -3620,6 +3620,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     host: async () =>
       statusBoardWired && (opts.gitHost || (await githubTokenNow())) ? gitHost : null,
     writerId: () => remoteDevice?.id ?? null,
+    onGitHub: (project, taskId, files) => folderGitHub.has(project, taskId, files),
     agentName: async () => (await store.agent.get(principal.id))?.name ?? principal.name,
     projectsRoot: dataAssets.projectsRoot,
     // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts.

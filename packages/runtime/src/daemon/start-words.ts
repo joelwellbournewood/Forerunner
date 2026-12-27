@@ -92,6 +92,8 @@ export interface HeldStartTask {
   number?: number;
   /** fixup-w8f-feed-tail: the holder is the person's other computer (`HeldByOther.yours`). */
   yours?: boolean;
+  /** ADR 0137: only planned there, before it was here. */
+  planned?: boolean;
 }
 
 /**
@@ -140,7 +142,7 @@ export function heldByOthersSentence(held: readonly HeldStartTask[]): string {
         ? sameWorkWaitsLine(first.title, first)
         : first.why === "needs_files"
           ? waitsForMergeLine(first.title, first)
-          : heldWords(first.title, first.login, first.yours === true);
+          : heldWords(first.title, first.login, first.yours === true, first.planned);
   // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer is named so (a
   // GitHub login holds no space, so it never equals OTHER_COMPUTER).
   const logins = [...new Set(held.map((h) => (h.yours && h.login ? OTHER_COMPUTER : h.login)))];
@@ -152,6 +154,8 @@ export function heldByOthersSentence(held: readonly HeldStartTask[]): string {
         : `${logins[0]}'s Forerunner`
       : "other Forerunners";
   const head = `"${shortTitle(first.title, 60)}" and ${held.length - 1} more`;
+  if (held.every((h) => h.why === "working") && held.some((h) => h.planned))
+    return `${head} are left to ${who}, which planned them first.`;
   return held.every((h) => h.why === "working")
     ? `${head} wait while ${who} ${logins.length === 1 ? "works" : "work"} on them.`
     : `${head} wait for ${who}.`;

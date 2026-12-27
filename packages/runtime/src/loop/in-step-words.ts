@@ -156,6 +156,10 @@ const STAYS: Record<InStepStays, { folder: string; github: string }> = {
     github: "its name says it holds a password or a key",
   },
   local_only: { folder: 'it is in "Local only"', github: 'it is in "Local only"' },
+  ignored: {
+    folder: '".gitignore" names it, so another person\'s Forerunner cannot find this project by it',
+    github: '".gitignore" names it',
+  },
   link: { folder: "it is a link to another file", github: "it is a link to another file" },
   repository: {
     folder: "it is a repository of its own",
