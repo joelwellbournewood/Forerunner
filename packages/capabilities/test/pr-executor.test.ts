@@ -2849,7 +2849,7 @@ describe("w15-merge, wave 15", { timeout: 120_000 }, () => {
     expect(view?.title).toBe(`"${task.title}" and newer work change the same lines`);
     expect((view?.title ?? "").length).toBeLessThanOrEqual(80);
     expect(view?.body).toBe(
-      "Somebody changed the same lines in README.md on GitHub meanwhile, and the agent could not put the two together. Nothing was overwritten.",
+      "The same lines in README.md were changed since this task began, and the agent could not put the two together. Nothing was overwritten.",
     );
     // Both versions are shown, before the steps (ADR 0137).
     const details = view?.details ?? [];
