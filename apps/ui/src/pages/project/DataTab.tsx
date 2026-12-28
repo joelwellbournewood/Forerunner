@@ -6,7 +6,7 @@ import { Badge, Button, ErrorBanner, Field, INPUT_CLASS, Loading } from "../../c
 import { formatBytes } from "../../lib/format.ts";
 import { formatDateTime } from "../../lib/time.ts";
 import { useAsync } from "../../lib/use-async.ts";
-import { useClient } from "../../store/context.tsx";
+import { useClient, useUiState } from "../../store/context.tsx";
 
 const DATA_KINDS = ["folder", "csv", "parquet", "sqlite", "zip", "dataset", "other"] as const;
 
@@ -30,6 +30,7 @@ export function importSummary(r: ImportResultView): string {
  */
 export function DataTab({ projectId }: { projectId: string }) {
   const client = useClient();
+  const { me } = useUiState((s) => s);
   const assets = useAsync((signal) => client.dataAssets(projectId, signal), [client, projectId]);
   const [locator, setLocator] = useState("");
   const [kind, setKind] = useState<string>("folder");
@@ -147,7 +148,8 @@ export function DataTab({ projectId }: { projectId: string }) {
                     ) : null}
                   </td>
                   <td className="py-1 pr-2 text-xs text-neutral-500">
-                    {a.registeredBy} · {formatDateTime(a.createdAt)}
+                    {me && a.registeredBy === me.id ? `${me.name} · ` : ""}
+                    {formatDateTime(a.createdAt)}
                   </td>
                   <td className="py-1 text-right">
                     {confirmRemove === a.id ? (

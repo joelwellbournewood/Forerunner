@@ -108,7 +108,7 @@ async function target(
 export const LESSON_CHANGES_NO_SETTING = "It changes no setting.";
 
 function sentenceOf(agentName: string, project: ProjectRow | null, text: string): string {
-  return `Recorded a lesson in ${agentName}'s memory for ${project ? project.name : "every project"}: ${quote(text, READBACK_MAX)}. ${LESSON_CHANGES_NO_SETTING} Undo.`;
+  return `Recorded a lesson in ${agentName}'s memory for ${project ? project.name : "every project"}: ${quote(text, READBACK_MAX)}. ${project ? "Every task of it" : "Every task"} is told it from now on. ${LESSON_CHANGES_NO_SETTING} Undo.`;
 }
 
 /** `human:<id>;<source>:<conversation session>`: who said it, and in which chat. */

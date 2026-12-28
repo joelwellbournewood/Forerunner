@@ -300,7 +300,7 @@ describe("Extensions panel", () => {
     expect(permissions).toHaveTextContent("secret:linear_key");
     expect(permissions).toHaveTextContent("read, routine_reversible");
     expect(within(confirm).getByTestId("grant-needs-device")).toHaveTextContent(
-      "confirmed in the app on a paired device",
+      "confirmed in the app, on this PC or a paired device",
     );
     expect(within(confirm).getByTestId("grant-needs-device")).toHaveTextContent(
       "Cancel adds nothing",

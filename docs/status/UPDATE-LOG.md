@@ -1927,6 +1927,38 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   one-page website for a reading evening, and check it". It finishes without asking you to allow Bash or
   PowerShell. Settings, What each can do here: "Run commands" says "Yes, in the sandbox" for the subscription.
 
+### U-134 Agents were not given what the app said they had: your rules, connected servers, registered data
+
+- **Status:** open.
+- **Found:** 2026-12-28, by the agent, in the last checks of the installed app with the real Claude.
+- **Cause:** a rule told to Chat ("every page must end with ...") was kept as a note to weigh, given only to tasks with similar
+  words, and never to the review. A connected server (Extensions) showed "enabled", but no task's agent was given its
+  tools, on an API key or a subscription. Data registered under **Data** was in no brief, and no agent had a way to read
+  it: a designer drew made-up numbers and said the data does not exist.
+- **Fix ([ADR 0139](../decisions/0139-what-the-person-gave-reaches-every-task.md)):** what you say to keep to in a project goes to
+  every task of it and its review checks it. So does "Always ..." in a note you send work back with, and its Undo is in Changes.
+  Connected servers' tools reach every agent, within the websites and folders you granted. Registered data is named in the
+  brief and the review with its columns and first rows, and the agent can read more rows. The Data tab says your name in
+  place of an internal number.
+- **Check in the app:** in Chat, "from now on every page must end with the line: Made on the hill". Add a task for a page that
+  does not mention it, **Start**: the page ends with the line. Extensions, **Add**, "From a URL",
+  `https://learn.microsoft.com/api/mcp`, allow both questions, then a task "look up Get-ChildItem with the Microsoft Learn
+  search": the file has the page's address. Then **Remove**. Under **Data** register a small table, and ask for a page that
+  shows it: its real numbers are there.
+
+### U-133 The Advisor level asked the same thing again and again and finished nothing
+
+- **Status:** open.
+- **Found:** 2026-12-28, by the agent, in the last checks of the installed app with the real Claude.
+- **Cause:** at Advisor each file step was asked by itself, with its exact text; the agent went on meanwhile, asked again in
+  other words, and the review looked at nothing. The question named a tool ("cc:Write").
+- **Fix (ADR 0139):** a task asks once for its file changes and once for its commands, in plain words ("May the agent change files for this
+  task?"), and stops there until you answer. Deleting, sending and paying are still asked every time. The plan's card says
+  what will run. Beside it: "fix the tasks" names the criteria it would remove, and a changed setting shows its new
+  value behind the dialog at once.
+- **Check in the app:** set a small project to **Advisor**, add a task that writes one page, **Start**. The Inbox asks
+  'Run "..."?': **Approve**. Then "May the agent change files for this task?": **Yes**, **Start**. The page is there and the task is Done.
+
 ### U-132 Chat fell silent at a project's budget, and took a crash for a money stop
 
 - **Status:** open.

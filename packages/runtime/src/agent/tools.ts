@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { ActionClass } from "../enforcement/autonomy.ts";
 import type { ContentSource } from "../injection/scan.ts";
@@ -74,6 +75,12 @@ export interface ToolSpec<I = unknown> {
    */
   gate?: "hooks" | "registry";
   /**
+   * U-134: the websites the person granted the extension this tool belongs to, set by the
+   * extension gate at each call. A host they cover needs no place in the run's own list, which
+   * is about the run's other tools; the gate has already refused every host they do not cover.
+   */
+  grantedDomains?: readonly string[];
+  /**
    * skills-run (SK-2, ADR 0124): the tool's own check against the run's verified claims, run
    * by the hooks after the allowlist, schema, path and domain checks and before autonomy; a
    * refusal is a denial like theirs (an audit row, a `tool_denied` event with the code). It
@@ -86,17 +93,35 @@ export interface ToolSpec<I = unknown> {
   execute(input: I, ctx: ToolExecutionContext): Promise<ToolResult>;
 }
 
+/** The longest tool name sent to a model (its API takes 128; Claude Code puts its own prefix before). */
+const MODEL_NAME_MAX = 100;
+
+/**
+ * U-134: the name a model is given for a tool. A connector's tool is `<extension>.<tool>` here
+ * (ADR 0016), and the model APIs take no dot in a name: it is `<extension>__<tool>` there.
+ */
+export function modelToolName(name: string): string {
+  const safe = name.replace(/\./g, "__");
+  if (safe.length <= MODEL_NAME_MAX) return safe;
+  return `${safe.slice(0, MODEL_NAME_MAX - 9)}_${createHash("sha256").update(name).digest("hex").slice(0, 8)}`;
+}
+
 export class ToolRegistry {
   private tools = new Map<string, ToolSpec>();
+  /** `modelToolName` → the tool's own name, where they differ. */
+  private aliases = new Map<string, string>();
 
   register<I>(spec: ToolSpec<I>): this {
     if (this.tools.has(spec.name)) throw new Error(`tool already registered: ${spec.name}`);
     this.tools.set(spec.name, spec as ToolSpec);
+    const alias = modelToolName(spec.name);
+    if (alias !== spec.name && !this.aliases.has(alias)) this.aliases.set(alias, spec.name);
     return this;
   }
 
+  /** By the tool's own name, or by the name a model was given for it. */
   get(name: string): ToolSpec | undefined {
-    return this.tools.get(name);
+    return this.tools.get(name) ?? this.tools.get(this.aliases.get(name) ?? "");
   }
 
   names(): string[] {
@@ -112,7 +137,11 @@ export class ToolRegistry {
     for (const name of allowed) {
       const t = this.tools.get(name);
       if (!t) continue;
-      defs.push({ name: t.name, description: t.description, input_schema: toJsonSchema(t.schema) });
+      defs.push({
+        name: modelToolName(t.name),
+        description: t.description,
+        input_schema: toJsonSchema(t.schema),
+      });
     }
     return defs;
   }

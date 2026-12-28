@@ -105,6 +105,17 @@ describe("every Inbox card names its task and project (U-073)", () => {
     expect(withTask).toHaveLength(2);
     for (const r of withTask)
       expect(r).toMatchObject({ projectName: "Club site", taskTitle: "Set up the contact form" });
+    // U-133: a step that needs a yes says so in words, a row filed before too.
+    const step = inbox.requests.find((r) => (r.steps as string[])[0]?.startsWith("Tool:"));
+    expect(step).toMatchObject({
+      title: "May the agent delete or overwrite this?",
+      body: "The step: delete repo (repo org/old).",
+      details: ["repo: org/old"],
+      choices: [
+        { label: "Yes", explain: "Allows this one step." },
+        { label: "No", explain: "The step does not run, and the task waits for you." },
+      ],
+    });
     expect(inbox.requests.find((r) => r.taskId === null)).toMatchObject({
       projectName: "Club site",
       taskTitle: null,

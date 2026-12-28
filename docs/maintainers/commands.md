@@ -100,14 +100,17 @@ live check 4's chat set the same rule twice and told the person "the second call
 the principal's memory: "remember that ...", "lesson: ..." by pattern, or the model's
 `memory_record` tool for the same thing in other words. It is low risk (no limit, no spend,
 nothing outside the human's own memory), so it acts at once and the sentence reads the stored
-text back: `Recorded a lesson in Alice's memory for PharmaWatch: "...". It changes no setting.
-Undo.` (up to 300 characters; W15-29: the sentence and the tool's description say a lesson
+text back: `Recorded a lesson in Alice's memory for PharmaWatch: "...". Every task of it is told it from now on. It
+changes no setting. Undo.` (up to 300 characters; W15-29: the sentence and the tool's description say a lesson
 changes no setting, since live the chat recorded "only read developer.mozilla.org for research"
 as a lesson and told the person the rule had changed). The command refuses a context without a principal agent or an agent the human
 does not own; the port (`MemoryCommandPort`: `recordLesson`, `forgetLesson`) is the runtime's
 `memoryCommandPort(MemoryLoop)`, which also runs the lesson injection screen and the memory
 lint (a text under 20 characters is refused with the lint's reason). Without the port the
-command is refused with `unavailable`. A lesson an agent records (the conversation model's
+command is refused with `unavailable`. `personRulesOf` (`session/task-context.ts`, U-134) gives every
+active lesson whose source starts with `human:` (the project's, or no project's) to each task's brief and to
+its review, up to 30 and 6,000 characters. `daemon/standing-rule.ts` finds such a rule in the note of a task action
+("Always ...", "from now on ...", "every ... must ...") and records it with this command. A lesson an agent records (the conversation model's
 `memory_record` tool, whose context carries repository docs) must be grounded in the human's
 words of that turn: at least `LESSON_GROUNDING_MIN` (half) of its content words appear in
 `ctx.wordsUsed`, else it is refused as `injection_suspected`, so a doc section cannot write

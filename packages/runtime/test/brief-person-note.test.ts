@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import type { TaskRow, TaskStatus } from "@forerunner/state";
@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ProjectCard, TaskTransitionView, TaskView } from "../src/daemon/api-types.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
+import { standingRuleIn } from "../src/daemon/standing-rule.ts";
 
 /**
  * l3-small, run L3 (live check 3, L3-github-4): the brief told the agent '## The person's note
@@ -365,5 +366,128 @@ describe("l3-small, run L3: the brief carries what the person typed, never a but
       `The person's note for the session this work ran in: ${JSON.stringify(note)}`,
     );
     expect(sent.split(note).length, "the note once in the review").toBe(2);
+  });
+
+  it("U-134: a rule the person gave for the whole project reaches every task's brief and its review, whatever the task's words; an agent's own lesson does not", async () => {
+    // The check of 2026-12-28: "From now on every page … must end with the line: Made on the
+    // hill." was kept, and the next page ("Write tea.html") went without it and was accepted.
+    const p = await project("Hill pages");
+    const other = await project("Harbour");
+    const rule = "From now on every page of this project must end with the line: Made on the hill.";
+    const tell = (text: string, project: string) =>
+      send("POST", "/commands/execute", {
+        commands: [{ name: "memory.record", params: { text, project } }],
+        wordsUsed: text,
+        source: "ui",
+        confirm: "tap",
+      });
+    await tell(rule, "Hill pages");
+    await tell("Every harbour list names the tide of that day first.", "Harbour");
+    await rt.store.lesson.insert({
+      scope: "agent_private",
+      owner_agent_id: rt.agent.id,
+      project_id: p.id,
+      text: "The coder likes relative paths for its helpers' files.",
+      source: "session:1",
+      tags: [],
+      confidence: 0.5,
+      status: "active",
+      author_agent: rt.agent.id,
+    });
+    const t = await taskIn(p.id, "Write tea.html", "ready");
+    const before = provider.calls.length;
+    const [brief] = await briefsFor(p.id, t.title);
+    const section = String(brief).slice(
+      String(brief).indexOf("## What the person said to keep to in the whole project"),
+    );
+    expect(section).toContain(`- ${JSON.stringify(rule)}`);
+    expect(brief).not.toContain("tide of that day");
+    const review = provider.calls
+      .slice(before)
+      .find(
+        (c) =>
+          (c.request.tools ?? []).some((x) => x.name === "submit_review") &&
+          JSON.stringify(c.request.messages).includes(t.id),
+      );
+    const sent = String(review?.request.messages[0]?.content ?? "");
+    const gave = sent.slice(
+      sent.indexOf("## What the person gave"),
+      sent.indexOf("## Acceptance criteria"),
+    );
+    expect(gave).toContain(`work that ignores it is not done:\n- ${JSON.stringify(rule)}`);
+    expect(gave).not.toContain("relative paths");
+    expect(gave).not.toContain("tide of that day");
+    expect(other.id).not.toBe(p.id);
+  });
+
+  it("U-134: data the person registered reaches the brief and the review with its real values, and the run may read more of it; a project without data gets no such tool", async () => {
+    // The check of 2026-12-28: visits.csv was registered in the Data tab, and the designer said
+    // "the visits data doesn't exist" and drew made-up numbers.
+    const p = await project("Visits");
+    const csv = join(home, "visits.csv");
+    writeFileSync(csv, "day,visits\nMonday,42\nFriday,73\n");
+    await send("POST", `/projects/${p.id}/data`, { locator: csv, kind: "csv" });
+    const t = await taskIn(p.id, "Make the visits page", "ready");
+    const before = provider.calls.length;
+    const [brief] = await briefsFor(p.id, t.title);
+    expect(brief).toContain("## Data registered for this project");
+    expect(brief).toMatch(/visits\.csv.*columns day \(string\), visits \(integer\).*All of it/);
+    expect(brief).toContain("Friday");
+    const calls = provider.calls.slice(before);
+    const isReview = (c: (typeof calls)[number]) =>
+      (c.request.tools ?? []).some((x) => x.name === "submit_review");
+    const review = calls.find((c) => isReview(c));
+    expect(String(review?.request.messages[0]?.content)).toMatch(
+      /## What the person gave[\s\S]*The data the person registered[\s\S]*Friday[\s\S]*## Acceptance criteria/,
+    );
+    const toolsOf = (from: number) =>
+      provider.calls
+        .slice(from)
+        .filter(
+          (c) => !isReview(c) && String(c.request.messages[0]?.content).startsWith("# Task brief"),
+        )
+        .flatMap((c) => (c.request.tools ?? []).map((x) => x.name));
+    expect(toolsOf(before)).toEqual(expect.arrayContaining(["data_sample", "data_describe"]));
+    expect(toolsOf(before)).not.toContain("data_register");
+
+    const bare = await project("No data");
+    const u = await taskIn(bare.id, "Write a page", "ready");
+    const from = provider.calls.length;
+    const [other] = await briefsFor(bare.id, u.title);
+    expect(other).not.toContain("Data registered for this project");
+    expect(toolsOf(from)).not.toContain("data_sample");
+  });
+
+  it("U-134: a note that speaks for every page ('Always …') is kept for the project's other tasks, with its Undo; a note about this task is not", async () => {
+    const p = await project("Garden");
+    const t = await taskIn(p.id, "Write tulips.html", "done");
+    const row = await rowOf(p.id, t.id);
+    const rule = "Always use British spelling on these pages (colour, not color).";
+    const done = await send("POST", `/tasks/${t.id}/action`, {
+      version: row.version,
+      action: "redo",
+      note: `${rule} Say what colours tulips have.`,
+    });
+    const change = done.change as Json;
+    expect(change.sentence).toContain(`"${rule}" is told to every task of this project`);
+    const next = await taskIn(p.id, "Write moss.html", "ready");
+    const [brief] = await briefsFor(p.id, next.title);
+    expect(brief).toContain(`- ${JSON.stringify(rule)}`);
+    expect(brief).not.toContain("Say what colours tulips have");
+  });
+});
+
+describe("standingRuleIn (U-134)", () => {
+  it.each([
+    ["Always end with the club's motto.", "Always end with the club's motto."],
+    ["Please never use the word cheap here. Shorter.", "Please never use the word cheap here."],
+    ["From now on every list is sorted by date.", "From now on every list is sorted by date."],
+    ["Every page must name the harbour first.", "Every page must name the harbour first."],
+    ["The menu never opens on a phone, fix it.", null],
+    ["Every link on this page is broken.", null],
+    ["Should every page have a footer line?", null],
+    ["Make the motto shorter", null],
+  ])("%s", (note, rule) => {
+    expect(standingRuleIn(note)).toBe(rule);
   });
 });

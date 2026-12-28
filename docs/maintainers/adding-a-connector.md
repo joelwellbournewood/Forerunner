@@ -137,6 +137,15 @@ class outside the granted `actionClasses` (`tool_not_allowed`) and an input outs
 extension's own `domains` or `paths` (`domain_not_allowed`, `path_not_allowed`); each denial
 is an audit row with the token id.
 
+**Which runs get them (U-134, ADR 0139).** `SpecialistExecutor` adds every bridged tool the session's token holds to
+each task run (`givenTools`), whatever the specialist's `allowed_tools`: before, no run was given one. A model sees
+`<extension>__<tool>` (`modelToolName` in `agent/tools.ts`: the APIs take no dot; longer than 100 characters it is cut
+with a hash), and `ToolRegistry.get` finds the tool by either name; tokens, the gate and the audit log keep
+`<extension>.<tool>`. On a subscription they go through the in-process tool server, their answers wrapped as
+`tool_output` data. The gate returns the grant's `domains`, and the hooks accept a host they cover
+(`ToolSpec.grantedDomains`) also when the run's own `allowedDomains` does not; paths stay within the run's folder.
+The critic and helpers are given none. Test: `connected-tools.test.ts`.
+
 ### Install, approval, live revocation (`registry.ts`)
 
 `addFromCatalog(id)` or `addFromUrl(url)` inserts the row `pending_approval`, `enabled =

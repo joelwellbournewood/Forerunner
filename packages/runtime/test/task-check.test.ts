@@ -598,6 +598,8 @@ describe("d1109-selftasks-run, run C: the fence (ST-8)", () => {
     const f = await fence(w, [
       { kind: "edit", task: "Ran once", acceptanceCriteria: ["one"], why },
     ]);
+    // U-133: the change carries what goes, for the question's own words.
+    expect(f.changes[0]?.removes).toEqual(["two"]);
     expect(f.askFirst).toEqual([
       {
         reason: 'it would take a criterion off "Ran once", which already ran or has open findings',

@@ -112,7 +112,7 @@ describe("w15-chat, wave 15", () => {
       }),
     );
     expect(r.sentence).toBe(
-      'Recorded a lesson in Alice\'s memory for PharmaWatch: "only read developer.mozilla.org for research". It changes no setting. Undo.',
+      'Recorded a lesson in Alice\'s memory for PharmaWatch: "only read developer.mozilla.org for research". Every task of it is told it from now on. It changes no setting. Undo.',
     );
     const def = w.registry.mustGet("memory.record");
     expect(def.description).toContain(

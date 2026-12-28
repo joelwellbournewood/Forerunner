@@ -394,7 +394,9 @@ describe("syncLateApprovals: a hooks approval answered after its session ended",
       },
     ]);
     // The follow-up found the task `ready`, with the answer as the reason of the move.
-    expect(port.seen).toEqual([{ status: "ready", reason: "approval answered: delete_repo" }]);
+    expect(port.seen).toEqual([
+      { status: "ready", reason: "You said yes to: May the agent delete or overwrite this?" },
+    ]);
     // ...and its re-made call took the answer: one execution, the task done, no new question.
     expect(exec.runs).toEqual(["run-1", "run-2"]);
     expect((await w.store.task.mustGet(task.id)).status).toBe("done");
@@ -453,7 +455,7 @@ describe("syncLateApprovals: a hooks approval answered after its session ended",
     const refused = await w.store.task.mustGet(task.id);
     expect(refused.status).toBe("needs_human");
     // W8i-ma-reasonids: no request id in the stored reason.
-    expect(refused.reason).toBe("human refused delete_repo");
+    expect(refused.reason).toBe("You said no to: May the agent delete or overwrite this?");
     expect(refused.author_human).toBe(w.human);
     expect(card(await w.store.humanRequest.mustGet(req.id))).toMatchObject({ outcome: "refused" });
     const audit = await auditRows(w);

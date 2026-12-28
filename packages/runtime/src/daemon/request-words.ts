@@ -1,4 +1,5 @@
 import type { HumanRequestRow, JsonObject } from "@forerunner/state";
+import { approvalWords } from "../enforcement/approval-words.ts";
 import { IN_STEP_KEYS, inStepOutcome } from "../loop/in-step-words.ts";
 import {
   askCardWords,
@@ -2277,6 +2278,28 @@ export function requestWords(
     words.details = r.steps
       .map((s) => reviewFindingWords(withoutIds(plainFinding(s))))
       .filter(Boolean);
+    outcome = changeCardOutcome(card, r.answer) ?? lateApprovalOutcome(card);
+  } else if (r.kind === "approval" && str(card.tool) && str(card.actionClass)) {
+    // U-133: a step that needs a yes, in words (rows filed before say the same).
+    const said = approvalWords({
+      tool: str(card.tool) ?? "",
+      actionClass: str(card.actionClass) ?? "",
+      input: card.input,
+    });
+    const plain = genericCard(r);
+    words = {
+      ...plain,
+      title: said.title,
+      body: said.body,
+      details: said.details,
+      choices: plain.choices.map((c) =>
+        /^yes$/i.test(c.label)
+          ? { ...c, label: "Yes", explain: said.yes }
+          : /^no$/i.test(c.label)
+            ? { ...c, label: "No", explain: said.no }
+            : c,
+      ),
+    };
     outcome = changeCardOutcome(card, r.answer) ?? lateApprovalOutcome(card);
   } else {
     words = genericCard(r);

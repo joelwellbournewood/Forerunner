@@ -560,8 +560,9 @@ describe("d1109-selftasks-chat, run C: the read-back names what an edit changes 
   // Design section 3.9: a change is read back as what it does; section 5 rules 4 and 9: the words
   // are true. The check's rules let an edit change only the priority, so "reword" was untrue.
   // Chat's read-back and the suggestion card's list are both proposalLine.
-  const edit = (fields: Record<string, unknown>) =>
+  const edit = (fields: Record<string, unknown>, removes?: string[]) =>
     proposalLine({
+      ...(removes ? { removes } : {}),
       change: { kind: "edit", task: "Publish the page", why: "It is the goal.", ...fields },
       taskIds: [],
       sourceId: null,
@@ -589,6 +590,12 @@ describe("d1109-selftasks-chat, run C: the read-back names what an edit changes 
       }),
     ).toBe(
       `Change "Publish the page": what done looks like to "The 'Contact' page is online and every link on it works" and the criteria to "it loads; the phone number has its country code".`,
+    );
+    // U-133: a criterion that goes is named before the yes.
+    expect(
+      edit({ acceptanceCriteria: ["it loads"] }, ["faq.html exists", "guide.md explains it"]),
+    ).toBe(
+      'Change "Publish the page": the criteria to "it loads", removing "faq.html exists" and "guide.md explains it".',
     );
     for (const line of [edit({ priority: "high" }), edit({ outcome: "The page is online" })])
       expect(line).not.toMatch(/reword/i);

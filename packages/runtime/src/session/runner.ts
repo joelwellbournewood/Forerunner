@@ -2933,9 +2933,12 @@ export class SessionRunner {
           session_id: session.id,
           kind: "approval",
           why: [
-            autonomy === 0
-              ? "Advisor mode: the plan is a proposal; approve to run it as a new session (every action that changes state is still asked at this level)."
-              : "Assisted mode: approve this session plan before work starts.",
+            `${approvalItems.length === 1 ? `Run "${approvalItems[0]?.title}"?` : `Run these ${approvalItems.length} tasks?`} Nothing runs until you approve.`,
+            ...(autonomy === 0
+              ? [
+                  "At the Advisor level each task still asks before it changes files or runs commands.",
+                ]
+              : []),
             ...(changed
               ? [
                   "The ready tasks changed since the plan you approved; this is the plan now, and nothing ran.",

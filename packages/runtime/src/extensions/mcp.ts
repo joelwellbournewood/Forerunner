@@ -349,6 +349,9 @@ export function zodFromJsonSchema(
       default:
         t = z.unknown();
     }
+    // What the server says about the field reaches the model (U-134).
+    if (typeof def.description === "string" && def.description)
+      t = t.describe(def.description.slice(0, 500));
     shape[key] = required.has(key) ? t : t.optional();
   }
   return z.looseObject(shape) as unknown as z.ZodType<Record<string, unknown>>;

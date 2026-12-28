@@ -10,6 +10,9 @@ worktree's `.gitignore` is kept covering the data dir.
 ## Purpose
 
 - Upload a file, link a folder, or register a large dataset by path or URI, per project (L.1).
+- A task's brief and its review name the project's registered data (`session/registered-data.ts`: up to 12 assets, their
+  columns, size and stored sample, 6,000 characters), and its run gets `data_sample` and `data_describe` while there is
+  any, on both ways of paying (U-134). `data_list` and `data_register` are given to a run only by a specialist's file.
 - Agents get `data_list`, `data_describe`, `data_sample` and `data_register`: metadata
   (format, mime, encoding, columns with inferred types, row counts, image dimensions, folder
   entries) and samples capped at 64 KB and 200 rows. No tool returns a whole file (L.1).

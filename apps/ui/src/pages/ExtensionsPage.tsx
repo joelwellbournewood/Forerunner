@@ -272,8 +272,8 @@ function ConfirmGrantDialog({
           className="text-xs text-neutral-600 dark:text-neutral-400"
           data-testid="grant-needs-device"
         >
-          High risk: granting a capability is confirmed in the app on a paired device, and this PC
-          counts as one. Nothing is granted until you confirm
+          What your agents may use is confirmed in the app, on this PC or a paired device. Nothing
+          is granted until you confirm
           {fromAdd ? "; Cancel adds nothing" : ""}.
         </p>
         {error ? <ErrorBanner message={error} testId="grant-error" /> : null}

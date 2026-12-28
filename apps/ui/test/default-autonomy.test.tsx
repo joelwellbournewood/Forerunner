@@ -25,6 +25,14 @@ describe("new projects start at the default autonomy (U-058)", () => {
     const pending = await within(dialog).findByTestId("command-pending");
     await user.click(within(pending).getByTestId("command-yes"));
     await within(dialog).findByTestId("command-done");
+    // U-133: the row behind the dialog has the new value before the dialog is closed.
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId("setting-row")
+          .find((r) => r.dataset.key === "human.default_autonomy"),
+      ).toHaveTextContent("Trusted"),
+    );
     await user.click(within(dialog).getByTestId("command-close"));
 
     await user.click(screen.getByTestId("active-project"));

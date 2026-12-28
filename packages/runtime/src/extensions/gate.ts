@@ -43,11 +43,12 @@ export interface GateContext {
 export class ExtensionGate {
   constructor(private readonly deps: ExtensionGateDeps) {}
 
-  async check(tool: ToolSpec, ctx: GateContext = {}): Promise<void> {
+  /** Refuses, or gives back the websites the extension was granted (none for any other tool). */
+  async check(tool: ToolSpec, ctx: GateContext = {}): Promise<readonly string[] | undefined> {
     const extensionId = isBridgedTool(tool)
       ? tool.extensionId
       : await this.deps.registry.lookupTool(tool.name);
-    if (!extensionId) return;
+    if (!extensionId) return undefined;
     const row = await this.deps.registry.row(extensionId);
     const deny = async (
       code: ConstructorParameters<typeof ForerunnerError>[0],
@@ -90,7 +91,7 @@ export class ExtensionGate {
         `tool ${tool.name} is ${tool.actionClass}; ${row.name} is granted ${perms.actionClasses.join(", ")} only`,
       );
     }
-    if (ctx.input === undefined) return;
+    if (ctx.input === undefined) return perms.domains;
     if (perms.domains.length > 0) {
       for (const field of tool.domainFields ?? []) {
         for (const v of values(getPath(ctx.input, field))) {
@@ -111,6 +112,7 @@ export class ExtensionGate {
         }
       }
     }
+    return perms.domains;
   }
 }
 
@@ -147,8 +149,14 @@ export class GatedEnforcementHooks extends EnforcementHooks {
     tool: ToolSpec,
     rawInput: unknown,
   ): Promise<ToolCallDecision | ToolCallPending> {
-    await this.gate.check(tool, { claims: ctx.token.claims, input: rawInput, cwd: ctx.cwd });
-    return super.beforeToolCall(ctx, tool, rawInput);
+    const domains = await this.gate.check(tool, {
+      claims: ctx.token.claims,
+      input: rawInput,
+      cwd: ctx.cwd,
+    });
+    const own =
+      isBridgedTool(tool) && domains?.length ? { ...tool, grantedDomains: domains } : tool;
+    return super.beforeToolCall(ctx, own, rawInput);
   }
 }
 

@@ -431,7 +431,10 @@ export function SettingChangeDialog({
     setBusy(true);
     setError(null);
     try {
-      setResult(await action());
+      const answered = await action();
+      setResult(answered);
+      // The row behind the dialog has the new value as soon as the dialog says it is done.
+      if (answered.status === "done" || answered.status === "partial") onChanged();
     } catch (err) {
       setError(describeError(err));
     } finally {

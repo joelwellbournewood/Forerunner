@@ -16,6 +16,9 @@ Problems and their status, released or not, are tracked in
 
 ### Added
 
+- **Your rules hold for every task**: what you tell Chat to keep to in a project ("every page ends with ..."), or
+  write as "Always ..." when you send work back, goes to every task of it and the review checks it
+  (U-134, ADR 0139).
 - **In the cloud, with your PC off**: Start offers "In the cloud". Agents at Anthropic do the ready tasks on a copy of
   the project, up to the limit you set, and your PC checks and adds the work when it is on. It uses your API key;
   a subscription does not cover it. Chat understands "start in the cloud" and "stop the cloud" (U-130, ADR 0138).
@@ -151,6 +154,9 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- Agents can use the servers you connect in Extensions, and see the data you register under Data (U-134).
+- The Advisor level asks once per task for file changes and once for commands, in plain words, and then finishes the
+  task (U-133).
 - Chat answers when a project's budget is used up, and can raise it; the timeline and Chat say when Forerunner closed, you
   stopped or you quit, instead of "finished no task" (U-132).
 - A new project's first estimates were almost four times too high; a command that failed was not shown to

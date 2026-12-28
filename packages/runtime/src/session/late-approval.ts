@@ -8,6 +8,7 @@ import type {
   TaskStatus,
 } from "@forerunner/state";
 import { shortTitle } from "../daemon/task-words.ts";
+import { approvalWords } from "../enforcement/approval-words.ts";
 import { type ActionClass, ALWAYS_HUMAN } from "../enforcement/autonomy.ts";
 import { isYes } from "../wiring/state-ports.ts";
 import { answerApplied, markAnswer } from "./answer-mark.ts";
@@ -35,7 +36,7 @@ import type { StartOutcome, StartRequest } from "./triggers.ts";
  *   runner's inbox trigger shares):
  *
  *   yes, task `needs_human` -> the card is claimed (`outcome: "starting"`), the task goes
- *        `needs_human -> ready` ("approval answered (request <id>): <tool>"), the scheduler is
+ *        `needs_human -> ready` ("You said yes to: <the question>"), the scheduler is
  *        asked for one `message` start of the project (`approvalRequestId` names the request)
  *        and the scheduler's answer and `start_id` are recorded; the follow-up plans the task,
  *        its re-made call consumes the answer and runs; a start the port throws on or that
@@ -74,6 +75,7 @@ interface ToolApprovalCard {
   tool?: string;
   actionClass?: string;
   consumedAt?: string;
+  input?: unknown;
 }
 
 function cardOf(row: Pick<HumanRequestRow, "change_card">): ToolApprovalCard {
@@ -231,7 +233,12 @@ export async function claimLateApproval(
   if (!session || !SESSION_ENDED.includes(session.status) || !session.ended_at)
     return { kind: "wait" };
   if (!unusedBySession(row, session.ended_at)) return { kind: "wait" };
-  const tool = cardOf(row).tool ?? "the call";
+  const card = cardOf(row);
+  const asked = approvalWords({
+    tool: card.tool ?? "",
+    actionClass: card.actionClass ?? "",
+    input: card.input,
+  }).title;
   const task = await store.task.get(row.task_id);
   if (!isYes(row.answer)) {
     const marked = await markAnswer(store, clock, row, "refused");
@@ -240,7 +247,7 @@ export async function claimLateApproval(
       // The task records the refusal; it stays where the pause left it.
       await store.task.patch(task.id, {
         // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
-        reason: `human refused ${tool}`,
+        reason: `You said no to: ${asked}`,
         author_human: deps.humanId,
         author_agent: null,
       });
@@ -274,7 +281,7 @@ export async function claimLateApproval(
       task.id,
       task.version,
       "ready",
-      `approval answered: ${tool}`,
+      `You said yes to: ${asked}`,
       { humanId: deps.humanId },
     );
   }

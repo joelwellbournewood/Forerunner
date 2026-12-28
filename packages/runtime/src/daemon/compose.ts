@@ -129,6 +129,7 @@ import { DataImporter } from "../data/import.ts";
 import { registerDataTools } from "../data/tools.ts";
 import type { DataLimits } from "../data/types.ts";
 import { DeviceManager } from "../devices/index.ts";
+import { WRITES_ONE_FILE } from "../enforcement/approval-words.ts";
 import type { OuterLine } from "../enforcement/budget.ts";
 import type { EnforcementHooks, HookDeps, RunBilling, RunContext } from "../enforcement/hooks.ts";
 import { clearKillRequest, KillFileWatcher, writeKillRequest } from "../enforcement/killfile.ts";
@@ -9184,8 +9185,6 @@ class DaemonHooks extends GatedEnforcementHooks {
 }
 
 /** The tools of both drivers that write the file they name and nothing else (`FolderWriters`). */
-const WRITES_ONE_FILE = new Set(["write_file", "Write", "Edit", "MultiEdit", "NotebookEdit"]);
-
 /** One tool call of a run, before and after it (the same input is given to both hooks). */
 function stepKey(ctx: RunContext, tool: ToolSpec, input: unknown): string {
   return `${ctx.token.claims.runId}\n${tool.name}\n${JSON.stringify(input) ?? ""}`;

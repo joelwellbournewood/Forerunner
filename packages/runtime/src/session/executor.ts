@@ -57,6 +57,7 @@ import {
 } from "../enforcement/budget.ts";
 import type { RunBilling } from "../enforcement/hooks.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
+import { isBridgedTool } from "../extensions/mcp.ts";
 import { parentHelpersFolder } from "../helpers/copy.ts";
 import { HELPER_SHARE } from "../helpers/limits.ts";
 import { withHelpersSection } from "../helpers/prompt.ts";
@@ -230,6 +231,7 @@ import {
   questionsAskedByRun,
   WITHOUT_ANSWERS_NOTE,
 } from "./person-questions.ts";
+import { REGISTERED_DATA_TOOLS, registeredDataLines } from "./registered-data.ts";
 import {
   lessonsFromReport,
   type PlanItem,
@@ -1690,6 +1692,22 @@ export class LoopTaskExecutor implements TaskExecutor {
     const answersPerson =
       !!ctx.answerPerson && token.claims.allowedTools.includes(ANSWER_PERSON_TOOL);
     const answerTool = answersPerson ? [ANSWER_PERSON_TOOL] : [];
+    // U-134: the tools of the servers the person connected and switched on (Extensions), for
+    // every specialist: before, no run was ever given one. The session's token bounds them, and
+    // the extension gate and the autonomy level check each call. The registered data's two
+    // readers go with them while the project has any.
+    const offered = this.deps.toolsFor?.() ?? this.deps.tools;
+    const readsData = (await registeredDataLines(this.deps.store, task.project_id)).length > 0;
+    const givenTools = offered.names().filter((name) => {
+      const t = offered.get(name);
+      return (
+        !!t &&
+        (isBridgedTool(t) ||
+          (readsData && (REGISTERED_DATA_TOOLS as readonly string[]).includes(name))) &&
+        !spec.allowedTools.includes(name) &&
+        token.claims.allowedTools.includes(name)
+      );
+    });
     // HL-13: a run without ask_helper reads "Helpers are off for you." in its Helpers section.
     const runPrompt = withHelpersSection(spec.prompt, offerHelpers);
     const allowedTools =
@@ -1706,6 +1724,7 @@ export class LoopTaskExecutor implements TaskExecutor {
             ...skillTool,
             ...helperTool,
             ...answerTool,
+            ...givenTools,
           ]
         : // The token grants web search only where the run is offered it ('web-search').
           [
@@ -1715,6 +1734,7 @@ export class LoopTaskExecutor implements TaskExecutor {
             ...skillTool,
             ...helperTool,
             ...answerTool,
+            ...givenTools,
           ];
     const child = this.deps.tokens.derive(token, {
       runId,

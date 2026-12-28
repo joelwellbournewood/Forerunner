@@ -627,8 +627,8 @@ them as you left them; an open file or task stays on its own tab.
     to Site" makes Site the active project, with Undo, and keeps you where you are.
   - **Settings**: "only read developer.mozilla.org for research" changes **Web pages research may
     read** at once; "research may read any public website again" asks first, as the setting's own
-    dialog does. "remember that …" keeps a lesson for later sessions, and its line says it changes
-    no setting.
+    dialog does. "remember that …" and "from now on every page …" keep a rule: every task of the
+    project is told it and its review checks it. The line says it changes no setting, and has Undo.
   - **Inbox cards**: "approve the plan", "try the contact page again" or "mark … done" is read back
     in the card's own words, and your **Yes** answers that card. A card that needs this computer's
     OK is answered on the card; Chat says so.
@@ -1451,6 +1451,14 @@ actions are free, everything else is approved by you. Some actions always need a
 level: deleting repositories or data, force-pushing to main, spending real money, sharing
 secrets, changing permissions, granting a new capability, sending money, entering passwords on
 third-party sites.
+
+At **Advisor** and **Assisted** nothing runs until you approve the session's plan in the Inbox ('Run "Write the
+hours page"? Nothing runs until you approve.'). At Advisor each task then asks once before it changes
+files and once before it runs commands; it waits there, and goes on at your next Start after your **Yes**.
+
+**Rules for a whole project.** Tell Chat ("from now on every page ends with our motto"), or start a sentence
+with "Always" or "Never" in the note you send work back with. Every later task of the project is told it, and the
+review sends back work that ignores it. The newest rule wins. **Changes** has the Undo, and More → Memory lists them.
 
 **The agent keeps its task list right during a session.** When a specialist ends its report with
 lines "For the task list:" (this task is two jobs, a step is missing, a task must wait for
@@ -2289,7 +2297,9 @@ your agents may reach beyond their built-in tools.
   scopes), what it has cost, and an On/Off switch that takes effect at once, also for a session
   that is running: the sandboxed browser, desktop control, Cloudflare deploys, the cloud voice
   providers (Deepgram, Cartesia, ElevenLabs: used instead of local voice while on, each with its
-  key) and connectors (MCP servers) such as filesystem, fetch and GitHub.
+  key) and connectors (MCP servers) such as filesystem, fetch and GitHub. An enabled connector's
+  tools are there for every agent from the next task on; name it in the task when it must be used.
+  Agents reach only the websites and folders you granted it.
 - **Adding one.** Extensions → **Add** → **Add** on an entry of the catalog opens a confirmation
   right there with what it may do: its tools, the secrets and domains it uses, its scopes and its
   risk. **Confirm on this device** grants it (this PC is your paired device; a grant is a

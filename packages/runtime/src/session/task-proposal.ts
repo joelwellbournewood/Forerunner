@@ -42,6 +42,8 @@ export interface ProposedChange {
 
 /** The longest new outcome or criteria an edit's line quotes. */
 const EDIT_QUOTE_MAX = 120;
+/** The longest a removed criterion is quoted: each one is named, so the person sees what goes. */
+const REMOVED_QUOTE_MAX = 60;
 
 /** A suggested change in the person's words (the card's list; the same words the commands say). */
 export function proposalLine(f: FencedChange): string {
@@ -73,8 +75,15 @@ export function proposalLine(f: FencedChange): string {
       const parts: string[] = [];
       if (c.title) parts.push(`the title to ${q(c.title)}`);
       if (c.outcome) parts.push(`what done looks like to ${said(c.outcome, EDIT_QUOTE_MAX)}`);
+      // U-133: and what goes, criterion by criterion ("fix the tasks" took "guide.md explains
+      // everything" off a task, and its question named only the new criteria).
+      const goes = f.removes?.length
+        ? `, removing ${list(f.removes.map((r) => quoteOf(r, REMOVED_QUOTE_MAX)))}`
+        : "";
       if (c.acceptanceCriteria)
-        parts.push(`the criteria to ${said(c.acceptanceCriteria.join("; "), EDIT_QUOTE_MAX)}`);
+        parts.push(
+          `the criteria to ${said(c.acceptanceCriteria.join("; "), EDIT_QUOTE_MAX)}${goes}`,
+        );
       if (c.priority) parts.push(`priority to ${PRIORITY_LABELS[c.priority]}`);
       if (c.title && parts.length === 1) return `Rename ${q(c.task)} to ${q(c.title)}.`;
       if (!parts.length) return `Change ${q(c.task)}.`;

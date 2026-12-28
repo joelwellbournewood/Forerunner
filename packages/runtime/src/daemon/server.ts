@@ -270,6 +270,7 @@ import {
 import { settingsBodyRefusal } from "./settings-route.ts";
 import { settingsView } from "./settings-view.ts";
 import { CLIENT_HEADER, isShellStream, isSpeechPlayerStream } from "./shells.ts";
+import { standingRuleIn } from "./standing-rule.ts";
 import { heldFacts, runsWork } from "./start-blocked.ts";
 import { START_REFUSED } from "./start-gate.ts";
 import { retryTakeOverDocs } from "./take-over-retry.ts";
@@ -1794,6 +1795,29 @@ export function createDaemonApp(
     }
     return r;
   };
+  /**
+   * U-134: what a note says for the whole project is kept as a rule of it (`memory.record`, in
+   * Changes with its own Undo), and the answer says so. The note's own change stands without it.
+   */
+  const keepRuleIn = async <R extends { sentence?: string | null }>(
+    projectId: string,
+    note: string | undefined,
+    r: R,
+  ): Promise<R> => {
+    const rule = standingRuleIn(note);
+    if (!rule) return r;
+    try {
+      await taskCommand(projectId, "memory.record", { text: rule, project: projectId }, rule);
+    } catch (e) {
+      logger.warn("a rule in a note was not kept", { projectId, error: errorMessage(e) });
+      return r;
+    }
+    return {
+      ...r,
+      sentence:
+        `${r.sentence ?? ""} "${rule}" is told to every task of this project from now on (Changes has its Undo).`.trim(),
+    };
+  };
   const changeView = async (
     taskId: string,
     r: { changeLogId?: string | null; undoToken?: string | null; sentence?: string | null },
@@ -1999,7 +2023,7 @@ export function createDaemonApp(
       rt.kill.stopTask(task.id, `${ACTION_WORDS[body.action]} by you`);
     // A withdrawn card leaves the Inbox: its count and the header follow.
     rt.events.emit("inbox", {});
-    return c.json(await changeView(task.id, r));
+    return c.json(await changeView(task.id, await keepRuleIn(task.project_id, body.note, r)));
   });
 
   // "Take this work out" on a merged task (merged-actions, the owner's decision of 2026-11-02):

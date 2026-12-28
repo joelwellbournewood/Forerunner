@@ -1,6 +1,7 @@
 import { ForerunnerError, join } from "@forerunner/platform";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { withClaudeCodeTools } from "../src/agent/cc-tools.ts";
 import {
   CLAUDE_CODE_PROMPT_TOKENS,
   claudeCodeEnv,
@@ -9,6 +10,7 @@ import {
   SdkAgentDriver,
   scrubEnv,
 } from "../src/agent/sdk.ts";
+import { AutoApprove } from "../src/enforcement/ports.ts";
 import { budget, flatPricing, harness, issue, registry, until } from "./helpers.ts";
 
 /** The first PreToolUse hook the driver gave the SDK. */
@@ -198,6 +200,59 @@ describe("SdkAgentDriver", () => {
     expect((allowed.hookSpecificOutput as { permissionDecision: string }).permissionDecision).toBe(
       "allow",
     );
+  });
+
+  it("a step that waits for the person's yes ends the run there (U-133)", async () => {
+    // Before, the run went on: it asked again in other words, and ended "done" with nothing done.
+    const approvals = new AutoApprove("pending");
+    const h = harness({ approvals });
+    type Pre = (i: Record<string, unknown>) => Promise<Record<string, unknown>>;
+    const answers: Record<string, unknown>[] = [];
+    const q: QueryLike = ({ options }) => {
+      const pre = firstPre((options as { hooks: { PreToolUse: { hooks: Pre[] }[] } }).hooks);
+      return (async function* () {
+        yield assistant("x");
+        for (const text of ["one", "two"])
+          answers.push(
+            await pre({
+              tool_name: "Write",
+              tool_input: { file_path: join(process.cwd(), "a.txt"), content: text },
+              tool_use_id: text,
+            }),
+          );
+        yield assistant("I could not write it.");
+        yield { type: "result", subtype: "success", is_error: false, result: "I could not." };
+      })();
+    };
+    const res = await new SdkAgentDriver({
+      hooks: h.hooks,
+      kill: h.kill,
+      clock: h.clock,
+      queryImpl: q,
+    }).run({
+      token: issue(h, {
+        allowedTools: ["cc:Write"],
+        allowedPaths: [process.cwd()],
+        autonomy: 0,
+        budgetUsdMicro: 1_000_000,
+      }),
+      budget: budget("sess-1", 5_000_000, h.clock),
+      billingSourceId: "bs",
+      credential: { kind: "oauth_token", value: "oat-value" },
+      model: "claude-sonnet-5-5",
+      systemPrompt: "sys",
+      prompt: "p",
+      cwd: process.cwd(),
+      tools: withClaudeCodeTools(registry()),
+      pricing: flatPricing,
+      timeoutMs: 60_000,
+    });
+    expect(res.outcome).toBe("needs_human");
+    expect(res.error).toBeUndefined();
+    expect(res.finalText).toBe("Waits for your answer: May the agent change files for this task?");
+    expect(answers[0]).toMatchObject({ continue: false });
+    // One question, whatever Claude Code still tried.
+    expect(approvals.requests).toHaveLength(1);
   });
 
   it("maps a budget stop from our hooks to a budget_exceeded outcome", async () => {

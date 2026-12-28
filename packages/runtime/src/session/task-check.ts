@@ -767,6 +767,8 @@ export interface FencedChange {
    * id the earlier add made; if that add was refused, this change is refused too.
    */
   refs?: { title: string; index: number }[];
+  /** An edit's criteria that go: the task has them now and the new list does not (U-133). */
+  removes?: string[];
 }
 
 export interface AskFirst {
@@ -1013,6 +1015,7 @@ export async function fenceTaskChanges(store: StateStore, input: FenceInput): Pr
     }
     const texts: string[] = [change.why];
     let taskIds: string[] = [];
+    let removed: string[] = [];
     let sourceId: string | null = null;
     let made = 0;
     const refs: { title: string; index: number }[] = [];
@@ -1041,7 +1044,7 @@ export async function fenceTaskChanges(store: StateStore, input: FenceInput): Pr
         if (trimmed.acceptanceCriteria) {
           texts.push(...trimmed.acceptanceCriteria);
           const still = new Set(trimmed.acceptanceCriteria.map((c) => c.trim()));
-          const removed = t.acceptance_criteria.filter((c) => !still.has(c.trim()));
+          removed = t.acceptance_criteria.filter((c) => c.trim() && !still.has(c.trim()));
           if (removed.length && (await ranOrFindings(t)))
             ask(
               `it would take a criterion off "${t.title}", which already ran or has open findings`,
@@ -1290,6 +1293,7 @@ export async function fenceTaskChanges(store: StateStore, input: FenceInput): Pr
       newTasks: made,
       why: cutWhy(change.why),
       ...(refs.length ? { refs } : {}),
+      ...(removed.length ? { removes: removed } : {}),
     });
   }
   if (drops > MAX_DROPS_WITHOUT_ASKING) ask(`it would drop ${drops} tasks at once`);

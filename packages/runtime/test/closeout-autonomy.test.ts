@@ -162,7 +162,7 @@ describe("J.7 Assisted (autonomy 1): the session runner acts only after the plan
       project_id: w.project,
       session_id: res.sessionId,
     });
-    expect(reqs[0]?.why).toMatch(/^Assisted mode: approve this session plan before work starts/);
+    expect(reqs[0]?.why).toBe('Run "T1"? Nothing runs until you approve.');
     expect(reqs[0]?.steps[0]).toContain("T1 (coder");
     expect((reqs[0]?.change_card as { key?: string } | null)?.key).toBe(`plan:${res.sessionId}`);
     // The card names the plan the human is approving: the session and the task ids in order.
@@ -475,7 +475,9 @@ describe("J.7 Assisted (autonomy 1): acting after the approval of each plan (ADR
     const t1 = await addTask(w, "T1");
     const exec = fakeExecutor();
     const { req, planId } = await fileAndApprovePlan(exec, 0);
-    expect(req.why).toMatch(/^Advisor mode: the plan is a proposal; approve to run it/);
+    expect(req.why).toBe(
+      'Run "T1"? Nothing runs until you approve. At the Advisor level each task still asks before it changes files or runs commands.',
+    );
     const second = await runner(w, exec).start({
       agentId: w.alice,
       projectId: w.project,

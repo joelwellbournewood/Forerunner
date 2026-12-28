@@ -52,7 +52,9 @@ or reserve share is refused at construction.
 
 Action classes map to decisions per level 0–4. `destructive`, `financial`, `credential`,
 `permission_change` and `capability_grant` need a human at every level. Level 0 proposes only,
-level 1 runs routine work after plan approval (the approval is of one plan, bound by its
+(U-133, ADR 0139: a yes to a task's routine file changes, or commands, holds for the whole task: `taskWideStep` in
+`enforcement/approval-words.ts`; its card's words are `approvalWords`'s, and on a subscription the run stops at a held
+step, outcome `needs_human`), level 1 runs routine work after plan approval (the approval is of one plan, bound by its
 `plan_id`: "Plan approval" under Sessions), level 2 frees routine reversible work, level 3
 also deploys to staging, level 4 everything else; no level merges a reviewed PR since
 merge-in-app (`FREE_AT.merge_pr` is null: the project's merge mode or the person's Merge does, P7-13). The merge of a

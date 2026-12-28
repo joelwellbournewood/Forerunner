@@ -1,6 +1,7 @@
 import { openStore, type StateStore } from "@forerunner/state";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { claudeCodeToolSpec } from "../src/agent/cc-tools.ts";
 import { LoopAgentDriver } from "../src/agent/loop.ts";
 import { ToolRegistry, type ToolSpec } from "../src/agent/tools.ts";
 import { approvalKeyFor, EnforcementHooks, type RunContext } from "../src/enforcement/hooks.ts";
@@ -61,6 +62,7 @@ interface World {
       autonomy?: 0 | 1 | 2 | 3 | 4;
       sessionId?: string;
       taskId?: string;
+      allowedPaths?: string[];
     },
   ) => RunContext;
   /** A ready task of the project. */
@@ -162,7 +164,7 @@ async function world(): Promise<World> {
       projectId: project,
       ...(over.taskId ? { taskId: over.taskId } : {}),
       allowedTools: over.allowedTools ?? ["delete_repo"],
-      allowedPaths: [],
+      allowedPaths: over.allowedPaths ?? [],
       allowedDomains: [],
       grantedSecrets: [],
       budgetUsdMicro: 1_000_000,
@@ -706,5 +708,55 @@ describe("a hooks approval answered after its session ended (ADR 0088)", () => {
     } finally {
       await w.store.close();
     }
+  });
+});
+
+describe("a yes to a task's reversible work is for the task (U-133)", () => {
+  const file = (text: string) => ({ file_path: `${process.cwd()}/hours.html`, content: text });
+  const allowedTools = ["cc:Write", "cc:Edit", "cc:Bash", "delete_repo"];
+  const allowedPaths = [process.cwd()];
+
+  it("holds for its file changes in other words and other sessions, never for another task or its commands", async () => {
+    // Before, the yes was for the exact text of the file, which no run writes twice alike: every
+    // yes was followed by the same question (the check of 2026-12-28 at the Advisor level).
+    const w = await world();
+    const taskId = await w.task("Write hours.html");
+    const write = claudeCodeToolSpec("Write");
+    const c1 = w.ctx("r1", { allowedTools, allowedPaths, autonomy: 0, taskId });
+    expect(await w.hooks.beforeToolCall(c1, write, file("Open 9 to 17."))).toMatchObject({
+      pending: true,
+    });
+    // Another text, still unanswered: the same one question.
+    await w.hooks.beforeToolCall(c1, write, file("Open 9 to 17"));
+    expect(await w.openRows()).toHaveLength(1);
+    expect((await w.openRows())[0]?.why).toBe(
+      "May the agent change files for this task? The first one: hours.html.",
+    );
+    await w.answer("yes");
+    await w.end(w.session);
+    const later = await w.newSession();
+    const c2 = w.ctx("r2", { allowedTools, allowedPaths, autonomy: 0, taskId, sessionId: later });
+    expect((await w.hooks.beforeToolCall(c2, write, file("Daily, 9 to 17"))).allowed).toBe(true);
+    const edit = { file_path: `${process.cwd()}/b.html`, old_string: "a", new_string: "b" };
+    expect((await w.hooks.beforeToolCall(c2, claudeCodeToolSpec("Edit"), edit)).allowed).toBe(true);
+    // Its commands, and what cannot be taken back, are asked on their own; so is another task.
+    const bash = claudeCodeToolSpec("Bash");
+    expect(await w.hooks.beforeToolCall(c2, bash, { command: "npm test" })).toMatchObject({
+      pending: true,
+    });
+    expect(await w.hooks.beforeToolCall(c2, deleteRepoTool, { repo: "o/r" })).toMatchObject({
+      pending: true,
+    });
+    const other = w.ctx("r3", {
+      allowedTools,
+      allowedPaths,
+      autonomy: 0,
+      taskId: await w.task("Write menu.html"),
+      sessionId: later,
+    });
+    expect(await w.hooks.beforeToolCall(other, write, file("Menu"))).toMatchObject({
+      pending: true,
+    });
+    expect(await w.openRows()).toHaveLength(3);
   });
 });

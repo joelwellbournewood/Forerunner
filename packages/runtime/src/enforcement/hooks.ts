@@ -20,6 +20,7 @@ import { type InjectionReport, wrapUntrusted } from "../injection/scan.ts";
 import type { Usage } from "../provider/types.ts";
 import { RUN_COMMAND_TOOL } from "../registry/tools.ts";
 import { inOtherRunsCopy } from "../skills/copy-path.ts";
+import { approvalWords, taskWideStep } from "./approval-words.ts";
 import { ALWAYS_HUMAN, type AutonomyDecision, decideAutonomy } from "./autonomy.ts";
 import type { RunWrapUpLine, SessionBudget } from "./budget.ts";
 import type { KillSwitch } from "./killswitch.ts";
@@ -455,7 +456,13 @@ export class EnforcementHooks {
       for (const v of values) {
         if (typeof v !== "string") continue;
         const host = hostnameOf(v);
-        if (!host || !domainAllowed(host, claims.allowedDomains)) {
+        if (
+          !host ||
+          !(
+            domainAllowed(host, claims.allowedDomains) ||
+            domainAllowed(host, [...(tool.grantedDomains ?? [])])
+          )
+        ) {
           throw await deny(
             "domain_not_allowed",
             `domain not in the run's allowlist: ${host ?? v}`,
@@ -477,7 +484,14 @@ export class EnforcementHooks {
     // make one change need two answers. Everything above and below still applies to it.
     // The key is the raw input's (canonical JSON, SHA-256), computed before the display copy
     // below cuts long strings: the row and the run remember the exact call, never its card.
-    const approvalKey = approvalKeyFor(tool.name, input);
+    // U-133: a yes to a task's reversible work is for the task (its file changes, its commands),
+    // as the card says: the exact text of a file is never written twice alike, so a yes to one
+    // text held for nothing and the next run asked again.
+    const wide = claims.taskId ? taskWideStep(tool.name, tool.actionClass) : null;
+    const askedTool = wide === "files" ? "cc:Write" : wide ? "cc:Bash" : tool.name;
+    const approvalKey = wide
+      ? approvalKeyFor(askedTool, { task: claims.taskId, allows: wide })
+      : approvalKeyFor(tool.name, input);
     // An approval of an always-human action (delete, purchase, send) admits one call: the key
     // is taken out as it is used, so the resume path re-makes the paused call once and every
     // further identical call asks again. Other approvals hold for the rest of the run.
@@ -516,6 +530,7 @@ export class EnforcementHooks {
       );
     }
     if (decision === "approval_required") {
+      const said = approvalWords({ tool: tool.name, actionClass: tool.actionClass, input });
       const outcome = await this.deps.approvals.request({
         sessionId: claims.sessionId,
         runId: claims.runId,
@@ -523,10 +538,10 @@ export class EnforcementHooks {
         humanId: claims.ownerHumanId,
         projectId: claims.projectId,
         taskId: claims.taskId,
-        tool: tool.name,
+        tool: askedTool,
         actionClass: tool.actionClass,
         risk: tool.risk,
-        why: `autonomy level ${claims.autonomy} requires approval for ${tool.actionClass}`,
+        why: `${said.title} ${said.body}`,
         input: redactForDisplay(input),
         key: approvalKey,
       });
@@ -548,7 +563,7 @@ export class EnforcementHooks {
           occurredAt: this.deps.clock.nowIso(),
           tokenId: claims.id,
         });
-        return { allowed: false, pending: true, reason: `waiting for approval of ${tool.name}` };
+        return { allowed: false, pending: true, reason: `Waits for your answer: ${said.title}` };
       }
       if (!alwaysHuman) ctx.approvals?.add(approvalKey);
     }

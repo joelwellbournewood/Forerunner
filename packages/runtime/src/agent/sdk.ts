@@ -12,6 +12,7 @@ import { type SessionBudget, wrapUpLineIn } from "../enforcement/budget.ts";
 import type { EnforcementHooks, RunBilling, RunContext } from "../enforcement/hooks.ts";
 import type { KillSwitch } from "../enforcement/killswitch.ts";
 import type { SignedToken } from "../enforcement/token.ts";
+import { isBridgedTool } from "../extensions/mcp.ts";
 import type { ContentSource } from "../injection/scan.ts";
 import type { EffortLevel, Usage } from "../provider/types.ts";
 import {
@@ -28,6 +29,7 @@ import { serverDomainOf } from "../wiring/web-ports.ts";
 import { unconfirmedToolOutput } from "./cc-tool-outputs.ts";
 import type { Hear, RunEvent, RunOutcome, RunPricing } from "./loop.ts";
 import type { ToolExecutionContext, ToolRegistry, ToolSpec } from "./tools.ts";
+import { modelToolName } from "./tools.ts";
 
 /**
  * Claude Agent SDK driver. Used for specialists that need the Claude Code tool set inside a
@@ -208,6 +210,9 @@ export const SDK_SERVER_TOOLS: ReadonlySet<string> = new Set([
   "run_command",
   // ADR 0129: a task's run answers the person's message; what it returns is the app's own words.
   "answer_person",
+  // U-134: the registered data's readers, where the project has any.
+  "data_sample",
+  "data_describe",
 ]);
 
 /**
@@ -223,6 +228,8 @@ export const SDK_SERVER_TOOL_SOURCE: Readonly<Record<string, ContentSource | nul
   ask_helper: "agent_output",
   run_command: "tool_output",
   answer_person: null,
+  data_sample: "attachment",
+  data_describe: "attachment",
 };
 
 /**
@@ -365,7 +372,11 @@ export class SdkAgentDriver {
       .filter((t) => t !== "WebFetch");
     const mcpTools = claims.allowedTools.filter((t) => !t.startsWith(CC_TOOL_PREFIX));
     // The Forerunner tools Claude Code is offered through the in-process tool server.
-    const serverTools = mcpTools.filter((t) => SDK_SERVER_TOOLS.has(t) && !!req.tools.get(t));
+    // U-134: a connected server's tools too; before, a subscription's run was never given one.
+    const serverTools = mcpTools.filter((t) => {
+      const spec = req.tools.get(t);
+      return !!spec && (SDK_SERVER_TOOLS.has(t) || isBridgedTool(spec));
+    });
     // HL-6: where each served tool's last result came from (a helper's run id), for the post
     // hook's data envelope; Claude Code runs at most one helper at a time per run (helper_busy).
     const servedOrigins = new Map<string, string>();
@@ -416,6 +427,14 @@ export class SdkAgentDriver {
       withheld ??= reason;
       if (!controller.signal.aborted)
         controller.abort(new ForerunnerError("tool_not_allowed", reason));
+    };
+    // U-133: a step that waits for the person's yes ends the run there, as the loop driver's does:
+    // before, the run went on, asked again in other words and gave the critic nothing to judge.
+    let heldFor: string | null = null;
+    const hold = (reason: string) => {
+      heldFor ??= reason;
+      if (!controller.signal.aborted)
+        controller.abort(new ForerunnerError("approval_required", reason));
     };
     const decided = (d: Awaited<ReturnType<EnforcementHooks["beforeModelCall"]>>) => {
       if (d.line) emit({ type: "budget_line", ...d.line });
@@ -656,6 +675,7 @@ export class SdkAgentDriver {
         wrap,
         req.webAccess,
         withhold,
+        hold,
         servedOrigins,
       );
       const server = serverTools.length
@@ -674,7 +694,7 @@ export class SdkAgentDriver {
         : undefined;
       // The run says plainly when Claude Code was not given the reader or the search it needs.
       expected = [
-        ...serverTools.map((t) => `mcp__${SDK_TOOL_SERVER}__${t}`),
+        ...serverTools.map((t) => `mcp__${SDK_TOOL_SERVER}__${modelToolName(t)}`),
         ...(ccTools.includes("WebSearch") ? ["WebSearch"] : []),
       ];
       const options: Record<string, unknown> = {
@@ -684,7 +704,10 @@ export class SdkAgentDriver {
         model: req.model,
         effort: req.effort,
         systemPrompt: { type: "custom", prompt: req.systemPrompt },
-        allowedTools: [...ccTools, ...mcpTools.map((t) => `mcp__${SDK_TOOL_SERVER}__${t}`)],
+        allowedTools: [
+          ...ccTools,
+          ...mcpTools.map((t) => `mcp__${SDK_TOOL_SERVER}__${modelToolName(t)}`),
+        ],
         // 'sites': Claude Code's own page reader is never offered (Forerunner's is, below).
         // skills-run (SK-7): nor its Skill tool or its sub-agents (Agent, Task).
         disallowedTools: [...SDK_DISALLOWED_TOOLS],
@@ -824,6 +847,14 @@ export class SdkAgentDriver {
       outcome = "error";
       error = { code: "tool_not_allowed", message: withheld };
     }
+    if (
+      heldFor &&
+      !withheld &&
+      (outcome === "completed" || controller.signal.reason?.message === heldFor)
+    ) {
+      outcome = "needs_human";
+      error = undefined;
+    }
     if (iterator && !exited) {
       // The run stopped while Claude Code still ran: the abort ends it, and every hook refuses
       // from the abort on (the run's signal), so it can start no tool.
@@ -854,6 +885,8 @@ export class SdkAgentDriver {
         );
       }
     }
+    // What Claude Code still said after the stop is not why the task waits.
+    if (heldFor && outcome === "needs_human") finalText = heldFor;
     // The run is over: a hook call that still arrives for it is refused.
     this.deps.hooks.endRun(ctx);
     unregister();
@@ -1004,6 +1037,7 @@ export class SdkAgentDriver {
     wrap: WrapUpState = { due: false, sent: false },
     webAccess?: WebAccess,
     withhold: (reason: string) => void = () => undefined,
+    hold: (reason: string) => void = () => undefined,
     servedOrigins: ReadonlyMap<string, string> = new Map(),
   ) {
     // PostToolUse reports the input the tool ran with, which is the `updatedInput` PreToolUse
@@ -1024,7 +1058,10 @@ export class SdkAgentDriver {
       try {
         const d = await this.deps.hooks.beforeToolCall(ctx, spec, input.tool_input);
         if (!d.allowed) {
+          hold(d.reason);
           return {
+            continue: false,
+            stopReason: d.reason,
             hookSpecificOutput: {
               hookEventName: "PreToolUse",
               permissionDecision: "deny",
@@ -1111,8 +1148,9 @@ export class SdkAgentDriver {
       const raw =
         typeof input.tool_response === "string"
           ? input.tool_response
-          : ((servedToolOf(toolName) === "run_command" ? mcpText(input.tool_response) : null) ??
-            JSON.stringify(input.tool_response ?? ""));
+          : ((servedToolOf(toolName) === "run_command" || isBridgedTool(spec)
+              ? mcpText(input.tool_response)
+              : null) ?? JSON.stringify(input.tool_response ?? ""));
       const toolInput = input.tool_input as { url?: string; file_path?: string; path?: string };
       // What came from outside the run is data (spec S.2): a page or search result (Forerunner's
       // page reader through the tool server too, 'sites'), and a repository file the subprocess
@@ -1138,7 +1176,13 @@ export class SdkAgentDriver {
                   source: servedSource,
                   origin: servedOrigins.get(served) ?? toolName,
                 }
-              : undefined;
+              : isBridgedTool(spec)
+                ? {
+                    // U-134: what a connected server answers is information, as on the loop driver.
+                    source: "tool_output" as const,
+                    origin: servedOrigins.get(spec.name) ?? toolName,
+                  }
+                : undefined;
       let r: Awaited<ReturnType<EnforcementHooks["afterToolCall"]>>;
       try {
         r = await this.deps.hooks.afterToolCall(ctx, spec, modelInput, {
@@ -1435,7 +1479,7 @@ function serverToolOf(
   const schema = spec.schema as unknown;
   const shape = schema instanceof z.ZodObject ? (schema.shape as Record<string, z.ZodType>) : {};
   return {
-    name: spec.name,
+    name: modelToolName(spec.name),
     description: spec.description,
     shape,
     async handler(args) {

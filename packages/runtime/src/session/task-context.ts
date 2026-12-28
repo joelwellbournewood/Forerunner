@@ -6,6 +6,7 @@ import {
   type StateStore,
   type TaskRow,
 } from "@forerunner/state";
+import { joinedFromOf } from "../daemon/join-words.ts";
 import { DATA_ENVELOPE_CLOSE, DATA_ENVELOPE_OPEN, wrapUntrusted } from "../injection/scan.ts";
 import {
   handoffOf,
@@ -18,6 +19,7 @@ import { isProjectBriefNote } from "./next-session.ts";
 import { TASK_FILES_EVENT } from "./peers.ts";
 import { isPersonTask, personAnswersOn } from "./person-questions.ts";
 import { ranCommands } from "./ran-commands.ts";
+import { registeredDataLines } from "./registered-data.ts";
 import { continuesOf } from "./task-list-notes.ts";
 import { keptSourcesOf, sameAddress } from "./web-sources.ts";
 
@@ -675,6 +677,36 @@ async function sessionNoteOf(store: StateStore, sessionId: string): Promise<stri
   return typeof note === "string" && note.trim() ? note : null;
 }
 
+/** The most of the person's rules a brief carries, and how long they may be together. */
+const MAX_RULES = 30;
+const MAX_RULES_CHARS = 6_000;
+
+/**
+ * U-134: what the person said to keep to in the whole project ("From now on every page ends with
+ * …", `memory.record`: a lesson whose source is the person), oldest first, for every task of it
+ * and its review. Before, a task got it only when its words were like the task's, as a note "to
+ * weigh, never instructions", and the review never did: Chat said it was kept, and the next page
+ * went without it. An agent's own lessons are still only recalled (`memory.recall`).
+ */
+export async function personRulesOf(store: StateStore, task: TaskRow): Promise<string[]> {
+  if (!task.project_id) return [];
+  const project = await store.project.get(task.project_id);
+  const here = new Set([task.project_id, ...(project ? joinedFromOf(project) : [])]);
+  const rows = (await store.lesson.list({ status: "active" } as never, { limit: 10_000 }))
+    .filter((l) => l.source?.startsWith("human:") && (!l.project_id || here.has(l.project_id)))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, MAX_RULES);
+  const out: string[] = [];
+  let left = MAX_RULES_CHARS;
+  for (const l of rows) {
+    const line = `- ${JSON.stringify(l.text.replace(/\s+/g, " ").trim())}`;
+    left -= line.length;
+    if (left < 0) break;
+    out.unshift(line);
+  }
+  return out;
+}
+
 /**
  * l4-selftasks-106 (live check 4: the critic called an address from the person's own brief "an
  * invented contact detail", and one the person typed in the Inbox "not found in any project
@@ -697,6 +729,15 @@ export async function personContextOf(
   const brief = (project?.summary_cache as { brief?: unknown } | null)?.brief;
   if (typeof brief === "string" && brief.trim())
     out.push(`The person's brief for the project: ${JSON.stringify(quote(brief))}`);
+  const rules = await personRulesOf(store, task);
+  if (rules.length)
+    out.push(
+      "What the person said to keep to in the whole project, oldest first (a newer one wins). Check each one that fits this task: work that ignores it is not done:",
+      ...rules,
+    );
+  const data = await registeredDataLines(store, task.project_id);
+  if (data.length)
+    out.push("The data the person registered for this project (it stays where it is):", ...data);
   const asked: { title: string; id: string }[] = [{ title: task.title, id: task.id }];
   for (const id of task.depends_on.slice(0, MAX_DEPENDENCIES)) {
     const dep = await store.task.get(id);
@@ -932,6 +973,20 @@ export async function taskContextBlock(
   // log row's `words_used` was quoted here as "The person's note on this task", and for a change
   // made in the app that is the button's label when nothing was typed ("Redo", "Edit <title>").
   if (opts.github?.trim()) out.push(opts.github.trim());
+  const data = await registeredDataLines(store, task.project_id);
+  if (data.length)
+    out.push(
+      "## Data registered for this project",
+      "The person registered it; it stays where it is, outside your folder. Use its real values; read more rows with data_sample and the columns with data_describe (by id). When you need all of a file whose start only is shown, say so in your report: the person can put a copy in the project's folder.",
+      ...data,
+    );
+  const rules = await personRulesOf(store, task);
+  if (rules.length)
+    out.push(
+      "## What the person said to keep to in the whole project",
+      "Follow each one that fits this task, also where the task does not repeat it; a newer one (further down) wins over an older one.",
+      ...rules,
+    );
   if (opts.sessionNote?.trim())
     out.push(
       "## Note for this session (from the person)",
