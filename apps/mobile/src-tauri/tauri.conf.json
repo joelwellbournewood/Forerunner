@@ -1,7 +1,7 @@
 {
   "$schema": "../../../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Forerunner",
-  "version": "1.0.4",
+  "version": "1.1.0-beta.1",
   "identifier": "app.forerunner.mobile",
   "build": {
     "frontendDist": "../../ui/dist",

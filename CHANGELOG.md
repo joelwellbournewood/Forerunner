@@ -644,6 +644,32 @@ Problems and their status, released or not, are tracked in
   everywhere, so the docs pull request, the status issue and the cloud runner now also know a
   repository given by its `git@...` address (U-115).
 
+## [1.1.0-beta.1] - 2026-12-28
+
+A test version. Try it with a new, empty folder and a small budget first; the setup guide below says how to install it
+and what to know. On Windows, choose the file that ends in `.msi`; if Windows warns about an unknown publisher,
+choose **More info**, then **Run anyway**.
+
+You need your own Claude subscription or Anthropic API key, and you pay for what the agents use. You do not need GitHub or
+Docker to start.
+
+New since 1.0.4, in short (the full list is under Unreleased in `CHANGELOG.md`):
+
+### Added
+
+- Agents work directly in a folder you choose, and you can take any task's work out again.
+- Projects can be in a folder, on GitHub, or both, alone or with a second person.
+- Finished work is reviewed, joins the project by itself, and the next step starts from it. Steps that do not need
+  each other run at the same time.
+- Chat answers from what the app really knows, changes small things at once with Undo, and asks before
+  important ones. Rules you give it hold for every task.
+- A Timeline shows the project's whole story.
+- Agents can go on in the cloud with your PC off, paid with an API key.
+
+### Changed
+
+- All amounts are in US dollars, and the app says before work starts what it may cost.
+
 ## [1.0.4] - 2026-10-30
 
 Fixes for what the first sessions with 1.0.3 found. Install 1.0.4 over 1.0.3; your settings and

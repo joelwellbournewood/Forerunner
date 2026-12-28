@@ -38,6 +38,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
+- Test version: **1.1.0-beta.1** (2026-12-28, a pre-release the owner asked for, to try with a friend). It has every fix listed
+  below as open; they stay open until 1.1.0, and their entries stay under `[Unreleased]` in `CHANGELOG.md`.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
   U-106, U-107 and U-108 to U-120 are open; U-036 is won't fix. U-089 to U-098 are already named
   in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their

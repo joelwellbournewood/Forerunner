@@ -366,3 +366,7 @@ helper still runs), `helper_limit` (past four helpers a run), `helpers_off` (swi
 offered) and `helper_no_room` (no room in the run's, the task's or the session's money for one
 call). `ask_helper`'s refusals are its tool result's text (`<code>: <sentence>`); none of them is
 a GitHub 403 or `provider_rate_limit`.
+
+**Version of a test build.** The app, its package files and the screens say the whole version (`1.1.0-beta.1`); the MSI
+carries the numbers only (`1.1.0`, `bundle.windows.wix.version`), so Windows lists every beta of 1.1.0 as 1.1.0. Settings
+tells which one is installed.

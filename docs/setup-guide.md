@@ -7,9 +7,18 @@ milestone of the 1.0 build; the steps there are the ones already in place.
 
 ## What works and what doesn't yet
 
-Version 1.0.0 was released with known gaps. Read
-[docs/release/1.0.0-tested.md](release/1.0.0-tested.md) before you rely on a part of it. In
-short:
+**1.1.0-beta.1 is a test version.** Use it to try Forerunner out, not for work you cannot lose:
+
+- Start with a new, empty folder and a budget of a dollar or two. Agents change files in the folder you
+  choose; **Take this work out** undoes a task's work, and a copy of anything important is still a good idea.
+- What agents do is paid with your own Claude subscription or API key. **Costs** shows the amounts, and
+  Settings has a cap for each month. **In the cloud** always uses the API key.
+- The app does not install a newer test version by itself. Download it from the release page and install it over this one.
+- Tried with the real Claude on Linux, and an earlier build on one Windows 11 PC. The Android app of this version was
+  built and checked by machine only.
+
+Known gaps from 1.0.0 that are still there
+([docs/release/1.0.0-tested.md](release/1.0.0-tested.md) has the full list):
 
 - Email, the cloud runner and push notifications pass their tests against stand-ins only. They
   were never run with a real mailbox, a real host or a real Firebase project.
@@ -26,8 +35,8 @@ short:
 - A PC with Windows 10/11 (64-bit) or Linux (Ubuntu 22.04 or newer, Debian 12, Fedora 39 or
   newer). macOS is best effort and not covered here.
 - An Anthropic API key or a Claude subscription (`claude setup-token`), for the models.
-- A GitHub account with a fine-grained personal access token for the repositories your agent
-  will work on. It needs **Contents: read and write**, **Pull requests: read and write** and
+- Only for projects you keep on GitHub (a project in a folder on your computer needs none): a GitHub
+  account with a fine-grained personal access token for the repositories your agent will work on. It needs **Contents: read and write**, **Pull requests: read and write** and
   **Issues: read and write** (for the project's status issue) on those repositories (details in
   First run, step 2).
 - For tasks that get a full review (risk tier 2 and above): Docker Desktop (Windows, with
@@ -130,7 +139,7 @@ refused, or a proxy or antivirus that inspects HTTPS stands in between.
    copy of Claude Code that comes with Forerunner. An API key always goes straight to the API
    and never through Claude Code, because promotional API credits apply only there. A chat
    reply through Claude Code takes a second or two longer than one on an API key.
-3. **GitHub.** Click **Create a token on GitHub**. GitHub opens its form for a fine-grained
+3. **GitHub** (leave it out for projects in a folder on your computer; you can add it later). Click **Create a token on GitHub**. GitHub opens its form for a fine-grained
    token with Forerunner's permissions already filled in. Under "Repository access", choose
    "Only select repositories" and pick the ones your agent may work in, then click
    "Generate token", copy it and paste it. It starts with `github_pat_`. The permissions:

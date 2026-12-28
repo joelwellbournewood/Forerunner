@@ -150,6 +150,10 @@ Scenario 7 ("Bad update") in `tests/e2e/` installs a deliberately broken build a
 rollback (passing, `docs/status/gates.md`). A human can still roll back by hand by installing
 the previous release from GitHub Releases over the current one; data directories are untouched.
 
+A test version (`v1.1.0-beta.1`) goes the same way as a release candidate: its changelog section is a short text for
+the people who try it, the entries stay under `[Unreleased]` until the real version, the default branch does not move, and
+the push of the tag comes after CI is green on the commit it names.
+
 Staged rollout: tag a release candidate first (`v1.0.0-rc.1` publishes as a pre-release, the
 updater's default channel ignores pre-releases), install it on both reference machines, run the
 nine scenarios, then tag `v1.0.0`.
