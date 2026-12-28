@@ -456,15 +456,19 @@ describe("agent loop", () => {
   });
 
   it("pauses for a human when autonomy requires approval that is not yet given", async () => {
+    // A key a model puts into a step is in neither the question nor the task's status line.
+    const key = ["ghp", "a1B2".repeat(9)].join("_");
+    const asked: string[] = [];
     const h = harness({
       approvals: {
-        async request() {
+        async request(r) {
+          asked.push(r.why);
           return "pending" as const;
         },
       },
     });
     const provider = new ScriptedProvider(
-      [{ tools: [{ name: "delete_repo", input: { repo: "o/r" } }] }, { text: "ok" }],
+      [{ tools: [{ name: "delete_repo", input: { repo: `o/r ${key}` } }] }, { text: "ok" }],
       h.clock,
     );
     const res = await driver(h).run({
@@ -480,7 +484,12 @@ describe("agent loop", () => {
       timeoutMs: 60_000,
     });
     expect(res.outcome).toBe("needs_human");
-    expect(res.pending).toContain("delete_repo");
+    expect(res.pending).toBe(
+      "Waits for your answer: May the agent delete or overwrite this? The step: delete repo.",
+    );
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("o/r");
+    expect(asked[0]).not.toContain(key);
     expect(res.modelCalls).toBe(1);
   });
 

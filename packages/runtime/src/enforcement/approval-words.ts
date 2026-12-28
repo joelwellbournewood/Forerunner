@@ -50,6 +50,11 @@ const fieldsOf = (input: unknown): [string, string][] =>
 
 export interface ApprovalWords {
   title: string;
+  /**
+   * The question where no card stands beside it (a task's status line, which a project on GitHub
+   * may show to others): it names the step, never what is in it.
+   */
+  line: string;
   body: string;
   yes: string;
   no: string;
@@ -69,6 +74,7 @@ export function approvalWords(o: {
     const file = value("file_path", "path", "notebook_path");
     return {
       title: "May the agent change files for this task?",
+      line: "May the agent change files for this task?",
       body: file ? `The first one: ${file.split(/[\\/]/).pop()}.` : "It has changed nothing yet.",
       yes: "This task may change the project's files. Running commands is asked on its own.",
       no,
@@ -79,6 +85,7 @@ export function approvalWords(o: {
     const command = value("command");
     return {
       title: "May the agent run commands for this task?",
+      line: "May the agent run commands for this task?",
       body: command ? `The first one: ${cut(command, 160)}` : "It has run nothing yet.",
       yes: "This task may run commands in the project's folder.",
       no,
@@ -87,8 +94,10 @@ export function approvalWords(o: {
   }
   const name = o.tool.replace(/^cc:/, "").replace(/[_:]+/g, " ");
   const what = fields.map(([k, v]) => `${k.replace(/_/g, " ")} ${cut(v, 80)}`).join(", ");
+  const title = `May the agent ${MAY[o.actionClass] ?? "take this step"}?`;
   return {
-    title: `May the agent ${MAY[o.actionClass] ?? "take this step"}?`,
+    title,
+    line: `${title} The step: ${name}.`,
     body: `The step: ${name}${what ? ` (${cut(what, 240)})` : ""}.`,
     yes: "Allows this one step.",
     no,

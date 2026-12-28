@@ -238,7 +238,7 @@ export async function claimLateApproval(
     tool: card.tool ?? "",
     actionClass: card.actionClass ?? "",
     input: card.input,
-  }).title;
+  }).line;
   const task = await store.task.get(row.task_id);
   if (!isYes(row.answer)) {
     const marked = await markAnswer(store, clock, row, "refused");

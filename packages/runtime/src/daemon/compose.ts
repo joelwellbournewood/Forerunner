@@ -9184,7 +9184,6 @@ class DaemonHooks extends GatedEnforcementHooks {
   }
 }
 
-/** The tools of both drivers that write the file they name and nothing else (`FolderWriters`). */
 /** One tool call of a run, before and after it (the same input is given to both hooks). */
 function stepKey(ctx: RunContext, tool: ToolSpec, input: unknown): string {
   return `${ctx.token.claims.runId}\n${tool.name}\n${JSON.stringify(input) ?? ""}`;

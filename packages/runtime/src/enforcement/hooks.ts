@@ -530,7 +530,8 @@ export class EnforcementHooks {
       );
     }
     if (decision === "approval_required") {
-      const said = approvalWords({ tool: tool.name, actionClass: tool.actionClass, input });
+      const shown = redactForDisplay(input);
+      const said = approvalWords({ tool: tool.name, actionClass: tool.actionClass, input: shown });
       const outcome = await this.deps.approvals.request({
         sessionId: claims.sessionId,
         runId: claims.runId,
@@ -541,8 +542,8 @@ export class EnforcementHooks {
         tool: askedTool,
         actionClass: tool.actionClass,
         risk: tool.risk,
-        why: `${said.title} ${said.body}`,
-        input: redactForDisplay(input),
+        why: redact(`${said.title} ${said.body}`),
+        input: shown,
         key: approvalKey,
       });
       if (outcome === "denied") {
@@ -563,7 +564,7 @@ export class EnforcementHooks {
           occurredAt: this.deps.clock.nowIso(),
           tokenId: claims.id,
         });
-        return { allowed: false, pending: true, reason: `Waits for your answer: ${said.title}` };
+        return { allowed: false, pending: true, reason: `Waits for your answer: ${said.line}` };
       }
       if (!alwaysHuman) ctx.approvals?.add(approvalKey);
     }
