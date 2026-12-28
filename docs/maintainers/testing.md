@@ -1248,7 +1248,7 @@ runtime folds into the add and checks (L4i-left-39), so its Details line 'Left o
 changed nothing.
 
 **Chat's recall golden set** (d1109-chat-recall, run C). `testenv/src/bench/recall-home.ts`
-seeds a home of four weeks (`seedRecallHome`: two projects, 24 tasks with 3 renames and 2
+seeds a home of four weeks (`seedRecallHome`: two projects set to "You press Merge", 24 tasks with 3 renames and 2
 cancels, 6 sessions, 14 cards open and answered, 5 decisions, 5 lessons, a docs folder, 120
 conversation lines in English and German, and another person's records), in time order on the
 store's clock, typed by the store methods it uses so testenv needs no state dependency; the

@@ -394,6 +394,33 @@ describe("l3-small, run L3: the brief carries what the person typed, never a but
       status: "active",
       author_agent: rt.agent.id,
     });
+    // Said for every project: the person's own holds here, another person's never.
+    const zoe = (await rt.store.human.insert({ name: "Zoe", email: "zoe@example.test" })).id;
+    const zoes = (
+      await rt.store.agent.insert({
+        name: "Zed",
+        owner_human_id: zoe,
+        model_config: {},
+        memory_location: "local",
+        status: "active",
+        kind: "principal",
+      })
+    ).id;
+    for (const [text, by] of [
+      ["Dates are written as 24 December, never 12/24.", rt.human.id],
+      ["Zoe wants every heading in capitals in her projects.", zoe],
+    ] as const)
+      await rt.store.lesson.insert({
+        scope: "agent_private",
+        owner_agent_id: by === rt.human.id ? rt.agent.id : zoes,
+        project_id: null,
+        text,
+        source: `human:${by}`,
+        tags: [],
+        confidence: 0.8,
+        status: "active",
+        author_human: by,
+      });
     const t = await taskIn(p.id, "Write tea.html", "ready");
     const before = provider.calls.length;
     const [brief] = await briefsFor(p.id, t.title);
@@ -401,7 +428,9 @@ describe("l3-small, run L3: the brief carries what the person typed, never a but
       String(brief).indexOf("## What the person said to keep to in the whole project"),
     );
     expect(section).toContain(`- ${JSON.stringify(rule)}`);
+    expect(section).toContain("24 December");
     expect(brief).not.toContain("tide of that day");
+    expect(brief).not.toContain("every heading in capitals");
     const review = provider.calls
       .slice(before)
       .find(

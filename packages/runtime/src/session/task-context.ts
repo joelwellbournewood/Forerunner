@@ -1,4 +1,6 @@
 import { type RanEvidence, renderRan } from "@forerunner/critic";
+import { hasSecretShape } from "@forerunner/memory";
+import type { LessonRow } from "@forerunner/state";
 import {
   folderWorkNow,
   type JsonValue,
@@ -7,6 +9,7 @@ import {
   type TaskRow,
 } from "@forerunner/state";
 import { joinedFromOf } from "../daemon/join-words.ts";
+import { ownsProject } from "../daemon/ownership.ts";
 import { DATA_ENVELOPE_CLOSE, DATA_ENVELOPE_OPEN, wrapUntrusted } from "../injection/scan.ts";
 import {
   handoffOf,
@@ -684,17 +687,25 @@ const MAX_RULES_CHARS = 6_000;
 /**
  * U-134: what the person said to keep to in the whole project ("From now on every page ends with
  * …", `memory.record`: a lesson whose source is the person), oldest first, for every task of it
- * and its review. Before, a task got it only when its words were like the task's, as a note "to
+ * and its review; one said for every project only where the project is that person's. Before, a task got it only when its words were like the task's, as a note "to
  * weigh, never instructions", and the review never did: Chat said it was kept, and the next page
  * went without it. An agent's own lessons are still only recalled (`memory.recall`).
  */
 export async function personRulesOf(store: StateStore, task: TaskRow): Promise<string[]> {
   if (!task.project_id) return [];
   const project = await store.project.get(task.project_id);
-  const here = new Set([task.project_id, ...(project ? joinedFromOf(project) : [])]);
+  if (!project) return [];
+  const here = new Set([task.project_id, ...joinedFromOf(project)]);
+  const theirs = (l: LessonRow) =>
+    ownsProject(project, { humanId: l.author_human ?? "", agentId: l.owner_agent_id });
   const rows = (await store.lesson.list({ status: "active" } as never, { limit: 10_000 }))
-    .filter((l) => l.source?.startsWith("human:") && (!l.project_id || here.has(l.project_id)))
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .filter(
+      (l) =>
+        l.source?.startsWith("human:") &&
+        (l.project_id ? here.has(l.project_id) : theirs(l)) &&
+        !hasSecretShape(l.text),
+    )
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
     .slice(0, MAX_RULES);
   const out: string[] = [];
   let left = MAX_RULES_CHARS;
