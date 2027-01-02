@@ -36,6 +36,11 @@ Problems and their status, released or not, are tracked in
   that is newer than the one you run, and Opus 5.6, Sonnet 5.6 and Fable 5.2 have prices (U-018).
 - Sonnet 5.5 cache reads were priced at twice the list price (U-018).
 
+### Security
+
+- Updated third-party packages with published advisories, among them `hono`, `ws`,
+  `cross-spawn`, `mailparser` and `react-router`. `pnpm audit` is clean again.
+
 ## [1.0.4] - 2026-10-30
 
 Fixes for what the first sessions with 1.0.3 found. Install 1.0.4 over 1.0.3; your settings and
