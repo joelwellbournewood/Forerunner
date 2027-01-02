@@ -14,6 +14,14 @@ Problems and their status, released or not, are tracked in
 
 ## [Unreleased]
 
+### Fixed
+
+- Model watch did not find Claude Opus 5.6. A model released before your first model watch run
+  was filed as already known and never mentioned; one released later was counted but not named,
+  and not offered because it had no price. Model watch now names new models and offers any
+  that is newer than the one you run, and Opus 5.6, Sonnet 5.6 and Fable 5.2 have prices (U-018).
+- Sonnet 5.5 cache reads were priced at twice the list price (U-018).
+
 ## [1.0.4] - 2026-10-30
 
 Fixes for what the first sessions with 1.0.3 found. Install 1.0.4 over 1.0.3; your settings and

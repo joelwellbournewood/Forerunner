@@ -1539,6 +1539,117 @@ describe("model watch: the first run records a baseline (ADR 0089)", () => {
   });
 });
 
+describe("model watch: a model newer than the ladder is found whatever the baseline holds (U-018)", () => {
+  const ref = (id: string, tier: ModelRef["tier"], created_at: string): ModelRef => ({
+    provider: "anthropic",
+    id,
+    tier,
+    created_at,
+  });
+  /** What the Models API listed on 2027-01-02 (the part that matters here). */
+  const LIVE: ModelRef[] = [
+    ref("claude-sonnet-5-6", "sonnet", "2026-12-21T00:00:00Z"),
+    ref("claude-opus-5-6", "opus", "2026-12-21T00:00:00Z"),
+    ref("claude-fable-5-2", "fable", "2026-11-09T00:00:00Z"),
+    ref("claude-haiku-5-5", "haiku", "2026-10-07T00:00:00Z"),
+    ref("claude-sonnet-5-5", "sonnet", "2026-09-28T00:00:00Z"),
+    ref("claude-opus-5-5", "opus", "2026-09-21T00:00:00Z"),
+    ref("claude-fable-5-1", "fable", "2026-08-28T00:00:00Z"),
+    ref("claude-opus-5", "opus", "2026-07-24T00:00:00Z"),
+    ref("claude-opus-4-8", "opus", "2026-05-28T00:00:00Z"),
+  ];
+  const NEWER = ["claude-sonnet-5-6", "claude-opus-5-6", "claude-fable-5-2"];
+
+  async function install(listed: ModelRef[]) {
+    const w = await make({ baseline: false });
+    const evals = new CountingEvals();
+    const watch = new ModelWatch({
+      clock: w.clock,
+      store: w.store,
+      providers: new ProviderRegistry().register({
+        name: "anthropic",
+        listModels: async () => listed,
+        stream: w.provider.stream.bind(w.provider),
+        complete: w.provider.complete.bind(w.provider),
+        countTokens: (t) => t.length,
+      }),
+      priceList: NO_PRICE_LIST,
+      evals,
+      approvals: new StateModelWatchApprovals(w.store, { agentId: "alice" }),
+      settings: w.settings,
+      humanId: w.human,
+      pricing: BUILTIN_PRICING,
+      evalTargets: [{ specialist: "coder", mode: "coder" }],
+    });
+    return { w, watch, evals };
+  }
+
+  it("installed after the release: the baseline run names it, the next run puts it to the human", async () => {
+    const { w, watch, evals } = await install(LIVE);
+    const first = await watch.run();
+    expect(first.report.baseline_providers).toEqual(["anthropic"]);
+    expect(first.report.diff.new_models.map((m) => m.id)).toEqual(NEWER);
+    expect(first.report.summary).toContain("claude-opus-5-6");
+    // The baseline run still asks nothing and plans or runs no eval (ADR 0089).
+    expect(first.decision).toBe("nothing_to_decide");
+    expect(first.report.evals_deferred).toBeNull();
+    expect(await w.store.humanRequest.open({ humanId: w.human })).toHaveLength(0);
+
+    const second = await watch.run();
+    expect(second.report.diff.new_models.map((m) => [m.id, m.newer_than])).toEqual([
+      ["claude-sonnet-5-6", "claude-sonnet-5-5"],
+      ["claude-opus-5-6", "claude-opus-5-5"],
+      ["claude-fable-5-2", "claude-fable-5-1"],
+    ]);
+    expect(second.decision).toBe("pending");
+    expect(second.report.evals_deferred?.planned.map((p) => p.model)).toContain("claude-opus-5-6");
+    expect(evals.calls).toHaveLength(0);
+
+    // Neither a restart nor another run withdraws the question as "covered by the baseline".
+    expect((await watch.seedBaselinesAtStart()).closed).toBe(0);
+    const open = await w.store.humanRequest.open({ humanId: w.human });
+    expect(open.map((r) => r.id)).toContain(second.requestId);
+    expect((await watch.run()).report.closed_requests).toBe(0);
+  });
+
+  it("installed before the release: it is priced, so it is put to the human", async () => {
+    const before = LIVE.filter((m) => !NEWER.includes(m.id));
+    const { w, watch } = await install(LIVE);
+    await recordModelWatchBaseline(w.store, { provider: "anthropic", models: before });
+    const r = await watch.run();
+    expect(r.report.diff.new_models.map((m) => m.id)).toEqual(NEWER);
+    expect(r.report.diff.unpriced).toEqual([]);
+    expect(r.decision).toBe("pending");
+  });
+
+  it("a model already on the ladder, or older than it, stays quiet", async () => {
+    const { w, watch } = await install(LIVE);
+    await recordModelWatchBaseline(w.store, { provider: "anthropic", models: LIVE });
+    await w.settings.writeModelSettings({
+      version: 1,
+      updated_at: w.clock.nowIso(),
+      ladder: {
+        sonnet: { anthropic: "claude-sonnet-5-6" },
+        opus: { anthropic: "claude-opus-5-6" },
+        fable: { anthropic: "claude-fable-5-2" },
+      },
+      efforts: {},
+      history: [],
+    });
+    const r = await watch.run();
+    expect(r.report.diff.new_models).toEqual([]);
+    expect(r.decision).toBe("nothing_to_decide");
+  });
+
+  it("the summary names a new model that has no price yet, and says so", async () => {
+    const next = ref("claude-opus-9", "opus", "2027-06-01T00:00:00Z");
+    const { w, watch } = await install([...LIVE, next]);
+    await recordModelWatchBaseline(w.store, { provider: "anthropic", models: LIVE });
+    const r = await watch.run();
+    expect(r.report.summary).toContain("claude-opus-9 (no price known, not evaluated)");
+  });
+});
+
 /** Only the new candidate is priced: its row and its withheld evals are all there is to decide. */
 const ONLY_CANDIDATE: PriceList = {
   as_of: "2026-10-19",

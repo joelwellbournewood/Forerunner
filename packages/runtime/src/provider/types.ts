@@ -58,6 +58,8 @@ export interface ModelRef {
   /** Provider model id, e.g. claude-haiku-5-5 */
   id: string;
   tier: ModelTier;
+  /** When the provider released the model (ISO-8601), when its listing says so. */
+  created_at?: string;
 }
 
 export interface TextBlock {

@@ -208,6 +208,28 @@ the persisted schedule on upgrade (the same, a week early).
 - **Baseline plus the table rule.** Rejected in review: a model the table prices but the
   provider starts listing later is real news, and the table would hide it.
 
+## Amendment 2027-01-02: a model newer than the ladder is always news (U-018)
+
+### Context
+
+Claude Opus 5.6 came out on 2026-12-21. An install whose first watch run came after that
+recorded it in the baseline, and item 7 then kept it quiet for good. The ladder still ran Opus
+5.5, so the one thing the watch exists to say was never said.
+
+### Decision
+
+10. **A listed model released after the ladder's model of its tier is news, baseline or not.**
+    The release dates are the Models API's `created_at`, compared within one listing. Without
+    both dates the baseline alone decides. Items 6 and 8 keep their promise: a baseline run
+    names such a model in its report but asks and evaluates nothing, and the next run asks. A
+    pending report that holds one is not closed as covered by the baseline.
+
+### Consequences
+
+- The ten older models of the 2026-10-26 incident stay quiet: none is newer than the ladder.
+- An install whose baseline already swallowed a release hears of it at its next run.
+- The default ladder does not move: the human still decides on a switch.
+
 ## Alternatives considered
 
 - **Keep the evals and lower the per-run budget.** Rejected: any figure above zero is spend

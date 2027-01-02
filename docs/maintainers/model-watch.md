@@ -105,6 +105,12 @@ answers from `model_watch.run_evals` and which is off when absent):
      the baseline: a fresh install's first run listed ten Anthropic models the ladder did not
      use, called them all new, planned candidate evals for them, and opened "Model watch
      <date>: 10 new, 0 retired, 0 repriced, 0 unpriced" in the inbox.
+   - *newer than the ladder* (U-018, ADR 0089 amendment of 2027-01-02): a listed model whose
+     `ModelRef.created_at` (the Models API's release date) is later than that of the ladder's
+     model of its tier is news even when the baseline holds it; the entry's `newer_than` names
+     the ladder model. A baseline run lists it in `new_models` and still asks and evaluates
+     nothing; the next run asks. `closeCoveredRequests` leaves a report with such a model open.
+     Without both dates in the listing nothing is claimed and the baseline alone decides.
    - *named candidates*: `run({ evals: true, models: ["provider/id"] })` (`fr models watch
      --evals --model provider/id`, repeatable) and `run({ evals: true, forReport })` (the
      daemon's answer to "evaluate": that report's planned candidates and priced new models)
@@ -627,7 +633,7 @@ registration and one-shot composition.
   machine. Installs that share a store (a team on the shared Postgres) share the baseline,
   and the first run on any of them records it for all.
 - A model a provider listed at the watch's first run, but that the ladder did not use, is
-  never a candidate on its own later. `fr models watch --evals --model <provider/id>` puts it
+  never a candidate on its own later, unless it is newer than the ladder's model of its tier. `fr models watch --evals --model <provider/id>` puts it
   to the evals; there is no route for naming models yet (`POST /model-watch/run` takes only
   `evals`). Deleting a baseline row re-seeds it from the earliest report at the next daemon start
   or run.
@@ -636,6 +642,9 @@ registration and one-shot composition.
   until the human ignores it.
 - A pending pre-upgrade report with a repricing is not closed by the baseline even when its
   new models are all in it; the human answers it as before.
+- A new model with no price row (and no price list configured) is named in the report and its
+  summary but opens no request and cannot be evaluated until a release or `pricing.json` prices
+  it. A release after a model launch must add its row to `BUILTIN_PRICING`.
 - `remind` is not a timer; the next weekly run re-proposes. A reminder for a report whose
   diff has disappeared by then is silently moot.
 - Lower-effort probes exist only for modes that have an eval target (coder, researcher).

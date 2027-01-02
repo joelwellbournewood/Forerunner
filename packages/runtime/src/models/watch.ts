@@ -352,6 +352,11 @@ export const ModelWatchReportSchema = z.object({
         priced: z.boolean(),
         price_origin: z.enum(["table", "price_list", "none"]),
         price: PriceRowSchema.nullable(),
+        /**
+         * The ladder's model of this tier when the provider released this one after it (U-018):
+         * news even when the provider's baseline lists it. Null otherwise, and on older reports.
+         */
+        newer_than: z.string().nullable().default(null),
       }),
     ),
     retired_models: z.array(
@@ -515,7 +520,8 @@ export interface ModelDiff {
 /**
  * New and retired models per provider against the ladder; prices from the table or the list,
  * never assumed. `known` names listed models that are not news (the provider's baseline, the
- * install's own price table, ADR 0089): they are neither new nor unpriced.
+ * install's own price table, ADR 0089): they are neither new nor unpriced. A model released
+ * after the ladder's model of its tier is news even when known (`newer_than`, U-018).
  */
 export function diffModels(
   listed: Record<string, ModelRef[]>,
@@ -532,7 +538,8 @@ export function diffModels(
     const ids = new Set(models.map((m) => m.id));
     for (const m of models) {
       if (onLadder.has(m.id)) continue;
-      if (known(provider, m.id)) continue;
+      const newer_than = newerThanRung(m, models, ladder);
+      if (!newer_than && known(provider, m.id)) continue;
       const key = canonicalModelId(m.id);
       const tableRow = table[key];
       if (tableRow) {
@@ -540,6 +547,7 @@ export function diffModels(
           provider,
           id: m.id,
           tier: m.tier,
+          newer_than,
           priced: true,
           price_origin: "table",
           price: {
@@ -559,6 +567,7 @@ export function diffModels(
           provider,
           id: m.id,
           tier: m.tier,
+          newer_than,
           priced: true,
           price_origin: "price_list",
           price: listRow,
@@ -569,6 +578,7 @@ export function diffModels(
         provider,
         id: m.id,
         tier: m.tier,
+        newer_than,
         priced: false,
         price_origin: "none",
         price: null,
@@ -583,6 +593,18 @@ export function diffModels(
     }
   }
   return out;
+}
+
+/**
+ * The ladder model of `m`'s tier when the provider released `m` after it, else null. Needs the
+ * release date of both in the same listing: without them nothing is claimed.
+ */
+function newerThanRung(m: ModelRef, listed: ModelRef[], ladder: LadderRung[]): string | null {
+  const rungId = ladder.find((r) => r.tier === m.tier)?.models[m.provider];
+  const rung = rungId ? listed.find((x) => x.id === rungId) : undefined;
+  const released = Date.parse(m.created_at ?? "");
+  const rungReleased = Date.parse(rung?.created_at ?? "");
+  return rung && released > rungReleased ? rung.id : null;
 }
 
 export interface SwitchPair {
@@ -952,6 +974,9 @@ export class ModelWatch {
     // never listed before records this run's listing: none of its models is news in this
     // run. A run where every listed provider does so is a baseline run: it runs no eval and
     // asks nothing, whatever the opt-in says, unless models are named for evaluation.
+    // One exception to the baseline (U-018): a model released after the ladder's model of its
+    // tier is always news, or an install made after a release would never hear of it. A
+    // baseline run names it in the report; the next run puts it to the human.
     const baselines = await readModelWatchBaselines(store);
     await this.seedBaselinesFromReports(
       Object.keys(listed).filter((p) => !baselines.has(p)),
@@ -1004,7 +1029,7 @@ export class ModelWatch {
     }
     const forcedNames = forced.map((m) => `${m.provider}/${m.id}`);
     const candidates = [
-      ...modelDiff.new_models,
+      ...(baselineRun ? [] : modelDiff.new_models),
       ...forced.filter((f) => !modelDiff.new_models.includes(f)),
     ];
     const priceDiff = priceList
@@ -1810,6 +1835,8 @@ export class ModelWatch {
       }
       const news = report.diff.new_models;
       if (!news.length || report.recommendations.length) continue;
+      // Newer than the ladder is news whatever the baseline holds (U-018).
+      if (news.some((m) => m.newer_than)) continue;
       if (!news.every((m) => baselines.get(m.provider)?.has(canonicalModelId(m.id)))) continue;
       // A human may answer at any moment: the request is withdrawn only while still open,
       // the report closed only when this call withdrew its request (or it has none), and
@@ -2031,6 +2058,9 @@ export function proposalSteps(report: ModelWatchReport): string[] {
   return steps;
 }
 
+/** How many new models the summary names; the report and the CLI list them all. */
+const SUMMARY_MODELS = 5;
+
 export function summarizeReport(report: ModelWatchReport): string {
   const d = report.diff;
   const baseline = report.baseline_providers.length
@@ -2048,6 +2078,15 @@ export function summarizeReport(report: ModelWatchReport): string {
       ? `${report.recommendations.length} recommendation(s): ${report.recommendations.map((r) => r.text).join(" | ")}`
       : "No recommendation.",
   ];
+  if (d.new_models.length) {
+    const shown = d.new_models.slice(0, SUMMARY_MODELS);
+    const more = d.new_models.length - shown.length;
+    parts.splice(
+      1,
+      0,
+      `New: ${shown.map((m) => `${m.id}${m.priced ? "" : " (no price known, not evaluated)"}`).join(", ")}${more ? ` and ${more} more` : ""}.`,
+    );
+  }
   if (report.price_list.error) parts.push(`Price list unavailable: ${report.price_list.error}.`);
   if (report.evals_deferred)
     parts.push(

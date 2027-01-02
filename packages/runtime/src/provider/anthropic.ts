@@ -176,7 +176,13 @@ export class AnthropicMessagesProvider implements ModelProvider {
       const known = positiveLimit(m.max_tokens);
       if (known !== undefined) this.outputLimits.set(m.id, { limit: Promise.resolve(known) });
       const tier = tierFromId(m.id);
-      if (tier) out.push({ provider: this.name, id: m.id, tier });
+      if (tier)
+        out.push({
+          provider: this.name,
+          id: m.id,
+          tier,
+          ...(m.created_at ? { created_at: m.created_at } : {}),
+        });
     }
     return out;
   }

@@ -95,9 +95,14 @@ export const BUILTIN_PRICING: PricingTable = Object.freeze({
     notes:
       "Base tier (prompts up to 100K tokens). Above that the list price is 0.50 / 2.50; not modelled.",
   }),
-  "claude-sonnet-5-5": price(2, 10, "2026-10-06", { cacheRead: 0.2 }),
+  "claude-sonnet-5-5": price(2, 10, "2027-01-02", { cacheRead: 0.1 }),
   "claude-opus-5-5": price(4, 20, "2026-10-06", { cacheRead: 0.2 }),
   "claude-fable-5-1": price(10, 50, "2026-10-06", { cacheRead: 0.25 }),
+  // Claude 5.6 generation and Fable 5.2 (provider pricing page, checked 2027-01-02). Not on the
+  // default ladder: the model watch proposes them and the human decides (U-018).
+  "claude-sonnet-5-6": price(2, 10, "2027-01-02", { cacheRead: 0.1 }),
+  "claude-opus-5-6": price(4, 20, "2027-01-02", { cacheRead: 0.2 }),
+  "claude-fable-5-2": price(8, 40, "2027-01-02", { cacheRead: 0.2 }),
   // Opus fast mode (spec D.20, ADR 0057): the same model requested with `speed: "fast"`,
   // priced apart under its own `<base>-fast` row so the ledger, estimates and cost tables show
   // it apart. The 4.6 row is the research-preview list price published when ADR 0057 was

@@ -288,7 +288,10 @@ defaults. All time comes from `SimulatedClock`. The runtime's `views.test.ts` an
   default ladder runs Opus 5.5, so this only bites a ladder or override that puts 4.6 on the Opus
   rung. Follow-up: price each run by the `usage.speed` the response reports, then retire or
   correct the 4.6 row. Its numbers are unchanged here.
-- 5.5-generation prices were taken from the provider reference cached on 2026-10-06. The model
+- `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-fable-5-2` and the corrected
+  `claude-sonnet-5-5` cache-read price (0.10, was 0.20) are from the provider's pricing page of
+  2027-01-02. The 5.6 models have no `-fast` row, so fast mode leaves them at standard speed.
+- The other 5.5-generation prices were taken from the provider reference cached on 2026-10-06. The model
   watch must confirm them weekly; `as_of` says when a row was last confirmed.
 - The live `BillingSourceProbe` (plan usage from the subscription, spend from the Console) is
   not in this package; routing uses whatever the probe reports. The daemon's `VaultLedgerProbe`

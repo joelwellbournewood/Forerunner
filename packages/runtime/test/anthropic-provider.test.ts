@@ -226,6 +226,35 @@ describe("AnthropicMessagesProvider", () => {
     expect(seen[3]?.body.speed).toBeUndefined();
   });
 
+  it("lists models with the release date the Models API gives (the model watch compares it, U-018)", async () => {
+    const fetchImpl: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              type: "model",
+              id: "claude-opus-5-6",
+              display_name: "Claude Opus 5.6",
+              created_at: "2026-12-21T00:00:00Z",
+            },
+          ],
+          has_more: false,
+          first_id: "claude-opus-5-6",
+          last_id: "claude-opus-5-6",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    const p = new AnthropicMessagesProvider({ apiKey: "k", fetch: fetchImpl, maxRetries: 0 });
+    expect(await p.listModels()).toEqual([
+      {
+        provider: "anthropic",
+        id: "claude-opus-5-6",
+        tier: "opus",
+        created_at: "2026-12-21T00:00:00Z",
+      },
+    ]);
+  });
+
   it("reads a model's max_tokens limit from the Models API once, and reports none when the read fails", async () => {
     const urls: string[] = [];
     let fail = false;

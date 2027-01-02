@@ -31,13 +31,30 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012 is open.
+- Next release: not scheduled. U-012 and U-018 are open.
 
 ## Open and fixed, not released
 
 | ID | Found | What you see | Action | Status |
 | --- | --- | --- | --- | --- |
+| U-018 | 2027-01-02, 1.0.4 | Model watch does not find the new Claude Opus 5.6. | Treat a model newer than the ladder's as news whatever the baseline holds, name new models in the summary, and add the missing prices. | open (fix committed, CI not run yet) |
 | U-012 | 2026-10-30, 1.0.2 | (Release checks.) The Windows installed-app check called its install folders read-only; on the hosted runner they never were, so a Windows-only read-only problem would not be caught. | Run the Windows self-test as a standard (non-administrator) local user, so Program Files is read-only for it as it is for people. Until then the read-only fallback is checked on Linux and in unit tests. | open |
+
+### U-018 Model watch does not find Claude Opus 5.6
+
+- **Found:** 2027-01-02, by the owner, after installing 1.0.4 and running model watch.
+- **What happened:** Anthropic's model list has had `claude-opus-5-6` since 2026-12-21, for API
+  keys and subscription tokens alike. Forerunner received it and dropped it, one of two ways:
+  - first watch run after the release: the model went into the baseline, which is never news;
+  - first watch run before it: counted as "1 new, 1 unpriced", but the summary (all the Updates
+    page shows) did not name it, and a model without a price opens no request.
+  - Which of the two the owner's install hit is not known; both are fixed.
+- **Action:** a model released after the ladder's model of its tier is always news (ADR 0089,
+  item 10); the summary names new models and says when one has no price; price rows for Opus
+  5.6, Sonnet 5.6 and Fable 5.2; the Sonnet 5.5 cache-read price corrected.
+- **Tests:** `model-watch.test.ts` ("a model newer than the ladder ...") and
+  `anthropic-provider.test.ts` ("lists models with the release date ..."), failing before.
+- **Status:** open until CI has passed on Windows and Linux.
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
