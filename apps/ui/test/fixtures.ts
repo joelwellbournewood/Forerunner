@@ -655,6 +655,7 @@ export const EXTENSIONS: ExtensionView[] = [
     updatedAt: "2026-10-18T09:00:00.000Z",
     rowVersion: 3,
     error: null,
+    signIn: null,
     connected: true,
   },
   {
@@ -682,6 +683,7 @@ export const EXTENSIONS: ExtensionView[] = [
     updatedAt: "2026-10-01T09:00:00.000Z",
     rowVersion: 1,
     error: null,
+    signIn: null,
     connected: false,
   },
   {
@@ -709,6 +711,7 @@ export const EXTENSIONS: ExtensionView[] = [
     updatedAt: "2026-10-02T09:00:00.000Z",
     rowVersion: 1,
     error: null,
+    signIn: null,
     connected: false,
   },
   {
@@ -736,6 +739,7 @@ export const EXTENSIONS: ExtensionView[] = [
     updatedAt: "2026-10-10T09:00:00.000Z",
     rowVersion: 2,
     error: null,
+    signIn: null,
     connected: false,
   },
   {
@@ -763,6 +767,7 @@ export const EXTENSIONS: ExtensionView[] = [
     updatedAt: "2026-10-01T09:00:00.000Z",
     rowVersion: 1,
     error: null,
+    signIn: null,
     connected: true,
   },
   {
@@ -828,6 +833,7 @@ export const EXTENSIONS: ExtensionView[] = [
     updatedAt: "2026-10-19T10:00:00.000Z",
     rowVersion: 1,
     error: null,
+    signIn: null,
     connected: false,
   },
 ];
@@ -1351,6 +1357,24 @@ export const COMMAND_DEFS: CommandDefView[] = [
     risk: "low",
     reversible: true,
     undoStrategy: "switch back",
+    limit: false,
+    schema: { type: "object", properties: { project: { type: "string" } } },
+  },
+  {
+    name: "project.archive",
+    description: "Delete a project; it can be restored.",
+    risk: "medium",
+    reversible: true,
+    undoStrategy: "give the project its previous status back",
+    limit: false,
+    schema: { type: "object", properties: { project: { type: "string" } } },
+  },
+  {
+    name: "project.restore",
+    description: "Bring a deleted project back.",
+    risk: "low",
+    reversible: true,
+    undoStrategy: "delete the project again",
     limit: false,
     schema: { type: "object", properties: { project: { type: "string" } } },
   },

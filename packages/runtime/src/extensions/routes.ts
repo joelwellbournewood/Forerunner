@@ -2,6 +2,7 @@ import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { CatalogEntry } from "./catalog.ts";
+import { MCP_OAUTH_CALLBACK_PATH } from "./oauth.ts";
 import type { ExtensionRegistry } from "./registry.ts";
 import { type Actor, EXTENSION_PANEL_KINDS, ExtensionPermissions, ExtensionView } from "./types.ts";
 
@@ -12,6 +13,8 @@ import { type Actor, EXTENSION_PANEL_KINDS, ExtensionPermissions, ExtensionView 
 export const AddExtensionBody = z.union([
   z.object({ catalogId: z.string().min(1) }).strict(),
   z.object({ url: z.string().url() }).strict(),
+  /** A command or a server's JSON, as its instructions give it (ADR 0094). */
+  z.object({ server: z.string().min(1).max(20_000) }).strict(),
 ]);
 export type AddExtensionBody = z.infer<typeof AddExtensionBody>;
 
@@ -39,6 +42,8 @@ export const EXTENSION_ROUTES = [
   "POST /extensions/:id/toggle",
   "POST /extensions/:id/approve",
   "POST /extensions/:id/deny",
+  "POST /extensions/:id/sign-in",
+  "GET /extensions/oauth/callback",
   "PUT /extensions/:id/permissions",
   "DELETE /extensions/:id",
 ] as const;
@@ -90,6 +95,12 @@ async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   return parsed.data;
 }
 
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+function resultPage(title: string, text: string): string {
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escapeHtml(title)}</title><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p></body></html>`;
+}
+
 export function createExtensionsRoutes(deps: ExtensionsRoutesDeps): Hono {
   const app = new Hono();
   const logger = log("extensions:routes");
@@ -125,6 +136,50 @@ export function createExtensionsRoutes(deps: ExtensionsRoutesDeps): Hono {
     return c.json(view);
   });
 
+  // Where the browser comes back after a sign-in (ADR 0094). The daemon serves it without its
+  // token (a browser has none): the single-use `state` the sign-in was started with is the
+  // proof. The page names nothing but the extension and the outcome.
+  app.get(MCP_OAUTH_CALLBACK_PATH, async (c) => {
+    c.header("Cache-Control", "no-store");
+    c.header("Referrer-Policy", "no-referrer");
+    c.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
+    try {
+      const view = await deps.registry.completeSignIn({
+        state: c.req.query("state"),
+        code: c.req.query("code"),
+        error: c.req.query("error"),
+        iss: c.req.query("iss"),
+      });
+      return c.html(
+        resultPage(
+          `Signed in to ${view.name}`,
+          view.error
+            ? `Forerunner has the sign-in, but ${view.error}`
+            : "You can close this tab and go back to Forerunner.",
+        ),
+      );
+    } catch (e) {
+      logger.warn("sign-in not completed", { error: errorMessage(e) });
+      return c.html(
+        resultPage("Not signed in", `${errorMessage(e)}. Go back to Forerunner and try again.`),
+        400,
+      );
+    }
+  });
+
+  app.post("/extensions/:id/sign-in", async (c) => {
+    const here = new URL(c.req.url);
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(here.hostname))
+      throw new ForerunnerError("validation", "sign in from the PC Forerunner runs on");
+    return c.json(
+      await deps.registry.beginSignIn(
+        c.req.param("id"),
+        `http://${here.host}${MCP_OAUTH_CALLBACK_PATH}`,
+        actor(c),
+      ),
+    );
+  });
+
   app.get("/extensions/:id", async (c) => c.json(await deps.registry.get(c.req.param("id"))));
 
   app.post("/extensions", async (c) => {
@@ -132,7 +187,9 @@ export function createExtensionsRoutes(deps: ExtensionsRoutesDeps): Hono {
     const view =
       "catalogId" in b
         ? await deps.registry.addFromCatalog(b.catalogId, actor(c))
-        : await deps.registry.addFromUrl(b.url, actor(c));
+        : "url" in b
+          ? await deps.registry.addFromUrl(b.url, actor(c))
+          : await deps.registry.addFromInput(b.server, actor(c));
     return c.json(view, view.status === "pending_approval" ? 202 : 201);
   });
 

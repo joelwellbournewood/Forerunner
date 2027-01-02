@@ -9,7 +9,10 @@ import {
 } from "@forerunner/platform";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ReadBuffer, serializeMessage } from "@modelcontextprotocol/sdk/shared/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
@@ -18,7 +21,7 @@ import type { ToolExecutionContext, ToolResult, ToolSpec } from "../agent/tools.
 import type { ActionClass } from "../enforcement/autonomy.ts";
 import { hostnameOf } from "../enforcement/hooks.ts";
 import type { SecretsPort } from "../enforcement/ports.ts";
-import type { ConnectorTransport, StdioTransport } from "./catalog.ts";
+import type { ConnectorTransport, FetchLike, StdioTransport } from "./catalog.ts";
 import {
   BRIDGED_TOOL_NAME_RE,
   type ExtensionPermissions,
@@ -65,6 +68,8 @@ export interface McpResourceInfo {
 export interface TransportMeta {
   extensionId: string;
   name: string;
+  /** Carries the human's sign-in to a remote server (`McpOAuth.fetchFor`, ADR 0094). */
+  fetch?: FetchLike;
 }
 
 /** A transport that owns a child process (stdio servers): the kill switch registers it. */
@@ -92,6 +97,9 @@ export interface McpConnectOptions {
   transportFactory?: TransportFactory;
   connectTimeoutMs?: number;
   callTimeoutMs?: number;
+  fetch?: FetchLike;
+  /** A call was refused because the sign-in ended (HTTP 401 that could not be renewed). */
+  onSignInLost?: () => void;
 }
 
 export interface BridgedToolSpec extends ToolSpec<Record<string, unknown>> {
@@ -444,6 +452,9 @@ export function buildReview(input: BuildReviewInput): PermissionReview {
 }
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 30_000;
+/** A local server's first start may download it (`uvx`, `npx`). */
+const STDIO_CONNECT_TIMEOUT_MS = 120_000;
+const STDERR_TAIL_CHARS = 2_000;
 const DEFAULT_CALL_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_CHARS = 200_000;
 const CLOSE_GRACE_MS = 2_000;
@@ -452,12 +463,14 @@ const CLOSE_WAIT_MS = 5_000;
 /**
  * Stdio transport over the platform shell: argv arrays, no shell string, the child process
  * exposed so the registry can register it with the kill switch (`killTree` on stop). Messages
- * are newline-delimited JSON-RPC, read with the SDK's buffer. stderr is drained and dropped.
+ * are newline-delimited JSON-RPC, read with the SDK's buffer. stderr is drained; only its last
+ * lines are kept, for the error when the server does not start.
  */
 export class StdioMcpTransport implements ProcessTransport {
   private proc: ChildProcess | null = null;
   private readonly buffer = new ReadBuffer();
   private started = false;
+  private stderr = "";
   onclose?: () => void;
   onerror?: (error: Error) => void;
   onmessage?: (message: JSONRPCMessage) => void;
@@ -466,6 +479,11 @@ export class StdioMcpTransport implements ProcessTransport {
 
   get child(): ChildProcess | null {
     return this.proc;
+  }
+
+  /** The last thing the server wrote to stderr: why it stopped, when it stops at once. */
+  get stderrTail(): string {
+    return this.stderr.trim();
   }
 
   get pid(): number | null {
@@ -486,7 +504,9 @@ export class StdioMcpTransport implements ProcessTransport {
       this.onclose?.();
     });
     child.stdin?.on("error", (e) => this.onerror?.(e));
-    child.stderr?.resume();
+    child.stderr?.on("data", (chunk: Buffer) => {
+      this.stderr = (this.stderr + chunk.toString("utf8")).slice(-STDERR_TAIL_CHARS);
+    });
     child.stdout?.on("data", (chunk: Buffer) => {
       try {
         this.buffer.append(chunk);
@@ -548,12 +568,62 @@ export class StdioMcpTransport implements ProcessTransport {
 }
 
 /** Builds stdio or streamable-HTTP transports; env/headers must already be resolved. */
-export const defaultTransportFactory: TransportFactory = (spec) => {
+export const defaultTransportFactory: TransportFactory = (spec, meta) => {
   if (spec.type === "stdio") return new StdioMcpTransport(spec);
   return new StreamableHTTPClientTransport(new URL(spec.url), {
     requestInit: { headers: { ...spec.headers } },
+    ...(meta.fetch ? { fetch: (u, init) => (meta.fetch as FetchLike)(String(u), init) } : {}),
   });
 };
+
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof StreamableHTTPError && e.code === 401;
+}
+
+/** True for the error of a remote server that wants the human to sign in first. */
+export function needsSignIn(e: unknown): boolean {
+  return e instanceof ForerunnerError && e.details?.signIn === true;
+}
+
+const PROGRAM_HINTS: Record<string, string> = {
+  uvx: 'it comes with uv (on Windows: "winget install --id=astral-sh.uv -e")',
+  uv: 'on Windows: "winget install --id=astral-sh.uv -e"',
+  npx: "it comes with Node.js",
+  docker: "it comes with Docker Desktop",
+};
+
+/** Why a server did not connect, in words the person who added it can act on. */
+function connectFailure(
+  e: unknown,
+  opts: Pick<McpConnectOptions, "name" | "transport" | "extensionId" | "secrets">,
+  transport: Transport,
+): ForerunnerError {
+  const t = opts.transport;
+  const details: Record<string, unknown> = { extensionId: opts.extensionId };
+  if (t.type === "http" && isUnauthorized(e)) {
+    const keyed = Object.keys(t.headers).some((h) => h.toLowerCase() === "authorization");
+    return new ForerunnerError(
+      "provider_auth",
+      keyed
+        ? `${opts.name} refused its key (HTTP 401); check the stored secret`
+        : `${opts.name} needs you to sign in`,
+      { details: { ...details, ...(keyed ? {} : { signIn: true }) }, retryable: true, cause: e },
+    );
+  }
+  let why = errorMessage(e);
+  if (t.type === "stdio" && (e as { code?: unknown } | null)?.code === "ENOENT") {
+    const hint = PROGRAM_HINTS[t.command.toLowerCase().replace(/\.exe$/, "")];
+    why = `the program "${t.command}" was not found on this PC${hint ? `; ${hint}` : ""}. Install it and restart Forerunner, or give its full path`;
+  } else if (transport instanceof StdioMcpTransport && transport.stderrTail) {
+    why = `${why}. It said: ${transport.stderrTail.split(/\r?\n/).filter(Boolean).slice(-3).join(" / ").slice(-400)}`;
+  }
+  const error = opts.secrets.redact(why);
+  return new ForerunnerError("unavailable", `MCP server ${opts.name} did not connect: ${error}`, {
+    details: { ...details, error },
+    retryable: true,
+    cause: e,
+  });
+}
 
 export class McpConnector {
   private readonly logger = log("extensions:mcp");
@@ -587,11 +657,17 @@ export class McpConnector {
       opts.grantedSecrets,
     );
     const factory = opts.transportFactory ?? defaultTransportFactory;
-    const transport = await factory(resolved, { extensionId: opts.extensionId, name: opts.name });
+    const transport = await factory(resolved, {
+      extensionId: opts.extensionId,
+      name: opts.name,
+      ...(opts.fetch ? { fetch: opts.fetch } : {}),
+    });
     const client = new Client({ name: "forerunner", version: "1.0.0" });
     try {
       await client.connect(transport, {
-        timeout: opts.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS,
+        timeout:
+          opts.connectTimeoutMs ??
+          (opts.transport.type === "stdio" ? STDIO_CONNECT_TIMEOUT_MS : DEFAULT_CONNECT_TIMEOUT_MS),
       });
     } catch (e) {
       try {
@@ -599,11 +675,7 @@ export class McpConnector {
       } catch {
         // already gone
       }
-      throw new ForerunnerError("unavailable", `MCP server ${opts.name} did not connect`, {
-        details: { extensionId: opts.extensionId, error: opts.secrets.redact(errorMessage(e)) },
-        retryable: true,
-        cause: e,
-      });
+      throw connectFailure(e, opts, transport);
     }
     log("extensions:mcp").info("connected", {
       extension: opts.name,
@@ -696,10 +768,20 @@ export class McpConnector {
     signal?: AbortSignal,
   ): Promise<ToolResult> {
     this.assertOpen();
-    const res = await this.client.callTool({ name, arguments: args }, undefined, {
-      timeout: this.opts.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS,
-      signal,
-    });
+    const res = await this.client
+      .callTool({ name, arguments: args }, undefined, {
+        timeout: this.opts.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS,
+        signal,
+      })
+      .catch((e: unknown) => {
+        if (!isUnauthorized(e) || !this.opts.onSignInLost) throw e;
+        this.opts.onSignInLost();
+        throw new ForerunnerError(
+          "provider_auth",
+          `the sign-in to ${this.name} has ended; the human must sign in again on the Extensions page`,
+          { details: { extensionId: this.extensionId }, cause: e },
+        );
+      });
     const blocks = Array.isArray(res.content) ? (res.content as Record<string, unknown>[]) : [];
     const parts: string[] = [];
     for (const b of blocks) {

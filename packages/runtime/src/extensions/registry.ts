@@ -34,11 +34,14 @@ import {
   describeTransport,
   type McpConnector,
   type McpConnectorFactory,
+  needsSignIn,
   ownsToolName,
   secretRefsOf,
   toolPrefixOf,
   withoutSecretRefs,
 } from "./mcp.ts";
+import type { McpOAuth } from "./oauth.ts";
+import { parseServerInput } from "./server-input.ts";
 import {
   type Actor,
   EMPTY_PERMISSIONS,
@@ -59,6 +62,7 @@ import {
   ROW_STATUS_ERROR,
   ROW_STATUS_INSTALLED,
   ROW_STATUS_PENDING,
+  SIGN_IN_STATES,
   uniq,
   widens,
 } from "./types.ts";
@@ -123,6 +127,8 @@ export interface ExtensionRegistryDeps {
   approvals: ExtensionApprovalPort;
   connectors: McpConnectorFactory;
   secrets: SecretsPort;
+  /** Browser sign-in for remote servers (ADR 0094); absent, a server that wants one says so. */
+  oauth?: McpOAuth<Actor>;
   tokens: TokenRevoker;
   /** Connector processes and connections are registered here; a global stop closes them. */
   kill?: KillPort;
@@ -182,6 +188,8 @@ const ExtensionConfig = z
     pendingStage: z.enum(GRANT_STAGES).nullable().default(null),
     requiresAutonomy: z.number().int().min(0).max(4).nullable().default(null),
     error: z.string().nullable().default(null),
+    /** A remote server's sign-in: `needed` waits for the human's browser, `done` has one stored. */
+    signIn: z.enum(SIGN_IN_STATES).nullable().default(null),
   })
   .loose();
 type ExtensionConfig = z.infer<typeof ExtensionConfig>;
@@ -378,6 +386,17 @@ export class ExtensionRegistry {
     return this.install(entry, actor, url, false);
   }
 
+  /** Add a server on this PC from a pasted command, or any server from its JSON (ADR 0094). */
+  async addFromInput(text: string, actor: Actor = {}): Promise<ExtensionView> {
+    const input = text.trim();
+    if (/^https?:\/\/\S+$/i.test(input)) return this.addFromUrl(input, actor);
+    const entry = parseServerInput(input);
+    const t = entry.transport;
+    const source =
+      t?.type === "stdio" ? `command:${[t.command, ...t.args].join(" ")}` : (t?.url ?? "pasted");
+    return this.install(entry, actor, source, false);
+  }
+
   private async probeManifest(url: string): Promise<CatalogEntry | null> {
     let json: unknown;
     try {
@@ -446,7 +465,7 @@ export class ExtensionRegistry {
           notes: [
             discovered
               ? `not started yet: discovery without secrets failed (${discovered.error})`
-              : `not started yet: ${sourceUrl.startsWith("catalog:") ? "remote catalog entry" : "from a URL"}, not a built-in catalog entry`,
+              : `not started yet: ${sourceUrl.startsWith("catalog:") ? "remote catalog entry" : sourceUrl.startsWith("command:") ? "a command you gave" : "from a URL"}, not a built-in catalog entry`,
             `after your yes the server is started once for discovery${refs.length ? ` with ${refs.map((r) => `secret:${r}`).join(", ")}` : ""}; its tools are then listed for a second approval`,
           ],
         });
@@ -641,8 +660,8 @@ export class ExtensionRegistry {
         extensionId: row.id,
         name: row.name,
         transport: cfg.transport,
-        secrets: this.deps.secrets,
         grantedSecrets: new Set(granted),
+        ...(await this.signedIn(row.id, cfg.transport)),
       });
       try {
         review = await c.review(declared);
@@ -657,11 +676,23 @@ export class ExtensionRegistry {
         },
       );
     } catch (e) {
-      const error = this.deps.secrets.redact(errorMessage(e));
+      const error = this.redact(errorMessage(e));
       const fresh = await this.deps.extensions.mustGet(row.id);
+      const signIn = needsSignIn(e) && this.deps.oauth !== undefined;
       const failed = await this.deps.extensions.update(row.id, fresh.version, {
-        config: toJson({ ...cfg, error, pendingRequestId: null }),
+        config: toJson({
+          ...cfg,
+          error,
+          pendingRequestId: null,
+          ...(signIn ? { signIn: "needed" as const } : {}),
+        }),
       });
+      if (signIn) {
+        // Not a failure: the human's yes stands, and discovery goes on after the sign-in.
+        await this.audit("extensions.sign_in_needed", failed, actor, { stage: "discovery" });
+        this.emit("extension.sign_in_needed", failed, actor, { stage: "discovery" });
+        return this.view(failed);
+      }
       this.logger.warn("extension discovery failed", { extension: row.name, error });
       await this.audit("extensions.error", failed, actor, { error, stage: "discovery" });
       this.emit("extension.error", failed, actor, { error, stage: "discovery" });
@@ -733,6 +764,7 @@ export class ExtensionRegistry {
       this.emit("extension.denied", updated, actor, { kept: "previous permissions" });
     } else {
       await this.deps.extensions.delete(id);
+      await this.deps.oauth?.forget(id);
       await this.audit("extensions.deny", row, actor, { removed: true, stage: cfg.pendingStage });
       this.emit("extension.denied", row, actor, { removed: true, stage: cfg.pendingStage });
     }
@@ -756,6 +788,7 @@ export class ExtensionRegistry {
       const outcome = await this.deps.approvals.status(cfg.pendingRequestId);
       if (outcome === "approved") {
         const view = await this.approve(row.id, actor);
+        if (view.signIn === "needed") continue;
         if (view.status === "pending_approval") discovered.push(row.id);
         else approved.push(row.id);
       } else if (outcome === "denied") {
@@ -764,6 +797,103 @@ export class ExtensionRegistry {
       }
     }
     return { approved, denied, discovered };
+  }
+
+  // ----- sign-in (ADR 0094) ------------------------------------------------------------------
+
+  /** The human clicked "Sign in": the address their browser opens. */
+  async beginSignIn(
+    id: string,
+    redirectUrl: string,
+    actor: Actor = {},
+  ): Promise<{ authorizeUrl: string }> {
+    const row = await this.deps.extensions.mustGet(id);
+    const cfg = configOf(row);
+    // Only after a server the human allowed to start asked for it.
+    if (!this.deps.oauth || cfg.transport?.type !== "http" || cfg.signIn !== "needed") {
+      throw new ForerunnerError("validation", `${row.name} is not waiting for a sign-in`, {
+        details: { extensionId: id },
+      });
+    }
+    const out = await this.deps.oauth.begin(
+      { id, name: row.name, serverUrl: cfg.transport.url },
+      redirectUrl,
+      actor,
+    );
+    await this.audit("extensions.sign_in_started", row, actor, {
+      host: new URL(out.authorizeUrl).host,
+    });
+    return out;
+  }
+
+  /**
+   * The browser came back: keep the sign-in and go on where the 401 stopped, discovery for a
+   * new connector, the connection for an installed one. What goes wrong after the sign-in
+   * itself is on the row (`error`), not thrown.
+   */
+  async completeSignIn(reply: {
+    state?: string;
+    code?: string;
+    error?: string;
+    iss?: string;
+  }): Promise<ExtensionView> {
+    if (!this.deps.oauth) throw new ForerunnerError("validation", "no sign-in is waiting");
+    const { extensionId, actor } = await this.deps.oauth.finish(reply);
+    const row = await this.deps.extensions.get(extensionId);
+    if (!row) {
+      await this.deps.oauth.forget(extensionId);
+      throw new ForerunnerError("not_found", "the extension was removed during the sign-in");
+    }
+    const updated = await this.deps.extensions.update(row.id, row.version, {
+      config: toJson({ ...configOf(row), signIn: "done", error: null }),
+    });
+    await this.audit("extensions.signed_in", updated, actor, {});
+    try {
+      if (updated.status === ROW_STATUS_PENDING) {
+        if (configOf(updated).pendingStage === "discovery")
+          return await this.approve(row.id, actor);
+      } else if (updated.status === ROW_STATUS_ERROR) return await this.toggle(row.id, true, actor);
+    } catch (e) {
+      this.logger.warn("connector not ready after its sign-in", {
+        extension: row.name,
+        error: this.redact(errorMessage(e)),
+      });
+    }
+    return this.get(row.id);
+  }
+
+  /** A connected server stopped accepting the sign-in: off, until the human signs in again. */
+  private async signInLost(id: string): Promise<void> {
+    const row = await this.deps.extensions.get(id);
+    if (!row || row.status !== ROW_STATUS_INSTALLED) return;
+    await this.closeConnection(id);
+    await this.markError(row, {}, `${row.name} needs you to sign in again`, true);
+  }
+
+  /** The connect options that carry a stored sign-in, and a redactor that knows its tokens. */
+  private async signedIn(id: string, transport: ConnectorTransport) {
+    const oauth = this.deps.oauth;
+    const secrets = this.deps.secrets;
+    if (!oauth || transport.type !== "http") return { secrets };
+    const fetch = await oauth.fetchFor(id, transport.url);
+    if (!fetch) return { secrets };
+    return {
+      fetch,
+      secrets: {
+        resolve: (input: unknown, granted: ReadonlySet<string>) => secrets.resolve(input, granted),
+        redact: (text: string) => this.redact(text),
+      } satisfies SecretsPort,
+      onSignInLost: () => {
+        void this.signInLost(id).catch((e: unknown) =>
+          this.logger.warn("sign-in loss not recorded", { error: errorMessage(e) }),
+        );
+      },
+    };
+  }
+
+  private redact(text: string): string {
+    const t = this.deps.secrets.redact(text);
+    return this.deps.oauth ? this.deps.oauth.redact(t) : t;
   }
 
   // ----- toggle / remove / permissions -----------------------------------------------------
@@ -802,6 +932,7 @@ export class ExtensionRegistry {
     const row = await this.deps.extensions.mustGet(id);
     const revoked = await this.revokeLive(row);
     await this.deps.extensions.delete(id);
+    await this.deps.oauth?.forget(id);
     this.toolIndex = null;
     await this.audit("extensions.remove", row, actor, { revokedTokens: revoked.length });
     this.emit("extension.removed", row, actor, { revokedTokens: revoked });
@@ -944,8 +1075,8 @@ export class ExtensionRegistry {
         extensionId: row.id,
         name: row.name,
         transport: cfg.transport,
-        secrets: this.deps.secrets,
         grantedSecrets: new Set(permissions.secrets),
+        ...(await this.signedIn(row.id, cfg.transport)),
       });
       const review = cfg.review ?? (await c.review(permissions));
       const granted = grantedToolNames(permissions, review);
@@ -974,17 +1105,26 @@ export class ExtensionRegistry {
       }
       return row;
     } catch (e) {
-      return this.markError(row, actor, this.deps.secrets.redact(errorMessage(e)));
+      return this.markError(row, actor, this.redact(errorMessage(e)), needsSignIn(e));
     }
   }
 
-  private async markError(row: ExtensionRow, actor: Actor, error: string): Promise<ExtensionRow> {
-    const cfg = configOf(row);
+  private async markError(
+    row: ExtensionRow,
+    actor: Actor,
+    error: string,
+    signIn = false,
+  ): Promise<ExtensionRow> {
     const fresh = await this.deps.extensions.mustGet(row.id);
+    const cfg = configOf(row);
     const updated = await this.deps.extensions.update(row.id, fresh.version, {
       enabled: false,
       status: ROW_STATUS_ERROR,
-      config: toJson({ ...cfg, error }),
+      config: toJson({
+        ...cfg,
+        error,
+        ...(signIn && this.deps.oauth ? { signIn: "needed" as const } : {}),
+      }),
     });
     this.logger.warn("extension error", { extension: row.name, error });
     await this.audit("extensions.error", updated, actor, { error });
@@ -1110,6 +1250,7 @@ export class ExtensionRegistry {
       updatedAt: row.updated_at,
       rowVersion: row.version,
       error: cfg.error,
+      signIn: cfg.signIn,
       connected: this.isConnected(row.id),
     };
   }

@@ -945,7 +945,13 @@ export class ConversationAgent {
       })
       .join("\n");
     const unread = await store.message.inbox({ humanId }, { unreadOnly: true, limit: 5 });
-    const requests = await store.humanRequest.open({ humanId }, { limit: 5 });
+    // A deleted project's questions wait for its restore (ADR 0095), here as in the inbox.
+    const deleted = new Set(
+      (await store.project.list({ status: "archived" }, { limit: 1000 })).map((p) => p.id),
+    );
+    const requests = (await store.humanRequest.open({ humanId }, { limit: 50 }))
+      .filter((r) => !r.project_id || !deleted.has(r.project_id))
+      .slice(0, 5);
     const sessions = await store.session.active(agentId);
     const openRequests = openRequestsFact(requests, conv, query);
     const volatile = volatilePreamble({

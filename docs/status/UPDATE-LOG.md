@@ -31,13 +31,17 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012 and U-018 are open.
+- Next release: not scheduled. U-012 and U-018 to U-022 are open.
 
 ## Open and fixed, not released
 
 | ID | Found | What you see | Action | Status |
 | --- | --- | --- | --- | --- |
 | U-018 | 2027-01-02, 1.0.4 | Model watch does not find the new Claude Opus 5.6. | Treat a model newer than the ladder's as news whatever the baseline holds, name new models in the summary, and add the missing prices. | open (fix committed, CI not run yet) |
+| U-019 | 2027-01-02, 1.0.4 | An MCP server that wants you to sign in (OpenArt) cannot be added: "MCP server mcp-openart-ai did not connect". | Sign in to the server in the browser from its row; keep and renew the sign-in. | open (fix committed, CI not run yet) |
+| U-020 | 2027-01-02, 1.0.4 | An MCP server that runs on your PC (Blender) cannot be added: the Add dialog takes only a web address, and errors do not say why. | Take the command or the JSON block too; say what is missing; give a first start time to download. | open (fix committed, CI not run yet) |
+| U-021 | 2027-01-02, 1.0.4 | There is no way to delete a project. | Delete with a confirmation, and restore. | open (fix committed, CI not run yet) |
+| U-022 | 2027-01-02, 1.0.4 | Effort must be set for each agent and specialist one by one. | Select several or all and set the effort once. | open (fix committed, CI not run yet) |
 | U-012 | 2026-10-30, 1.0.2 | (Release checks.) The Windows installed-app check called its install folders read-only; on the hosted runner they never were, so a Windows-only read-only problem would not be caught. | Run the Windows self-test as a standard (non-administrator) local user, so Program Files is read-only for it as it is for people. Until then the read-only fallback is checked on Linux and in unit tests. | open |
 
 ### U-018 Model watch does not find Claude Opus 5.6
@@ -54,6 +58,47 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   5.6, Sonnet 5.6 and Fable 5.2; the Sonnet 5.5 cache-read price corrected.
 - **Tests:** `model-watch.test.ts` ("a model newer than the ladder ...") and
   `anthropic-provider.test.ts` ("lists models with the release date ..."), failing before.
+- **Status:** open until CI has passed on Windows and Linux.
+
+### U-019 An MCP server that needs a sign-in cannot be added
+
+- **Found:** 2027-01-02, by the owner, adding `https://mcp.openart.ai/mcp`.
+- **What happened:** the server answers 401 and names its sign-in page. Forerunner had no sign-in
+  for MCP servers, and put the reason where the app does not show it.
+- **Action:** ADR 0094, items 1 to 5. The row says it needs a sign-in and has a button; after it,
+  the tools are listed and the second approval is asked as before.
+- **Tests:** `extensions-sign-in.test.ts`, against a local server that behaves as OpenArt's does
+  (401 with metadata, registration, PKCE, single-use refresh tokens).
+- **Not tested:** OpenArt itself, and the button in the installed Windows app.
+- **Status:** open until CI has passed on Windows and Linux.
+
+### U-020 An MCP server that runs on your PC cannot be added
+
+- **Found:** 2027-01-02, by the owner, adding Blender's server.
+- **What happened:** its instructions give a command and a JSON block; the Add dialog took a web
+  address only. Three more things would have stopped it next: a missing `uvx` gave the same "did
+  not connect", what the server wrote was dropped, and 30 s is short for a first start that
+  downloads.
+- **Action:** ADR 0094, items 6 and 7.
+- **Tests:** `extensions-server-input.test.ts`, with real child processes.
+- **Not tested:** Blender itself.
+- **Status:** open until CI has passed on Windows and Linux.
+
+### U-021 No way to delete a project
+
+- **Found:** 2027-01-02, by the owner.
+- **Action:** ADR 0095. Delete on the project card and page, "Deleted projects" with Restore, and
+  the same in chat ("delete the project X"). The data is kept.
+- **Tests:** `project-archive.test.ts`, `project-delete-daemon.test.ts`, `project-delete.test.tsx`.
+- **Status:** open until CI has passed on Windows and Linux.
+
+### U-022 Effort only one at a time
+
+- **Found:** 2027-01-02, by the owner.
+- **Action:** ADR 0096. Boxes in Settings → Models, and in chat ("set the effort of all
+  specialists to high").
+- **Tests:** `model-settings.test.ts`, `project-delete-daemon.test.ts` (the shipped registry),
+  `settings-models.test.tsx`.
 - **Status:** open until CI has passed on Windows and Linux.
 
 ### U-012 The Windows installed-app check cannot make a folder read-only

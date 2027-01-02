@@ -501,3 +501,37 @@ describe("IntentParser: a budget clause never loses its tail", () => {
     expect(parseWhen("for two hours", at)).toBeNull();
   });
 });
+
+describe("IntentParser: deleting a project and effort for several (ADR 0095, 0096)", () => {
+  const one = async (text: string) => (await parser.parse(text, ctx())).commands;
+
+  it("deletes and restores a named project, never on the word delete alone", async () => {
+    const gone = [{ name: "project.archive", params: { project: supplement.id } }];
+    expect(await one("delete the project Supplement Site")).toEqual(gone);
+    expect(await one("delete the supplement site project")).toEqual(gone);
+    expect(await one("lösche das Projekt Supplement Site")).toEqual(gone);
+    expect(await one("restore the project Rock and Roll")).toEqual([
+      { name: "project.restore", params: { project: "Rock and Roll" } },
+    ]);
+    expect(await one("delete the old drafts")).toEqual([]);
+    const unknown = await parser.parse("delete the project Nowhere", ctx());
+    expect(unknown.commands).toEqual([]);
+    expect(unknown.question?.text).toMatch(/No project named "Nowhere"/);
+  });
+
+  it("sets the effort of all specialists, or of all agents", async () => {
+    const effort = (targets: string, value: string | null) => [
+      { name: "model.effort.set", params: { targets, value } },
+    ];
+    expect(await one("set the effort of all specialists to high")).toEqual(
+      effort("specialists", "high"),
+    );
+    expect(await one("Set effort to low for all agents")).toEqual(effort("all", "low"));
+    expect(await one("set the effort for all agents and specialists to xhigh")).toEqual(
+      effort("all", "xhigh"),
+    );
+    expect(await one("set effort to default for all specialists")).toEqual(
+      effort("specialists", null),
+    );
+  });
+});

@@ -164,28 +164,34 @@ function sentenceOf(t: Target): string {
   return `Set ${t.what} from ${show(t.current)} to ${show(t.value)}. Undo.`;
 }
 
-/** The agent's `model_config` with one field set (or removed), validated before it is written. */
+interface FieldChange {
+  path: Target["path"];
+  field: RunSettingField;
+  value: JsonValue | null;
+}
+
+/** The agent's `model_config` with fields set (or removed) in one write, validated before it. */
 async function write(
   ctx: CommandContext,
   agentId: string,
-  path: Target["path"],
-  field: RunSettingField,
-  value: JsonValue | null,
+  changes: readonly FieldChange[],
 ): Promise<void> {
   const agent = await ctx.store.agent.mustGet(agentId);
   const config: JsonObject = { ...agent.model_config };
-  const groupRaw = config[path[0]];
-  const group: JsonObject =
-    groupRaw && typeof groupRaw === "object" && !Array.isArray(groupRaw)
-      ? { ...(groupRaw as JsonObject) }
-      : {};
-  const entry: JsonObject = { ...subtree(config, path) };
-  if (value === null) delete entry[field];
-  else entry[field] = value;
-  if (Object.keys(entry).length) group[path[1]] = entry;
-  else delete group[path[1]];
-  if (Object.keys(group).length) config[path[0]] = group;
-  else delete config[path[0]];
+  for (const { path, field, value } of changes) {
+    const groupRaw = config[path[0]];
+    const group: JsonObject =
+      groupRaw && typeof groupRaw === "object" && !Array.isArray(groupRaw)
+        ? { ...(groupRaw as JsonObject) }
+        : {};
+    const entry: JsonObject = { ...subtree(config, path) };
+    if (value === null) delete entry[field];
+    else entry[field] = value;
+    if (Object.keys(entry).length) group[path[1]] = entry;
+    else delete group[path[1]];
+    if (Object.keys(group).length) config[path[0]] = group;
+    else delete config[path[0]];
+  }
   const checked = AgentModelConfigSchema.safeParse(config);
   if (!checked.success) {
     throw new ForerunnerError(
@@ -224,7 +230,7 @@ export const modelSettingsSet: CommandDef<ModelSettingsSetParams> = {
   },
   async run(p, ctx) {
     const t = await target(p, ctx);
-    await write(ctx, t.agent.id, t.path, t.field, t.value);
+    await write(ctx, t.agent.id, [t]);
     const where = { agent_id: t.agent.id, group: t.path[0], name: t.path[1], field: t.field };
     return {
       before: { ...where, value: t.current },
@@ -243,12 +249,150 @@ export const modelSettingsSet: CommandDef<ModelSettingsSetParams> = {
       !(RUN_SETTING_FIELDS as readonly string[]).includes(b.field)
     )
       return;
-    await write(
+    await write(ctx, b.agent_id, [
+      {
+        path: [b.group, b.name] as Target["path"],
+        field: b.field as RunSettingField,
+        value: (b.value ?? null) as JsonValue | null,
+      },
+    ]);
+  },
+};
+
+// ----- the effort of several at once (ADR 0096) --------------------------------------------
+
+const effortParams = z.object({
+  /** Agent id; default the asking human's principal agent. */
+  agent: z.string().min(1).optional(),
+  /** Everything (own modes and specialists), every specialist, or a list of names. */
+  targets: z.union([
+    z.enum(["all", "specialists"]),
+    z
+      .array(
+        z.union([
+          z.strictObject({ mode: z.enum(AGENT_SETTING_MODES) }),
+          z.strictObject({
+            specialist: z.string().regex(NAME_RE, "specialist names are registry names"),
+          }),
+        ]),
+      )
+      .min(1)
+      .max(200),
+  ]),
+  /** The effort; null goes back to each one's default. */
+  value: z.enum(EFFORT_VALUES).nullable(),
+});
+export type ModelEffortSetParams = z.infer<typeof effortParams>;
+
+interface EffortPlan {
+  agent: AgentRow;
+  changes: (FieldChange & { current: JsonValue | null })[];
+  what: string;
+  sentence: string;
+}
+
+/**
+ * One change per target. A specialist whose file allows less gets its highest allowed effort
+ * instead of a refusal: one low `max_effort` must not stop the other nineteen; the sentence
+ * names every one that was held back.
+ */
+async function effortPlan(p: ModelEffortSetParams, ctx: CommandContext): Promise<EffortPlan> {
+  const ports = ctx.ports.modelSettings;
+  const specialists = () =>
+    (ports?.specialists() ?? []).map((name) => ({ specialist: name }) as const);
+  const named =
+    p.targets === "specialists"
+      ? specialists()
+      : p.targets === "all"
+        ? [...AGENT_SETTING_MODES.map((mode) => ({ mode }) as const), ...specialists()]
+        : p.targets;
+  const seen = new Set<string>();
+  const held: string[] = [];
+  const changes: EffortPlan["changes"] = [];
+  let agent: AgentRow | undefined;
+  for (const t of named) {
+    const key = "mode" in t ? `mode:${t.mode}` : `specialist:${t.specialist}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    let value = p.value;
+    const max = "specialist" in t ? ports?.maxEffort?.(t.specialist) : undefined;
+    if (value && max && EFFORT_VALUES.indexOf(value) > EFFORT_VALUES.indexOf(max)) {
+      held.push(`${(t as { specialist: string }).specialist} at ${max}`);
+      value = max;
+    }
+    const one = await target(
+      { ...t, field: "effort", value, ...(p.agent ? { agent: p.agent } : {}) },
       ctx,
-      b.agent_id,
-      [b.group, b.name] as Target["path"],
-      b.field as RunSettingField,
-      (b.value ?? null) as JsonValue | null,
     );
+    agent = one.agent;
+    changes.push({ path: one.path, field: "effort", value: one.value, current: one.current });
+  }
+  if (!agent) throw new ForerunnerError("validation", "there is no specialist to change");
+  const n = changes.length;
+  const what =
+    p.targets === "all"
+      ? `the effort of ${agent.name}'s planning and chat and all ${n - AGENT_SETTING_MODES.length} specialists`
+      : p.targets === "specialists"
+        ? `the effort of all ${n} specialists for ${agent.name}`
+        : `the effort of ${changes
+            .map((c) =>
+              c.path[0] === "modes" ? `${agent?.name}'s ${MODE_LABELS[c.path[1]]}` : c.path[1],
+            )
+            .join(", ")}`;
+  const limit = held.length ? ` Held at their own highest: ${held.join(", ")}.` : "";
+  return { agent, changes, what, sentence: `Set ${what} to ${show(p.value)}.${limit} Undo.` };
+}
+
+export const modelEffortSet: CommandDef<ModelEffortSetParams> = {
+  name: "model.effort.set",
+  description:
+    "Set the effort of several at once: all (your agent's planning and chat and every specialist), all specialists, or a list of modes and specialists; value null returns each to its default.",
+  params: effortParams,
+  risk: (p) => (p.value === null ? "low" : "medium"),
+  maxRisk: "medium",
+  scope: "global",
+  reversible: true,
+  undoStrategy: "restore each one's previous effort in the agent's model_config",
+  async plan(p, ctx) {
+    const e = await effortPlan(p, ctx);
+    const before = [...new Set(e.changes.map((c) => show(c.current)))];
+    return buildCard({
+      command: "model.effort.set",
+      what: e.what,
+      oldValue: before.length === 1 ? (before[0] as string) : `mixed (${before.join(", ")})`,
+      newValue: show(p.value),
+      scope: "global",
+      risk: p.value === null ? "low" : "medium",
+      sentence: e.sentence,
+      reversible: true,
+    });
+  },
+  async run(p, ctx) {
+    const e = await effortPlan(p, ctx);
+    await write(ctx, e.agent.id, e.changes);
+    const rows = (pick: "current" | "value") =>
+      e.changes.map((c) => ({ group: c.path[0], name: c.path[1], value: c[pick] }));
+    return {
+      before: { agent_id: e.agent.id, efforts: rows("current") },
+      after: { agent_id: e.agent.id, efforts: rows("value") },
+      sentence: e.sentence,
+      projectId: null,
+    };
+  },
+  async undo(_p, before, _after, ctx) {
+    const b = asObject(before);
+    if (typeof b.agent_id !== "string" || !Array.isArray(b.efforts)) return;
+    const changes = b.efforts.map(asObject).flatMap((e): FieldChange[] =>
+      (e.group === "modes" || e.group === "specialists") && typeof e.name === "string"
+        ? [
+            {
+              path: [e.group, e.name] as Target["path"],
+              field: "effort",
+              value: (e.value ?? null) as JsonValue | null,
+            },
+          ]
+        : [],
+    );
+    await write(ctx, b.agent_id, changes);
   },
 };

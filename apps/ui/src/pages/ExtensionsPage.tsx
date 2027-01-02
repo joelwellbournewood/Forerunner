@@ -1,7 +1,8 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { describeError, type ExtensionView, type VoiceStatusView } from "../api/client.ts";
 import {
+  type AddExtensionInput,
   type CatalogEntryView,
   EXTENSION_KINDS,
   type ExtensionKind,
@@ -20,6 +21,7 @@ import {
 } from "../components/ui.tsx";
 import { formatDateTime } from "../lib/time.ts";
 import { type AsyncState, useAsync } from "../lib/use-async.ts";
+import { inTauriShell } from "../shell/hotkey.ts";
 import { useClient, useUiState } from "../store/context.tsx";
 
 export const KIND_LABELS: Record<ExtensionKind, string> = {
@@ -174,6 +176,25 @@ function PermissionList({ permissions }: { permissions: ExtensionPermissions }) 
   );
 }
 
+/**
+ * The server's sign-in page in the human's own browser (ADR 0094). The desktop shell hands a
+ * navigation to an outside page to the system browser and stays where it is, so there the
+ * window "navigates"; in a browser it is a new tab, opened in the click itself (a popup
+ * blocker refuses one opened after the daemon's answer).
+ */
+function signInWindow(): { go: (url: string) => void; cancel: () => void } {
+  if (inTauriShell()) return { go: (url) => window.location.assign(url), cancel: () => {} };
+  const tab = window.open("about:blank", "_blank");
+  return {
+    go: (url) => {
+      if (!tab) return;
+      tab.opener = null;
+      tab.location.href = url;
+    },
+    cancel: () => tab?.close(),
+  };
+}
+
 function ExtensionRow({
   extension,
   voice,
@@ -190,7 +211,9 @@ function ExtensionRow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [signInUrl, setSignInUrl] = useState<string | null>(null);
   const e = extension;
+  const signIn = e.signIn === "needed";
   const pending = e.status === "pending_approval";
   const voiceState = voiceBadges(e, voice);
 
@@ -207,6 +230,27 @@ function ExtensionRow({
       setBusy(false);
     }
   };
+
+  const startSignIn = () => {
+    if (busy) return;
+    const page = signInWindow();
+    void run(async () => {
+      try {
+        const { authorizeUrl } = await client.signInExtension(e.id);
+        // The daemon checked it already; a page address is the only thing opened here.
+        if (!/^https?:/i.test(authorizeUrl)) throw new Error("the sign-in address is not a page");
+        setSignInUrl(authorizeUrl);
+        page.go(authorizeUrl);
+      } catch (err) {
+        page.cancel();
+        throw err;
+      }
+      return undefined;
+    });
+  };
+  useEffect(() => {
+    if (!signIn) setSignInUrl(null);
+  }, [signIn]);
 
   return (
     <li
@@ -236,10 +280,20 @@ function ExtensionRow({
           cost <Money value={e.cost} />
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1">
+          {signIn ? (
+            <Button
+              variant="primary"
+              onClick={startSignIn}
+              disabled={busy}
+              data-testid="extension-sign-in"
+            >
+              Sign in
+            </Button>
+          ) : null}
           {pending ? (
             <>
               <Button
-                variant="primary"
+                variant={signIn ? "secondary" : "primary"}
                 onClick={() => void run(() => client.approveExtension(e.id))}
                 disabled={busy}
                 data-testid="extension-approve"
@@ -311,7 +365,28 @@ function ExtensionRow({
         </div>
       </div>
       <p className="mt-1 text-neutral-600 dark:text-neutral-400">{e.description}</p>
-      {e.error ? <p className="mt-1 text-xs text-red-700 dark:text-red-300">{e.error}</p> : null}
+      {e.error && !signIn ? (
+        <p className="mt-1 text-xs text-red-700 dark:text-red-300">{e.error}</p>
+      ) : null}
+      {signIn ? (
+        <p className="mt-1 text-xs" data-testid="extension-sign-in-note">
+          {signInUrl ? (
+            <>
+              Finish the sign-in in your browser; this page goes on by itself. Nothing opened?{" "}
+              <a
+                href={signInUrl}
+                target={inTauriShell() ? undefined : "_blank"}
+                rel="noreferrer"
+                className="text-blue-700 underline dark:text-blue-300"
+              >
+                Open the sign-in page
+              </a>
+            </>
+          ) : (
+            `${e.error ?? `${e.name} needs you to sign in`}. Sign in opens its page in your browser.`
+          )}
+        </p>
+      ) : null}
       {pending && e.review ? (
         <div
           className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 dark:border-amber-800 dark:bg-amber-950"
@@ -403,7 +478,7 @@ function AddExtensionDialog({
     );
   }, [catalog.data, query, kind]);
 
-  const add = async (body: { catalogId: string } | { url: string }, key: string) => {
+  const add = async (body: AddExtensionInput, key: string) => {
     if (busy) return;
     setBusy(key);
     setError(null);
@@ -421,7 +496,8 @@ function AddExtensionDialog({
 
   const addUrl = (e: FormEvent) => {
     e.preventDefault();
-    if (url.trim()) void add({ url: url.trim() }, "url");
+    const text = url.trim();
+    if (text) void add(/^https?:\/\/\S+$/i.test(text) ? { url: text } : { server: text }, "url");
   };
 
   return (
@@ -436,14 +512,18 @@ function AddExtensionDialog({
         <form onSubmit={addUrl} className="flex flex-wrap items-end gap-2">
           <div className="min-w-64 flex-1">
             <Field
-              label="From a URL (MCP server)"
-              hint="Reviewed and permissioned on install; you approve before it runs."
+              label="An MCP server: its web address, command or JSON"
+              hint="Paste what the server's instructions give. You approve before it starts, and again before it gets any tool."
             >
-              <input
-                className={INPUT_CLASS}
+              <textarea
+                className={`${INPUT_CLASS} font-mono text-xs`}
+                rows={3}
+                spellCheck={false}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://example.test/mcp"
+                placeholder={
+                  'https://example.test/mcp\nuvx some-mcp-server\n{"mcpServers": {"name": {"command": "uvx", "args": ["some-mcp-server"]}}}'
+                }
                 data-testid="add-url"
               />
             </Field>
@@ -453,7 +533,7 @@ function AddExtensionDialog({
             disabled={busy !== null || !url.trim()}
             data-testid="add-url-submit"
           >
-            Add from URL
+            {busy === "url" ? "Adding…" : "Add server"}
           </Button>
         </form>
         <div className="flex flex-wrap items-center gap-2">

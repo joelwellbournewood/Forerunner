@@ -29,6 +29,8 @@ ToolSpecs, how classes are inferred and who may be started for discovery.
 | `types.ts` | zod shapes: `ExtensionPermissions`, `PermissionReview`, `ReviewedTool`, `ExtensionView`, kinds, statuses, grant stages, the approval port, events, `widens()` |
 | `catalog.ts`, `catalog.json` | the built-in catalog, `CatalogEntry`/`CatalogFile` schemas, `ConnectorTransport` (stdio argv or http), bounded `fetchJson`, remote catalog fetch and `ExtensionCatalog` (`isBuiltin`) |
 | `mcp.ts` | `McpConnector` (connect, list tools and resources, `review()`, `bridgeTools()`, `callTool()`, `close()`, `child`), `StdioMcpTransport` over the platform shell, class and field inference, `assignBridgedNames`, `withoutSecretRefs`, `toolPrefixOf`/`ownsToolName`, `DefaultMcpConnectorFactory` |
+| `oauth.ts` | `McpOAuth`: the browser sign-in of a remote server (`begin`, `finish`), its vault entry, and `fetchFor`, the fetch that carries and renews it (ADR 0094) |
+| `server-input.ts` | `parseServerInput()`: a pasted command or JSON block to a connector entry |
 | `approvals.ts` | `HumanRequestExtensionApprovals` (production port over `HumanRequestRepo`) and `MemoryExtensionApprovals` (tests) |
 | `registry.ts` | `ExtensionRegistry`: list, get, add from catalog or URL, approve/deny (two stages), toggle, remove, updatePermissions, recordCost, start/close, bridged tools, tool ownership index, `installedCatalogEntries(kind?)` and `enabledCatalogEntries(kind?)` (the installed catalog rows with their entry, on or off, and the enabled ones among them, for the voice preferences); `grantedToolNames()`, `extensionCostKey()`, `ledgerCostByExtension()`, `KillPort`, `EXTENSIONS_KILL_AGENT` |
 | `gate.ts` | `ExtensionGate.check()`, `GatedEnforcementHooks` (hooks with the gate in front of `beforeToolCall`), `gateTool()` |
@@ -110,6 +112,24 @@ disabling one extension never refuses another's.
    `deny()`: a fresh install (either stage) is deleted; a re-permissioning keeps the previous
    grant and leaves the extension disabled.
 
+`addFromInput(text)` takes what a person pastes (ADR 0094): an address goes to `addFromUrl`, a
+command or an `mcpServers` JSON block becomes a connector entry with the source `command:…`. It is
+never trusted, so it goes through both steps above.
+
+### Sign-in
+
+A remote server that answers 401 at step 5 does not fail: the connector throws `provider_auth`
+with `details.signIn`, the row stays pending at `discovery` with `config.signIn = "needed"`, and
+the panel shows **Sign in** (audit `extensions.sign_in_needed`, event `extension.sign_in_needed`).
+`beginSignIn()` answers the page's address and `completeSignIn()`, called by the callback route,
+stores the sign-in, sets `signIn = "done"` and goes on with step 5. Audit rows
+`extensions.sign_in_started` (the page's host) and `extensions.signed_in`.
+
+`McpOAuth.fetchFor()` adds the token for the server's own origin and renews it a minute early or
+on a 401, one renewal at a time. When the server ended the sign-in, the running call fails with
+`provider_auth`, and the row goes to `error` with `signIn = "needed"`; signing in again reconnects
+it. A renewal that fails for another reason (the network) keeps the sign-in.
+
 `updatePermissions()` compares with `widens()`: anything new (tool, class, domain, path,
 secret, scope) makes the row pending again at stage `grant`, revokes live and asks; pure
 narrowing applies at once, revokes tokens that list a tool no longer granted (by name or by
@@ -166,11 +186,17 @@ an entry's `permissions.secrets` or as a `secret:` reference in its transport is
 re-permissioning (`refuseReservedSecrets` in `registry.ts`); the hooks' resolver and the token
 issuer refuse the same names again.
 
+A sign-in is one vault entry per extension, `forerunner.mcp_oauth.<id>` (`mcpOauthSecretName`):
+server address, app registration and tokens. The prefix is reserved, so nothing can be granted
+it. It is deleted with the extension, and its values are redacted from tool output and errors.
+
 ### Processes
 
 `StdioMcpTransport` spawns the server through `@forerunner/platform` `spawnProcess` (argv
 arrays, never a shell string; `.cmd` shims such as `npx` go through `cmd.exe /c` on Windows),
-with the SDK's default safe environment plus the resolved env, stderr drained and dropped.
+with the SDK's default safe environment plus the resolved env. stderr is drained; its last lines are
+kept and quoted (redacted) when the server does not start. A start may take 120 s (a remote
+connection 30 s), and a program that is not on the PC is named with where it comes from.
 `close()` ends stdin, sends SIGTERM and kills the tree after 2 s. The connector exposes the
 `ChildProcess` as `child` for the kill switch.
 
@@ -218,10 +244,12 @@ rows.
 | `GET /extensions?kind=` | | `ExtensionView[]` |
 | `GET /extensions/catalog` | | `{ remoteUrl, entries }` |
 | `GET /extensions/:id` | | `ExtensionView` |
-| `POST /extensions` | `{ catalogId }` or `{ url }` | 201 enabled, 202 pending (`pendingStage` says which step) |
+| `POST /extensions` | `{ catalogId }`, `{ url }` or `{ server }` (a command or JSON) | 201 enabled, 202 pending (`pendingStage` says which step) |
 | `POST /extensions/:id/toggle` | `{ enabled }` | `ExtensionView` |
 | `POST /extensions/:id/approve` | | 202 after a discovery yes (grant still open), 200 enabled |
 | `POST /extensions/:id/deny` | | `{ ok }` |
+| `POST /extensions/:id/sign-in` | | `{ authorizeUrl }`; only while `signIn` is `needed`, and only from this PC |
+| `GET /extensions/oauth/callback?code=&state=` | | a small page for the browser; no daemon token, the single-use `state` is checked |
 | `PUT /extensions/:id/permissions` | `{ permissions }` (partial) | 200 applied, 202 pending |
 | `DELETE /extensions/:id` | | `{ ok }` |
 
@@ -316,6 +344,12 @@ concatenation):
   passes; `stop("all")` closes every connector, a scoped stop does not, a frozen switch cuts a
   reopen off, `start()` after `resume()` reconnects; `stop("all")` kills a real stdio
   connector's process tree (`killedProcesses: 1`) and the client closes.
+- `extensions-sign-in.test.ts`: a local server with OAuth (401, registration, PKCE, single-use
+  refresh tokens): needed → click → grant, no sign-in before the first yes, nothing outside the
+  vault, a restart, one renewal for three calls at once, an ended sign-in, made-up, cancelled and
+  late answers, a server without registration.
+- `extensions-server-input.test.ts`: commands, JSON blocks and refusals; two yeses with a real
+  child process; a missing program and a server that stops at once say why.
 - `extensions-routes.test.ts`: every route, status codes, 202 on `approve` after a discovery
   yes, audit trail with the actor.
 
@@ -323,6 +357,9 @@ Run: `pnpm vitest run --project unit packages/runtime/test/extensions-*.test.ts`
 
 ## Known issues
 
+- A server that offers no registration for new apps cannot be signed in to; the error says so.
+- The sign-in needs a browser on the daemon's PC; a phone cannot do it.
+- Two renewals in two daemons on one vault are not coordinated; one daemon per install is assumed.
 - `addFromUrl` fetches the URL the human typed (manifest probe) before any approval, and
   `fetchJson` accepts loopback and private addresses: a daemon-side request to an address the
   human chose. It yields at most a pending row; nothing is started from it. If the daemon ever

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { VoiceStatusView } from "../src/api/client.ts";
 import { summarizePermissions, voiceBadges } from "../src/pages/ExtensionsPage.tsx";
 import { EXTENSIONS, VOICE_STATUS } from "./fixtures.ts";
@@ -370,5 +370,59 @@ describe("Extensions panel", () => {
     );
     harness.store.dispatch({ type: "extension.changed" });
     await waitFor(() => expect(screen.getAllByTestId("extension")).toHaveLength(5));
+  });
+
+  it("sends a pasted command or JSON block as it is, and an address as an address (U-020)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    await screen.findAllByTestId("extension");
+    const add = async (text: string) => {
+      await user.click(screen.getByTestId("add-extension"));
+      const dialog = await screen.findByTestId("add-extension-dialog");
+      await user.click(within(dialog).getByTestId("add-url"));
+      await user.paste(text);
+      await user.click(within(dialog).getByTestId("add-url-submit"));
+      await waitFor(() => expect(screen.queryByTestId("add-extension-dialog")).toBeNull());
+    };
+    await add("  uvx mcp-for-blender ");
+    const json = '{"mcpServers": {\n  "blender": {"command": "uvx"}\n}}';
+    await add(json);
+    expect(postedCalls(harness, "/extensions").map((c) => c.body)).toEqual([
+      { server: "uvx mcp-for-blender" },
+      { server: json },
+    ]);
+  });
+
+  it("offers a sign-in in the browser when the server needs one (U-019)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const slack = harness.daemon.state.extensions.find((e) => e.id === "ext_slack");
+    if (!slack) throw new Error("fixture");
+    Object.assign(slack, { signIn: "needed", error: "Slack needs you to sign in" });
+    const tab = { opener: {} as unknown, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    try {
+      renderApp("/extensions", harness);
+      const row = (await screen.findAllByTestId("extension")).find(
+        (r) => r.dataset.extensionId === "ext_slack",
+      ) as HTMLElement;
+      expect(within(row).getByTestId("extension-sign-in-note")).toHaveTextContent(
+        "Slack needs you to sign in",
+      );
+      await user.click(within(row).getByTestId("extension-sign-in"));
+      await waitFor(() => expect(tab.location.href).toMatch(/^https:\/\/auth\.example\.test/));
+      expect(tab.opener).toBeNull();
+      expect(within(row).getByRole("link", { name: "Open the sign-in page" })).toHaveAttribute(
+        "href",
+        tab.location.href,
+      );
+      // The daemon reports the finished sign-in; the button goes.
+      Object.assign(slack, { signIn: "done", error: null, pendingStage: "grant" });
+      harness.store.dispatch({ type: "extension.changed" });
+      await waitFor(() => expect(within(row).queryByTestId("extension-sign-in")).toBeNull());
+    } finally {
+      open.mockRestore();
+    }
   });
 });

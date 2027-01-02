@@ -46,6 +46,14 @@ export function matchProjects<T extends { id: string; name: string }>(
   });
 }
 
+/** Nothing is done in, or to, a deleted project until it is restored (ADR 0095). */
+function notDeleted(project: ProjectRow): ProjectRow {
+  if (project.status !== "archived") return project;
+  throw new ForerunnerError("validation", `${project.name} is deleted; restore it first`, {
+    details: { projectId: project.id },
+  });
+}
+
 /** The project a command applies to: the named one, else the active one. */
 export async function resolveProject(
   ctx: CommandContext,
@@ -54,7 +62,7 @@ export async function resolveProject(
   const { store } = ctx;
   if (named?.trim()) {
     const direct = await store.project.get(named.trim());
-    if (direct) return { project: direct, usedActive: false };
+    if (direct) return { project: notDeleted(direct), usedActive: false };
     const all = await store.project.list({ status: ["active", "paused"] });
     const matches = matchProjects(all, named);
     if (matches.length === 1) return { project: matches[0] as ProjectRow, usedActive: false };
@@ -78,7 +86,7 @@ export async function resolveProject(
       details: { projectId: ctx.activeProjectId },
     });
   }
-  return { project: active, usedActive: true };
+  return { project: notDeleted(active), usedActive: true };
 }
 
 /** project.settings with one key replaced (null deletes it). */

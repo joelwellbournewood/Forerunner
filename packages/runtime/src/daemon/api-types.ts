@@ -1813,7 +1813,8 @@ export const DAEMON_ROUTES = {
   health: "GET /health",
   me: "GET /me",
   agents: "GET /agents",
-  projects: "GET /projects",
+  projects:
+    "GET /projects?status= (the active ones; status=archived lists the deleted ones, ADR 0095)",
   createProject: "POST /projects",
   project: "GET /projects/:id",
   projectSummary: "GET /projects/:id/summary",
@@ -1869,10 +1870,15 @@ export const DAEMON_ROUTES = {
   extensions: "GET /extensions?kind=",
   extensionCatalog: "GET /extensions/catalog",
   extension: "GET /extensions/:id",
-  addExtension: "POST /extensions { catalogId } | { url } (202 while the human decides)",
+  addExtension:
+    "POST /extensions { catalogId } | { url } | { server: a command or the server's JSON } (202 while the human decides)",
   toggleExtension: "POST /extensions/:id/toggle { enabled }",
   approveExtension: "POST /extensions/:id/approve",
   denyExtension: "POST /extensions/:id/deny",
+  signInExtension:
+    "POST /extensions/:id/sign-in ({ authorizeUrl }: the page the human's browser opens; only from this PC and only while the row says signIn needed, ADR 0094)",
+  extensionOauthCallback:
+    "GET /extensions/oauth/callback?code=&state= (the browser's return; no daemon token, the single-use state is checked)",
   extensionPermissions: "PUT /extensions/:id/permissions { permissions }",
   removeExtension: "DELETE /extensions/:id",
   updates: "GET /updates (app, connector and model updates; local state, no network)",

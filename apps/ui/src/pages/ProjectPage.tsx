@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Navigate, NavLink, useParams } from "react-router";
+import { Navigate, NavLink, useNavigate, useParams } from "react-router";
+import { DeleteProjectDialog } from "../components/ProjectDelete.tsx";
 import { Badge, Button, ErrorBanner, healthTone, Loading, SpendBar } from "../components/ui.tsx";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState, useUiStore } from "../store/context.tsx";
@@ -37,6 +38,8 @@ export function ProjectPage() {
   const cached = useUiState((s) => s.projects.find((p) => p.id === id) ?? null);
   const project = useAsync((signal) => client.project(id, signal), [client, id]);
   const [startOpen, setStartOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (id) store.dispatch({ type: "activeProject", id });
@@ -74,6 +77,9 @@ export function ProjectPage() {
             >
               Start session
             </Button>
+            <Button variant="ghost" onClick={() => setDeleting(true)} data-testid="delete-project">
+              Delete
+            </Button>
           </div>
         </div>
         <p className="text-sm text-neutral-600 dark:text-neutral-400">{view.goal}</p>
@@ -81,6 +87,13 @@ export function ProjectPage() {
           <SpendBar spent={view.spend} cap={view.budget} label="Spend vs budget" />
         </div>
         {project.error ? <ErrorBanner message={project.error} onRetry={project.reload} /> : null}
+        {deleting ? (
+          <DeleteProjectDialog
+            project={view}
+            onClose={() => setDeleting(false)}
+            onDeleted={() => void navigate("/")}
+          />
+        ) : null}
       </header>
       <nav
         className="mb-3 flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800"

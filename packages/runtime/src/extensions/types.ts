@@ -158,6 +158,7 @@ export type ExtensionEventType =
   | "extension.removed"
   | "extension.permissions_updated"
   | "extension.discovered"
+  | "extension.sign_in_needed"
   | "extension.error";
 
 export interface ExtensionEvent {
@@ -205,6 +206,8 @@ export interface ExtensionApprovalPort {
 
 export { Money } from "../daemon/api-types.ts";
 
+export const SIGN_IN_STATES = ["needed", "done"] as const;
+
 /** What the panel shows per extension. */
 export const ExtensionView = z.object({
   id: z.string(),
@@ -227,6 +230,8 @@ export const ExtensionView = z.object({
   updatedAt: z.string(),
   rowVersion: z.number().int(),
   error: z.string().nullable(),
+  /** A remote server's browser sign-in (ADR 0094): `needed` shows the button; null: none asked. */
+  signIn: z.enum(SIGN_IN_STATES).nullable(),
   /** True while an MCP connection is open. */
   connected: z.boolean(),
 });

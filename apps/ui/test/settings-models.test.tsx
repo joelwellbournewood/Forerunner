@@ -224,4 +224,39 @@ describe("Settings: models per agent and specialist", () => {
     // Every row of "All settings" is still there (the fixture's, the D.16 slider row included).
     expect(await screen.findAllByTestId("setting-row")).toHaveLength(SETTINGS.length);
   });
+
+  it("sets the effort of several rows in one change (ADR 0096)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/settings", harness);
+    const coder = await rowOf("specialist", "coder");
+    const planning = await rowOf("agent", "Alice", "planning");
+    const button = screen.getByTestId("model-effort-selected");
+    expect(button).toBeDisabled();
+    await user.click(within(planning).getByTestId("model-settings-select"));
+    await user.click(within(coder).getByTestId("model-settings-select"));
+    expect(button).toHaveTextContent("Set effort for 2 selected");
+    await user.click(button);
+    const dialog = await screen.findByTestId("setting-dialog");
+    await user.selectOptions(within(dialog).getByTestId("setting-value"), "low");
+    await user.click(within(dialog).getByTestId("setting-apply"));
+    await within(dialog).findByTestId("command-pending");
+    const sent = postedCalls(harness, "/commands/execute");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toMatchObject({
+      commands: [
+        {
+          name: "model.effort.set",
+          params: { targets: [{ mode: "planning" }, { specialist: "coder" }], value: "low" },
+        },
+      ],
+    });
+    // The critic's rows follow the review rules: no box, and "all" leaves them out.
+    const critic = await rowOf("agent", "Critic", "critic_t1");
+    expect(within(critic).queryByTestId("model-settings-select")).toBeNull();
+    await user.click(screen.getByTestId("model-settings-select-all"));
+    expect(button).toHaveTextContent(
+      `Set effort for ${screen.getAllByTestId("model-settings-select").length} selected`,
+    );
+  });
 });

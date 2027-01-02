@@ -49,6 +49,10 @@ Every project is a card: stage, next milestone, health, spend against budget, ho
 wait on you, and the latest critic grade. The active project is always shown in the header.
 "New project" asks for a name, a goal, a short brief and a repository link.
 
+**Delete** on a card or on the project's page takes a project out of use; stop its running session
+first. Its data is kept, and its repositories and files are not touched. "Deleted projects" under
+the cards brings it back. In chat: "delete the project X", "restore the project X".
+
 ## A project
 
 - **Summary**: one screen the agent keeps current. "Read aloud" speaks it.

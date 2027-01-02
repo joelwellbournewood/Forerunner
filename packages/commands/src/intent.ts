@@ -260,7 +260,9 @@ export class IntentParser {
       this.matchLesson(clean(trimmed)) ??
       this.matchNote(clean(trimmed)) ??
       this.matchAddTask(clean(trimmed)) ??
-      this.matchTask(clean(trimmed), ctx);
+      this.matchTask(clean(trimmed), ctx) ??
+      this.matchDeleteProject(clean(trimmed), ctx) ??
+      this.matchEffort(clean(trimmed));
     if (whole) return this.finish([whole], ctx, []);
 
     const clauses = trimmed.split(SPLIT_RE).map(clean).filter(Boolean);
@@ -394,6 +396,8 @@ export class IntentParser {
       this.matchLesson(clause) ??
       this.matchNote(clause) ??
       this.matchTask(clause, ctx) ??
+      this.matchDeleteProject(clause, ctx) ??
+      this.matchEffort(clause) ??
       this.matchMonthlyCap(clause) ??
       this.matchScopedBudget(clause, ctx, project) ??
       this.matchGive(clause, ctx, project) ??
@@ -451,6 +455,49 @@ export class IntentParser {
       return { command: { name: "project.switch", params: { back: true } } };
     }
     return null;
+  }
+
+  /**
+   * "Delete the project X" / "lösche das Projekt X", and "restore the project X" (ADR 0095).
+   * The word project is required: "delete the old drafts" is work for an agent, not this.
+   */
+  private matchDeleteProject(c: string, ctx: IntentContext): Match | null {
+    const back =
+      /^(?:restore|undelete|bring\s+back)\s+(?:the\s+)?project\s+(.+)$/i.exec(c) ??
+      /^(?:stelle|stell)\s+(?:das\s+)?projekt\s+(.+?)\s+wieder\s+her$/i.exec(c);
+    if (back?.[1])
+      return { command: { name: "project.restore", params: { project: back[1].trim() } } };
+    const gone =
+      /^(?:delete|remove|archive)\s+(?:the\s+)?project\s+(.+)$/i.exec(c) ??
+      /^(?:delete|archive)\s+(?:the\s+)?(.+?)\s+project$/i.exec(c) ??
+      /^(?:l[öo]sche|entferne|archiviere)\s+(?:das\s+)?projekt\s+(.+)$/i.exec(c);
+    if (!gone?.[1]) return null;
+    const found = this.project(gone[1].trim(), ctx, "Which project should be deleted?");
+    return found.project
+      ? { command: { name: "project.archive", params: { project: found.project } } }
+      : found;
+  }
+
+  /** "Set the effort of all specialists to high", "set effort to low for all agents" (ADR 0096). */
+  private matchEffort(c: string): Match | null {
+    const who =
+      "(?:all|every)\\s+(?:of\\s+)?(?:the\\s+|my\\s+)?(agents?|specialists?)(?:\\s+and\\s+(?:agents|specialists))?";
+    const level = "(low|medium|high|xhigh|max|(?:the\\s+)?default)";
+    const verb = "^(?:set|change|put)\\s+(?:the\\s+)?effort\\s+";
+    const a = new RegExp(`${verb}(?:of|for)\\s+${who}\\s+to\\s+${level}$`, "i").exec(c);
+    const b = a ? null : new RegExp(`${verb}to\\s+${level}\\s+for\\s+${who}$`, "i").exec(c);
+    const [group, value] = a ? [a[1], a[2]] : [b?.[2], b?.[1]];
+    if (!group || !value) return null;
+    const only = /^specialist/i.test(group) && !/\band\b/i.test(c);
+    return {
+      command: {
+        name: "model.effort.set",
+        params: {
+          targets: only ? "specialists" : "all",
+          value: /default$/i.test(value) ? null : value.toLowerCase(),
+        },
+      },
+    };
   }
 
   private matchSwitch(c: string, ctx: IntentContext): Match | null {

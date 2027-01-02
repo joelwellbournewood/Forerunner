@@ -13,6 +13,7 @@ import { createDataRoutes } from "../data/routes.ts";
 import { createDeviceRoutes } from "../devices/routes.ts";
 import { writeKillRequest } from "../enforcement/killfile.ts";
 import { estimateAccuracyView } from "../estimates/view.ts";
+import { MCP_OAUTH_CALLBACK_PATH } from "../extensions/oauth.ts";
 import { createExtensionsRoutes } from "../extensions/routes.ts";
 import { sessionOfStart } from "../loop/commands.ts";
 import type { CommandResultView, CommandTurn } from "../loop/ports.ts";
@@ -393,6 +394,9 @@ export function createDaemonApp(
   // routes are never logged.
   app.use("*", async (c, next) => {
     if (c.req.path === "/health" || c.req.method === "OPTIONS") return next();
+    // The browser returning from a connector's sign-in has no token; its single-use state is
+    // checked by the route (ADR 0094).
+    if (c.req.method === "GET" && c.req.path === MCP_OAUTH_CALLBACK_PATH) return next();
     const header = c.req.header("authorization") ?? "";
     const sseRoute =
       c.req.method === "GET" &&
@@ -669,7 +673,11 @@ export function createDaemonApp(
   });
 
   app.get("/projects", async (c) => {
-    const rows = await rt.store.project.active({ limit: 100 });
+    // `?status=archived`: the deleted projects, for the list they are restored from (ADR 0095).
+    const rows =
+      c.req.query("status") === "archived"
+        ? await rt.store.project.list({ status: "archived" }, { orderBy: "name", limit: 100 })
+        : await rt.store.project.active({ limit: 100 });
     return c.json(
       await Promise.all(rows.map((p) => projectCard(rt.store, p.id, chf(), rt.human.id))),
     );
@@ -890,6 +898,10 @@ export function createDaemonApp(
   // before its session begins (the kill switch, no model credential) answers that error.
   app.post("/sessions", async (c) => {
     const body = await parse(c, StartSessionBody);
+    // Refused here, where the person sees it: the scheduler would only log it (ADR 0095).
+    const target = body.projectId ? await rt.store.project.get(body.projectId) : undefined;
+    if (target?.status === "archived")
+      throw new ForerunnerError("validation", `${target.name} is deleted; restore it first`);
     let begun: () => void = () => undefined;
     const sessionBegun = new Promise<"begun">((resolve) => {
       begun = () => resolve("begun");
@@ -1025,13 +1037,22 @@ export function createDaemonApp(
     return c.json({ killActive: rt.kill.isFrozen({ agentId: rt.agent.id }), ok: true });
   });
 
+  /** The open requests, without a deleted project's: they come back with it (ADR 0095). */
+  const openRequests = async (humanId: string, limit: number) => {
+    const open = await rt.store.humanRequest.open({ humanId }, { limit });
+    const deleted = new Set(
+      (await rt.store.project.list({ status: "archived" }, { limit: 1000 })).map((p) => p.id),
+    );
+    return open.filter((r) => !r.project_id || !deleted.has(r.project_id));
+  };
+
   app.get("/inbox", async (c) => {
     // The inbox is the daemon's human's own; `?humanId=` naming anyone else is refused.
     const humanId = rt.human.id;
     const asked = c.req.query("humanId");
     if (asked !== undefined && asked !== "" && asked !== humanId)
       return c.json({ ...NOT_YOURS, message: "not your inbox" }, 403);
-    const requests = await rt.store.humanRequest.open({ humanId }, { limit: 200 });
+    const requests = await openRequests(humanId, 200);
     const messages = await rt.store.message.inbox(
       { humanId },
       { limit: 200, orderBy: [{ column: "created_at", direction: "desc" }] },
@@ -1850,7 +1871,7 @@ export function createDaemonApp(
         });
       };
       const onInbox = async () => {
-        const open = await rt.store.humanRequest.open({ humanId: rt.human.id }, { limit: 500 });
+        const open = await openRequests(rt.human.id, 500);
         void stream.writeSSE({
           event: "inbox.changed",
           data: JSON.stringify({ blockingCount: open.filter((r) => r.blocking).length }),

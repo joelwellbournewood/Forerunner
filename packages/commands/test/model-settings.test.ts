@@ -199,3 +199,73 @@ describe("model.settings.set", () => {
     await w.store.close();
   });
 });
+
+describe("model.effort.set (ADR 0096)", () => {
+  const ports = {
+    specialists: () => ["coder", "designer", "researcher"],
+    maxEffort: (name: string) => (name === "designer" ? ("medium" as const) : ("max" as const)),
+    capabilities: () => ({ acceptsTemperature: false, fastMode: false }),
+  };
+
+  it("sets all in one change, holds each at its own highest, and undoes them together", async () => {
+    const w = await world();
+    w.ports.modelSettings = ports;
+    const before = { specialists: { coder: { effort: "low", max_tokens: 8000 } } };
+    await w.store.agent.patch(w.agent.id, { model_config: before } as never);
+    const call = (params: Record<string, unknown>) => ({
+      name: "model.effort.set",
+      params,
+      ctx: w.ctx({ source: "ui" as const }),
+    });
+    expect((await w.executor.execute(call({ targets: "all", value: "high" }))).status).toBe(
+      "pending",
+    );
+    const r = done(
+      await w.executor.execute({
+        ...call({ targets: "all", value: "high" }),
+        confirmation: tap(w.human.id),
+      }),
+    );
+    expect(r.sentence).toBe(
+      "Set the effort of Alice's planning and chat and all 3 specialists to high. Held at their own highest: designer at medium. Undo.",
+    );
+    expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
+      modes: { planning: { effort: "high" }, text_chat: { effort: "high" } },
+      specialists: {
+        coder: { effort: "high", max_tokens: 8000 },
+        designer: { effort: "medium" },
+        researcher: { effort: "high" },
+      },
+    });
+    done(await w.executor.undo(r.changeLogId, w.ctx()));
+    expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual(before);
+    await w.store.close();
+  });
+
+  it("takes a list, and null returns each to its default; an unknown name changes nothing", async () => {
+    const w = await world();
+    w.ports.modelSettings = ports;
+    const set = (targets: unknown, value: string | null) =>
+      w.executor.execute({
+        name: "model.effort.set",
+        params: { targets, value },
+        ctx: w.ctx(),
+        confirmation: tap(w.human.id),
+      });
+    done(
+      await set([{ mode: "planning" }, { specialist: "coder" }, { specialist: "coder" }], "max"),
+    );
+    const config = async () => (await w.store.agent.mustGet(w.agent.id)).model_config;
+    expect(await config()).toEqual({
+      modes: { planning: { effort: "max" } },
+      specialists: { coder: { effort: "max" } },
+    });
+    expect(
+      refused(await set([{ specialist: "coder" }, { specialist: "nobody" }], "low")).code,
+    ).toBe("not_found");
+    expect((await config()).specialists).toEqual({ coder: { effort: "max" } });
+    done(await set("specialists", null));
+    expect(await config()).toEqual({ modes: { planning: { effort: "max" } } });
+    await w.store.close();
+  });
+});

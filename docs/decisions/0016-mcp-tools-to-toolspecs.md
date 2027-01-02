@@ -1,7 +1,7 @@
 # 0016 — How MCP tools map to ToolSpecs and action classes
 
 Date: 2026-10-20
-Status: accepted (revised after review: discovery policy, annotation precedence, ownership)
+Status: accepted (revised after review: discovery policy, annotation precedence, ownership); adding and sign-in extended by 0094
 
 ## Context
 

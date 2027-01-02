@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ModelSettingsView, SettingView } from "../api/client.ts";
 import { RouteMissing } from "../components/RouteMissing.tsx";
-import { Badge, ErrorBanner, Loading } from "../components/ui.tsx";
+import { Badge, Button, ErrorBanner, Loading } from "../components/ui.tsx";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient } from "../store/context.tsx";
 import { SettingChangeDialog, type SettingCommand } from "./SettingsPage.tsx";
@@ -153,6 +153,48 @@ export function modelSettingCommand(
   return { setting, command };
 }
 
+/**
+ * The dialog input for the effort of several rows (ADR 0096): one `model.effort.set` with their
+ * targets, so one change card, one change log row and one undo. A specialist that allows less
+ * gets its own highest effort; the card says which.
+ */
+export function modelEffortCommand(targets: readonly ModelSettingTarget[]): {
+  setting: SettingView;
+  command: SettingCommand;
+} {
+  const efforts = OPTIONS.effort ?? [];
+  const agent = targets[0]?.agent;
+  return {
+    setting: {
+      key: `effort of ${targets.length} agents and specialists`,
+      scope: "agent",
+      scopeId: agent ?? null,
+      value: "each its own",
+      description: `Effort for ${targets.map((t) => t.subject).join(", ")}. One that allows less gets its own highest`,
+      risk: "medium",
+    },
+    command: {
+      name: "model.effort.set",
+      inputType: "text",
+      options: [
+        { value: "default", label: "default (each its own)" },
+        ...efforts.map((o) => ({ value: o, label: o })),
+      ],
+      initial: () => "high",
+      params: (v) =>
+        v === "default" || efforts.includes(v)
+          ? {
+              ...(agent ? { agent } : {}),
+              targets: targets.map((t) =>
+                t.specialist !== undefined ? { specialist: t.specialist } : { mode: t.mode },
+              ),
+              value: v === "default" ? null : v,
+            }
+          : null,
+    },
+  };
+}
+
 function ValueCell({
   value,
   extra,
@@ -253,6 +295,17 @@ export function ModelSettingsSection() {
   } | null>(null);
   const data = view.data;
   const columns = data ? columnsFor(data) : [];
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const keyOf = (r: Row) => `${r.kind}:${r.label}`;
+  const choices = data ? rowsOf(data).filter((r) => r.target) : [];
+  const chosen = choices.filter((r) => selected.has(keyOf(r)));
+  const all = choices.length > 0 && chosen.length === choices.length;
+  const toggle = (key: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
 
   return (
     <div
@@ -287,9 +340,32 @@ export function ModelSettingsSection() {
               message={`The agent's model settings are malformed and ignored: ${data.configError}`}
             />
           ) : null}
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <Button
+              onClick={() =>
+                setEditing(modelEffortCommand(chosen.flatMap((r) => (r.target ? [r.target] : []))))
+              }
+              disabled={chosen.length === 0}
+              data-testid="model-effort-selected"
+            >
+              Set effort for {chosen.length} selected
+            </Button>
+            <span className="text-neutral-500">
+              Tick several rows, or the box at the top for all of them.
+            </span>
+          </div>
           <table className="mt-2 w-full text-sm">
             <thead className="text-left text-xs text-neutral-500">
               <tr>
+                <th className="py-1 pr-2">
+                  <input
+                    type="checkbox"
+                    checked={all}
+                    onChange={() => setSelected(all ? new Set() : new Set(choices.map(keyOf)))}
+                    aria-label="Select all agents and specialists"
+                    data-testid="model-settings-select-all"
+                  />
+                </th>
                 <th className="py-1 pr-2">Agent or specialist</th>
                 {columns.map((c) => (
                   <th
@@ -312,6 +388,17 @@ export function ModelSettingsSection() {
                   data-name={r.name}
                   data-mode={r.mode}
                 >
+                  <td className="py-1 pr-2">
+                    {r.target ? (
+                      <input
+                        type="checkbox"
+                        checked={selected.has(keyOf(r))}
+                        onChange={() => toggle(keyOf(r))}
+                        aria-label={`Select ${r.label}`}
+                        data-testid="model-settings-select"
+                      />
+                    ) : null}
+                  </td>
                   <td className="py-1 pr-2">
                     {r.label}
                     {r.note ? (

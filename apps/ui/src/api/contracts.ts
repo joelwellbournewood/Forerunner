@@ -122,6 +122,8 @@ export const ExtensionView = z.object({
   updatedAt: z.string(),
   rowVersion: z.number().int(),
   error: z.string().nullable(),
+  /** `needed`: the server waits for a sign-in in the browser. An older daemon sends none. */
+  signIn: z.enum(["needed", "done"]).nullable().default(null),
   connected: z.boolean(),
 });
 export type ExtensionView = z.infer<typeof ExtensionView>;
@@ -147,7 +149,8 @@ export const CatalogView = z.object({
 });
 export type CatalogView = z.infer<typeof CatalogView>;
 
-export type AddExtensionInput = { catalogId: string } | { url: string };
+export type AddExtensionInput = { catalogId: string } | { url: string } | { server: string };
+export const SignInStart = z.object({ authorizeUrl: z.string() });
 export type UpdatePermissionsInput = Partial<ExtensionPermissions>;
 
 export const OkView = z.looseObject({ ok: z.literal(true) });

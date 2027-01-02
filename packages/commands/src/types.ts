@@ -31,6 +31,8 @@ export type CommandSource = ChangeSource;
 export const COMMAND_NAMES = [
   "project.switch",
   "project.create",
+  "project.archive",
+  "project.restore",
   "task.create",
   "task.transition",
   "budget.set",
@@ -47,6 +49,7 @@ export const COMMAND_NAMES = [
   "device.revoke",
   "memory.record",
   "model.settings.set",
+  "model.effort.set",
   "specialist.propose",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
@@ -204,6 +207,11 @@ export interface CommandPorts {
    * logs one that throws; the creation never fails on it.
    */
   projectCreated?(projectId: string): Promise<void>;
+  /**
+   * Called after a project was deleted (archived) or restored, and after the undo of either
+   * (ADR 0095): the daemon takes its schedules off or puts them back. One that throws is logged.
+   */
+  projectStatusChanged?(projectId: string): Promise<void>;
   /**
    * The price table in force (built-ins plus `<config>/pricing.json` and adopted rows), for a
    * setting whose effect quotes a price (`fast_mode`, spec D.20, ADR 0057). Default: the

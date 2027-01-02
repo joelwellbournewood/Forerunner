@@ -65,6 +65,8 @@ read out. The conversation agent's own tools are replaced by these in the daemon
 | --- | --- | --- | --- | --- |
 | `project.switch` | global | low | yes | `human.notify_prefs.active_project`, `project_history` (last 10; "go back") |
 | `project.create` | global | low | yes (archive) | `project` row, active project; `ports.projectCreated` (the daemon's G.5 scaffold of the standard doc set, in the background; runtime.md "Project docs") |
+| `project.archive` | global | medium | yes | "Delete": `project.status = archived`, `active = false`; the active project moves to the last one worked on. Refused while a session runs in it, and for another human's project. `ports.projectStatusChanged` takes its schedules off (ADR 0095) |
+| `project.restore` | global | low | yes | the same row back to `active`; finds deleted projects by name or id |
 | `task.create` | project | low | yes (cancel) | `task` row, draft or ready; `risk_tier` left out takes the project's default through the runtime's `defaultRiskTier` (0 in small-project mode, else 1; spec B.6, ADR 0051) |
 | `task.transition` | project | low; `done`/`cancelled` medium | when the graph allows the way back | `task.status` through `TaskRepo.transition` |
 | `budget.set` | session / project / global (month) | medium within the ceiling, high above it or raising the ceiling | yes | see below |
@@ -98,6 +100,14 @@ words of that turn: at least `LESSON_GROUNDING_MIN` (half) of its content words 
 `ctx.wordsUsed`, else it is refused as `injection_suspected`, so a doc section cannot write
 itself into the principal's memory through the model; a human actor's command is the human's
 words and is not checked.
+
+`model.effort.set { agent?, targets, value }` (ADR 0096) sets the effort of several in one write
+with one undo: `targets` is `"all"` (planning, chat and every runnable specialist),
+`"specialists"`, or a list of `{ mode }` / `{ specialist }`. A specialist's `max_effort` holds its
+value down instead of refusing, and the sentence names it; an unknown name refuses the change.
+Medium risk, low for `null`.
+
+`resolveProject` refuses a deleted project, so no command acts in one.
 
 `model.settings.set { agent?, mode? | specialist?, field, value }` (`src/commands/model-settings.ts`)
 changes one D.4 setting: `field` is `tier`, `effort`, `max_tokens`, `speed_mode`,
@@ -306,6 +316,9 @@ and each clause goes through the patterns, in English and German:
 | --- | --- |
 | switch to X, go to X, work on X now, wechsle zu X, arbeite jetzt an X | `project.switch` |
 | go back, zurück | `project.switch {back}` |
+| delete the project X, delete the X project, lösche das Projekt X | `project.archive` (the word "project" is required) |
+| restore the project X, stelle das Projekt X wieder her | `project.restore` |
+| set the effort of all specialists / all agents to high, set effort to default for all specialists | `model.effort.set` |
 | give it 20 francs tonight / until tomorrow / until 06:00, gib ihm 20 Franken heute Nacht / bis morgen / bis 6 Uhr, give the game 10 francs | `budget.set` session (temporary when a time is given) |
 | set the session/project budget for X to 50 francs | `budget.set` session/project |
 | raise the monthly cap to 200, erhöhe das Monatslimit auf 200 | `budget.set` month |
@@ -413,7 +426,7 @@ token into `confirmByToken`.
 ## Tests
 
 `packages/commands/test` (Vitest, unit project, `sqlite::memory:` store, `SimulatedClock`,
-no network): `registry.test.ts` (registration, validation, idempotent persistence, tool specs
+no network): `project-archive.test.ts` (delete, restore, undo, refusals), `registry.test.ts` (registration, validation, idempotent persistence, tool specs
 and action classes), `change-card.test.ts` (CHF formatting, durations, merge, rendering),
 `confirmation.test.ts` (the risk matrix, every refusal, answers from another human),
 `executor.test.ts` (low acts and logs, medium needs yes/tap/email, ten-minute expiry, high

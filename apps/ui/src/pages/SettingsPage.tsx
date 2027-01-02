@@ -109,7 +109,7 @@ const isSlider = (key: string) =>
   (key.includes(".") ? key.split(".").pop() : key) === "speed_quality_offset";
 
 export interface SettingCommand {
-  name: "autonomy.set" | "budget.set" | "settings.set" | "model.settings.set";
+  name: "autonomy.set" | "budget.set" | "settings.set" | "model.settings.set" | "model.effort.set";
   /** Parameters for the typed value, or null when the value is not valid for this setting. */
   params: (value: string) => Record<string, unknown> | null;
   /** `slider`: a range over `positions` (the speed-versus-quality slider), not a typed value. */

@@ -100,6 +100,7 @@ import {
   isBridgedTool,
   type McpConnectorFactory,
 } from "../extensions/mcp.ts";
+import { McpOAuth } from "../extensions/oauth.ts";
 import { ExtensionRegistry } from "../extensions/registry.ts";
 import {
   CalibrationJob,
@@ -1492,6 +1493,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     approvals: new HumanRequestExtensionApprovals(store.humanRequest),
     connectors: opts.connectors ?? new DefaultMcpConnectorFactory(),
     secrets,
+    oauth: new McpOAuth({ vault, clock, ...(opts.fetchImpl ? { fetch: opts.fetchImpl } : {}) }),
     tokens,
     fetch: opts.fetchImpl,
     chfPerUsd,
@@ -1701,8 +1703,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // every session start: the session grant carries its project's; a registry entry that
   // names a browser tool gets the union, which the derived run token caps to the session's.
   let browserDomains: readonly string[] = [];
+  /** Every project but the deleted ones (ADR 0095): what schedules and allowlists read. */
+  const liveProjects = () => store.project.list({ status: ["active", "paused"] }, { limit: 1000 });
   const refreshBrowserDomains = async (): Promise<void> => {
-    const projects = await store.project.list({}, { limit: 1000 });
+    const projects = await liveProjects();
     browserDomains = [
       ...new Set(projects.flatMap((p) => browserSettingsOf(p.settings).allowedDomains)),
     ].sort();
@@ -2517,7 +2521,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       time: cal.time,
       enabled: cal.enabled,
     });
-    const projects = await store.project.list({}, { limit: 1000 });
+    const projects = await liveProjects();
     return {
       calibration: cal.enabled,
       handover: syncHandoverSchedules(target, projects, h.timezone),
@@ -2542,6 +2546,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       if (!provider)
         throw new ForerunnerError("provider_auth", "no model credential configured; run fr setup");
       const project = req.projectId ? await store.project.mustGet(req.projectId) : null;
+      if (project?.status === "archived")
+        throw new ForerunnerError(
+          "validation",
+          `${project.name} is deleted; restore it before starting a session in it`,
+          { details: { projectId: project.id } },
+        );
       // What the run is offered is decided now: the capability rows and settings as they stand.
       await refreshCapabilities();
       // The cap the command registry wrote (a temporary override while its window is open, else
@@ -2648,6 +2658,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           logger.warn("answer not applied yet", { requestId, error: errorMessage(e) });
         }
       },
+      // A deleted project's handover and mirror come off the schedule at once, and back with it
+      // (ADR 0095).
+      projectStatusChanged: async (projectId) => {
+        const row = await store.project.get(projectId);
+        if (row?.status === "archived" && conversation?.getActiveProject(human.id) === projectId)
+          conversation.setActiveProject(human.id, null);
+        await refreshMirrorSchedules();
+        await refreshJobSchedules(scheduler);
+      },
       // project.create by chat, voice or the palette (spec G.5, ADR 0058): the standard doc
       // set the dashboard's create scaffolds, in the background so the reply does not wait
       // for a clone; the outcome lands on the row (`summary_cache.docs`) as it does there.
@@ -2703,7 +2722,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   });
   const mirrorSchedules = new Set<string>();
   const refreshMirrorSchedules = async (): Promise<string[]> => {
-    const projects = await store.project.list({}, { limit: 1000 });
+    const projects = await liveProjects();
     const wanted = new Set(projects.filter((p) => mirrorSettingsOf(p)).map((p) => p.id));
     for (const id of [...mirrorSchedules]) {
       if (wanted.has(id)) continue;

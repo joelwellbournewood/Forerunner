@@ -159,6 +159,10 @@ revoked token ids. Every open connection is registered with the kill switch as
 (`extensionKillSession`), with the child process for a stdio server, so `stop("all")` kills
 the process tree; `registry.start()` reconnects enabled connectors after `resume()`.
 
+A person adds a server of their own on Extensions → Add: its address, its command or its JSON
+block. One that wants a browser sign-in gets it there (ADR 0094; `extensions.md`, "Sign-in"); a
+catalog entry needs nothing for it beyond `transport: { type: "http", url }`.
+
 ### Secrets
 
 References are resolved only in `McpConnector.connect()` (`resolveTransportSecrets` through

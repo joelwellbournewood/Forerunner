@@ -1078,6 +1078,12 @@ The daemon's answer route calls `recordAnswer()` for every answered decision req
 different answer to the same question supersedes the older row, the same answer is a no-op.
 `GET /projects/:id/decisions` lists the current decisions for the UI.
 
+A deleted project (`status = archived`, ADR 0095) is out of everything that runs: `liveProjects()`
+in `compose.ts` feeds the mirror and handover schedules and the browser allowlist,
+`projectStatusChanged` refreshes them at once, `runSession` and `POST /sessions` refuse it, and
+the inbox and chat leave its open requests out until it is restored. `GET /projects?status=archived`
+lists the deleted ones (`project-delete-daemon.test.ts`).
+
 ### Message receipts (spec F)
 
 Every message carries delivered, read and acted-on timestamps. The runner marks what the brief

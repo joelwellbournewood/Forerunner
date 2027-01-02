@@ -1,4 +1,4 @@
-import { errorMessage, log } from "@forerunner/platform";
+import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import type { z } from "zod";
 import type { ProjectDocsPort } from "../loop/ports.ts";
@@ -34,6 +34,14 @@ export async function createProjectRecord(
   deps: CreateProjectDeps,
   body: z.infer<typeof CreateProjectBody>,
 ): Promise<ProjectRow> {
+  // Names are unique, and a deleted project keeps its name so it can come back (ADR 0095).
+  const taken = await deps.store.project.byName(body.name);
+  if (taken?.status === "archived")
+    throw new ForerunnerError(
+      "validation",
+      `a deleted project named ${body.name} still has this name; restore it or choose another name`,
+      { details: { projectId: taken.id } },
+    );
   const p = await deps.store.project.insert({
     name: body.name,
     goal: body.goal,

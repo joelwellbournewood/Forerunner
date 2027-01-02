@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import type { ProjectCard as ProjectCardView } from "../api/client.ts";
+import { DeletedProjects, DeleteProjectDialog } from "../components/ProjectDelete.tsx";
 import {
   Badge,
   Button,
@@ -48,6 +50,7 @@ export function HomePage() {
           />
         ))}
       </div>
+      {projectsLoaded ? <DeletedProjects /> : null}
     </section>
   );
 }
@@ -62,6 +65,7 @@ export function ProjectCard({
   onActivate: () => void;
 }) {
   const href = `/projects/${encodeURIComponent(project.id)}`;
+  const [deleting, setDeleting] = useState(false);
   return (
     <article
       className={`rounded-lg border p-3 ${
@@ -142,7 +146,19 @@ export function ProjectCard({
         ) : (
           <Badge tone="info">active</Badge>
         )}
+        <Button
+          variant="ghost"
+          className="ml-auto"
+          onClick={() => setDeleting(true)}
+          aria-label={`Delete ${project.name}`}
+          data-testid="delete-project"
+        >
+          Delete
+        </Button>
       </div>
+      {deleting ? (
+        <DeleteProjectDialog project={project} onClose={() => setDeleting(false)} />
+      ) : null}
     </article>
   );
 }

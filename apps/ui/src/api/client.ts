@@ -192,6 +192,7 @@ import {
   type RegisterDataAssetInput,
   type RollbackResult,
   RollbackResult as RollbackResultSchema,
+  SignInStart,
   type UpdatePermissionsInput,
   type UpdatesView,
   UpdatesView as UpdatesViewSchema,
@@ -452,6 +453,8 @@ export interface DaemonClient {
   me(signal?: AbortSignal): Promise<HumanView>;
   agents(signal?: AbortSignal): Promise<AgentView[]>;
   projects(signal?: AbortSignal): Promise<ProjectCard[]>;
+  /** The deleted (archived) projects, for the list they are restored from (ADR 0095). */
+  deletedProjects(signal?: AbortSignal): Promise<ProjectCard[]>;
   createProject(body: CreateProjectBody): Promise<ProjectCard>;
   project(id: string, signal?: AbortSignal): Promise<ProjectCard>;
   projectSummary(id: string, signal?: AbortSignal): Promise<ProjectSummary>;
@@ -547,6 +550,8 @@ export interface DaemonClient {
   toggleExtension(id: string, enabled: boolean): Promise<ExtensionView>;
   approveExtension(id: string): Promise<ExtensionView>;
   denyExtension(id: string): Promise<void>;
+  /** The page the browser opens to sign in to a remote server (ADR 0094). */
+  signInExtension(id: string): Promise<{ authorizeUrl: string }>;
   updateExtensionPermissions(
     id: string,
     permissions: UpdatePermissionsInput,
@@ -811,6 +816,8 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
     me: (signal) => get(routePath("me"), HumanViewSchema, undefined, signal),
     agents: (signal) => get(routePath("agents"), AgentList, undefined, signal),
     projects: (signal) => get(routePath("projects"), ProjectList, undefined, signal),
+    deletedProjects: (signal) =>
+      get(routePath("projects"), ProjectList, { status: "archived" }, signal),
     createProject: (body) => post(routePath("createProject"), ProjectCardSchema, body),
     project: (id, signal) =>
       get(routePath("project", { id }), ProjectCardSchema, undefined, signal),
@@ -909,6 +916,7 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
     toggleExtension: (id, enabled) =>
       post(routePath("toggleExtension", { id }), ExtensionViewSchema, { enabled }),
     approveExtension: (id) => post(routePath("approveExtension", { id }), ExtensionViewSchema, {}),
+    signInExtension: (id) => post(routePath("signInExtension", { id }), SignInStart, {}),
     denyExtension: async (id) => {
       await post(routePath("denyExtension", { id }), OkView, {});
     },

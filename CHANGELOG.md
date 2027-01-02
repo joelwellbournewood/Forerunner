@@ -14,7 +14,21 @@ Problems and their status, released or not, are tracked in
 
 ## [Unreleased]
 
+### Added
+
+- Delete a project, from its card, its page or in chat. Its data is kept, and "Deleted projects"
+  on the Projects page restores it (U-021).
+- Set the effort of several agents and specialists at once: tick the rows in Settings → Models,
+  or say "set the effort of all specialists to high" (U-022).
+
 ### Fixed
+
+- MCP servers that want you to sign in, such as OpenArt's, can be added: after you allow the
+  first start, **Sign in** opens the server's page in your browser, and Forerunner goes on from
+  there. The sign-in is kept encrypted and renewed by itself (U-019).
+- MCP servers that run on your PC, such as Blender's, can be added: Extensions → Add takes the
+  command or the JSON block from the server's instructions, not only a web address. When one does
+  not start, the message says why, for example which program is missing (U-020).
 
 - Model watch did not find Claude Opus 5.6. A model released before your first model watch run
   was filed as already known and never mentioned; one released later was counted but not named,

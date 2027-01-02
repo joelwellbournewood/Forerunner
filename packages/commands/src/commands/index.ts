@@ -5,9 +5,9 @@ import { capabilityGrant } from "./capability.ts";
 import { deviceRevoke } from "./device.ts";
 import { emailModeSet } from "./email.ts";
 import { memoryRecord } from "./memory.ts";
-import { modelSettingsSet } from "./model-settings.ts";
+import { modelEffortSet, modelSettingsSet } from "./model-settings.ts";
 import { noteAdd } from "./note.ts";
-import { projectCreate, projectSwitch } from "./project.ts";
+import { projectArchive, projectCreate, projectRestore, projectSwitch } from "./project.ts";
 import { requestAnswer } from "./request.ts";
 import { sessionPause, sessionStart, sessionStop } from "./session.ts";
 import { settingsSet } from "./settings.ts";
@@ -37,6 +37,8 @@ export function defaultRegistry(): CommandRegistry {
   return new CommandRegistry()
     .register(projectSwitch)
     .register(projectCreate)
+    .register(projectArchive)
+    .register(projectRestore)
     .register(taskCreate)
     .register(taskTransition)
     .register(budgetSet)
@@ -53,5 +55,6 @@ export function defaultRegistry(): CommandRegistry {
     .register(deviceRevoke)
     .register(memoryRecord)
     .register(modelSettingsSet)
+    .register(modelEffortSet)
     .register(specialistPropose);
 }

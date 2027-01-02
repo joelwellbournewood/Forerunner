@@ -320,6 +320,8 @@ export interface FakeDaemonState {
   voiceInstallEntries: VoiceInstallEntryView[];
   /** The `afterSeq` of every install events stream opened (where a stream resumed). */
   voiceInstallStreamsAfter: number[];
+  /** Projects with a running session: their delete is refused (ADR 0095). */
+  runningProjectIds: Set<string>;
   /**
    * When true, a release leaves the turn running (state `thinking`, no `lastTurn`): the reply
    * is still being generated or spoken, and a press is the barge-in. Tests stream its frames.
@@ -431,6 +433,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     voiceInstall: { ...clone(VOICE_INSTALL), ...(options.voiceInstall ?? {}) },
     voiceInstallEntries: [],
     voiceInstallStreamsAfter: [],
+    runningProjectIds: new Set(),
     voiceHold: false,
     voiceRefusePress: false,
   };
@@ -745,7 +748,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     return c.json({ rows: rows.slice(0, limit) });
   });
 
-  app.get("/projects", (c) => c.json(state.projects));
+  app.get("/projects", (c) =>
+    c.json(
+      state.projects.filter((p) =>
+        c.req.query("status") === "archived" ? p.status === "archived" : p.status !== "archived",
+      ),
+    ),
+  );
   app.post("/projects", async (c) => {
     const parsed = CreateProjectBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
@@ -1712,7 +1721,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     return e ? c.json(e) : errorBody(c, 404, "not_found", "no such extension");
   });
   app.post("/extensions", async (c) => {
-    const body = (await c.req.json()) as { catalogId?: string; url?: string };
+    const body = (await c.req.json()) as { catalogId?: string; url?: string; server?: string };
     const now = new Date().toISOString();
     let view: ExtensionView;
     if (body.catalogId) {
@@ -1750,6 +1759,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         updatedAt: now,
         rowVersion: 1,
         error: null,
+        signIn: null,
         connected: false,
       };
     } else if (body.url) {
@@ -1784,10 +1794,39 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         updatedAt: now,
         rowVersion: 1,
         error: null,
+        signIn: null,
+        connected: false,
+      };
+    } else if (body.server) {
+      view = {
+        id: nextId("ext"),
+        name: body.server.trim().split(/\s+/)[1] ?? "server",
+        kind: "connector",
+        status: "pending_approval",
+        enabled: false,
+        description: `MCP server on this PC: ${body.server}`,
+        permissions: normalizePermissions(undefined),
+        pendingPermissions: normalizePermissions(undefined),
+        pendingStage: "discovery",
+        review: {
+          tools: [],
+          resources: [],
+          permissions: normalizePermissions(undefined),
+          risk: "low",
+          summary: [`runs ${body.server}`],
+        },
+        cost: money(0),
+        version: "",
+        source: `command:${body.server}`,
+        installedAt: now,
+        updatedAt: now,
+        rowVersion: 1,
+        error: null,
+        signIn: null,
         connected: false,
       };
     } else {
-      return errorBody(c, 400, "validation", "body needs catalogId or url");
+      return errorBody(c, 400, "validation", "body needs catalogId, url or server");
     }
     state.extensions.push(view);
     emitExtension("extension.requested", view);
@@ -1815,6 +1854,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       emit("inbox.changed", { blockingCount: blockingCount() });
     }
     return c.json(view, view.status === "pending_approval" ? 202 : 201);
+  });
+  app.post("/extensions/:id/sign-in", (c) => {
+    const e = findExtension(c);
+    if (!e) return errorBody(c, 404, "not_found", "no such extension");
+    if (e.signIn !== "needed")
+      return errorBody(c, 400, "validation", `${e.name} is not waiting for a sign-in`);
+    return c.json({ authorizeUrl: "https://auth.example.test/authorize?state=s1" });
   });
   app.post("/extensions/:id/toggle", async (c) => {
     const e = findExtension(c);
@@ -2802,6 +2848,88 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           };
           state.queue.unshift(item);
           return { before: null, after: { queueItem: item.id } };
+        },
+      };
+    }
+    if (name === "project.archive" || name === "project.restore") {
+      // As the daemon's commands (ADR 0095): the row stays, its status says deleted.
+      const gone = name === "project.archive";
+      const project = projectByRef(projectRef);
+      if (!project) return refuse("no such project", "not_found");
+      if (gone && state.runningProjectIds.has(project.id))
+        return refuse(
+          `a session is running in ${project.name}; stop it first, then delete the project`,
+        );
+      const was = project.status;
+      const risk: Risk = gone ? "medium" : "low";
+      return {
+        name,
+        params,
+        risk,
+        card: card(
+          {
+            command: name,
+            what: `the project ${project.name}`,
+            oldValue: was,
+            newValue: gone ? "deleted (can be restored)" : "active",
+            scope: "global",
+            sentence: gone
+              ? `Deleted the project ${project.name}. Its data is kept and it can be restored. Undo.`
+              : `Restored the project ${project.name}. Undo.`,
+            projectId: project.id,
+            projectName: project.name,
+          },
+          risk,
+        ),
+        apply: () => {
+          project.status = gone ? "archived" : "active";
+          return { before: { status: was }, after: { status: project.status } };
+        },
+      };
+    }
+    if (name === "model.effort.set") {
+      // As the daemon's command (ADR 0096): every target in one change, each held at its own
+      // highest effort.
+      const targets = Array.isArray(params.targets)
+        ? (params.targets as { mode?: string; specialist?: string }[])
+        : [];
+      const efforts = ["low", "medium", "high", "xhigh", "max"];
+      const value = params.value as string | null;
+      const rows = targets.map((t) => {
+        const s = state.modelSettings.specialists.find((x) => x.name === t.specialist);
+        const settings =
+          s?.settings ??
+          state.modelSettings.agents
+            .find((a) => a.id === params.agent && a.editable)
+            ?.modes.find((m) => m.mode === t.mode);
+        const own =
+          value && s && efforts.indexOf(value) > efforts.indexOf(s.maxEffort) ? s.maxEffort : value;
+        return { effort: settings?.effort, own };
+      });
+      if (rows.length === 0 || rows.some((r) => !r.effort))
+        return refuse("no such agent mode or specialist", "not_found");
+      return {
+        name,
+        params,
+        risk: value === null ? "low" : "medium",
+        card: card(
+          {
+            command: name,
+            what: `the effort of ${rows.length}`,
+            oldValue: "mixed",
+            newValue: value ?? "the default",
+            scope: "global",
+            sentence: `Set the effort of ${rows.length} to ${value ?? "the default"}. Undo.`,
+          },
+          value === null ? "low" : "medium",
+        ),
+        apply: () => {
+          for (const r of rows) {
+            if (!r.effort) continue;
+            r.effort.value = r.own ?? r.effort.default;
+            r.effort.source = r.own === null ? r.effort.defaultSource : "agent";
+          }
+          return { before: null, after: { value } };
         },
       };
     }
